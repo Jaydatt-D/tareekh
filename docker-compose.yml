@@ -1,0 +1,16 @@
+services:
+  tareekh:
+    build: .
+    image: tareekh:latest
+    ports:
+      - "3000:3000"
+    # Optional: the app starts without a .env file and without any keys.
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - tareekh-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  tareekh-data:
