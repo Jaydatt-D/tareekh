@@ -27,7 +27,7 @@ Speak: ElevenLabs voice → played in the app / sent as a WhatsApp voice note
 Remind: voice reminder 2 days before the hearing (WhatsApp or phone call via Twilio)
 ```
 
-Three channels share one conversation engine (`lib/conversation.ts`):
+Three channels share one conversation engine (`src/server/conversation/conversation.ts`):
 
 | Channel | How people use it |
 | --- | --- |
@@ -95,18 +95,44 @@ npm run typecheck
 
 ## How it is built
 
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4 and [shadcn/ui](https://ui.shadcn.com).
+
+```
+src/
+├── app/                      Routes only
+│   ├── page.tsx              Voice screen
+│   ├── dashboard/            Tracked cases and reminders
+│   └── api/                  turn, greet, status, audio, cases, reminders, twilio/*
+├── components/
+│   ├── ui/                   shadcn/ui components
+│   ├── layout/               Site header
+│   ├── voice/                Voice screen, mic recorder, service status
+│   └── dashboard/            Dashboard pieces
+├── lib/                      Safe for browser and server
+│   ├── config.ts             Env vars and "key not set" status
+│   ├── i18n/languages.ts     Phrases and labels in 5 languages
+│   └── utils.ts
+├── server/                   Server-only logic
+│   ├── conversation/         State machine, matching, summaries, spoken replies
+│   ├── data/                 JSON store, eCourts adapter, sample cases
+│   ├── speech/               Wispr Flow / ElevenLabs STT, ElevenLabs TTS, ffmpeg
+│   ├── channels/             Twilio WhatsApp + voice, phone TwiML
+│   ├── llm.ts                Claude: understanding, notice photos, explanations
+│   └── reminders.ts          Reminder timing and delivery loop
+└── instrumentation.ts        Starts the reminder loop
+tests/                        Vitest
+```
+
 | Piece | File |
 | --- | --- |
-| Conversation state machine (describe → confirm → answer → remind; advice → legal aid) | `lib/conversation.ts` |
-| Rule-based understanding: spoken CNR / phone parsing, yes/no/advice, cross-script fuzzy matching | `lib/match.ts` |
-| Wispr Flow + ElevenLabs Scribe speech-to-text | `lib/stt.ts` |
-| ElevenLabs text-to-speech (cached, served at `/api/audio/…`) | `lib/tts.ts` |
-| Claude: understanding, notice photos, explanations | `lib/llm.ts`, `lib/explain.ts` |
-| Phrases and labels in Hindi, English, Bengali, Tamil, Marathi | `lib/languages.ts` |
-| eCourts lookup + 5 sample cases | `lib/ecourts.ts`, `lib/sampleCases.ts` |
-| Twilio WhatsApp / voice / reminders | `lib/twilio.ts`, `lib/voiceTwiml.ts`, `lib/reminders.ts`, `app/api/twilio/*` |
-| On-device recording, noise handling, 16 kHz WAV | `app/components/recorder.ts` |
-| UI | `app/components/VoiceApp.tsx`, `app/dashboard` |
+| Conversation state machine (describe → confirm → answer → remind; advice → legal aid) | `src/server/conversation/conversation.ts` |
+| Rule-based understanding: spoken CNR / phone parsing, yes/no/advice, cross-script fuzzy matching | `src/server/conversation/match.ts` |
+| Wispr Flow + ElevenLabs Scribe speech-to-text | `src/server/speech/stt.ts` |
+| ElevenLabs text-to-speech (cached, served at `/api/audio/…`) | `src/server/speech/tts.ts` |
+| Claude: understanding, notice photos, explanations | `src/server/llm.ts`, `src/server/conversation/explain.ts` |
+| eCourts lookup + 5 sample cases | `src/server/data/ecourts.ts`, `src/server/data/sample-cases.ts` |
+| Twilio WhatsApp / voice / reminders | `src/server/channels/`, `src/server/reminders.ts`, `src/app/api/twilio/*` |
+| On-device recording, noise handling, 16 kHz WAV | `src/components/voice/recorder.ts` |
 
 Data (sessions, tracked cases, reminders, cached audio) is kept in a JSON file under `DATA_DIR`, stored in a Docker volume.
 
