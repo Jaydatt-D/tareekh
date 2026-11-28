@@ -6,11 +6,11 @@ process.env.DATA_DIR = path.join(os.tmpdir(), `tareekh-test-${process.pid}`);
 delete process.env.ANTHROPIC_API_KEY;
 delete process.env.TWILIO_ACCOUNT_SID;
 
-const { handleTurn, newSession } = await import("@/lib/conversation");
-const { db } = await import("@/lib/db");
-const { findCnr, findPhone, completeCnr } = await import("@/lib/match");
-const { detectLangFromText } = await import("@/lib/languages");
-const { reminderTime } = await import("@/lib/reminders");
+const { handleTurn, newSession } = await import("@/server/conversation/conversation");
+const { db } = await import("@/server/data/db");
+const { findCnr, findPhone, completeCnr } = await import("@/server/conversation/match");
+const { detectLangFromText } = await import("@/lib/i18n/languages");
+const { reminderTime } = await import("@/server/reminders");
 
 beforeEach(() => db.reset());
 
