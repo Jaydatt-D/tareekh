@@ -72,9 +72,9 @@ describe("asking about the hearing day", () => {
 });
 
 describe("hearing-day flow (no keys)", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^ECOURTS_/.test(k)) delete process.env[k];
-    useMemoryDbForTests();
+    await useMemoryDbForTests();
   });
 
   it("'kya lekar jaana hai' after finding the case", async () => {
@@ -88,10 +88,10 @@ describe("hearing-day flow (no keys)", () => {
     expect(t.card?.hearingDay?.lines.length).toBeGreaterThan(2);
   });
 
-  it("subscribing also queues a morning-of message with the courtroom", () => {
+  it("subscribing also queues a morning-of message with the courtroom", async () => {
     const record = byCnr("BRPT010012342023");
-    outboxService.subscribe(record, "+919800000001", "whatsapp", "hi");
-    const items = outbox.list({ cnr: record.cnr });
+    await outboxService.subscribe(record, "+919800000001", "whatsapp", "hi");
+    const items = await outbox.list({ cnr: record.cnr });
     expect(items.length).toBe(2);
     const dayOf = items.find((i) => i.text === composeDayOf(record, "hi"));
     expect(dayOf?.scheduledFor).toBe(dayOfTime(record.nextHearing!.date));

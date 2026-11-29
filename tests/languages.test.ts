@@ -129,9 +129,9 @@ describe("understanding in the five added languages", () => {
 });
 
 describe("a whole conversation in each added language (no keys)", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^ECOURTS_/.test(k)) delete process.env[k];
-    useMemoryDbForTests();
+    await useMemoryDbForTests();
   });
 
   const yes: Record<string, string> = { te: "అవును", gu: "હા", kn: "ಹೌದು", ml: "അതെ", pa: "ਹਾਂ ਜੀ" };

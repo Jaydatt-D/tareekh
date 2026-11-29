@@ -30,6 +30,11 @@ const Schema = z.object({
   NODE_ENV: z.string().optional().default("development"),
   PUBLIC_BASE_URL: z.string().optional().default("http://localhost:3000"),
   DATA_DIR: z.string().optional().default("./data"),
+  /** postgres://… to use Postgres (several servers); unset = SQLite in DATA_DIR. */
+  DATABASE_URL: optional,
+  DB_POOL_SIZE: intFrom(10, 1, 100),
+  /** web = serve requests only; worker = background loops only; all = both (single container). */
+  TAREEKH_ROLE: z.enum(["all", "web", "worker"]).optional().default("all"),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).optional().default("info"),
   LOG_FORMAT: z.enum(["json", "pretty"]).optional(),
   CONSOLE_PASSWORD: optional,
@@ -109,6 +114,17 @@ export const config = {
   },
   get isProd() {
     return load().NODE_ENV === "production";
+  },
+  db: {
+    get url() {
+      return load().DATABASE_URL;
+    },
+    get poolSize() {
+      return load().DB_POOL_SIZE;
+    },
+  },
+  get role() {
+    return load().TAREEKH_ROLE;
   },
   get publicBaseUrl() {
     return load().PUBLIC_BASE_URL.replace(/\/+$/, "");

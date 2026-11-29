@@ -92,9 +92,9 @@ describe("wording", () => {
 });
 
 describe("in conversation (sample mode)", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^ECOURTS_/.test(k)) delete process.env[k];
-    useMemoryDbForTests();
+    await useMemoryDbForTests();
     insights.reset();
   });
 

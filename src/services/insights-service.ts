@@ -15,10 +15,9 @@ import { collectDurations, typicalDuration, type DurationStats, type Typical } f
 const TTL_MS = 10 * 60 * 1000;
 let cache: { at: number; stats: DurationStats; sample: boolean } | null = null;
 
-function load(): { stats: DurationStats; sample: boolean } {
+async function load(): Promise<{ stats: DurationStats; sample: boolean }> {
   if (cache && Date.now() - cache.at < TTL_MS) return cache;
-  const live = cases
-    .list({ limit: 5000 })
+  const live = (await cases.list({ limit: 5000 }))
     .map((s) => s.record)
     .filter((r) => r.source.kind !== "sample");
   const sample = !courtData.liveConfigured();
@@ -29,8 +28,8 @@ function load(): { stats: DurationStats; sample: boolean } {
 
 export const insights = {
   /** How long the step this case is on usually takes; undefined when too few cases back it. */
-  typical(record: CaseRecord): (Typical & { sample: boolean }) | undefined {
-    const { stats, sample } = load();
+  async typical(record: CaseRecord): Promise<(Typical & { sample: boolean }) | undefined> {
+    const { stats, sample } = await load();
     const t = typicalDuration(stats, record, config.schedule.statsMinCases);
     return t ? { ...t, sample } : undefined;
   },

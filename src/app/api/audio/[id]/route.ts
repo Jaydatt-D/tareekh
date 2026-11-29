@@ -1,22 +1,21 @@
 // GET /api/audio/{id} — cached speech (TTS). Twilio fetches reply audio
-// from here too, so it is public; ids are content hashes.
+// from here too, so it is public; ids are content hashes. Audio lives in the
+// database, so every web server can answer.
 
-import fs from "node:fs";
-import { audioFile } from "@/adapters";
+import { isAudioId } from "@/adapters";
+import { audioStore } from "@/platform/repositories/audio";
 
 export const runtime = "nodejs";
 
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { id } = await ctx.params;
-  const file = audioFile(id.replace(/\.mp3$/, ""));
-  if (!file || !fs.existsSync(file)) return new Response("Not found", { status: 404 });
-  const data = fs.readFileSync(file);
-  // Most voices are MP3; Bhashini returns WAV. Tell them apart by the header.
-  const wav = data.subarray(0, 4).toString("ascii") === "RIFF";
-  return new Response(new Uint8Array(data), {
+  const id = (await ctx.params).id.replace(/\.(mp3|wav)$/, "");
+  if (!isAudioId(id)) return new Response("Not found", { status: 404 });
+  const audio = await audioStore.get(id);
+  if (!audio) return new Response("Not found", { status: 404 });
+  return new Response(new Uint8Array(audio.data), {
     headers: {
-      "Content-Type": wav ? "audio/wav" : "audio/mpeg",
-      "Content-Length": String(data.length),
+      "Content-Type": audio.mime,
+      "Content-Length": String(audio.data.length),
       "Cache-Control": "public, max-age=31536000, immutable",
     },
   });

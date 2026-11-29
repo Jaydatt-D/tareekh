@@ -53,7 +53,7 @@ export type CaseCard = {
   facts: { id: string; key: string; spoken: string; source: string }[];
 };
 
-export function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?: boolean; now?: Date } = {}): CaseCard {
+export async function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?: boolean; now?: Date } = {}): Promise<CaseCard> {
   const pl = phraseLang(lang);
   const now = opts.now ?? new Date();
   const today = todayIst(now);
@@ -97,7 +97,7 @@ export function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?: bool
       done: pos.done,
       detour: pos.detour ? stageText(pos.detour, pl).name : undefined,
       // Only when enough finished cases back it; the card never says "not enough data".
-      typical: durationSentence(record, pl, insights.typical(record)),
+      typical: durationSentence(record, pl, await insights.typical(record)),
     },
     disposed: record.status.disposed
       ? { date: record.status.decisionDate, label: record.status.decisionDate ? shortDate(record.status.decisionDate, pl) : undefined, nature: record.status.nature }

@@ -1,0 +1,66 @@
+# Tareekh on several servers: Postgres, two web servers, one background
+# worker, and nginx in front on port 3000.
+#
+#   docker compose -f docker-compose.scale.yml up --build
+#
+# The default docker-compose.yml stays a single container with SQLite (no
+# keys, no .env needed). This file is the shape for a real deployment:
+#   - web servers (TAREEKH_ROLE=web) only answer requests, so add more freely;
+#   - the worker (TAREEKH_ROLE=worker) sends reminders and runs Case Watch.
+#     More workers are safe: reminders are claimed with FOR UPDATE SKIP
+#     LOCKED and Case Watch runs under a lease.
+#   - sessions, cases, reminders and spoken audio live in Postgres, so any
+#     web server can answer any request.
+
+x-app: &app
+  build: .
+  image: tareekh:latest
+  env_file:
+    - path: .env
+      required: false
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: tareekh
+      POSTGRES_PASSWORD: tareekh
+      POSTGRES_DB: tareekh
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tareekh -d tareekh"]
+      interval: 5s
+      retries: 12
+    restart: unless-stopped
+
+  web:
+    <<: *app
+    environment:
+      DATABASE_URL: postgres://tareekh:tareekh@postgres:5432/tareekh
+      TAREEKH_ROLE: web
+    deploy:
+      replicas: 2
+
+  worker:
+    <<: *app
+    environment:
+      DATABASE_URL: postgres://tareekh:tareekh@postgres:5432/tareekh
+      TAREEKH_ROLE: worker
+
+  proxy:
+    image: nginx:1.27-alpine
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  pg-data:

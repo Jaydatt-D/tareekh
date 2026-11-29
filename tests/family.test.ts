@@ -43,9 +43,9 @@ describe("family words", () => {
 });
 
 describe("family reminder by voice (no keys)", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^ECOURTS_/.test(k)) delete process.env[k];
-    useMemoryDbForTests();
+    await useMemoryDbForTests();
   });
 
   async function onPatnaCase() {
@@ -64,10 +64,10 @@ describe("family reminder by voice (no keys)", () => {
     const done = await runTurn({ sessionId: s, channel: "web", text: "98765 43210", source: "browser" });
     expect(done.kind).toBe("reminder_set");
     expect(done.text).toContain("परिवार");
-    const sub = subscriptions.find("BRPT010012342023", "+919876543210");
+    const sub = await subscriptions.find("BRPT010012342023", "+919876543210");
     expect(sub?.relation).toBe("family");
     // Both the reminder and the morning-of message name the case.
-    const queued = outbox.list({ limit: 10 }).filter((o) => o.contact === "+919876543210");
+    const queued = (await outbox.list({ limit: 10 })).filter((o) => o.contact === "+919876543210");
     expect(queued.length).toBe(2);
     for (const q of queued) expect(q.text).toContain("राम प्रसाद");
   });

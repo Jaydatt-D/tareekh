@@ -2,7 +2,7 @@
 // step and how long each step took. Powers the console's Conversations page
 // and the latency numbers on the Overview.
 
-import { getDb, json, nowIso } from "@/platform/db";
+import { json, nowIso, num, store } from "@/platform/db";
 import type { Channel, Lang } from "@/core/domain/types";
 
 export type TurnTimings = Partial<Record<"stt" | "understand" | "lookup" | "compose" | "tts" | "total", number>>;
@@ -28,7 +28,7 @@ export type TurnLog = {
 };
 
 type Row = {
-  id: number;
+  id: number | string;
   session_id: string;
   channel: Channel;
   input_kind: TurnLog["inputKind"];
@@ -48,7 +48,7 @@ type Row = {
 
 function toLog(r: Row): TurnLog {
   return {
-    id: r.id,
+    id: num(r.id),
     sessionId: r.session_id,
     channel: r.channel,
     inputKind: r.input_kind,
@@ -74,13 +74,10 @@ function percentile(values: number[], p: number): number | undefined {
 }
 
 export const turns = {
-  add(t: Omit<TurnLog, "id" | "createdAt">): void {
-    getDb()
-      .prepare(
+  async add(t: Omit<TurnLog, "id" | "createdAt">): Promise<void> {
+    await (await store()).run(
         `INSERT INTO turns (session_id, channel, input_kind, transcript, lang, intent, understood_by, reply_kind, reply_text, cnr,
            grounded_by, providers_json, timings_json, request_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
         t.sessionId,
         t.channel,
         t.inputKind,
@@ -99,16 +96,18 @@ export const turns = {
       );
   },
 
-  list(opts: { sessionId?: string; limit?: number } = {}): TurnLog[] {
-    const rows = getDb()
-      .prepare(`SELECT * FROM turns ${opts.sessionId ? "WHERE session_id = ?" : ""} ORDER BY id DESC LIMIT ?`)
-      .all(...(opts.sessionId ? [opts.sessionId, opts.limit ?? 200] : [opts.limit ?? 200])) as Row[];
+  async list(opts: { sessionId?: string; limit?: number } = {}): Promise<TurnLog[]> {
+    const rows = await (await store()).all<Row>(
+      `SELECT * FROM turns ${opts.sessionId ? "WHERE session_id = ?" : ""} ORDER BY id DESC LIMIT ?`,
+      ...(opts.sessionId ? [opts.sessionId, opts.limit ?? 200] : [opts.limit ?? 200]),
+    );
     return rows.map(toLog);
   },
 
   /** Latency and usage numbers over the last N turns. */
-  stats(window = 500) {
-    const rows = getDb().prepare("SELECT * FROM turns ORDER BY id DESC LIMIT ?").all(window) as Row[];
+  async stats(window = 500) {
+    const db = await store();
+    const rows = await db.all<Row>("SELECT * FROM turns ORDER BY id DESC LIMIT ?", window);
     const logs = rows.map(toLog);
     const totals = logs.map((l) => l.timings.total).filter((n): n is number => typeof n === "number");
     const byLang: Record<string, number> = {};
@@ -121,8 +120,8 @@ export const turns = {
       byKind[l.replyKind] = (byKind[l.replyKind] ?? 0) + 1;
       if (l.understoodBy === "llm" || l.understoodBy === "merged") llm += 1;
     }
-    const sessionsCount = (getDb().prepare("SELECT COUNT(DISTINCT session_id) AS n FROM turns").get() as { n: number }).n;
-    const allTurns = (getDb().prepare("SELECT COUNT(*) AS n FROM turns").get() as { n: number }).n;
+    const sessionsCount = num((await db.get<{ n: unknown }>("SELECT COUNT(DISTINCT session_id) AS n FROM turns"))?.n);
+    const allTurns = num((await db.get<{ n: unknown }>("SELECT COUNT(*) AS n FROM turns"))?.n);
     return {
       turns: allTurns,
       sessions: sessionsCount,
