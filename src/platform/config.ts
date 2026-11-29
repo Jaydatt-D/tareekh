@@ -71,6 +71,7 @@ const Schema = z.object({
   REMINDER_DAYS_BEFORE: intFrom(2, 0, 14),
   REMINDER_HOUR_IST: intFrom(8, 0, 23),
   REMINDER_DAY_OF: z.string().optional().default("true"),
+  STATS_MIN_CASES: intFrom(5, 2, 1000),
   REMINDER_DAY_OF_HOUR_IST: intFrom(7, 0, 23),
   WATCH_INTERVAL_MINUTES: intFrom(360, 1, 10_080),
   OUTBOX_INTERVAL_SECONDS: intFrom(60, 5, 3_600),
@@ -224,6 +225,10 @@ export const config = {
     },
     get reminderHourIst() {
       return load().REMINDER_HOUR_IST;
+    },
+    /** Finished cases needed before "how long this step usually takes" is said. */
+    get statsMinCases() {
+      return load().STATS_MIN_CASES;
     },
     get dayOf() {
       return load().REMINDER_DAY_OF !== "false";

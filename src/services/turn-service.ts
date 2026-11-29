@@ -33,6 +33,7 @@ import { shortDate } from "@/core/speech/format";
 import { caseCard, type CaseCard } from "@/services/case-card";
 import { caseService } from "@/services/case-service";
 import { outboxService } from "@/services/outbox-service";
+import { insights } from "@/services/insights-service";
 
 const logger = log.child("turn");
 
@@ -298,7 +299,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
             : decision.kind === "next_step"
               ? composeNextStep(r, session.lang)
               : decision.kind === "journey"
-                ? composeJourney(r, session.lang)
+                ? composeJourney(r, session.lang, undefined, insights.typical(r) ?? null)
                 : null;
       const text = composed ? composed.text : composeMeaning(decision.stage as StageCode, session.lang);
       providers.compose = "templates";

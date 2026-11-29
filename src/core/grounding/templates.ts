@@ -14,6 +14,8 @@ import { readOrder } from "@/core/orders/reader";
 import { ORDER_PHRASES } from "@/core/orders/phrases";
 import { hearingDayPlan } from "@/core/hearing/day";
 import { HEARING_DAY } from "@/core/hearing/phrases";
+import { span, type Typical } from "@/core/insights/durations";
+import { DURATION } from "@/core/insights/phrases";
 
 export type Sentence = { text: string; factIds: string[] };
 export type Composed = { text: string; sentences: Sentence[]; ledger: Ledger; by: "template" | "llm" };
@@ -102,7 +104,24 @@ export function composeNextStep(record: CaseRecord, lang: Lang, now?: Date): Com
   return { text: join(s), sentences: s, ledger, by: "template" };
 }
 
-export function composeJourney(record: CaseRecord, lang: Lang, now?: Date): Composed {
+/**
+ * How long the current step usually takes, or that there is not enough data
+ * yet. Always followed by "not a promise for your case".
+ */
+export function durationSentence(record: CaseRecord, lang: Lang, typical: (Typical & { sample?: boolean }) | null | undefined): string | undefined {
+  const pos = journeyPosition(record);
+  if (pos.done || typical === undefined) return undefined;
+  const d = DURATION[lang];
+  if (!typical) return d.notEnough;
+  const s = span(typical.days);
+  const spanText = s.unit === "weeks" ? d.weeks(s.n) : d.months(s.n);
+  const step = stageText(pos.steps[pos.index].stage, lang).name;
+  const k = d.cases(typical.cases, Boolean(typical.sample));
+  return `${typical.scope === "court" ? d.court(step, spanText, courtName(record, lang), k) : d.all(step, spanText, k)} ${d.notPromise}`;
+}
+
+/** typical: undefined = not asked; null = asked, but too few cases to say. */
+export function composeJourney(record: CaseRecord, lang: Lang, now?: Date, typical?: (Typical & { sample?: boolean }) | null): Composed {
   const pl = phraseLang(lang);
   const p = phrasesFor(pl);
   const ledger = buildLedger(record, pl, now);
@@ -113,6 +132,7 @@ export function composeJourney(record: CaseRecord, lang: Lang, now?: Date): Comp
     : [
         { text: p.journey(pos.index + 1, pos.steps.length, t.name), factIds: ids(ledger, "journey_step", "stage") },
         { text: t.means, factIds: ids(ledger, "stage") },
+        ...(durationSentence(record, lang, typical) ? [{ text: durationSentence(record, lang, typical)!, factIds: [] }] : []),
       ];
   return { text: join(s), sentences: s, ledger, by: "template" };
 }
