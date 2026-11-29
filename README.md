@@ -6,7 +6,7 @@ Tareekh is a voice-first companion for Indian litigants. A farmer or daily-wage 
 
 Built for **India Runs on Voice** (Scaler × Wispr Flow), Civic services track.
 
-**Pitch deck:** [docs/Tareekh-Pitch-Deck.pdf](docs/Tareekh-Pitch-Deck.pdf) · **Architecture:** [docs/Tareekh-Architecture.pdf](docs/Tareekh-Architecture.pdf) · **Demo script:** [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md)
+**Live:** [tareekh-eight.vercel.app](https://tareekh-eight.vercel.app) · **Pitch deck:** [docs/Tareekh-Pitch-Deck.pdf](docs/Tareekh-Pitch-Deck.pdf) · **Architecture:** [docs/Tareekh-Architecture.pdf](docs/Tareekh-Architecture.pdf) · **Demo script:** [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md)
 
 ```bash
 docker compose up --build
