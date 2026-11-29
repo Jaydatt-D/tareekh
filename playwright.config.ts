@@ -1,0 +1,27 @@
+// Browser tests: the real app (production build) in Chromium, no API keys.
+//   npm run build && npm run test:e2e
+import { defineConfig, devices } from "@playwright/test";
+
+const port = Number(process.env.E2E_PORT ?? 3100);
+
+export default defineConfig({
+  testDir: "e2e",
+  timeout: 45_000,
+  fullyParallel: false,
+  workers: 1,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  use: { baseURL: `http://localhost:${port}`, trace: "retain-on-failure" },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /mobile\.spec\.ts/ },
+  ],
+  webServer: {
+    command: `npx next start -p ${port}`,
+    port,
+    reuseExistingServer: false,
+    timeout: 120_000,
+    // A throwaway database, and no keys: exactly what a judge's laptop has.
+    env: { DATA_DIR: "./data-e2e", NODE_NO_WARNINGS: "1", LOG_LEVEL: "warn" },
+  },
+});

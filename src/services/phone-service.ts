@@ -51,7 +51,7 @@ export async function callStarted(phone: string): Promise<string> {
 
 export async function callReply(phone: string, params: Record<string, string>): Promise<string> {
   const sessionId = callSession(phone);
-  let text = params.SpeechResult ?? "";
+  const text = params.SpeechResult ?? "";
   let audio: { data: Buffer; mimeType: string } | undefined;
   if (!text && params.RecordingUrl) {
     const media = await downloadTwilioMedia(`${params.RecordingUrl}.wav`);
@@ -80,7 +80,7 @@ export async function whatsappMessage(phone: string, params: Record<string, stri
     result = await runTurn({ sessionId, channel: "whatsapp", phone, image: media ? { data: media.data, mediaType } : undefined, text: media ? undefined : "", source: "whatsapp" });
   } else {
     // Typed messages still work, for people who prefer them.
-    const session = sessions.get(sessionId);
+    const session = await sessions.get(sessionId);
     const body = (params.Body ?? "").trim();
     const choice = session?.stage === "choose" && /^[12]$/.test(body) ? session.candidates?.[Number(body) - 1] : undefined;
     result = choice

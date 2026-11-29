@@ -24,25 +24,49 @@ function has(text: string, phrases: string[]): boolean {
   return phrases.some((p) => n.includes(norm(p)));
 }
 
-const YES = ["haan", "han", "haa", "ha", "ji haan", "ji", "sahi", "sahi hai", "theek", "thik", "yes", "yeah", "yep", "yup", "correct", "right", "ok", "okay", "bilkul", "हाँ", "हां", "हा", "जी", "जी हाँ", "सही", "ठीक", "बिल्कुल", "हो", "होय", "बरोबर", "हाँ जी", "হ্যাঁ", "হ্যা", "ঠিক", "আচ্ছা", "ঠিক আছে", "ஆம்", "ஆமாம்", "சரி", "aam", "aamaa", "sari", "seri"];
-const NO = ["nahi", "nahin", "nai", "na", "no", "nope", "galat", "wrong", "not", "नहीं", "नही", "ना", "गलत", "ग़लत", "नाही", "না", "ভুল", "இல்லை", "illai", "illa", "தவறு", "thappu"];
+const YES = ["haan", "han", "haa", "ha", "ji haan", "ji", "sahi", "sahi hai", "theek", "thik", "yes", "yeah", "yep", "yup", "correct", "right", "ok", "okay", "bilkul", "हाँ", "हां", "हा", "जी", "जी हाँ", "सही", "ठीक", "बिल्कुल", "हो", "होय", "बरोबर", "हाँ जी", "হ্যাঁ", "হ্যা", "ঠিক", "আচ্ছা", "ঠিক আছে", "ஆம்", "ஆமாம்", "சரி", "aam", "aamaa", "sari", "seri", "అవును", "ఔను", "సరే", "હા", "હા જી", "બરાબર", "સાચું", "ಹೌದು", "ಸರಿ", "അതെ", "ശരി", "ശരിയാണ്", "ਹਾਂ", "ਹਾਂ ਜੀ", "ਠੀਕ", "ਠੀਕ ਹੈ"];
+const NO = ["nahi", "nahin", "nai", "na", "no", "nope", "galat", "wrong", "not", "नहीं", "नही", "ना", "गलत", "ग़लत", "नाही", "না", "ভুল", "இல்லை", "illai", "illa", "தவறு", "thappu", "కాదు", "లేదు", "వద్దు", "ના", "નહીં", "ખોટું", "ಇಲ್ಲ", "ಅಲ್ಲ", "ಬೇಡ", "അല്ല", "ഇല്ല", "വേണ്ട", "ਨਹੀਂ", "ਨਾ", "ਗਲਤ", "ਗ਼ਲਤ"];
 const ADVICE = [
   "kya karun", "kya karu", "kya karoon", "kya karna chahiye", "kya karna hai", "jeetunga", "jeet jaunga", "jeetenge", "harunga", "haar jaunga", "salah", "advice", "should i", "will i win", "what should", "kaun sa vakil", "vakil badal", "lawyer change", "kitna paisa", "settle karun", "chances",
   "क्या करूँ", "क्या करूं", "क्या करू", "क्या करना चाहिए", "जीतूंगा", "जीतूँगा", "जीत जाऊँगा", "हार जाऊँगा", "सलाह", "वकील बदल", "कितना पैसा",
   "काय करू", "काय करावे", "जिंकेन", "सल्ला", "কী করব", "কি করব", "জিতব", "পরামর্শ", "என்ன செய்வது", "என்ன செய்ய", "ஜெயிப்பேன்", "ஆலோசனை",
+  "ఏం చేయాలి", "గెలుస్తానా", "సలహా", "શું કરું", "શું કરવું", "જીતીશ", "સલાહ", "ಏನು ಮಾಡಲಿ", "ಏನು ಮಾಡಬೇಕು", "ಗೆಲ್ಲುತ್ತೇನಾ", "ಸಲಹೆ", "എന്ത് ചെയ്യണം", "ജയിക്കുമോ", "ഉപദേശം", "ਕੀ ਕਰਾਂ", "ਕੀ ਕਰਨਾ ਚਾਹੀਦਾ", "ਜਿੱਤਾਂਗਾ", "ਸਲਾਹ",
 ];
-const LEGAL_HELP = ["legal help", "legal aid", "free lawyer", "free vakil", "muft vakil", "kanooni madad", "kanuni madad", "मुफ़्त वकील", "मुफ्त वकील", "क़ानूनी मदद", "कानूनी मदद", "कायदेशीर मदत", "আইনি সাহায্য", "சட்ட உதவி", "15100", "tele law", "tele-law", "dlsa"];
-const REMIND = ["yaad", "remind", "reminder", "yaad dila", "याद", "रिमाइंडर", "आठवण", "মনে করিয়ে", "রিমাইন্ডার", "நினைவூட்டு", "நினைவூட்டல்", "alert", "bata dena", "batana"];
-const GREET = ["hi", "hello", "hey", "namaste", "namaskar", "start", "नमस्ते", "नमस्कार", "हेलो", "নমস্কার", "হ্যালো", "வணக்கம்", "vanakkam", "good morning"];
-const REPEAT = ["phir se", "fir se", "dobara", "repeat", "again", "say again", "फिर से", "दोबारा", "पुन्हा", "আবার", "மீண்டும்", "once more"];
-const NEXT_DATE = ["agli tareekh", "agli tarikh", "next date", "next hearing", "kab hai", "tareekh kab", "date kab", "अगली तारीख", "अगली तारीख़", "तारीख कब", "कब है", "पुढची तारीख", "तारीख कधी", "পরের তারিখ", "কবে", "அடுத்த தேதி", "எப்போது"];
-const LAST = ["pichli baar", "pichhli baar", "last time", "last hearing", "kya hua", "पिछली बार", "क्या हुआ", "मागच्या वेळी", "काय झाले", "গতবার", "কী হয়েছিল", "கடந்த முறை", "என்ன நடந்தது"];
-const NEXT_STEP = ["aage kya", "aage kya hoga", "next kya", "what happens next", "what next", "ab kya hoga", "आगे क्या", "अब क्या होगा", "पुढे काय", "এরপর কী", "এর পর কী", "அடுத்து என்ன"];
-const MEANING = ["matlab", "meaning", "kya hota hai", "what is", "what does", "मतलब", "अर्थ", "क्या होता है", "म्हणजे काय", "মানে", "অর্থ", "அர்த்தம்", "என்றால் என்ன"];
-const JOURNEY = ["kitna bacha", "kab khatam", "kahan tak", "how long", "which stage", "kis stage", "kab tak chalega", "कितना बचा", "कब ख़त्म", "कब खत्म", "कहाँ तक", "किती बाकी", "কত দিন", "কোন পর্যায়", "எவ்வளவு நாள்", "எந்த கட்டம்"];
+const LEGAL_HELP = ["legal help", "legal aid", "free lawyer", "free vakil", "muft vakil", "kanooni madad", "kanuni madad", "मुफ़्त वकील", "मुफ्त वकील", "क़ानूनी मदद", "कानूनी मदद", "कायदेशीर मदत", "আইনি সাহায্য", "சட்ட உதவி", "15100", "tele law", "tele-law", "dlsa", "న్యాయ సహాయం", "કાનૂની મદદ", "ಕಾನೂನು ನೆರವು", "നിയമസഹായം", "നിയമ സഹായം", "ਕਾਨੂੰਨੀ ਮਦਦ"];
+const REMIND = ["yaad", "remind", "reminder", "yaad dila", "याद", "रिमाइंडर", "आठवण", "মনে করিয়ে", "রিমাইন্ডার", "நினைவூட்டு", "நினைவூட்டல்", "alert", "bata dena", "batana", "గుర్తు", "గుర్తుచేయండి", "గుర్తు చేయండి", "યાદ", "ನೆನಪು", "ನೆನಪಿಸಿ", "ഓർമ്മിപ്പിക്കൂ", "ഓർമ്മിപ്പിക്കണം", "ഓർമ്മ", "ਯਾਦ"];
+const GREET = ["hi", "hello", "hey", "namaste", "namaskar", "start", "नमस्ते", "नमस्कार", "हेलो", "নমস্কার", "হ্যালো", "வணக்கம்", "vanakkam", "good morning", "నమస్కారం", "નમસ્તે", "ನಮಸ್ಕಾರ", "നമസ്കാരം", "ਨਮਸਤੇ", "ਸਤ", "ਸ੍ਰੀ", "ਅਕਾਲ"];
+const REPEAT = ["phir se", "fir se", "dobara", "repeat", "again", "say again", "फिर से", "दोबारा", "पुन्हा", "আবার", "மீண்டும்", "once more", "మళ్ళీ", "ફરી", "ಮತ್ತೆ", "വീണ്ടും", "ਦੁਬਾਰਾ", "ਫਿਰ ਤੋਂ"];
+const NEXT_DATE = ["agli tareekh", "agli tarikh", "next date", "next hearing", "kab hai", "tareekh kab", "date kab", "अगली तारीख", "अगली तारीख़", "तारीख कब", "कब है", "पुढची तारीख", "तारीख कधी", "পরের তারিখ", "কবে", "அடுத்த தேதி", "எப்போது", "తదుపరి తేదీ", "ఎప్పుడు", "આગળની તારીખ", "ક્યારે", "ಮುಂದಿನ ದಿನಾಂಕ", "ಯಾವಾಗ", "അടുത്ത തീയതി", "എപ്പോൾ", "ਅਗਲੀ ਤਾਰੀਖ਼", "ਅਗਲੀ ਤਾਰੀਖ", "ਕਦੋਂ"];
+const LAST = ["pichli baar", "pichhli baar", "last time", "last hearing", "kya hua", "पिछली बार", "क्या हुआ", "मागच्या वेळी", "काय झाले", "গতবার", "কী হয়েছিল", "கடந்த முறை", "என்ன நடந்தது", "పోయిన సారి", "గత సారి", "ఏం జరిగింది", "ગઈ વખતે", "શું થયું", "ಹಿಂದಿನ ಬಾರಿ", "ಏನಾಯಿತು", "കഴിഞ്ഞ തവണ", "എന്ത് നടന്നു", "ਪਿਛਲੀ ਵਾਰ", "ਕੀ ਹੋਇਆ"];
+const NEXT_STEP = ["aage kya", "aage kya hoga", "next kya", "what happens next", "what next", "ab kya hoga", "आगे क्या", "अब क्या होगा", "पुढे काय", "এরপর কী", "এর পর কী", "அடுத்து என்ன", "తర్వాత ఏమిటి", "తర్వాత ఏం", "આગળ શું", "હવે શું", "ಮುಂದೆ ಏನು", "ഇനി എന്ത്", "ਅੱਗੇ ਕੀ"];
+const MEANING = ["matlab", "meaning", "kya hota hai", "what is", "what does", "मतलब", "अर्थ", "क्या होता है", "म्हणजे काय", "মানে", "অর্থ", "அர்த்தம்", "என்றால் என்ன", "అంటే ఏమిటి", "అర్థం", "એટલે શું", "અર્થ", "મતલબ", "ಅಂದರೆ ಏನು", "ಅರ್ಥ", "എന്നാൽ എന്ത്", "അർത്ഥം", "ਮਤਲਬ", "ਅਰਥ"];
+const JOURNEY = ["kitna bacha", "kab khatam", "kahan tak", "how long", "which stage", "kis stage", "kab tak chalega", "कितना बचा", "कब ख़त्म", "कब खत्म", "कहाँ तक", "किती बाकी", "কত দিন", "কোন পর্যায়", "কোন পর্যায়ে", "পর্যায়ে", "எவ்வளவு நாள்", "எந்த கட்டம்", "எந்த கட்டத்தில்", "ఏ దశ", "ఏ దశలో", "ఎంత కాలం", "કયા પગથિયે", "કેટલો સમય", "ಯಾವ ಹಂತ", "ಯಾವ ಹಂತದಲ್ಲಿದೆ", "ಎಷ್ಟು ಸಮಯ", "ഏത് ഘട്ടം", "ഏത് ഘട്ടത്തിലാണ്", "എത്ര കാലം", "ਕਿਹੜੇ ਪੜਾਅ", "ਕਿੰਨਾ ਸਮਾਂ"];
+/** A reminder for someone else in the family ("mere bete ko bhi yaad dilao"). */
+const FAMILY = [
+  "beta", "bete", "beti", "son", "daughter", "family", "parivar", "ghar wale", "gharwale", "papa", "mummy", "father", "mother",
+  "बेटा", "बेटे", "बेटी", "परिवार", "घरवाले", "घर वाले", "पापा", "मम्मी", "मुलगा", "मुलाला", "मुलगी", "मुलीला", "कुटुंब",
+  "ছেলে", "ছেলেকে", "মেয়ে", "মেয়েকে", "পরিবার", "மகன்", "மகனுக்கு", "மகள்", "மகளுக்கு", "குடும்ப",
+  "కొడుకు", "కొడుకుకు", "కూతురు", "కూతురికి", "కుటుంబం", "દીકરો", "દીકરાને", "દીકરી", "દીકરીને", "પરિવાર",
+  "ಮಗ", "ಮಗನಿಗೆ", "ಮಗಳು", "ಮಗಳಿಗೆ", "ಕುಟುಂಬ", "മകൻ", "മകന്", "മകൾ", "മകൾക്ക്", "കുടുംബം", "ਪੁੱਤਰ", "ਪੁੱਤ", "ਧੀ", "ਪਰਿਵਾਰ",
+];
+
+/** Hearing-day questions: what to bring, which courtroom, what time. */
+const HEARING_DAY = [
+  "kya le jaana", "kya le jana", "kya lekar", "kya laana", "kya lana", "kaun sa court room", "court room", "courtroom", "kitne baje", "kis samay", "what to bring", "bring", "le jaun", "le jaaun", "le jaaoon",
+  "need to bring", "which courtroom", "which court room", "what time", "hearing day", "क्या लेकर", "क्या ले जाना", "क्या लाना", "कोर्ट रूम", "कितने बजे",
+  "काय घेऊन", "किती वाजता", "কী নিয়ে যেতে", "কি নিয়ে যেতে", "কোন এজলাস", "কটার সময়", "என்ன கொண்டு", "எந்த அறை", "எத்தனை மணி",
+  "ఏం తీసుకెళ్లాలి", "కోర్టు హాలు", "ఎన్ని గంటలకు", "શું લઈ જવાનું", "કોર્ટ રૂમ", "કેટલા વાગ્યે", "ಏನು ತೆಗೆದುಕೊಂಡು", "ಕೋರ್ಟ್ ಹಾಲ್", "ಎಷ್ಟು ಗಂಟೆಗೆ",
+  "എന്ത് കൊണ്ടുപോകണം", "കോടതി മുറി", "എത്ര മണിക്ക്", "ਕੀ ਲੈ ਕੇ", "ਕੋਰਟ ਰੂਮ", "ਕਿੰਨੇ ਵਜੇ",
+];
+
+/** Asking what the court's order says. Inflected forms are listed because matching is by whole word. */
+const EXPLAIN_ORDER = [
+  "order", "orders", "aadesh", "adesh", "hukum", "hukm", "आदेश", "आदेशात", "हुक्म", "हुकुम", "আদেশ", "আদেশে", "உத்தரவு", "உத்தரவை",
+  "ఉత్తర్వు", "ఉత్తర్వులు", "હુકમ", "ಆದೇಶ", "ಆದೇಶವನ್ನು", "ഉത്തരവ്", "ഉത്തരവിൽ", "ਹੁਕਮ",
+];
 const ORDINALS: [RegExp, number][] = [
-  [/^\s*(1|ek|pehla|pahla|पहला|पहिला|first|one|প্রথম|முதல்)\s*$/i, 0],
-  [/^\s*(2|do|doosra|dusra|दूसरा|दुसरा|second|two|দ্বিতীয়|இரண்டாவது)\s*$/i, 1],
+  [/^\s*(1|ek|pehla|pahla|पहला|पहिला|first|one|প্রথম|முதல்|మొదటి|પહેલો|ಮೊದಲ|ഒന്നാമത്തെ|ਪਹਿਲਾ)\s*$/i, 0],
+  [/^\s*(2|do|doosra|dusra|दूसरा|दुसरा|second|two|দ্বিতীয়|இரண்டாவது|రెండవ|બીજો|ಎರಡನೇ|രണ്ടാമത്തെ|ਦੂਜਾ)\s*$/i, 1],
 ];
 
 export const isYes = (t: string) => has(t, YES) && !has(t, NO);
@@ -72,6 +96,9 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   else if (cnr.partial) slots.partialCnr = cnr.partial;
   const phone = phoneFromSpeech(text);
   if (phone) slots.phone = phone;
+  // "Family court" names a court, not a relative.
+  const withoutCourts = text.replace(/family\s*court|फ़ैमिली कोर्ट|फ़ैमिली कोर्ट|फैमिली कोर्ट|पारिवारिक न्यायालय|कौटुंबिक न्यायालय|পারিবারিক আদালত|குடும்ப நீதிமன்ற\S*|కుటుంబ న్యాయస్థాన\S*|ಕುಟುಂಬ ನ್ಯಾಯಾಲಯ\S*|കുടുംബ കോടതി\S*|ਪਰਿਵਾਰਕ ਅਦਾਲਤ/gi, " ");
+  if (has(withoutCourts, FAMILY)) slots.forFamily = true;
 
   const pick = (intent: Intent, confidence: number): Understanding => ({ intent, slots, lang, confidence, by: "rules" });
 
@@ -86,6 +113,8 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   }
   if (slots.cnr) return pick("provide_cnr", 0.95);
   if (isLegalHelp(text)) return pick("legal_help", 0.9);
+  // Before advice: "what should I bring?" is a practical question, not legal advice.
+  if (has(text, HEARING_DAY)) return pick("hearing_day", 0.85);
   if (isAdvice(text)) return pick("advice", 0.9);
   const asked = stage === "confirm" || stage === "advice_offer" || stage === "assist_offer";
   if (asked && shortAnswer(text)) {
@@ -95,6 +124,7 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   // A longer reply that starts with "no" usually carries a correction
   // ("nahi, Purnia wala"); a longer reply with "ji" in it is not a yes.
   if (asked && isNo(text)) return pick("no", 0.75);
+  if (has(text, EXPLAIN_ORDER)) return pick("explain_order", 0.85);
   if (has(text, REPEAT)) return pick("repeat", 0.8);
   if (has(text, REMIND)) return pick("remind", 0.85);
   if (has(text, MEANING) && termAsked(text)) return pick("ask_meaning", 0.85);
@@ -113,7 +143,7 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
  */
 export function mergeUnderstanding(rules: Understanding, llm: Understanding | null): Understanding {
   if (!llm) return rules;
-  const exact: Intent[] = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "repeat"];
+  const exact: Intent[] = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "explain_order", "hearing_day", "repeat"];
   const intent = exact.includes(rules.intent) && rules.confidence >= 0.75 ? rules.intent : rules.intent === "case_query" ? llm.intent : rules.confidence >= llm.confidence ? rules.intent : llm.intent;
   return {
     intent,

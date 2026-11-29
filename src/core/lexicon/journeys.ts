@@ -79,7 +79,7 @@ export type JourneyPosition = {
   done: boolean;
 };
 
-function stepIndex(steps: JourneyStep[], stage: StageCode): number {
+export function stepIndex(steps: JourneyStep[], stage: StageCode): number {
   return steps.findIndex((s) => s.stage === stage || s.also?.includes(stage));
 }
 

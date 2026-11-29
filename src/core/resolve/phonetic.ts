@@ -6,7 +6,15 @@
 // vowel length, doubled letters) into a phonetic key, and compare keys with
 // edit distance.
 
-type Script = { consonants: Record<string, string>; vowels: Record<string, string>; matras: Record<string, string>; virama: string; extra?: Record<string, string> };
+type Script = {
+  consonants: Record<string, string>;
+  vowels: Record<string, string>;
+  matras: Record<string, string>;
+  virama: string;
+  extra?: Record<string, string>;
+  /** Keep the inherent vowel at the end of a word (Telugu, Kannada, Malayalam: "సుబ్బయ్య" is subbayya). */
+  keepFinalVowel?: boolean;
+};
 
 const DEVANAGARI: Script = {
   vowels: { "अ": "a", "आ": "a", "इ": "i", "ई": "i", "उ": "u", "ऊ": "u", "ऋ": "ri", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au" },
@@ -45,13 +53,49 @@ const TAMIL: Script = {
   virama: "்",
 };
 
-const SCRIPTS = [DEVANAGARI, BENGALI, TAMIL];
+// Telugu, Gujarati, Kannada, Malayalam and Gurmukhi sit in Unicode blocks laid
+// out in parallel with Devanagari (the old ISCII order), so their tables are
+// Devanagari's shifted by a fixed offset, plus the few letters each script has
+// of its own. Devanagari's precomposed nukta letters (U+0958+) are not shifted:
+// those code points mean different letters in other blocks.
+const SHARED: Script = {
+  ...DEVANAGARI,
+  vowels: { ...DEVANAGARI.vowels, "ऎ": "e", "ऒ": "o", "ऌ": "li" },
+  matras: { ...DEVANAGARI.matras, "ॆ": "e", "ॊ": "o", "ॄ": "ri" },
+  consonants: Object.fromEntries(
+    // Single code points only: a decomposed "ज़" would otherwise shift onto plain ja.
+    Object.entries({ ...DEVANAGARI.consonants, "ऱ": "r", "ऩ": "n", "ऴ": "l" }).filter(([ch]) => [...ch].length === 1 && ch.codePointAt(0)! < 0x958),
+  ),
+};
+
+function shifted(offset: number, own: Record<string, string> = {}, keepFinalVowel = false): Script {
+  const move = (m: Record<string, string>) => Object.fromEntries(Object.entries(m).map(([ch, v]) => [String.fromCodePoint(ch.codePointAt(0)! + offset), v]));
+  return {
+    vowels: move(SHARED.vowels),
+    matras: move(SHARED.matras),
+    consonants: { ...move(SHARED.consonants), ...own },
+    virama: String.fromCodePoint(SHARED.virama.codePointAt(0)! + offset),
+    extra: move(SHARED.extra ?? {}),
+    keepFinalVowel,
+  };
+}
+
+const GURMUKHI = shifted(0x100, { "ਖ਼": "kh", "ਗ਼": "g", "ਜ਼": "z", "ੜ": "r", "ਫ਼": "f", "ਲ਼": "l" });
+GURMUKHI.extra = { ...GURMUKHI.extra, "ੰ": "n", "ੱ": "" };
+const GUJARATI = shifted(0x180);
+const TELUGU = shifted(0x300, {}, true);
+const KANNADA = shifted(0x380, {}, true);
+const MALAYALAM = shifted(0x400, {}, true);
+// Malayalam chillu letters: a consonant with no vowel, written as one glyph.
+MALAYALAM.extra = { ...MALAYALAM.extra, "ൺ": "n", "ൻ": "n", "ർ": "r", "ൽ": "l", "ൾ": "l", "ൿ": "k" };
+
+const SCRIPTS = [DEVANAGARI, BENGALI, TAMIL, GURMUKHI, GUJARATI, TELUGU, KANNADA, MALAYALAM];
 
 function scriptFor(ch: string): Script | undefined {
   return SCRIPTS.find((s) => ch in s.consonants || ch in s.vowels || ch in s.matras || ch === s.virama || (s.extra && ch in s.extra));
 }
 
-/** Transliterate Devanagari, Bengali and Tamil to rough Latin; other text passes through. */
+/** Transliterate the eight Indic scripts we support to rough Latin; other text passes through. */
 export function toLatin(input: string): string {
   const text = input.normalize("NFC");
   let out = "";
@@ -66,10 +110,11 @@ export function toLatin(input: string): string {
     if (ch in s.consonants) {
       out += s.consonants[ch];
       const nx = chars[i + 1];
-      const nextIsMod = nx !== undefined && (nx in s.matras || nx === s.virama || nx === "़" || nx === "়");
+      const nextIsMod = nx !== undefined && (nx in s.matras || nx === s.virama || nx === "़" || nx === "়" || s.extra?.[nx] === "");
       const nextIsLetter = nx !== undefined && scriptFor(nx) !== undefined;
-      // Inherent vowel, dropped at the end of a word (Hindi schwa deletion).
-      if (!nextIsMod && nextIsLetter) out += s === BENGALI ? "o" : "a";
+      // Inherent vowel, dropped at the end of a word (Hindi schwa deletion)
+      // except in the Dravidian scripts, which keep it.
+      if (!nextIsMod && (nextIsLetter || s.keepFinalVowel)) out += s === BENGALI ? "o" : "a";
       continue;
     }
     if (ch in s.vowels) out += s.vowels[ch];

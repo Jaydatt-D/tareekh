@@ -6,12 +6,15 @@
 //                  fillers and keeps self-corrections. https://api-docs.wisprflow.ai
 //   Sarvam       – POST https://api.sarvam.ai/speech-to-text (saaras:v4),
 //                  22 Indian languages, auto-detect. https://docs.sarvam.ai
+//   Bhashini     – Government of India (MeitY), AI4Bharat models; see
+//                  adapters/speech/bhashini.ts.
 //   ElevenLabs   – POST https://api.elevenlabs.io/v1/speech-to-text (Scribe).
 
 import { config } from "@/platform/config";
 import { isLang } from "@/core/i18n/languages";
 import type { Lang } from "@/core/domain/types";
 import type { AudioInput, SttProvider, SttResult } from "@/ports";
+import { bhashiniStt } from "@/adapters/speech/bhashini";
 
 function toLang(code: string | null | undefined): Lang | undefined {
   if (!code) return undefined;
@@ -101,4 +104,4 @@ export const elevenStt: SttProvider = {
   },
 };
 
-export const STT_PROVIDERS: SttProvider[] = [wispr, sarvamStt, elevenStt];
+export const STT_PROVIDERS: SttProvider[] = [wispr, sarvamStt, bhashiniStt, elevenStt];

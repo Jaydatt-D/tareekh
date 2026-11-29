@@ -1,12 +1,16 @@
 // Subscriptions (who wants reminders for which case) and the outbox (every
 // reminder or update we intend to send). Messages are written to the outbox
 // first and dispatched later, so a restart never loses or double-sends one:
-// a row is claimed with a single UPDATE before any network call.
+// due rows are claimed with one UPDATE … RETURNING before any network call,
+// and on Postgres with FOR UPDATE SKIP LOCKED, so several workers can
+// dispatch at once without sending a message twice.
 
-import { getDb, nowIso, tx } from "@/platform/db";
+import { nowIso, num, store, type Row } from "@/platform/db";
 import type { Channel, Lang } from "@/core/domain/types";
 
 export type DeliveryChannel = "whatsapp" | "call";
+/** Whose reminder it is: the person's own, or a family member's (a son for his father's case). */
+export type Relation = "self" | "family";
 
 export type Subscription = {
   id: number;
@@ -14,6 +18,7 @@ export type Subscription = {
   contact: string;
   channel: DeliveryChannel;
   lang: Lang;
+  relation: Relation;
   consentAt: string;
   active: boolean;
   createdAt: string;
@@ -39,39 +44,36 @@ export type OutboxItem = {
   createdAt: string;
 };
 
-type OutboxRow = {
-  id: number;
-  kind: OutboxKind;
-  cnr: string;
-  contact: string;
-  channel: DeliveryChannel;
-  lang: Lang;
-  text: string;
-  status: OutboxStatus;
-  scheduled_for: string;
-  sent_at: string | null;
-  attempts: number;
-  provider: string | null;
-  error: string | null;
-  created_at: string;
-};
-
-function toItem(r: OutboxRow): OutboxItem {
+function toItem(r: Row): OutboxItem {
   return {
-    id: r.id,
-    kind: r.kind,
-    cnr: r.cnr,
-    contact: r.contact,
-    channel: r.channel,
-    lang: r.lang,
-    text: r.text,
-    status: r.status,
-    scheduledFor: r.scheduled_for,
-    sentAt: r.sent_at ?? undefined,
-    attempts: r.attempts,
-    provider: r.provider ?? undefined,
-    error: r.error ?? undefined,
-    createdAt: r.created_at,
+    id: num(r.id),
+    kind: r.kind as OutboxKind,
+    cnr: String(r.cnr),
+    contact: String(r.contact),
+    channel: r.channel as DeliveryChannel,
+    lang: r.lang as Lang,
+    text: String(r.text),
+    status: r.status as OutboxStatus,
+    scheduledFor: String(r.scheduled_for),
+    sentAt: (r.sent_at as string | null) ?? undefined,
+    attempts: num(r.attempts),
+    provider: (r.provider as string | null) ?? undefined,
+    error: (r.error as string | null) ?? undefined,
+    createdAt: String(r.created_at),
+  };
+}
+
+function mapSub(r: Row): Subscription {
+  return {
+    id: num(r.id),
+    cnr: String(r.cnr),
+    contact: String(r.contact),
+    channel: r.channel as DeliveryChannel,
+    lang: r.lang as Lang,
+    relation: r.relation === "family" ? "family" : "self",
+    consentAt: String(r.consent_at),
+    active: Boolean(num(r.active)),
+    createdAt: String(r.created_at),
   };
 }
 
@@ -80,56 +82,47 @@ export function deliveryChannelFor(channel: Channel): DeliveryChannel {
 }
 
 export const subscriptions = {
-  upsert(input: { cnr: string; contact: string; channel: DeliveryChannel; lang: Lang }): Subscription {
+  async upsert(input: { cnr: string; contact: string; channel: DeliveryChannel; lang: Lang; relation?: Relation }): Promise<Subscription> {
     const now = nowIso();
-    getDb()
-      .prepare(
-        `INSERT INTO subscriptions (cnr, contact, channel, lang, consent_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)
-         ON CONFLICT(cnr, contact) DO UPDATE SET channel = excluded.channel, lang = excluded.lang, active = 1`,
-      )
-      .run(input.cnr, input.contact, input.channel, input.lang, now, now);
-    return this.find(input.cnr, input.contact)!;
+    await (await store()).run(
+      `INSERT INTO subscriptions (cnr, contact, channel, lang, relation, consent_at, active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+       ON CONFLICT(cnr, contact) DO UPDATE SET channel = excluded.channel, lang = excluded.lang, relation = excluded.relation, active = 1`,
+      input.cnr,
+      input.contact,
+      input.channel,
+      input.lang,
+      input.relation ?? "self",
+      now,
+      now,
+    );
+    return (await this.find(input.cnr, input.contact))!;
   },
 
-  find(cnr: string, contact: string): Subscription | undefined {
-    const r = getDb().prepare("SELECT * FROM subscriptions WHERE cnr = ? AND contact = ?").get(cnr, contact) as
-      | Record<string, unknown>
-      | undefined;
+  async find(cnr: string, contact: string): Promise<Subscription | undefined> {
+    const r = await (await store()).get("SELECT * FROM subscriptions WHERE cnr = ? AND contact = ?", cnr, contact);
     return r ? mapSub(r) : undefined;
   },
 
-  forCase(cnr: string): Subscription[] {
-    return (getDb().prepare("SELECT * FROM subscriptions WHERE cnr = ? AND active = 1").all(cnr) as Record<string, unknown>[]).map(mapSub);
+  async forCase(cnr: string): Promise<Subscription[]> {
+    return (await (await store()).all("SELECT * FROM subscriptions WHERE cnr = ? AND active = 1", cnr)).map(mapSub);
   },
 
-  all(): Subscription[] {
-    return (getDb().prepare("SELECT * FROM subscriptions ORDER BY id DESC LIMIT 500").all() as Record<string, unknown>[]).map(mapSub);
+  async all(): Promise<Subscription[]> {
+    return (await (await store()).all("SELECT * FROM subscriptions ORDER BY id DESC LIMIT 500")).map(mapSub);
   },
 
   /** "Delete my data": stop everything for a contact. */
-  removeContact(contact: string): number {
-    const db = getDb();
-    db.prepare("UPDATE outbox SET status = 'cancelled' WHERE contact = ? AND status = 'pending'").run(contact);
-    return Number(db.prepare("DELETE FROM subscriptions WHERE contact = ?").run(contact).changes);
+  async removeContact(contact: string): Promise<number> {
+    return (await store()).tx(async (db) => {
+      await db.run("UPDATE outbox SET status = 'cancelled' WHERE contact = ? AND status = 'pending'", contact);
+      return db.run("DELETE FROM subscriptions WHERE contact = ?", contact);
+    });
   },
 };
 
-function mapSub(r: Record<string, unknown>): Subscription {
-  return {
-    id: Number(r.id),
-    cnr: String(r.cnr),
-    contact: String(r.contact),
-    channel: r.channel as DeliveryChannel,
-    lang: r.lang as Lang,
-    consentAt: String(r.consent_at),
-    active: Boolean(r.active),
-    createdAt: String(r.created_at),
-  };
-}
-
 export const outbox = {
   /** Queue a message. A dedupe key (e.g. "reminder:CNR:contact:date") makes re-queueing a no-op. */
-  enqueue(input: {
+  async enqueue(input: {
     kind: OutboxKind;
     cnr: string;
     contact: string;
@@ -138,60 +131,74 @@ export const outbox = {
     text: string;
     scheduledFor: string;
     dedupeKey?: string;
-  }): OutboxItem | undefined {
-    const db = getDb();
-    const res = db
-      .prepare(
-        `INSERT INTO outbox (kind, cnr, contact, channel, lang, text, dedupe_key, status, scheduled_for, attempts, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, 0, ?) ON CONFLICT(dedupe_key) DO NOTHING`,
-      )
-      .run(input.kind, input.cnr, input.contact, input.channel, input.lang, input.text, input.dedupeKey ?? null, input.scheduledFor, nowIso());
-    if (Number(res.changes) === 0 && input.dedupeKey) {
-      const existing = db.prepare("SELECT * FROM outbox WHERE dedupe_key = ?").get(input.dedupeKey) as OutboxRow | undefined;
-      return existing ? toItem(existing) : undefined;
-    }
-    return this.get(Number(res.lastInsertRowid));
+  }): Promise<OutboxItem | undefined> {
+    const db = await store();
+    const inserted = await db.get<{ id: unknown }>(
+      `INSERT INTO outbox (kind, cnr, contact, channel, lang, text, dedupe_key, status, scheduled_for, attempts, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, 0, ?) ON CONFLICT(dedupe_key) DO NOTHING RETURNING id`,
+      input.kind,
+      input.cnr,
+      input.contact,
+      input.channel,
+      input.lang,
+      input.text,
+      input.dedupeKey ?? null,
+      input.scheduledFor,
+      nowIso(),
+    );
+    if (inserted) return this.get(num(inserted.id));
+    if (!input.dedupeKey) return undefined;
+    const existing = await db.get("SELECT * FROM outbox WHERE dedupe_key = ?", input.dedupeKey);
+    return existing ? toItem(existing) : undefined;
   },
 
-  get(id: number): OutboxItem | undefined {
-    const r = getDb().prepare("SELECT * FROM outbox WHERE id = ?").get(id) as OutboxRow | undefined;
+  async get(id: number): Promise<OutboxItem | undefined> {
+    const r = await (await store()).get("SELECT * FROM outbox WHERE id = ?", id);
     return r ? toItem(r) : undefined;
   },
 
   /** Claim due rows atomically (pending → sending) and return them. */
-  claimDue(limit = 20, now = nowIso()): OutboxItem[] {
-    return tx((db) => {
-      const due = db
-        .prepare("SELECT * FROM outbox WHERE status = 'pending' AND scheduled_for <= ? ORDER BY scheduled_for LIMIT ?")
-        .all(now, limit) as OutboxRow[];
-      const claim = db.prepare("UPDATE outbox SET status = 'sending', attempts = attempts + 1 WHERE id = ? AND status = 'pending'");
-      return due.filter((r) => Number(claim.run(r.id).changes) === 1).map((r) => toItem({ ...r, status: "sending", attempts: r.attempts + 1 }));
-    });
+  async claimDue(limit = 20, now = nowIso()): Promise<OutboxItem[]> {
+    const db = await store();
+    const lock = db.kind === "postgres" ? "FOR UPDATE SKIP LOCKED" : "";
+    const rows = await db.all(
+      `UPDATE outbox SET status = 'sending', attempts = attempts + 1
+       WHERE id IN (SELECT id FROM outbox WHERE status = 'pending' AND scheduled_for <= ? ORDER BY scheduled_for LIMIT ? ${lock})
+       AND status = 'pending' RETURNING *`,
+      now,
+      limit,
+    );
+    return rows.map(toItem).sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor));
   },
 
   /** Claim one row regardless of schedule ("Send now" in the console). */
-  claim(id: number): OutboxItem | undefined {
-    const db = getDb();
-    const res = db
-      .prepare("UPDATE outbox SET status = 'sending', attempts = attempts + 1 WHERE id = ? AND status IN ('pending', 'failed', 'simulated')")
-      .run(id);
-    return Number(res.changes) === 1 ? this.get(id) : undefined;
+  async claim(id: number): Promise<OutboxItem | undefined> {
+    const r = await (await store()).get(
+      "UPDATE outbox SET status = 'sending', attempts = attempts + 1 WHERE id = ? AND status IN ('pending', 'failed', 'simulated') RETURNING *",
+      id,
+    );
+    return r ? toItem(r) : undefined;
   },
 
-  finish(id: number, result: { status: "sent" | "simulated" | "failed" | "pending"; provider?: string; error?: string; retryAt?: string }): void {
-    getDb()
-      .prepare(
-        `UPDATE outbox SET status = ?, provider = COALESCE(?, provider), error = ?, sent_at = CASE WHEN ? IN ('sent','simulated') THEN ? ELSE sent_at END,
-         scheduled_for = COALESCE(?, scheduled_for) WHERE id = ?`,
-      )
-      .run(result.status, result.provider ?? null, result.error ?? null, result.status, nowIso(), result.retryAt ?? null, id);
+  async finish(id: number, result: { status: "sent" | "simulated" | "failed" | "pending"; provider?: string; error?: string; retryAt?: string }): Promise<void> {
+    const done = result.status === "sent" || result.status === "simulated";
+    await (await store()).run(
+      `UPDATE outbox SET status = ?, provider = COALESCE(?, provider), error = ?, sent_at = COALESCE(?, sent_at),
+       scheduled_for = COALESCE(?, scheduled_for) WHERE id = ?`,
+      result.status,
+      result.provider ?? null,
+      result.error ?? null,
+      done ? nowIso() : null,
+      result.retryAt ?? null,
+      id,
+    );
   },
 
-  cancelPending(cnr: string, kind: OutboxKind): number {
-    return Number(getDb().prepare("UPDATE outbox SET status = 'cancelled' WHERE cnr = ? AND kind = ? AND status = 'pending'").run(cnr, kind).changes);
+  async cancelPending(cnr: string, kind: OutboxKind): Promise<number> {
+    return (await store()).run("UPDATE outbox SET status = 'cancelled' WHERE cnr = ? AND kind = ? AND status = 'pending'", cnr, kind);
   },
 
-  list(opts: { status?: OutboxStatus; cnr?: string; limit?: number } = {}): OutboxItem[] {
+  async list(opts: { status?: OutboxStatus; cnr?: string; limit?: number } = {}): Promise<OutboxItem[]> {
     const where: string[] = [];
     const params: (string | number)[] = [];
     if (opts.status) {
@@ -203,16 +210,14 @@ export const outbox = {
       params.push(opts.cnr);
     }
     params.push(opts.limit ?? 200);
-    const rows = getDb()
-      .prepare(`SELECT * FROM outbox ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY scheduled_for DESC LIMIT ?`)
-      .all(...params) as OutboxRow[];
+    const rows = await (await store()).all(`SELECT * FROM outbox ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY scheduled_for DESC LIMIT ?`, ...params);
     return rows.map(toItem);
   },
 
-  stats(): Record<OutboxStatus, number> {
-    const rows = getDb().prepare("SELECT status, COUNT(*) AS n FROM outbox GROUP BY status").all() as { status: OutboxStatus; n: number }[];
+  async stats(): Promise<Record<OutboxStatus, number>> {
+    const rows = await (await store()).all<{ status: OutboxStatus; n: unknown }>("SELECT status, COUNT(*) AS n FROM outbox GROUP BY status");
     const out: Record<OutboxStatus, number> = { pending: 0, sending: 0, sent: 0, simulated: 0, failed: 0, cancelled: 0 };
-    for (const r of rows) out[r.status] = r.n;
+    for (const r of rows) out[r.status] = num(r.n);
     return out;
   },
 };

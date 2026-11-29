@@ -15,11 +15,10 @@ const EVENT_LABEL: Record<string, string> = {
   stage_changed: "Stage changed",
 };
 
-export default function ConsoleOverview() {
-  const o = overview();
+export default async function ConsoleOverview() {
+  const o = await overview();
   const today = new Date().toISOString().slice(0, 10);
-  const upcoming = cases
-    .list({ trackedOnly: true, limit: 50 })
+  const upcoming = (await cases.list({ trackedOnly: true, limit: 50 }))
     .filter((c) => c.record.nextHearing && c.record.nextHearing.date >= today)
     .slice(0, 8);
   const ms = (n?: number) => (n === undefined ? "—" : n < 1000 ? `${n} ms` : `${(n / 1000).toFixed(1)} s`);

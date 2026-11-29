@@ -6,7 +6,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bell, ChevronDown, FileText, Landmark, Phone, Scale } from "lucide-react";
+import { Bell, Briefcase, ChevronDown, FileText, Hourglass, Landmark, Phone, Scale, Volume2 } from "lucide-react";
+import { ORDER_PHRASES } from "@/core/orders/phrases";
 import type { CaseCard } from "@/services/case-card";
 import type { Lang } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
@@ -105,7 +106,34 @@ export function CaseFile({
           label={l.journey}
           stepOf={card.journey.done ? l.disposedOn : l.stepOf(step, card.journey.steps.length)}
         />
+        {card.journey.typical && !compact && (
+          <p lang={lang} className="mt-3 flex gap-2 rounded-lg bg-paper px-3 py-2 text-sm leading-snug text-ink/80">
+            <Hourglass className="mt-0.5 size-4 shrink-0 text-stamp" aria-hidden />
+            {card.journey.typical}
+          </p>
+        )}
       </div>
+
+      {card.hearingDay && !compact && (
+        <div className="border-t px-5 py-4" lang={lang}>
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+            <Briefcase className="size-4" aria-hidden /> {card.hearingDay.title}
+          </h3>
+          <ul className="mt-2 space-y-1.5">
+            {card.hearingDay.lines.map((line) => (
+              <li key={line} className="flex gap-2 text-[0.98rem] leading-snug text-ink">
+                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-stamp/60" aria-hidden />
+                {line}
+              </li>
+            ))}
+          </ul>
+          {onSay && (
+            <button type="button" onClick={() => onSay(card.hearingDay!.ask)} className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full border bg-white px-3.5 text-sm font-semibold text-stamp hover:border-stamp/50">
+              <Volume2 className="size-4" aria-hidden /> {card.hearingDay.title}
+            </button>
+          )}
+        </div>
+      )}
 
       {card.latestOrder && (
         <div className="border-t px-5 py-3">
@@ -121,6 +149,20 @@ export function CaseFile({
             </span>
             <ChevronDown className={cn("size-4 transition-transform", orderOpen && "rotate-180")} aria-hidden />
           </button>
+          {card.latestOrder.plain && (
+            <p lang={lang} className="mt-1.5 text-[0.98rem] leading-relaxed text-ink">
+              {card.latestOrder.plain}
+            </p>
+          )}
+          {onSay && (
+            <button
+              type="button"
+              onClick={() => onSay(ORDER_PHRASES[lang].say)}
+              className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-full border border-docket bg-docket-soft px-3.5 text-sm font-semibold text-ink hover:border-ink/40"
+            >
+              <Volume2 className="size-4" aria-hidden /> {ORDER_PHRASES[lang].label}
+            </button>
+          )}
           {orderOpen && (
             <div className="docket mt-2 rounded-r-md px-4 py-3">
               <p lang="en" className="text-[0.95rem] leading-relaxed text-ink/90">

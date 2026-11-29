@@ -55,11 +55,20 @@ export type Resolution =
   | { kind: "ambiguous"; records: CaseRecord[]; differBy: "district" | "names" }
   | { kind: "none" };
 
-export function resolve(results: MatchResult[]): Resolution {
+/** "X versus Y" in any of the ten languages: the person named both sides. */
+const VERSUS = /(\bvs\b\.?|\bv\/s\b|\bversus\b|\bagainst\b|\bbanam\b|बनाम|विरुद्ध|বনাম|বিরুদ্ধে|எதிர்|వర్సెస్|విరుద్ధంగా|વિરુદ્ધ|ವಿರುದ್ಧ|എതിരെ|ਬਨਾਮ|ਵਿਰੁੱਧ)/i;
+
+export function resolve(results: MatchResult[], query = ""): Resolution {
   if (!results.length) return { kind: "none" };
   const [top, second] = results;
   const hasName = top.fields.includes("petitioner") || top.fields.includes("respondent");
   if (!hasName && top.score < 0.7) return { kind: "none" };
+  // Both sides named, but only one matches and nothing else does (no district,
+  // no court): "Govind Rao vs Lakshmi Bai, Nagpur" is not "Lakshmi vs Rajan,
+  // Ernakulam". One shared first name is not enough.
+  const bothNames = top.fields.includes("petitioner") && top.fields.includes("respondent");
+  const placeMatched = top.fields.includes("district") || top.fields.includes("court");
+  if (VERSUS.test(query) && !bothNames && !placeMatched) return { kind: "none" };
   if (second && top.score - second.score < 0.3) {
     const sameDistrict = top.record.court.district === second.record.court.district;
     return { kind: "ambiguous", records: [top.record, second.record], differBy: sameDistrict ? "names" : "district" };

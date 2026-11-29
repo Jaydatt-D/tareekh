@@ -1,4 +1,7 @@
-import { getDb, json, nowIso } from "@/platform/db";
+// Conversation state, one row per session (web tab, WhatsApp number, call),
+// stored as JSON so the dialogue can grow without migrations.
+
+import { json, nowIso, num, store } from "@/platform/db";
 import type { Channel, Lang, Session } from "@/core/domain/types";
 
 export function newSession(id: string, channel: Channel, lang: Lang = "hi", phone?: string): Session {
@@ -19,13 +22,13 @@ export function newSession(id: string, channel: Channel, lang: Lang = "hi", phon
 }
 
 export const sessions = {
-  get(id: string): Session | undefined {
-    const row = getDb().prepare("SELECT state_json FROM sessions WHERE id = ?").get(id) as { state_json: string } | undefined;
+  async get(id: string): Promise<Session | undefined> {
+    const row = await (await store()).get<{ state_json: string }>("SELECT state_json FROM sessions WHERE id = ?", id);
     return row ? json<Session | undefined>(row.state_json, undefined) : undefined;
   },
 
-  getOrCreate(id: string, channel: Channel, lang?: Lang, phone?: string): Session {
-    const existing = this.get(id);
+  async getOrCreate(id: string, channel: Channel, lang?: Lang, phone?: string): Promise<Session> {
+    const existing = await this.get(id);
     if (existing) {
       if (phone && !existing.phone) existing.phone = phone;
       existing.misses ??= 0;
@@ -34,21 +37,23 @@ export const sessions = {
     return newSession(id, channel, lang, phone);
   },
 
-  save(session: Session): void {
+  async save(session: Session): Promise<void> {
     session.updatedAt = nowIso();
-    getDb()
-      .prepare(
-        `INSERT INTO sessions (id, channel, state_json, updated_at) VALUES (?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET state_json = excluded.state_json, updated_at = excluded.updated_at`,
-      )
-      .run(session.id, session.channel, JSON.stringify(session), session.updatedAt);
+    await (await store()).run(
+      `INSERT INTO sessions (id, channel, state_json, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET state_json = excluded.state_json, updated_at = excluded.updated_at`,
+      session.id,
+      session.channel,
+      JSON.stringify(session),
+      session.updatedAt,
+    );
   },
 
-  delete(id: string): void {
-    getDb().prepare("DELETE FROM sessions WHERE id = ?").run(id);
+  async delete(id: string): Promise<void> {
+    await (await store()).run("DELETE FROM sessions WHERE id = ?", id);
   },
 
-  count(): number {
-    return (getDb().prepare("SELECT COUNT(*) AS n FROM sessions").get() as { n: number }).n;
+  async count(): Promise<number> {
+    return num((await (await store()).get<{ n: unknown }>("SELECT COUNT(*) AS n FROM sessions"))?.n);
   },
 };

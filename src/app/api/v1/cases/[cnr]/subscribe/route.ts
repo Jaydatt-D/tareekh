@@ -1,5 +1,6 @@
-// POST /api/v1/cases/{cnr}/subscribe { phone, channel, lang } — reminders
-// for a case, from the web app's "Remind me" form.
+// POST /api/v1/cases/{cnr}/subscribe { phone, channel, lang, relation } —
+// reminders for a case, from the web app's "Remind me" form. relation =
+// "family" signs up a family member (a son for his father's case).
 
 import { z } from "zod";
 import { AppError } from "@/platform/errors";
@@ -20,6 +21,7 @@ const Body = z.object({
   phone: z.string().min(10).max(20),
   channel: z.enum(["whatsapp", "call"]).default("whatsapp"),
   lang: z.enum(LANG_CODES).default("hi"),
+  relation: z.enum(["self", "family"]).default("self"),
 });
 
 export const POST = route<{ params: Promise<{ cnr: string }> }>("subscribe", async (req, ctx) => {
@@ -35,12 +37,12 @@ export const POST = route<{ params: Promise<{ cnr: string }> }>("subscribe", asy
   enforce(`sub-case:${cnr}:${clientIp(req)}`, { capacity: 10, perMinute: 10 / 60 });
   const res = await caseService.get(cnr, { track: true });
   if (!res) throw new AppError("CASE_NOT_FOUND");
-  const { reminder } = outboxService.subscribe(res.record, phone, body.channel, body.lang);
+  const { reminder } = await outboxService.subscribe(res.record, phone, body.channel, body.lang, body.relation);
   const next = res.record.nextHearing;
   const p = phrases(body.lang);
   return Response.json({
     ok: true,
-    message: next && !res.record.status.disposed ? p.remindSet(shortDate(next.date, phraseLang(body.lang))) : p.remindNoDate,
+    message: next && !res.record.status.disposed ? (body.relation === "family" ? p.familySet : p.remindSet)(shortDate(next.date, phraseLang(body.lang))) : p.remindNoDate,
     reminder: reminder ? { sendAt: reminder.scheduledFor, channel: reminder.channel, status: reminder.status } : null,
   });
 });

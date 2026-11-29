@@ -4,8 +4,13 @@ export const LANG_CODES = ["hi", "en", "bn", "ta", "mr", "te", "gu", "kn", "ml",
 export type Lang = (typeof LANG_CODES)[number];
 
 /** Languages with hand-written phrases (the full flow works in these without an LLM). */
-export const PHRASE_LANGS = ["hi", "en", "bn", "ta", "mr"] as const;
-export type PhraseLang = (typeof PHRASE_LANGS)[number];
+export const PHRASE_LANGS = LANG_CODES;
+export type PhraseLang = Lang;
+
+/** The first five languages, whose text lives inline in phrases.ts, ui.ts and stages.ts. */
+export type BaseLang = "hi" | "en" | "bn" | "ta" | "mr";
+/** Languages added later; their text lives in the *-more.ts files. */
+export type MoreLang = Exclude<Lang, BaseLang>;
 
 export type Channel = "web" | "whatsapp" | "voice";
 
@@ -98,7 +103,8 @@ export type CaseRecord = {
   respondents: Party[];
   acts?: { act: string; section?: string }[];
   status: { disposed: boolean; decisionDate?: string; nature?: string };
-  nextHearing?: { date: string; purposeRaw: string; stage: StageCode };
+  /** item = the case's number in that day's cause list, when a source gives it. */
+  nextHearing?: { date: string; purposeRaw: string; stage: StageCode; item?: number };
   /** Oldest first. */
   hearings: Hearing[];
   orders: Order[];
@@ -124,6 +130,8 @@ export type Session = {
   /** Not-found results in a row; after two, a volunteer is offered. */
   misses: number;
   phone?: string;
+  /** Whose number Tareekh is waiting for at await_phone. */
+  phoneFor?: "self" | "family";
   /** Last thing Tareekh said, for "say that again". */
   lastReply?: string;
   /** Last description of the case, handed to a volunteer if needed. */
@@ -135,6 +143,8 @@ export type Session = {
 
 export type Intent =
   | "case_query"
+  | "hearing_day"
+  | "explain_order"
   | "provide_cnr"
   | "yes"
   | "no"
@@ -163,6 +173,8 @@ export type Slots = {
   caseType?: string;
   phone?: string;
   choiceIndex?: number;
+  /** The reminder is for a family member ("mere bete ko bhi"). */
+  forFamily?: boolean;
 };
 
 export type Understanding = {

@@ -49,6 +49,23 @@ function parties(v: unknown) {
   }).filter((p) => p.name);
 }
 
+/** "4-Civil Judge (Sr. Div.)" or "Court No. 12" → "4" / "12". */
+export function courtNumberFrom(raw: Raw): string | undefined {
+  const direct = str(raw.court_number) ?? str(raw.court_no);
+  if (direct) return direct.replace(/^court\s*(no\.?|number)\s*/i, "");
+  const m = /^\s*(?:court\s*(?:no\.?|number)\s*)?(\d{1,3}[A-Z]?)\s*[-–:]/i.exec(str(raw.court_number_and_judge) ?? "");
+  return m?.[1];
+}
+
+/** The case's serial number in the day's cause list, when the source gives one. */
+export function listItemFrom(raw: Raw): number | undefined {
+  for (const key of ["cause_list_item", "item_number", "serial_number", "sr_no"]) {
+    const n = Number(raw[key]);
+    if (Number.isInteger(n) && n > 0 && n < 1000) return n;
+  }
+  return undefined;
+}
+
 /** Map an eCourts-shaped record. Returns undefined when it is not one. */
 export function fromEcourts(raw: Raw, source: { kind: CaseSourceKind; provider: string }): CaseRecord | undefined {
   const cnr = str(raw.cnr)?.toUpperCase();
@@ -94,6 +111,7 @@ export function fromEcourts(raw: Raw, source: { kind: CaseSourceKind; provider: 
       districtLocal: decoded?.court?.districtLocal,
       state: decoded?.state ?? "",
       judge: str(raw.court_number_and_judge),
+      courtNumber: courtNumberFrom(raw),
     },
     petitioners: parties(raw.petitioners),
     respondents: parties(raw.respondents),
@@ -101,7 +119,7 @@ export function fromEcourts(raw: Raw, source: { kind: CaseSourceKind; provider: 
     status: disposed
       ? { disposed: true, decisionDate: parseCourtDate(raw.decision_date), nature: str(raw.nature_of_disposal) }
       : { disposed: false },
-    nextHearing: !disposed && nextDate ? { date: nextDate, purposeRaw: stageRaw, stage: classifyPurpose(stageRaw, family) } : undefined,
+    nextHearing: !disposed && nextDate ? { date: nextDate, purposeRaw: stageRaw, stage: classifyPurpose(stageRaw, family), item: listItemFrom(raw) } : undefined,
     hearings,
     orders,
     source: { kind: source.kind, provider: source.provider, observedAt: new Date().toISOString() },

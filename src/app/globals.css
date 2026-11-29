@@ -1,6 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
 /*
   Tareekh design tokens.
@@ -9,7 +7,7 @@
 */
 
 @theme inline {
-  --font-sans: "Anek Latin Variable", "Anek Devanagari Variable", "Anek Bangla Variable", "Anek Tamil Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Anek Latin Variable", "Anek Devanagari Variable", "Anek Bangla Variable", "Anek Tamil Variable", "Anek Telugu Variable", "Anek Gujarati Variable", "Anek Kannada Variable", "Anek Malayalam Variable", "Anek Gurmukhi Variable", ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
 
   --color-paper: var(--paper);
@@ -72,7 +70,7 @@
   --docket-soft: #f3eddd;
   --seal: #1c7a4f;
   --seal-soft: #e3f1ea;
-  --amber: #a0620a;
+  --amber: #84500a;
   --amber-soft: #fbf0dc;
 
   --background: var(--paper);
@@ -130,7 +128,12 @@
   :lang(hi),
   :lang(mr),
   :lang(bn),
-  :lang(ta) {
+  :lang(ta),
+  :lang(te),
+  :lang(gu),
+  :lang(kn),
+  :lang(ml),
+  :lang(pa) {
     line-height: 1.6;
   }
 }

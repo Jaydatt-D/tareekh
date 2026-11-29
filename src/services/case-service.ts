@@ -36,11 +36,11 @@ export function diffCase(prev: CaseRecord | undefined, next: CaseRecord): CaseCh
   return out;
 }
 
-function save(record: CaseRecord, track: boolean): CaseChange[] {
-  const { previous, changed } = cases.upsert(record, { track });
+async function save(record: CaseRecord, track: boolean): Promise<CaseChange[]> {
+  const { previous, changed } = await cases.upsert(record, { track });
   if (!changed) return [];
   const changes = diffCase(previous, record);
-  for (const c of changes) cases.addEvent(record.cnr, c.type, c.payload);
+  for (const c of changes) await cases.addEvent(record.cnr, c.type, c.payload);
   return changes;
 }
 
@@ -50,14 +50,14 @@ export const caseService = {
    * reminders). Returns null when no source has the case.
    */
   async get(cnr: string, opts: { fresh?: boolean; track?: boolean } = {}): Promise<(CaseLookup & { changes: CaseChange[] }) | null> {
-    const stored = cases.get(cnr);
+    const stored = await cases.get(cnr);
     if (!opts.fresh && stored && stored.record.source.kind === "live" && Date.now() - Date.parse(stored.record.source.observedAt) < FRESH_MS) {
-      if (opts.track && !stored.tracked) cases.setTracked(cnr, true);
+      if (opts.track && !stored.tracked) await cases.setTracked(cnr, true);
       return { record: stored.record, outdated: false, provider: "cache", changes: [] };
     }
     const fetched = await courtData.fetch(cnr);
     if (fetched.record) {
-      const changes = save(fetched.record, Boolean(opts.track));
+      const changes = await save(fetched.record, Boolean(opts.track));
       return { record: fetched.record, outdated: false, provider: fetched.provider ?? fetched.record.source.provider, changes };
     }
     if (fetched.unreachable && stored) {
@@ -69,16 +69,16 @@ export const caseService = {
   },
 
   /** Every case the resolver can match spoken names against. */
-  known(): CaseRecord[] {
+  async known(): Promise<CaseRecord[]> {
     const byCnr = new Map<string, CaseRecord>();
     for (const c of sampleCases()) byCnr.set(c.cnr, c);
-    for (const s of cases.list({ limit: 1000 })) {
+    for (const s of await cases.list({ limit: 1000 })) {
       if (s.record.source.kind !== "sample") byCnr.set(s.record.cnr, s.record);
     }
     return [...byCnr.values()];
   },
 
-  track(cnr: string): void {
-    cases.setTracked(cnr, true);
+  async track(cnr: string): Promise<void> {
+    await cases.setTracked(cnr, true);
   },
 };

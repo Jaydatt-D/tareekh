@@ -12,3 +12,7 @@ npm-debug.log*
 .DS_Store
 .playwright-mcp/
 coverage/
+
+/data-e2e/
+/playwright-report/
+/test-results/

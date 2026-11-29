@@ -1,5 +1,8 @@
+// Cases Tareekh has seen: the latest record, a snapshot whenever it changes
+// (Case Watch diffs these), and the change events it found.
+
 import crypto from "node:crypto";
-import { getDb, json, nowIso, tx } from "@/platform/db";
+import { json, nowIso, num, store } from "@/platform/db";
 import type { CaseRecord } from "@/core/domain/types";
 
 export type StoredCase = {
@@ -22,7 +25,7 @@ type CaseRow = { record_json: string; tracked: number; first_seen_at: string; up
 function toStored(row: CaseRow): StoredCase {
   return {
     record: json<CaseRecord>(row.record_json, null as unknown as CaseRecord),
-    tracked: Boolean(row.tracked),
+    tracked: Boolean(num(row.tracked)),
     firstSeenAt: row.first_seen_at,
     updatedAt: row.updated_at,
   };
@@ -40,10 +43,8 @@ export function recordHash(r: CaseRecord): string {
 }
 
 export const cases = {
-  get(cnr: string): StoredCase | undefined {
-    const row = getDb()
-      .prepare("SELECT record_json, tracked, first_seen_at, updated_at FROM cases WHERE cnr = ?")
-      .get(cnr) as CaseRow | undefined;
+  async get(cnr: string): Promise<StoredCase | undefined> {
+    const row = await (await store()).get<CaseRow>("SELECT record_json, tracked, first_seen_at, updated_at FROM cases WHERE cnr = ?", cnr);
     return row ? toStored(row) : undefined;
   },
 
@@ -51,26 +52,21 @@ export const cases = {
    * Save the latest record and a snapshot when it changed.
    * Returns the previous record (if any) so callers can diff it.
    */
-  upsert(record: CaseRecord, opts: { track?: boolean } = {}): { previous?: CaseRecord; changed: boolean } {
-    return tx((db) => {
+  async upsert(record: CaseRecord, opts: { track?: boolean } = {}): Promise<{ previous?: CaseRecord; changed: boolean }> {
+    return (await store()).tx(async (db) => {
       const now = nowIso();
-      const prevRow = db.prepare("SELECT record_json, tracked FROM cases WHERE cnr = ?").get(record.cnr) as
-        | { record_json: string; tracked: number }
-        | undefined;
+      const prevRow = await db.get<{ record_json: string; tracked: number }>("SELECT record_json, tracked FROM cases WHERE cnr = ?", record.cnr);
       const previous = prevRow ? json<CaseRecord | undefined>(prevRow.record_json, undefined) : undefined;
       const hash = recordHash(record);
-      const lastSnap = db.prepare("SELECT hash FROM case_snapshots WHERE cnr = ? ORDER BY id DESC LIMIT 1").get(record.cnr) as
-        | { hash: string }
-        | undefined;
+      const lastSnap = await db.get<{ hash: string }>("SELECT hash FROM case_snapshots WHERE cnr = ? ORDER BY id DESC LIMIT 1", record.cnr);
       const changed = lastSnap?.hash !== hash;
-      const tracked = opts.track || Boolean(prevRow?.tracked) ? 1 : 0;
-      db.prepare(
+      const tracked = opts.track || Boolean(num(prevRow?.tracked)) ? 1 : 0;
+      await db.run(
         `INSERT INTO cases (cnr, record_json, source_kind, provider, observed_at, next_date, stage, disposed, tracked, first_seen_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(cnr) DO UPDATE SET record_json = excluded.record_json, source_kind = excluded.source_kind,
            provider = excluded.provider, observed_at = excluded.observed_at, next_date = excluded.next_date,
            stage = excluded.stage, disposed = excluded.disposed, tracked = excluded.tracked, updated_at = excluded.updated_at`,
-      ).run(
         record.cnr,
         JSON.stringify(record),
         record.source.kind,
@@ -84,68 +80,51 @@ export const cases = {
         now,
       );
       if (changed) {
-        db.prepare("INSERT INTO case_snapshots (cnr, hash, record_json, observed_at) VALUES (?, ?, ?, ?)").run(
-          record.cnr,
-          hash,
-          JSON.stringify(record),
-          record.source.observedAt,
-        );
+        await db.run("INSERT INTO case_snapshots (cnr, hash, record_json, observed_at) VALUES (?, ?, ?, ?)", record.cnr, hash, JSON.stringify(record), record.source.observedAt);
       }
       return { previous, changed };
     });
   },
 
-  setTracked(cnr: string, tracked: boolean): void {
-    getDb().prepare("UPDATE cases SET tracked = ? WHERE cnr = ?").run(tracked ? 1 : 0, cnr);
+  async setTracked(cnr: string, tracked: boolean): Promise<void> {
+    await (await store()).run("UPDATE cases SET tracked = ? WHERE cnr = ?", tracked ? 1 : 0, cnr);
   },
 
-  list(opts: { trackedOnly?: boolean; limit?: number } = {}): StoredCase[] {
-    const rows = getDb()
-      .prepare(
-        `SELECT record_json, tracked, first_seen_at, updated_at FROM cases
-         ${opts.trackedOnly ? "WHERE tracked = 1" : ""}
-         ORDER BY CASE WHEN next_date IS NULL THEN 1 ELSE 0 END, next_date ASC LIMIT ?`,
-      )
-      .all(opts.limit ?? 500) as CaseRow[];
+  async list(opts: { trackedOnly?: boolean; limit?: number } = {}): Promise<StoredCase[]> {
+    const rows = await (await store()).all<CaseRow>(
+      `SELECT record_json, tracked, first_seen_at, updated_at FROM cases
+       ${opts.trackedOnly ? "WHERE tracked = 1" : ""}
+       ORDER BY CASE WHEN next_date IS NULL THEN 1 ELSE 0 END, next_date ASC LIMIT ?`,
+      opts.limit ?? 500,
+    );
     return rows.map(toStored);
   },
 
-  count(): { total: number; tracked: number; upcoming7d: number } {
+  async count(): Promise<{ total: number; tracked: number; upcoming7d: number }> {
     const today = new Date().toISOString().slice(0, 10);
     const week = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
-    const db = getDb();
-    const total = (db.prepare("SELECT COUNT(*) AS n FROM cases").get() as { n: number }).n;
-    const tracked = (db.prepare("SELECT COUNT(*) AS n FROM cases WHERE tracked = 1").get() as { n: number }).n;
-    const upcoming7d = (
-      db.prepare("SELECT COUNT(*) AS n FROM cases WHERE tracked = 1 AND next_date >= ? AND next_date <= ?").get(today, week) as {
-        n: number;
-      }
-    ).n;
-    return { total, tracked, upcoming7d };
+    const db = await store();
+    const n = async (sql: string, ...p: string[]) => num((await db.get<{ n: unknown }>(sql, ...p))?.n);
+    return {
+      total: await n("SELECT COUNT(*) AS n FROM cases"),
+      tracked: await n("SELECT COUNT(*) AS n FROM cases WHERE tracked = 1"),
+      upcoming7d: await n("SELECT COUNT(*) AS n FROM cases WHERE tracked = 1 AND next_date >= ? AND next_date <= ?", today, week),
+    };
   },
 
-  addEvent(cnr: string, type: CaseEvent["type"], payload: Record<string, unknown>): void {
-    getDb()
-      .prepare("INSERT INTO case_events (cnr, type, payload_json, detected_at) VALUES (?, ?, ?, ?)")
-      .run(cnr, type, JSON.stringify(payload), nowIso());
+  async addEvent(cnr: string, type: CaseEvent["type"], payload: Record<string, unknown>): Promise<void> {
+    await (await store()).run("INSERT INTO case_events (cnr, type, payload_json, detected_at) VALUES (?, ?, ?, ?)", cnr, type, JSON.stringify(payload), nowIso());
   },
 
-  events(opts: { cnr?: string; limit?: number } = {}): CaseEvent[] {
-    const rows = getDb()
-      .prepare(
-        `SELECT id, cnr, type, payload_json, detected_at FROM case_events ${opts.cnr ? "WHERE cnr = ?" : ""} ORDER BY id DESC LIMIT ?`,
-      )
-      .all(...(opts.cnr ? [opts.cnr, opts.limit ?? 100] : [opts.limit ?? 100])) as {
-      id: number;
-      cnr: string;
-      type: CaseEvent["type"];
-      payload_json: string;
-      detected_at: string;
-    }[];
-    return rows.map((r) => ({ id: r.id, cnr: r.cnr, type: r.type, payload: json(r.payload_json, {}), detectedAt: r.detected_at }));
+  async events(opts: { cnr?: string; limit?: number } = {}): Promise<CaseEvent[]> {
+    const rows = await (await store()).all<{ id: unknown; cnr: string; type: CaseEvent["type"]; payload_json: string; detected_at: string }>(
+      `SELECT id, cnr, type, payload_json, detected_at FROM case_events ${opts.cnr ? "WHERE cnr = ?" : ""} ORDER BY id DESC LIMIT ?`,
+      ...(opts.cnr ? [opts.cnr, opts.limit ?? 100] : [opts.limit ?? 100]),
+    );
+    return rows.map((r) => ({ id: num(r.id), cnr: r.cnr, type: r.type, payload: json(r.payload_json, {}), detectedAt: r.detected_at }));
   },
 
-  snapshotCount(cnr: string): number {
-    return (getDb().prepare("SELECT COUNT(*) AS n FROM case_snapshots WHERE cnr = ?").get(cnr) as { n: number }).n;
+  async snapshotCount(cnr: string): Promise<number> {
+    return num((await (await store()).get<{ n: unknown }>("SELECT COUNT(*) AS n FROM case_snapshots WHERE cnr = ?", cnr))?.n);
   },
 };

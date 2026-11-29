@@ -3,7 +3,11 @@ import "@fontsource-variable/anek-latin/standard.css";
 import "@fontsource-variable/anek-devanagari";
 import "@fontsource-variable/anek-bangla";
 import "@fontsource-variable/anek-tamil";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import "@fontsource-variable/anek-telugu";
+import "@fontsource-variable/anek-gujarati";
+import "@fontsource-variable/anek-kannada";
+import "@fontsource-variable/anek-malayalam";
+import "@fontsource-variable/anek-gurmukhi";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -24,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="hi" suppressHydrationWarning>
       <body className="min-h-dvh">
-        <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
+        {children}
       </body>
     </html>
   );

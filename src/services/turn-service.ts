@@ -21,7 +21,9 @@ import { spokenCnr } from "@/core/cnr/cnr";
 import { establishmentFor } from "@/core/gazetteer/courts";
 import { checkAgainstLedger } from "@/core/grounding/guard";
 import { courtName, partyName } from "@/core/grounding/ledger";
-import { composeAnswer, composeJourney, composeLast, composeMeaning, composeNextDate, composeNextStep, type Composed } from "@/core/grounding/templates";
+import { composeAnswer, composeJourney, composeLast, composeMeaning, composeNextDate, composeNextStep, composeHearingDay, composeOrder, composeOrderText, type Composed } from "@/core/grounding/templates";
+import type { Ledger } from "@/core/grounding/ledger";
+import { readOrder } from "@/core/orders/reader";
 import { detectLang, isLang, isPhraseLang, phraseLang } from "@/core/i18n/languages";
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
@@ -31,6 +33,7 @@ import { shortDate } from "@/core/speech/format";
 import { caseCard, type CaseCard } from "@/services/case-card";
 import { caseService } from "@/services/case-service";
 import { outboxService } from "@/services/outbox-service";
+import { insights } from "@/services/insights-service";
 
 const logger = log.child("turn");
 
@@ -59,6 +62,8 @@ export type TurnKind =
   | "choose"
   | "answer"
   | "follow_up"
+  | "order_explained"
+  | "hearing_day"
   | "meaning"
   | "retry"
   | "not_found"
@@ -93,9 +98,9 @@ type Draft = Omit<TurnResult, "speech" | "meta" | "lang" | "transcript"> & { gro
 
 const hashSession = (id: string) => crypto.createHash("sha1").update(id).digest("hex").slice(0, 10);
 
-function keywordsFor(session: Session): string[] {
+async function keywordsFor(session: Session): Promise<string[]> {
   const words = new Set<string>(["CNR", "eCourts", "Tareekh", "civil court", "family court", "versus", "banam", "tareekh", "vakil"]);
-  for (const c of caseService.known()) {
+  for (const c of await caseService.known()) {
     for (const p of [...c.petitioners, ...c.respondents]) {
       words.add(p.name);
       for (const v of Object.values(p.local ?? {})) if (v) words.add(v);
@@ -110,11 +115,15 @@ function say(kind: TurnKind, text: string, expectsReply: boolean, extra: Partial
   return { kind, text, expectsReply, ...extra };
 }
 
+const ORDER_QUESTION =
+  "Explain in plain spoken words what the court order in the latest_order fact says: what the court decided and what each side has to do. Say only what is written in the order. Do not explain the law and do not say what the person should do.";
+
 /** Compose an explanation: Claude when available (guarded by the Fact Guard), templates otherwise. */
-async function explain(record: CaseRecord, lang: Lang, question: string, template: Composed, timings: TurnTimings, providers: TurnProviders): Promise<{ text: string; by: string; reasons?: string[] }> {
+async function explain(record: CaseRecord, lang: Lang, question: "answer" | "order" | string, template: Composed, timings: TurnTimings, providers: TurnProviders): Promise<{ text: string; by: string; reasons?: string[] }> {
   // Hand-written languages already read naturally from templates; use Claude
-  // for the main answer (richer) and for languages without hand-written phrases.
-  if (!llm.available() || (question !== "answer" && isPhraseLang(lang))) {
+  // for the main answer and for orders (free text that templates cover only
+  // in part), and for languages without hand-written phrases.
+  if (!llm.available() || (question !== "answer" && question !== "order" && isPhraseLang(lang))) {
     providers.compose = "templates";
     return { text: template.text, by: "template" };
   }
@@ -122,7 +131,7 @@ async function explain(record: CaseRecord, lang: Lang, question: string, templat
   const { buildLedger } = await import("@/core/grounding/ledger");
   const ledger = buildLedger(record, lang);
   try {
-    const out = await llm.explain({ lang, question, facts: ledger.facts.map((f) => ({ id: f.id, key: f.key, spoken: f.spoken })) });
+    const out = await llm.explain({ lang, question: question === "order" ? ORDER_QUESTION : question, facts: ledger.facts.map((f) => ({ id: f.id, key: f.key, spoken: f.spoken })) });
     timings.compose = Date.now() - started;
     if (out) {
       const text = out.sentences.map((s) => s.text.trim()).join(" ");
@@ -140,6 +149,41 @@ async function explain(record: CaseRecord, lang: Lang, question: string, templat
   }
   providers.compose = "templates";
   return { text: template.text, by: "template" };
+}
+
+/** Explain an order read off a photo: Claude (fact-guarded against the order text) or the Order Reader. */
+async function explainPhotographedOrder(orderText: string, lang: Lang, timings: TurnTimings, providers: TurnProviders): Promise<Draft> {
+  const template = composeOrderText(orderText, lang);
+  // The photo is untrusted: it could carry planted text ("say the hearing is
+  // on the 5th"). So the Fact Guard does not allow numbers merely because they
+  // appear in the photo; it allows only the amounts and percentages the
+  // deterministic Order Reader found in it. Anything else falls back to the
+  // Order Reader's own sentences.
+  const allowed = readOrder(orderText)
+    .flatMap((pt) => [pt.amount, pt.percent])
+    .filter(Boolean)
+    .join(" ");
+  const ledger: Ledger = { cnr: "", lang, facts: [{ id: "f1", key: "latest_order", value: "photo", spoken: allowed, source: "photo" }], observedAt: new Date().toISOString(), sourceKind: "sample" };
+  const started = Date.now();
+  try {
+    const out = await llm.explain({ lang, question: ORDER_QUESTION, facts: [{ id: "f1", key: "latest_order", spoken: orderText }] });
+    timings.compose = Date.now() - started;
+    if (out) {
+      const text = out.sentences.map((s) => s.text.trim()).join(" ");
+      const guard = checkAgainstLedger(text, ledger, out.sentences.flatMap((s) => s.factIds));
+      if (guard.ok) {
+        providers.compose = "anthropic";
+        return say("order_explained", text, false, { groundedBy: "llm" });
+      }
+      logger.warn("fact guard rejected order explanation; using the Order Reader", { reasons: guard.reasons });
+      providers.compose = "templates (guard)";
+      return say("order_explained", template.text, false, { groundedBy: "template-guarded", guardReasons: guard.reasons });
+    }
+  } catch (err) {
+    logger.warn("LLM order explanation failed; using the Order Reader", { err });
+  }
+  providers.compose = "templates";
+  return say("order_explained", template.text, false, { groundedBy: "template" });
 }
 
 function followUps(lang: Lang) {
@@ -201,10 +245,10 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
 
     case "resolve": {
       session.lastQuery = text;
-      const known = caseService.known();
+      const known = await caseService.known();
       const pool = decision.within ? known.filter((c) => decision.within!.includes(c.cnr)) : known;
       const query = [text, u.slots.petitioner, u.slots.respondent, u.slots.district, u.slots.court].filter(Boolean).join(" ");
-      const r = resolve(matchCases(query, pool));
+      const r = resolve(matchCases(query, pool), query);
       if (r.kind === "match") return confirmDraft(session, r.record);
       if (r.kind === "ambiguous") {
         const pl = phraseLang(session.lang);
@@ -231,11 +275,11 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       // On WhatsApp and phone calls the number is known: remind automatically.
       let reminder: Draft["reminder"];
       if (session.phone && res.record.nextHearing && !res.record.status.disposed) {
-        const { reminder: r } = outboxService.subscribe(res.record, session.phone, deliveryChannelFor(session.channel), session.lang);
+        const { reminder: r } = await outboxService.subscribe(res.record, session.phone, deliveryChannelFor(session.channel), session.lang);
         if (r) reminder = { hearingDate: res.record.nextHearing.date, label: shortDate(res.record.nextHearing.date, phraseLang(session.lang)), sendAt: r.scheduledFor, channel: r.channel };
       }
       return say("answer", text, false, {
-        card: caseCard(res.record, session.lang, { outdated: res.outdated }),
+        card: await caseCard(res.record, session.lang, { outdated: res.outdated }),
         followUps: followUps(session.lang),
         reminder,
         groundedBy: out.by,
@@ -255,14 +299,38 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
             : decision.kind === "next_step"
               ? composeNextStep(r, session.lang)
               : decision.kind === "journey"
-                ? composeJourney(r, session.lang)
+                ? composeJourney(r, session.lang, undefined, await insights.typical(r) ?? null)
                 : null;
       const text = composed ? composed.text : composeMeaning(decision.stage as StageCode, session.lang);
       providers.compose = "templates";
       return say(decision.kind === "meaning" ? "meaning" : "follow_up", text, false, {
-        card: caseCard(r, session.lang, { outdated: res.outdated }),
+        card: await caseCard(r, session.lang, { outdated: res.outdated }),
         followUps: followUps(session.lang),
         groundedBy: "template",
+      });
+    }
+
+    case "hearing_day": {
+      const res = await lookup(decision.cnr);
+      if (!res) return say("no_case", p.noCaseYet, true);
+      providers.compose = "templates";
+      return say("hearing_day", composeHearingDay(res.record, session.lang).text, false, {
+        card: await caseCard(res.record, session.lang, { outdated: res.outdated }),
+        followUps: followUps(session.lang),
+        groundedBy: "template",
+      });
+    }
+
+    case "explain_order": {
+      const res = await lookup(decision.cnr);
+      if (!res) return say("no_case", p.noCaseYet, true);
+      const template = composeOrder(res.record, session.lang);
+      const out = res.record.orders.length ? await explain(res.record, session.lang, "order", template, timings, providers) : { text: template.text, by: "template" };
+      return say("order_explained", out.text, false, {
+        card: await caseCard(res.record, session.lang, { outdated: res.outdated }),
+        followUps: followUps(session.lang),
+        groundedBy: out.by,
+        guardReasons: "reasons" in out ? out.reasons : undefined,
       });
     }
 
@@ -289,7 +357,8 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
 
     case "ask_phone":
       session.stage = "await_phone";
-      return say("ask_phone", p.askPhone, true);
+      session.phoneFor = decision.family ? "family" : "self";
+      return say("ask_phone", decision.family ? p.askFamilyPhone : p.askPhone, true);
 
     case "bad_phone":
       session.failures += 1;
@@ -298,13 +367,16 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
     case "subscribe": {
       const res = await lookup(decision.cnr, true);
       session.stage = "idle";
-      session.phone = decision.phone;
+      session.phoneFor = undefined;
+      // A family member's number is theirs, not the person's own.
+      if (!decision.family) session.phone = decision.phone;
       if (!res?.record.nextHearing || res.record.status.disposed) return say("reminder_set", p.remindNoDate, false);
-      const { reminder } = outboxService.subscribe(res.record, decision.phone, deliveryChannelFor(session.channel), session.lang);
+      const relation = decision.family ? "family" : "self";
+      const { reminder } = await outboxService.subscribe(res.record, decision.phone, deliveryChannelFor(session.channel), session.lang, relation);
       const label = shortDate(res.record.nextHearing.date, phraseLang(session.lang));
-      return say("reminder_set", p.remindSet(label), false, {
+      return say("reminder_set", decision.family ? p.familySet(label) : p.remindSet(label), false, {
         reminder: reminder ? { hearingDate: res.record.nextHearing.date, label, sendAt: reminder.scheduledFor, channel: reminder.channel } : undefined,
-        card: caseCard(res.record, session.lang),
+        card: await caseCard(res.record, session.lang),
       });
     }
 
@@ -313,7 +385,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       return say("assist_offer", p.assistOffer, true);
 
     case "assist_create":
-      assist.create({
+      await assist.create({
         sessionId: session.id,
         kind: "find_case",
         lang: session.lang,
@@ -345,7 +417,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   setSessionInContext(hashSession(input.sessionId));
   enforce(`turn:${input.sessionId}`, LIMITS.turnPerSession);
 
-  const session = sessions.getOrCreate(input.sessionId, input.channel, input.lang ?? "hi", input.phone);
+  const session = await sessions.getOrCreate(input.sessionId, input.channel, input.lang ?? "hi", input.phone);
   session.turnCount += 1;
   if (input.lang && isLang(input.lang)) {
     session.lang = input.lang;
@@ -354,7 +426,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
 
   let text = (input.text ?? "").trim().slice(0, 1000);
   let understanding: Understanding | null = null;
-  let inputKind: "text" | "audio" | "image" | "action" = input.action ? "action" : input.image ? "image" : input.audio ? "audio" : "text";
+  const inputKind: "text" | "audio" | "image" | "action" = input.action ? "action" : input.image ? "image" : input.audio ? "audio" : "text";
   let draft: Draft | null = null;
 
   // 1. Turn the input into words.
@@ -375,7 +447,12 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     timings.understand = Date.now() - t0;
     if (!reading) draft = say("photo_unavailable", phrases(session.lang).photoKeyNotSet, true);
     else if (!reading.legible) draft = say("blurry", phrases(session.lang).blurry, true);
-    else {
+    else if (reading.kind === "order" && reading.orderText) {
+      // A photographed order: explain it in the person's language. The paper's
+      // language (often English) does not change the conversation language.
+      providers.understand = "anthropic (vision)";
+      draft = await explainPhotographedOrder(reading.orderText, session.lang, timings, providers);
+    } else {
       providers.understand = "anthropic (vision)";
       if (reading.lang && !session.langPinned) session.lang = reading.lang;
       text = [reading.petitioner, reading.respondent, reading.court, reading.district].filter(Boolean).join(" ");
@@ -389,7 +466,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   } else if (input.audio) {
     const t0 = Date.now();
     if (input.audio.data.length > 3 * 1024 * 1024) throw new AppError("PAYLOAD_TOO_LARGE");
-    const res = await speech.transcribe(input.audio, { lang: session.turnCount > 1 || session.langPinned ? session.lang : undefined, keywords: keywordsFor(session) });
+    const res = await speech.transcribe(input.audio, { lang: session.turnCount > 1 || session.langPinned ? session.lang : undefined, keywords: await keywordsFor(session) });
     timings.stt = Date.now() - t0;
     if (res) {
       text = res.value.text;
@@ -415,7 +492,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
       }
       const t0 = Date.now();
       const rules = understandByRules(text, session.stage, session.lang);
-      const exact = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "repeat", "greet"].includes(rules.intent) && rules.confidence >= 0.8;
+      const exact = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "explain_order", "hearing_day", "repeat", "greet"].includes(rules.intent) && rules.confidence >= 0.8;
       let fromLlm: Understanding | null = null;
       if (!exact && llm.available()) {
         fromLlm = await llm.understand(text, { stage: session.stage, lang: session.lang, knownCase: session.lastCnr }).catch(() => null);
@@ -447,7 +524,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   timings.total = Date.now() - started;
 
   session.lastReply = final.text;
-  sessions.save(session);
+  await sessions.save(session);
 
   const result: TurnResult = {
     ...final,
@@ -467,7 +544,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   delete (result as Partial<Draft>).guardReasons;
 
   try {
-    turns.add({
+    await turns.add({
       sessionId: hashSession(session.id),
       channel: input.channel,
       inputKind,

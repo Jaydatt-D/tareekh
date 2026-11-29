@@ -10,6 +10,8 @@ import { forgetCase, recentCases, type RecentCase } from "@/components/app/recen
 
 export function MyCases() {
   const [list, setList] = useState<RecentCase[] | null>(null);
+  // localStorage is only readable in the browser, after hydration.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setList(recentCases()), []);
   const lang = list?.[0]?.lang ?? "hi";
   const l = ui(lang);
