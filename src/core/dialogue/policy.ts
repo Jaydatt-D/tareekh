@@ -20,6 +20,7 @@ export type Decision =
   | { do: "follow_up"; cnr: string; kind: FollowUp; stage?: StageCode }
   | { do: "meaning"; stage: StageCode }
   | { do: "explain_order"; cnr: string }
+  | { do: "hearing_day"; cnr: string }
   | { do: "ask_rest_of_cnr"; partial: string }
   | { do: "say_no" }
   | { do: "advice_offer" }
@@ -108,6 +109,8 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
     case "phone_number":
       if (session.lastCnr && u.slots.phone) return { do: "subscribe", cnr: session.lastCnr, phone: u.slots.phone };
       break;
+    case "hearing_day":
+      return session.lastCnr ? { do: "hearing_day", cnr: session.lastCnr } : { do: "no_case_yet" };
     case "explain_order":
       return session.lastCnr ? { do: "explain_order", cnr: session.lastCnr } : { do: "no_case_yet" };
     case "repeat":

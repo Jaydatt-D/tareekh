@@ -66,8 +66,10 @@ describe("family reminder by voice (no keys)", () => {
     expect(done.text).toContain("परिवार");
     const sub = subscriptions.find("BRPT010012342023", "+919876543210");
     expect(sub?.relation).toBe("family");
-    const queued = outbox.list({ limit: 10 }).find((o) => o.contact === "+919876543210");
-    expect(queued?.text).toContain("राम प्रसाद");
+    // Both the reminder and the morning-of message name the case.
+    const queued = outbox.list({ limit: 10 }).filter((o) => o.contact === "+919876543210");
+    expect(queued.length).toBe(2);
+    for (const q of queued) expect(q.text).toContain("राम प्रसाद");
   });
 
   it("a family member's number is not kept as the person's own", async () => {

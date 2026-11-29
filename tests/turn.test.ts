@@ -93,7 +93,8 @@ describe("turn service (no keys)", () => {
     const a = await runTurn({ sessionId: s, channel: "whatsapp", phone: "+919876543210", text: "haan" });
     expect(a.kind).toBe("answer");
     expect(a.reminder?.hearingDate).toBe(a.card?.next?.date);
-    expect(outbox.list({ cnr: "BRPT010012342023" }).length).toBe(1);
+    // The reminder two days before, and the morning-of message.
+    expect(outbox.list({ cnr: "BRPT010012342023" }).length).toBe(2);
   });
 
   it("asks for a phone number on the web before setting a reminder", async () => {

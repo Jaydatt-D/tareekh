@@ -21,7 +21,7 @@ import { spokenCnr } from "@/core/cnr/cnr";
 import { establishmentFor } from "@/core/gazetteer/courts";
 import { checkAgainstLedger } from "@/core/grounding/guard";
 import { courtName, partyName } from "@/core/grounding/ledger";
-import { composeAnswer, composeJourney, composeLast, composeMeaning, composeNextDate, composeNextStep, composeOrder, composeOrderText, type Composed } from "@/core/grounding/templates";
+import { composeAnswer, composeJourney, composeLast, composeMeaning, composeNextDate, composeNextStep, composeHearingDay, composeOrder, composeOrderText, type Composed } from "@/core/grounding/templates";
 import type { Ledger } from "@/core/grounding/ledger";
 import { readOrder } from "@/core/orders/reader";
 import { detectLang, isLang, isPhraseLang, phraseLang } from "@/core/i18n/languages";
@@ -62,6 +62,7 @@ export type TurnKind =
   | "answer"
   | "follow_up"
   | "order_explained"
+  | "hearing_day"
   | "meaning"
   | "retry"
   | "not_found"
@@ -308,6 +309,17 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       });
     }
 
+    case "hearing_day": {
+      const res = await lookup(decision.cnr);
+      if (!res) return say("no_case", p.noCaseYet, true);
+      providers.compose = "templates";
+      return say("hearing_day", composeHearingDay(res.record, session.lang).text, false, {
+        card: caseCard(res.record, session.lang, { outdated: res.outdated }),
+        followUps: followUps(session.lang),
+        groundedBy: "template",
+      });
+    }
+
     case "explain_order": {
       const res = await lookup(decision.cnr);
       if (!res) return say("no_case", p.noCaseYet, true);
@@ -479,7 +491,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
       }
       const t0 = Date.now();
       const rules = understandByRules(text, session.stage, session.lang);
-      const exact = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "explain_order", "repeat", "greet"].includes(rules.intent) && rules.confidence >= 0.8;
+      const exact = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "explain_order", "hearing_day", "repeat", "greet"].includes(rules.intent) && rules.confidence >= 0.8;
       let fromLlm: Understanding | null = null;
       if (!exact && llm.available()) {
         fromLlm = await llm.understand(text, { stage: session.stage, lang: session.lang, knownCase: session.lastCnr }).catch(() => null);

@@ -12,6 +12,8 @@ import { stageText } from "@/core/lexicon/stages";
 import { shortDate, spokenNextDate } from "@/core/speech/format";
 import { readOrder } from "@/core/orders/reader";
 import { ORDER_PHRASES } from "@/core/orders/phrases";
+import { hearingDayPlan } from "@/core/hearing/day";
+import { HEARING_DAY } from "@/core/hearing/phrases";
 
 export type Sentence = { text: string; factIds: string[] };
 export type Composed = { text: string; sentences: Sentence[]; ledger: Ledger; by: "template" | "llm" };
@@ -147,6 +149,44 @@ export function composeOrder(record: CaseRecord, lang: Lang, now?: Date): Compos
   }
   const out = composeOrderText(order.text, lang, shortDate(order.date, lang));
   return { text: out.text, sentences: [{ text: out.text, factIds: ids(ledger, "latest_order") }], ledger, by: "template" };
+}
+
+/** Hearing-day help as separate lines (the case file shows them as a list). */
+export function hearingDayLines(record: CaseRecord, lang: Lang): string[] | undefined {
+  const plan = hearingDayPlan(record);
+  if (!plan) return undefined;
+  const h = HEARING_DAY[lang];
+  return [
+    plan.room ? h.room(plan.room) : h.noRoom,
+    ...(plan.item && plan.slot ? [`${h.item(plan.item)} ${h.slot[plan.slot]}`] : []),
+    h.beThere,
+    h.bring,
+    ...(plan.tip ? [h.tip[plan.tip]] : []),
+  ];
+}
+
+/** "What do I bring, which courtroom, what time?" */
+export function composeHearingDay(record: CaseRecord, lang: Lang, now?: Date): Composed {
+  const ledger = buildLedger(record, lang, now);
+  const lines = hearingDayLines(record, lang);
+  if (!lines) {
+    const p = phrasesFor(lang);
+    const text = record.status.disposed ? p.disposed(fact(ledger, "decision_date")?.spoken ?? "") : p.noNextDate;
+    return { text, sentences: [{ text, factIds: [] }], ledger, by: "template" };
+  }
+  const next = fact(ledger, "next_date");
+  const first = next ? [{ text: phrasesFor(lang).next(next.spoken, courtName(record, lang)), factIds: ids(ledger, "next_date", "court") }] : [];
+  const s: Sentence[] = [...first, ...lines.map((text) => ({ text, factIds: [] }))];
+  return { text: join(s), sentences: s, ledger, by: "template" };
+}
+
+/** The morning-of message: today's hearing, where, roughly when, what to bring. */
+export function composeDayOf(record: CaseRecord, lang: Lang, relation: "self" | "family" = "self"): string | undefined {
+  const lines = hearingDayLines(record, lang);
+  if (!lines) return undefined;
+  const h = HEARING_DAY[lang];
+  const first = relation === "family" ? h.todayFamily(caseTitle(record, lang), courtName(record, lang)) : h.today(courtName(record, lang));
+  return [first, ...lines].join(" ");
 }
 
 function caseTitle(record: CaseRecord, lang: Lang): string {
