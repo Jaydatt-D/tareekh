@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 const KEYS: { key: keyof ReturnType<typeof keyStatus>; env: string; what: string }[] = [
   { key: "wispr", env: "WISPR_API_KEY", what: "Speech to text (primary)" },
   { key: "sarvam", env: "SARVAM_API_KEY", what: "Indian-language speech to text and voices" },
+  { key: "bhashini", env: "BHASHINI_USER_ID + BHASHINI_API_KEY", what: "Free government speech to text and voices" },
   { key: "elevenlabs", env: "ELEVENLABS_API_KEY", what: "Voices; backup speech to text" },
   { key: "anthropic", env: "ANTHROPIC_API_KEY", what: "Understanding, notice photos, explanations" },
   { key: "firecrawl", env: "FIRECRAWL_API_KEY", what: "Live eCourts case records by CNR" },

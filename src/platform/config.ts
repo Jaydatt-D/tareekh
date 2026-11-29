@@ -47,6 +47,11 @@ const Schema = z.object({
   SARVAM_TTS_MODEL: z.string().optional().default("bulbul:v3"),
   SARVAM_TTS_SPEAKER: z.string().optional().default("shubh"),
 
+  BHASHINI_USER_ID: optional,
+  BHASHINI_API_KEY: optional,
+  BHASHINI_PIPELINE_ID: z.string().optional().default("64392f96daac500b55c543cd"),
+  BHASHINI_TTS_GENDER: z.enum(["female", "male"]).optional().default("female"),
+
   ANTHROPIC_API_KEY: optional,
   ANTHROPIC_MODEL: z.string().optional().default("claude-opus-5-5"),
 
@@ -60,8 +65,8 @@ const Schema = z.object({
   ECOURTS_API_KEY: optional,
   FIRECRAWL_API_KEY: optional,
 
-  STT_ORDER: z.string().optional().default("wispr,sarvam,elevenlabs"),
-  TTS_ORDER: z.string().optional().default("sarvam,elevenlabs"),
+  STT_ORDER: z.string().optional().default("wispr,sarvam,bhashini,elevenlabs"),
+  TTS_ORDER: z.string().optional().default("sarvam,bhashini,elevenlabs"),
 
   REMINDER_DAYS_BEFORE: intFrom(2, 0, 14),
   REMINDER_HOUR_IST: intFrom(8, 0, 23),
@@ -153,6 +158,20 @@ export const config = {
       return load().SARVAM_TTS_SPEAKER;
     },
   },
+  bhashini: {
+    get userId() {
+      return load().BHASHINI_USER_ID;
+    },
+    get apiKey() {
+      return load().BHASHINI_API_KEY;
+    },
+    get pipelineId() {
+      return load().BHASHINI_PIPELINE_ID;
+    },
+    get ttsGender() {
+      return load().BHASHINI_TTS_GENDER;
+    },
+  },
   anthropic: {
     get apiKey() {
       return load().ANTHROPIC_API_KEY;
@@ -220,6 +239,7 @@ export function keyStatus() {
     wispr: Boolean(config.wispr.apiKey),
     elevenlabs: Boolean(config.elevenlabs.apiKey),
     sarvam: Boolean(config.sarvam.apiKey),
+    bhashini: Boolean(config.bhashini.userId && config.bhashini.apiKey),
     anthropic: Boolean(config.anthropic.apiKey),
     twilioWhatsapp: twilio && Boolean(config.twilio.whatsappFrom),
     twilioVoice: twilio && Boolean(config.twilio.voiceFrom),
