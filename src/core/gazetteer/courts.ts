@@ -117,6 +117,41 @@ export const ESTABLISHMENTS: Establishment[] = [
     local: { hi: "नई दिल्ली ज़िला अदालत", en: "New Delhi district court", bn: "নয়াদিল্লি জেলা আদালত", mr: "नवी दिल्ली जिल्हा न्यायालय", ta: "புது தில்லி மாவட்ட நீதிமன்றம்" },
     districtLocal: { hi: "नई दिल्ली", en: "New Delhi", bn: "নয়াদিল্লি", mr: "नवी दिल्ली", ta: "புது தில்லி" },
   },
+  {
+    prefix: "TSHY01",
+    name: "City Civil Court, Hyderabad",
+    district: "Hyderabad",
+    local: { te: "హైదరాబాద్ సిటీ సివిల్ కోర్టు", en: "Hyderabad city civil court", hi: "हैदराबाद सिविल कोर्ट" },
+    districtLocal: { te: "హైదరాబాద్", en: "Hyderabad", hi: "हैदराबाद" },
+  },
+  {
+    prefix: "GJAH02",
+    name: "Metropolitan Magistrate Court, Ahmedabad",
+    district: "Ahmedabad",
+    local: { gu: "અમદાવાદ મેટ્રોપોલિટન મેજિસ્ટ્રેટ કોર્ટ", en: "Ahmedabad magistrate court", hi: "अहमदाबाद मजिस्ट्रेट कोर्ट" },
+    districtLocal: { gu: "અમદાવાદ", en: "Ahmedabad", hi: "अहमदाबाद" },
+  },
+  {
+    prefix: "KABN01",
+    name: "City Civil Court, Bengaluru",
+    district: "Bengaluru",
+    local: { kn: "ಬೆಂಗಳೂರು ನಗರ ಸಿವಿಲ್ ಕೋರ್ಟ್", en: "Bengaluru city civil court", hi: "बेंगलुरु सिविल कोर्ट" },
+    districtLocal: { kn: "ಬೆಂಗಳೂರು", en: "Bengaluru", hi: "बेंगलुरु" },
+  },
+  {
+    prefix: "KLER03",
+    name: "Family Court, Ernakulam",
+    district: "Ernakulam",
+    local: { ml: "എറണാകുളം കുടുംബ കോടതി", en: "Ernakulam family court", hi: "एर्णाकुलम फ़ैमिली कोर्ट" },
+    districtLocal: { ml: "എറണാകുളം", en: "Ernakulam", hi: "एर्णाकुलम" },
+  },
+  {
+    prefix: "PBLD01",
+    name: "Judicial Magistrate Court, Ludhiana",
+    district: "Ludhiana",
+    local: { pa: "ਲੁਧਿਆਣਾ ਮੈਜਿਸਟ੍ਰੇਟ ਕੋਰਟ", en: "Ludhiana magistrate court", hi: "लुधियाना मजिस्ट्रेट कोर्ट" },
+    districtLocal: { pa: "ਲੁਧਿਆਣਾ", en: "Ludhiana", hi: "लुधियाना" },
+  },
 ];
 
 export function establishmentFor(cnr: string): Establishment | undefined {

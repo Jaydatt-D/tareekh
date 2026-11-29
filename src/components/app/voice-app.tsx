@@ -28,7 +28,7 @@ type Msg = { id: number; who: "tareekh" | "you"; text: string; lang: Lang; turn?
 type Phase = "idle" | "listening" | "thinking" | "speaking";
 type Capabilities = { serverStt: boolean; serverTts: boolean };
 
-const CHIP_LANGS: PhraseLang[] = ["hi", "en", "bn", "ta", "mr"];
+const CHIP_LANGS: PhraseLang[] = ["hi", "en", "bn", "mr", "ta", "te", "kn", "ml", "gu", "pa"];
 
 function sessionId(): string {
   const key = "tareekh.session";
@@ -517,6 +517,8 @@ function Bubble({
 
 function EmptyCaseFile({ lang, demo, onTry }: { lang: Lang; demo: { lang: Lang; text: string }[]; onTry: (d: { lang: Lang; text: string }) => void }) {
   const l = ui(lang);
+  // The chosen language's examples first; six in all keeps the card short.
+  const shown = [...demo.filter((d) => d.lang === lang), ...demo.filter((d) => d.lang !== lang)].slice(0, 6);
   return (
     <div className="ruled rounded-xl border border-dashed bg-white/60 p-6 sm:p-8">
       <h2 className="text-2xl leading-snug font-semibold text-balance sm:text-3xl">{l.tagline}</h2>
@@ -524,7 +526,7 @@ function EmptyCaseFile({ lang, demo, onTry }: { lang: Lang; demo: { lang: Lang; 
       <p className="mt-1 text-base text-muted-foreground">{l.voiceOnlyHint}</p>
       <h3 className="mt-6 text-sm font-semibold text-muted-foreground">{l.tryDemo}</h3>
       <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-        {demo.map((d) => (
+        {shown.map((d) => (
           <li key={d.text}>
             <button
               type="button"

@@ -1,4 +1,4 @@
-// Eight FICTIONAL sample cases, used when no live court-data adapter is
+// Thirteen FICTIONAL sample cases across 12 states and territories, used when no live court-data adapter is
 // configured. People, numbers and orders are invented; the shape follows an
 // eCourts case-status page, and hearing purposes are written in real court
 // shorthand ("For W.S.", "P.E.", "S/R awaited") so the Legal Lexicon is
@@ -193,6 +193,99 @@ const SEEDS: Seed[] = [
     order: { at: -30, text: "Suit decreed for recovery of Rs. 2,40,000/- with interest at 9% per annum from the date of filing till realisation. Decree sheet be drawn." },
     aliases: ["paisa", "paise", "पैसे", "recovery", "वसूली", "udhaar", "उधार"],
   },
+  {
+    cnr: "TSHY010045212022",
+    caseType: "Original Suit",
+    family: "civil",
+    caseNumber: "O.S. 4521/2022",
+    state: "Telangana",
+    judge: "VII Additional Chief Judge, City Civil Court",
+    filed: -820,
+    petitioner: { name: "Ramu", local: { te: "రాము", en: "Ramu", hi: "रामू" } },
+    respondent: { name: "Subbaiah", local: { te: "సుబ్బయ్య", en: "Subbaiah", hi: "सुब्बैया" } },
+    hearings: [
+      { at: -140, purpose: "Appearance", business: "Defendant appeared through counsel." },
+      { at: -75, purpose: "W.S.", business: "Written statement filed by defendant." },
+      { at: -18, purpose: "Framing of issues", business: "Counsel for plaintiff sought time to file draft issues. Adjourned." },
+    ],
+    next: { at: 9, purpose: "Framing of issues" },
+    aliases: ["bhoomi", "భూమి", "polam", "పొలం", "land", "zameen"],
+  },
+  {
+    cnr: "GJAH020061232024",
+    caseType: "Criminal Case (Sec. 138 N.I. Act)",
+    family: "cheque",
+    caseNumber: "Cr. Case 6123/2024",
+    state: "Gujarat",
+    judge: "Additional Chief Metropolitan Magistrate, Court No. 12",
+    filed: -260,
+    petitioner: { name: "Ramesh Patel", local: { gu: "રમેશ પટેલ", en: "Ramesh Patel", hi: "रमेश पटेल" } },
+    respondent: { name: "Suresh Shah", local: { gu: "સુરેશ શાહ", en: "Suresh Shah", hi: "सुरेश शाह" } },
+    acts: [{ act: "Negotiable Instruments Act", section: "138" }],
+    hearings: [
+      { at: -90, purpose: "Summons", business: "Summons issued to accused." },
+      { at: -48, purpose: "Appearance of accused", business: "Accused appeared. Bail bond furnished." },
+      { at: -9, purpose: "Plea", business: "Particulars of offence explained. Accused pleaded not guilty." },
+    ],
+    next: { at: 4, purpose: "C.E." },
+    aliases: ["cheque", "check", "ચેક", "bounce", "paisa"],
+  },
+  {
+    cnr: "KABN010038772023",
+    caseType: "Original Suit (Injunction)",
+    family: "civil",
+    caseNumber: "O.S. 3877/2023",
+    state: "Karnataka",
+    judge: "XII Additional City Civil and Sessions Judge",
+    filed: -520,
+    petitioner: { name: "Ramappa", local: { kn: "ರಾಮಪ್ಪ", en: "Ramappa", hi: "रामप्पा" } },
+    respondent: { name: "Shivanna", local: { kn: "ಶಿವಣ್ಣ", en: "Shivanna", hi: "शिवन्ना" } },
+    acts: [{ act: "Code of Civil Procedure", section: "Order XXXIX Rules 1 & 2" }],
+    hearings: [
+      { at: -110, purpose: "S/R awaited", business: "Summons issued. Service report awaited." },
+      { at: -60, purpose: "Appearance", business: "Defendant appeared in person." },
+      { at: -15, purpose: "For W.S.", business: "Defendant sought time to file written statement. Granted." },
+    ],
+    next: { at: 12, purpose: "For W.S." },
+    aliases: ["aasti", "ಆಸ್ತಿ", "mane", "ಮನೆ", "property", "site"],
+  },
+  {
+    cnr: "KLER030017452023",
+    caseType: "Original Petition (Maintenance)",
+    family: "family",
+    caseNumber: "O.P. 1745/2023",
+    state: "Kerala",
+    judge: "Judge, Family Court",
+    filed: -450,
+    petitioner: { name: "Lakshmi", local: { ml: "ലക്ഷ്മി", en: "Lakshmi", hi: "लक्ष्मी" } },
+    respondent: { name: "Rajan", local: { ml: "രാജൻ", en: "Rajan", hi: "राजन" } },
+    hearings: [
+      { at: -100, purpose: "Notice", business: "Notice served on respondent." },
+      { at: -52, purpose: "Counselling", business: "Parties referred to the family counsellor." },
+      { at: -10, purpose: "Counselling report", business: "Counselling failed. Report received." },
+    ],
+    next: { at: 6, purpose: "Petitioner's evidence" },
+    aliases: ["jeevanamsham", "ജീവനാംശം", "maintenance", "divorce", "family"],
+  },
+  {
+    cnr: "PBLD010022082024",
+    caseType: "Criminal Case (Sec. 115 BNS)",
+    family: "criminal",
+    caseNumber: "Cr. Case 2208/2024",
+    state: "Punjab",
+    judge: "Judicial Magistrate First Class",
+    filed: -210,
+    petitioner: { name: "Gurpreet Singh", local: { pa: "ਗੁਰਪ੍ਰੀਤ ਸਿੰਘ", en: "Gurpreet Singh", hi: "गुरप्रीत सिंह" } },
+    respondent: { name: "Harjit Singh", local: { pa: "ਹਰਜੀਤ ਸਿੰਘ", en: "Harjit Singh", hi: "हरजीत सिंह" } },
+    acts: [{ act: "Bharatiya Nyaya Sanhita", section: "115" }],
+    hearings: [
+      { at: -70, purpose: "Cognizance", business: "Police report received. Cognizance taken." },
+      { at: -38, purpose: "Appearance", business: "Accused appeared and was admitted to bail." },
+      { at: -8, purpose: "Charge", business: "Charge framed. Accused pleaded not guilty." },
+    ],
+    next: { at: 15, purpose: "P.W. 1" },
+    aliases: ["ladai", "ਲੜਾਈ", "maar peet", "ਕੁੱਟਮਾਰ", "fight", "police case"],
+  },
 ];
 
 /** Example lines for the "try saying" chips (people without a mic). */
@@ -205,6 +298,11 @@ export const DEMO_UTTERANCES: { lang: Lang; text: string }[] = [
   { lang: "en", text: "My CNR number is B R P T zero one double zero one two three four two zero two three" },
   { lang: "hi", text: "Rekha Verma ka accident claim, Lucknow" },
   { lang: "hi", text: "Kailash Meena ka chori wala case, Jaipur" },
+  { lang: "te", text: "నా కేసు హైదరాబాద్ కోర్టులో ఉంది, రాము వర్సెస్ సుబ్బయ్య" },
+  { lang: "gu", text: "મારો કેસ અમદાવાદ કોર્ટમાં છે, રમેશ પટેલ વિરુદ્ધ સુરેશ શાહ" },
+  { lang: "kn", text: "ನನ್ನ ಕೇಸ್ ಬೆಂಗಳೂರು ಕೋರ್ಟಿನಲ್ಲಿದೆ, ರಾಮಪ್ಪ ವಿರುದ್ಧ ಶಿವಣ್ಣ" },
+  { lang: "ml", text: "എന്റെ കേസ് എറണാകുളം കുടുംബ കോടതിയിലാണ്, ലക്ഷ്മി എതിരെ രാജൻ" },
+  { lang: "pa", text: "ਮੇਰਾ ਕੇਸ ਲੁਧਿਆਣਾ ਕੋਰਟ ਵਿੱਚ ਹੈ, ਗੁਰਪ੍ਰੀਤ ਸਿੰਘ ਬਨਾਮ ਹਰਜੀਤ ਸਿੰਘ" },
 ];
 
 export function sampleCases(now: Date = new Date()): CaseRecord[] {

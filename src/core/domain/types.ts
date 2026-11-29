@@ -4,8 +4,13 @@ export const LANG_CODES = ["hi", "en", "bn", "ta", "mr", "te", "gu", "kn", "ml",
 export type Lang = (typeof LANG_CODES)[number];
 
 /** Languages with hand-written phrases (the full flow works in these without an LLM). */
-export const PHRASE_LANGS = ["hi", "en", "bn", "ta", "mr"] as const;
-export type PhraseLang = (typeof PHRASE_LANGS)[number];
+export const PHRASE_LANGS = LANG_CODES;
+export type PhraseLang = Lang;
+
+/** The first five languages, whose text lives inline in phrases.ts, ui.ts and stages.ts. */
+export type BaseLang = "hi" | "en" | "bn" | "ta" | "mr";
+/** Languages added later; their text lives in the *-more.ts files. */
+export type MoreLang = Exclude<Lang, BaseLang>;
 
 export type Channel = "web" | "whatsapp" | "voice";
 

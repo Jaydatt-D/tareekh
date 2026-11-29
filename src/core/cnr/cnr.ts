@@ -83,6 +83,17 @@ addDigits(["six", "chhah", "chah", "chhe", "che", "saha", "chhoy", "छह", "�
 addDigits(["seven", "saat", "sat", "सात", "সাত", "ஏழு", "ezhu", "elu"], "7");
 addDigits(["eight", "aath", "ath", "aat", "आठ", "আট", "எட்டு", "ettu"], "8");
 addDigits(["nine", "nau", "nav", "nou", "noy", "नौ", "नऊ", "নয়", "নয়", "ஒன்பது", "ombathu", "onbadhu"], "9");
+// Telugu, Gujarati, Kannada, Malayalam and Punjabi.
+addDigits(["సున్నా", "sunna", "શૂન્ય", "ಸೊನ್ನೆ", "sonne", "പൂജ്യം", "ਸਿਫ਼ਰ", "ਸਿਫਰ"], "0");
+addDigits(["ఒకటి", "okati", "એક", "ಒಂದು", "ondu", "ഒന്ന്", "ਇੱਕ", "ਇਕ", "ikk"], "1");
+addDigits(["రెండు", "બે", "ಎರಡು", "eradu", "രണ്ട്", "randu", "ਦੋ"], "2");
+addDigits(["మూడు", "moodu", "ત્રણ", "tran", "ಮೂರು", "mooru", "മൂന്ന്", "moonnu", "ਤਿੰਨ", "tinn"], "3");
+addDigits(["నాలుగు", "nalugu", "ચાર", "ನಾಲ್ಕು", "naalku", "നാല്", "ਚਾਰ"], "4");
+addDigits(["ఐదు", "aidu", "પાંચ", "ಐದು", "അഞ്ച്", "ਪੰਜ", "panj"], "5");
+addDigits(["ఆరు", "છ", "chha", "ಆರು", "ആറ്", "ਛੇ"], "6");
+addDigits(["ఏడు", "સાત", "ಏಳು", "ഏഴ്", "ਸੱਤ", "satt"], "7");
+addDigits(["ఎనిమిది", "enimidi", "આઠ", "ಎಂಟು", "entu", "എട്ട്", "ਅੱਠ", "atth"], "8");
+addDigits(["తొమ్మిది", "tommidi", "નવ", "ಒಂಬತ್ತು", "ombattu", "ഒമ്പത്", "ਨੌਂ", "ਨੌ"], "9");
 
 const LETTERS: Record<string, string> = {};
 const LETTER_NAMES: Record<string, string[]> = {
@@ -134,7 +145,7 @@ function tokenize(text: string): Token[] {
   // "B for Bombay", "D as in Delhi", "P se Patna" → the letter alone.
   t = t.replace(/\b([a-z])\s+(?:for|as in|like|se|फॉर|फ़ॉर|से)\s+[\p{L}]+/gu, "$1");
   // "double zero" / "triple 7" / "डबल ज़ीरो".
-  t = t.replace(/(^|\s)(?:double|dabal|dubble|डबल|ডাবল|டபுள்)\s+(\S+)/g, "$1$2 $2");
+  t = t.replace(/(^|\s)(?:double|dabal|dubble|डबल|ডাবল|டபுள்|డబుల్|ડબલ|ಡಬಲ್|ഡബിൾ|ਡਬਲ)\s+(\S+)/g, "$1$2 $2");
   t = t.replace(/(^|\s)(?:triple|tripal|ट्रिपल|ট্রিপল|ட்ரிபிள்)\s+(\S+)/g, "$1$2 $2 $2");
   t = t.replace(/double\s*you/g, "doubleyou");
   const words = t.split(/[\s,.\-/:;।|]+/).filter(Boolean);

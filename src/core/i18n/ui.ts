@@ -1,8 +1,10 @@
-// On-screen labels for the litigant app, in the five hand-written languages.
+// On-screen labels for the litigant app. Five languages are inline here; the
+// other five are in ui-more.ts.
 // Follow-up chips carry the sentence they stand for, so tapping a chip and
 // saying the sentence go through exactly the same understanding step.
 
-import type { Lang, PhraseLang } from "@/core/domain/types";
+import type { BaseLang, Lang, PhraseLang } from "@/core/domain/types";
+import { MORE_UI } from "@/core/i18n/ui-more";
 import { phraseLang } from "@/core/i18n/languages";
 
 export type FollowUpChip = { key: "last" | "next_step" | "journey" | "remind" | "legal_help" | "next_date"; label: string; say: string };
@@ -61,7 +63,7 @@ export type UiLabels = {
   orTry: string;
 };
 
-const L: Record<PhraseLang, UiLabels> = {
+const BASE: Record<BaseLang, UiLabels> = {
   hi: {
     tagline: "आपका केस, आपकी भाषा में",
     tapToSpeak: "बोलने के लिए दबाएँ",
@@ -348,6 +350,8 @@ const L: Record<PhraseLang, UiLabels> = {
     orTry: "அல்லது இதை முயற்சிக்கவும்",
   },
 };
+
+const L: Record<PhraseLang, UiLabels> = { ...BASE, ...MORE_UI };
 
 export function ui(lang: Lang): UiLabels {
   return L[phraseLang(lang)];
