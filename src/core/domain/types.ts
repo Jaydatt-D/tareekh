@@ -103,7 +103,8 @@ export type CaseRecord = {
   respondents: Party[];
   acts?: { act: string; section?: string }[];
   status: { disposed: boolean; decisionDate?: string; nature?: string };
-  nextHearing?: { date: string; purposeRaw: string; stage: StageCode };
+  /** item = the case's number in that day's cause list, when a source gives it. */
+  nextHearing?: { date: string; purposeRaw: string; stage: StageCode; item?: number };
   /** Oldest first. */
   hearings: Hearing[];
   orders: Order[];
@@ -142,6 +143,7 @@ export type Session = {
 
 export type Intent =
   | "case_query"
+  | "hearing_day"
   | "explain_order"
   | "provide_cnr"
   | "yes"

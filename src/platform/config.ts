@@ -70,6 +70,8 @@ const Schema = z.object({
 
   REMINDER_DAYS_BEFORE: intFrom(2, 0, 14),
   REMINDER_HOUR_IST: intFrom(8, 0, 23),
+  REMINDER_DAY_OF: z.string().optional().default("true"),
+  REMINDER_DAY_OF_HOUR_IST: intFrom(7, 0, 23),
   WATCH_INTERVAL_MINUTES: intFrom(360, 1, 10_080),
   OUTBOX_INTERVAL_SECONDS: intFrom(60, 5, 3_600),
 });
@@ -222,6 +224,12 @@ export const config = {
     },
     get reminderHourIst() {
       return load().REMINDER_HOUR_IST;
+    },
+    get dayOf() {
+      return load().REMINDER_DAY_OF !== "false";
+    },
+    get dayOfHourIst() {
+      return load().REMINDER_DAY_OF_HOUR_IST;
     },
     get watchIntervalMinutes() {
       return load().WATCH_INTERVAL_MINUTES;

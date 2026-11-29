@@ -50,6 +50,15 @@ const FAMILY = [
   "ಮಗ", "ಮಗನಿಗೆ", "ಮಗಳು", "ಮಗಳಿಗೆ", "ಕುಟುಂಬ", "മകൻ", "മകന്", "മകൾ", "മകൾക്ക്", "കുടുംബം", "ਪੁੱਤਰ", "ਪੁੱਤ", "ਧੀ", "ਪਰਿਵਾਰ",
 ];
 
+/** Hearing-day questions: what to bring, which courtroom, what time. */
+const HEARING_DAY = [
+  "kya le jaana", "kya le jana", "kya lekar", "kya laana", "kya lana", "kaun sa court room", "court room", "courtroom", "kitne baje", "kis samay", "what to bring", "bring", "le jaun", "le jaaun", "le jaaoon",
+  "need to bring", "which courtroom", "which court room", "what time", "hearing day", "क्या लेकर", "क्या ले जाना", "क्या लाना", "कोर्ट रूम", "कितने बजे",
+  "काय घेऊन", "किती वाजता", "কী নিয়ে যেতে", "কি নিয়ে যেতে", "কোন এজলাস", "কটার সময়", "என்ன கொண்டு", "எந்த அறை", "எத்தனை மணி",
+  "ఏం తీసుకెళ్లాలి", "కోర్టు హాలు", "ఎన్ని గంటలకు", "શું લઈ જવાનું", "કોર્ટ રૂમ", "કેટલા વાગ્યે", "ಏನು ತೆಗೆದುಕೊಂಡು", "ಕೋರ್ಟ್ ಹಾಲ್", "ಎಷ್ಟು ಗಂಟೆಗೆ",
+  "എന്ത് കൊണ്ടുപോകണം", "കോടതി മുറി", "എത്ര മണിക്ക്", "ਕੀ ਲੈ ਕੇ", "ਕੋਰਟ ਰੂਮ", "ਕਿੰਨੇ ਵਜੇ",
+];
+
 /** Asking what the court's order says. Inflected forms are listed because matching is by whole word. */
 const EXPLAIN_ORDER = [
   "order", "orders", "aadesh", "adesh", "hukum", "hukm", "आदेश", "आदेशात", "हुक्म", "हुकुम", "আদেশ", "আদেশে", "உத்தரவு", "உத்தரவை",
@@ -104,6 +113,8 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   }
   if (slots.cnr) return pick("provide_cnr", 0.95);
   if (isLegalHelp(text)) return pick("legal_help", 0.9);
+  // Before advice: "what should I bring?" is a practical question, not legal advice.
+  if (has(text, HEARING_DAY)) return pick("hearing_day", 0.85);
   if (isAdvice(text)) return pick("advice", 0.9);
   const asked = stage === "confirm" || stage === "advice_offer" || stage === "assist_offer";
   if (asked && shortAnswer(text)) {
@@ -132,7 +143,7 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
  */
 export function mergeUnderstanding(rules: Understanding, llm: Understanding | null): Understanding {
   if (!llm) return rules;
-  const exact: Intent[] = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "explain_order", "repeat"];
+  const exact: Intent[] = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "explain_order", "hearing_day", "repeat"];
   const intent = exact.includes(rules.intent) && rules.confidence >= 0.75 ? rules.intent : rules.intent === "case_query" ? llm.intent : rules.confidence >= llm.confidence ? rules.intent : llm.intent;
   return {
     intent,

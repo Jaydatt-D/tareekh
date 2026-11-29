@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bell, ChevronDown, FileText, Landmark, Phone, Scale, Volume2 } from "lucide-react";
+import { Bell, Briefcase, ChevronDown, FileText, Landmark, Phone, Scale, Volume2 } from "lucide-react";
 import { ORDER_PHRASES } from "@/core/orders/phrases";
 import type { CaseCard } from "@/services/case-card";
 import type { Lang } from "@/core/domain/types";
@@ -107,6 +107,27 @@ export function CaseFile({
           stepOf={card.journey.done ? l.disposedOn : l.stepOf(step, card.journey.steps.length)}
         />
       </div>
+
+      {card.hearingDay && !compact && (
+        <div className="border-t px-5 py-4" lang={lang}>
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+            <Briefcase className="size-4" aria-hidden /> {card.hearingDay.title}
+          </h3>
+          <ul className="mt-2 space-y-1.5">
+            {card.hearingDay.lines.map((line) => (
+              <li key={line} className="flex gap-2 text-[0.98rem] leading-snug text-ink">
+                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-stamp/60" aria-hidden />
+                {line}
+              </li>
+            ))}
+          </ul>
+          {onSay && (
+            <button type="button" onClick={() => onSay(card.hearingDay!.ask)} className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full border bg-white px-3.5 text-sm font-semibold text-stamp hover:border-stamp/50">
+              <Volume2 className="size-4" aria-hidden /> {card.hearingDay.title}
+            </button>
+          )}
+        </div>
+      )}
 
       {card.latestOrder && (
         <div className="border-t px-5 py-3">

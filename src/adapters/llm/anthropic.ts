@@ -29,6 +29,7 @@ function getClient(): Anthropic | null {
 const INTENTS = [
   "case_query",
   "explain_order",
+  "hearing_day",
   "provide_cnr",
   "yes",
   "no",
@@ -89,6 +90,7 @@ Intents:
 - remind: they want a reminder; phone_number: they are saying a mobile number.
 - ask_next_date, ask_last (what happened last time), ask_next_step (what happens next), ask_meaning (meaning of a legal word), ask_journey (how far along / how long).
 - explain_order: they ask what the court's order says or means.
+- hearing_day: they ask what to bring on the hearing day, which courtroom, or what time to come.
 - repeat, greet, help, other.
 
 Slots: write party names, court and district in Latin script (transliterate). For "X versus Y", X is petitioner, Y respondent. cnr: 16 characters, 4 letters then 12 digits, converting spoken digits ("ek", "double zero", "B for Bombay"); null if absent or incomplete. phone: 10-digit Indian mobile or null. language: the language mainly spoken (Hinglish = "hi"). confidence: 0 to 1. Never invent details that were not said: use null.`;

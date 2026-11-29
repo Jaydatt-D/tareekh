@@ -24,7 +24,8 @@ type Seed = {
   respondent: { name: string; local: LocalNames; advocate?: string };
   acts?: { act: string; section?: string }[];
   hearings: { at: number; purpose: string; business: string }[];
-  next?: { at: number; purpose: string };
+  next?: { at: number; purpose: string; item?: number };
+  room?: string;
   disposed?: { at: number; nature: string };
   order?: { at: number; text: string };
   aliases: string[];
@@ -38,6 +39,7 @@ const SEEDS: Seed[] = [
     caseNumber: "T.S. 1234/2023",
     state: "Bihar",
     judge: "Civil Judge (Senior Division)-I",
+    room: "4",
     filed: -700,
     petitioner: { name: "Ram Prasad", advocate: "Sanjay Kumar Sinha", local: { hi: "राम प्रसाद", en: "Ram Prasad", bn: "রাম প্রসাদ", mr: "राम प्रसाद", ta: "ராம் பிரசாத்" } },
     respondent: { name: "Shyam Lal", advocate: "Anita Kumari", local: { hi: "श्याम लाल", en: "Shyam Lal", bn: "শ্যাম লাল", mr: "श्याम लाल", ta: "ஷியாம் லால்" } },
@@ -48,7 +50,7 @@ const SEEDS: Seed[] = [
       { at: -46, purpose: "For W.S.", business: "Written statement not filed. Last opportunity granted to defendant." },
       { at: -12, purpose: "For W.S. and reply to I.A.", business: "Defendant sought time to file written statement and reply to injunction petition. Allowed on cost of Rs. 500." },
     ],
-    next: { at: 2, purpose: "For W.S." },
+    next: { at: 2, purpose: "For W.S.", item: 23 },
     order: {
       at: -12,
       text: "Heard. Learned counsel for the defendant prays for time to file written statement and reply to the petition under Order XXXIX Rules 1 and 2 CPC. Time allowed subject to cost of Rs. 500/- payable to the plaintiff. Status quo regarding the suit land to be maintained by both parties till the next date.",
@@ -84,6 +86,7 @@ const SEEDS: Seed[] = [
     caseNumber: "S.C.C. 7890/2024",
     state: "Maharashtra",
     judge: "Judicial Magistrate First Class, Court No. 3",
+    room: "3",
     filed: -400,
     petitioner: { name: "Sunita Pawar", local: { mr: "सुनीता पवार", hi: "सुनीता पवार", en: "Sunita Pawar", bn: "সুনীতা পাওয়ার", ta: "சுனிதா பவார்" } },
     respondent: { name: "Ganesh Shinde", local: { mr: "गणेश शिंदे", hi: "गणेश शिंदे", en: "Ganesh Shinde", bn: "গণেশ শিন্ডে", ta: "கணேஷ் ஷிண்டே" } },
@@ -93,7 +96,7 @@ const SEEDS: Seed[] = [
       { at: -30, purpose: "Plea u/s 251", business: "Substance of accusation explained. Accused pleaded not guilty." },
       { at: -6, purpose: "Adjourned - P.O. on leave", business: "Presiding officer on leave. Adjourned." },
     ],
-    next: { at: 9, purpose: "C.E." },
+    next: { at: 9, purpose: "C.E.", item: 8 },
     order: {
       at: -30,
       text: "Accused present with counsel. Particulars of offence under Section 138 of the Negotiable Instruments Act explained to the accused, who pleaded not guilty and claimed trial. Complainant to lead evidence on affidavit on the next date.",
@@ -107,6 +110,7 @@ const SEEDS: Seed[] = [
     caseNumber: "O.S. 2345/2021",
     state: "Tamil Nadu",
     judge: "IV Assistant Judge, City Civil Court",
+    room: "4",
     filed: -1100,
     petitioner: { name: "Murugan", local: { ta: "முருகன்", en: "Murugan", hi: "मुरुगन", bn: "মুরুগান", mr: "मुरुगन" } },
     respondent: { name: "Selvi", local: { ta: "செல்வி", en: "Selvi", hi: "सेल्वी", bn: "সেলভি", mr: "सेल्वी" } },
@@ -115,7 +119,7 @@ const SEEDS: Seed[] = [
       { at: -70, purpose: "P.W.1 chief", business: "PW-1 examined in chief. Documents marked Ex. A1 to A6." },
       { at: -21, purpose: "D.W.1 cross", business: "DW-1 cross-examined. Defendant's side evidence closed." },
     ],
-    next: { at: 5, purpose: "Arguments" },
+    next: { at: 5, purpose: "Arguments", item: 47 },
     aliases: ["veedu", "வீடு", "house", "property", "சொத்து"],
   },
   {
@@ -162,6 +166,7 @@ const SEEDS: Seed[] = [
     caseNumber: "Cr. Case 1112/2024",
     state: "Rajasthan",
     judge: "Additional Chief Judicial Magistrate No. 4",
+    room: "4",
     filed: -300,
     petitioner: { name: "State", local: { hi: "राज्य", en: "State" } },
     respondent: { name: "Kailash Meena", advocate: "Pradeep Sharma", local: { hi: "कैलाश मीणा", en: "Kailash Meena", bn: "কৈলাশ মীনা", mr: "कैलास मीणा", ta: "கைலாஷ் மீனா" } },
@@ -171,7 +176,7 @@ const SEEDS: Seed[] = [
       { at: -45, purpose: "Bail", business: "Bail granted on personal bond." },
       { at: -20, purpose: "Charge framed", business: "Charge framed and read over to the accused, who pleaded not guilty." },
     ],
-    next: { at: 14, purpose: "P.E." },
+    next: { at: 14, purpose: "P.E.", item: 18 },
     aliases: ["chori", "चोरी", "theft", "police case", "पुलिस केस"],
   },
   {
@@ -200,6 +205,7 @@ const SEEDS: Seed[] = [
     caseNumber: "O.S. 4521/2022",
     state: "Telangana",
     judge: "VII Additional Chief Judge, City Civil Court",
+    room: "7",
     filed: -820,
     petitioner: { name: "Ramu", local: { te: "రాము", en: "Ramu", hi: "रामू" } },
     respondent: { name: "Subbaiah", local: { te: "సుబ్బయ్య", en: "Subbaiah", hi: "सुब्बैया" } },
@@ -208,7 +214,7 @@ const SEEDS: Seed[] = [
       { at: -75, purpose: "W.S.", business: "Written statement filed by defendant." },
       { at: -18, purpose: "Framing of issues", business: "Counsel for plaintiff sought time to file draft issues. Adjourned." },
     ],
-    next: { at: 9, purpose: "Framing of issues" },
+    next: { at: 9, purpose: "Framing of issues", item: 12 },
     aliases: ["bhoomi", "భూమి", "polam", "పొలం", "land", "zameen"],
   },
   {
@@ -218,6 +224,7 @@ const SEEDS: Seed[] = [
     caseNumber: "Cr. Case 6123/2024",
     state: "Gujarat",
     judge: "Additional Chief Metropolitan Magistrate, Court No. 12",
+    room: "12",
     filed: -260,
     petitioner: { name: "Ramesh Patel", local: { gu: "રમેશ પટેલ", en: "Ramesh Patel", hi: "रमेश पटेल" } },
     respondent: { name: "Suresh Shah", local: { gu: "સુરેશ શાહ", en: "Suresh Shah", hi: "सुरेश शाह" } },
@@ -227,7 +234,7 @@ const SEEDS: Seed[] = [
       { at: -48, purpose: "Appearance of accused", business: "Accused appeared. Bail bond furnished." },
       { at: -9, purpose: "Plea", business: "Particulars of offence explained. Accused pleaded not guilty." },
     ],
-    next: { at: 4, purpose: "C.E." },
+    next: { at: 4, purpose: "C.E.", item: 31 },
     aliases: ["cheque", "check", "ચેક", "bounce", "paisa"],
   },
   {
@@ -237,6 +244,7 @@ const SEEDS: Seed[] = [
     caseNumber: "O.S. 3877/2023",
     state: "Karnataka",
     judge: "XII Additional City Civil and Sessions Judge",
+    room: "12",
     filed: -520,
     petitioner: { name: "Ramappa", local: { kn: "ರಾಮಪ್ಪ", en: "Ramappa", hi: "रामप्पा" } },
     respondent: { name: "Shivanna", local: { kn: "ಶಿವಣ್ಣ", en: "Shivanna", hi: "शिवन्ना" } },
@@ -246,7 +254,7 @@ const SEEDS: Seed[] = [
       { at: -60, purpose: "Appearance", business: "Defendant appeared in person." },
       { at: -15, purpose: "For W.S.", business: "Defendant sought time to file written statement. Granted." },
     ],
-    next: { at: 12, purpose: "For W.S." },
+    next: { at: 12, purpose: "For W.S.", item: 9 },
     aliases: ["aasti", "ಆಸ್ತಿ", "mane", "ಮನೆ", "property", "site"],
   },
   {
@@ -256,6 +264,7 @@ const SEEDS: Seed[] = [
     caseNumber: "O.P. 1745/2023",
     state: "Kerala",
     judge: "Judge, Family Court",
+    room: "1",
     filed: -450,
     petitioner: { name: "Lakshmi", local: { ml: "ലക്ഷ്മി", en: "Lakshmi", hi: "लक्ष्मी" } },
     respondent: { name: "Rajan", local: { ml: "രാജൻ", en: "Rajan", hi: "राजन" } },
@@ -264,7 +273,7 @@ const SEEDS: Seed[] = [
       { at: -52, purpose: "Counselling", business: "Parties referred to the family counsellor." },
       { at: -10, purpose: "Counselling report", business: "Counselling failed. Report received." },
     ],
-    next: { at: 6, purpose: "Petitioner's evidence" },
+    next: { at: 6, purpose: "Petitioner's evidence", item: 26 },
     aliases: ["jeevanamsham", "ജീവനാംശം", "maintenance", "divorce", "family"],
   },
   {
@@ -274,6 +283,7 @@ const SEEDS: Seed[] = [
     caseNumber: "Cr. Case 2208/2024",
     state: "Punjab",
     judge: "Judicial Magistrate First Class",
+    room: "2",
     filed: -210,
     petitioner: { name: "Gurpreet Singh", local: { pa: "ਗੁਰਪ੍ਰੀਤ ਸਿੰਘ", en: "Gurpreet Singh", hi: "गुरप्रीत सिंह" } },
     respondent: { name: "Harjit Singh", local: { pa: "ਹਰਜੀਤ ਸਿੰਘ", en: "Harjit Singh", hi: "हरजीत सिंह" } },
@@ -283,7 +293,7 @@ const SEEDS: Seed[] = [
       { at: -38, purpose: "Appearance", business: "Accused appeared and was admitted to bail." },
       { at: -8, purpose: "Charge", business: "Charge framed. Accused pleaded not guilty." },
     ],
-    next: { at: 15, purpose: "P.W. 1" },
+    next: { at: 15, purpose: "P.W. 1", item: 55 },
     aliases: ["ladai", "ਲੜਾਈ", "maar peet", "ਕੁੱਟਮਾਰ", "fight", "police case"],
   },
 ];
@@ -323,12 +333,13 @@ export function sampleCases(now: Date = new Date()): CaseRecord[] {
         districtLocal: est?.districtLocal,
         state: s.state,
         judge: s.judge,
+        courtNumber: s.room,
       },
       petitioners: [s.petitioner],
       respondents: [s.respondent],
       acts: s.acts,
       status: s.disposed ? { disposed: true, decisionDate: at(s.disposed.at), nature: s.disposed.nature } : { disposed: false },
-      nextHearing: s.next ? { date: at(s.next.at), purposeRaw: s.next.purpose, stage: classifyPurpose(s.next.purpose, s.family) } : undefined,
+      nextHearing: s.next ? { date: at(s.next.at), purposeRaw: s.next.purpose, stage: classifyPurpose(s.next.purpose, s.family), item: s.next.item } : undefined,
       hearings: s.hearings.map((h) => ({
         date: at(h.at),
         purposeRaw: h.purpose,
