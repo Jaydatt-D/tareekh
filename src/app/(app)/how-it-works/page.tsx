@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LADDER_ORDER } from "@/adapters";
-import { ladderStatus } from "@/platform/registry";
+import { publicLadder } from "@/platform/registry";
 import { LadderView } from "@/components/ladder-view";
 
 export const metadata: Metadata = { title: "How it works" };
@@ -43,7 +43,7 @@ const MOAT = [
 ];
 
 export default function HowItWorks() {
-  const ladder = ladderStatus({ stt: LADDER_ORDER.stt, tts: LADDER_ORDER.tts, llm: LADDER_ORDER.llm, courts: LADDER_ORDER.courts, messaging: LADDER_ORDER.messaging });
+  const ladder = publicLadder({ stt: LADDER_ORDER.stt, tts: LADDER_ORDER.tts, llm: LADDER_ORDER.llm, courts: LADDER_ORDER.courts, messaging: LADDER_ORDER.messaging });
   return (
     <div className="mx-auto max-w-5xl px-4 pb-20">
       <h1 className="max-w-3xl text-3xl leading-tight font-semibold text-balance sm:text-4xl">A voice that reads the court record for people who cannot</h1>
