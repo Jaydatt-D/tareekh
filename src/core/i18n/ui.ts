@@ -60,6 +60,7 @@ export type UiLabels = {
   openCase: string;
   share: string;
   emptyCases: string;
+  forFamily: string;
   orTry: string;
 };
 
@@ -119,6 +120,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     openCase: "पूरा केस देखें",
     share: "परिवार को भेजें",
     emptyCases: "अभी कोई केस नहीं। ऊपर माइक दबाकर अपने केस के बारे में बोलिए।",
+    forFamily: "परिवार के सदस्य के लिए (जैसे माता-पिता)",
     orTry: "या यह आज़माएँ",
   },
   en: {
@@ -176,6 +178,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     openCase: "Open full case",
     share: "Send to family",
     emptyCases: "No cases yet. Tap the mic above and tell Tareekh about your case.",
+    forFamily: "For a family member (e.g. a parent)",
     orTry: "Or try",
   },
   mr: {
@@ -233,6 +236,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     openCase: "पूर्ण केस पाहा",
     share: "कुटुंबाला पाठवा",
     emptyCases: "अजून केस नाही. वर माइक दाबून तुमच्या केसबद्दल बोला.",
+    forFamily: "कुटुंबातील व्यक्तीसाठी (उदा. आई-वडील)",
     orTry: "किंवा हे वापरून पाहा",
   },
   bn: {
@@ -290,6 +294,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     openCase: "পুরো মামলা দেখুন",
     share: "পরিবারকে পাঠান",
     emptyCases: "এখনও কোনো মামলা নেই। উপরে মাইক চেপে আপনার মামলার কথা বলুন।",
+    forFamily: "পরিবারের সদস্যের জন্য (যেমন মা-বাবা)",
     orTry: "অথবা এটা চেষ্টা করুন",
   },
   ta: {
@@ -347,6 +352,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     openCase: "முழு வழக்கைப் பார்",
     share: "குடும்பத்துக்கு அனுப்பு",
     emptyCases: "இன்னும் வழக்கு இல்லை. மேலே மைக்கை அழுத்தி உங்கள் வழக்கைப் பற்றிச் சொல்லுங்கள்.",
+    forFamily: "குடும்ப உறுப்பினருக்காக (எ.கா. பெற்றோர்)",
     orTry: "அல்லது இதை முயற்சிக்கவும்",
   },
 };

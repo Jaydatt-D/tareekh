@@ -47,6 +47,10 @@ export type Phrases = {
   sttFailed: string;
   /** "today", "tomorrow", "in 3 days"... */
   rel: { today: string; tomorrow: string; dayAfter: string; inDays: (n: number) => string; daysAgo: (n: number) => string };
+  askFamilyPhone: string;
+  familySet: (date: string) => string;
+  /** A reminder sent to a family member: names the case, since it is not theirs. */
+  familyReminderMsg: (caseTitle: string, court: string, date: string, purpose: string) => string;
   versus: string;
   or: string;
 };
@@ -92,6 +96,9 @@ const BASE: Record<BaseLang, Phrases> = {
     error: "कुछ गड़बड़ हो गई। कृपया दोबारा कोशिश कीजिए।",
     sttFailed: "आवाज़ समझ नहीं आई। कृपया दोबारा बोलिए।",
     rel: { today: "आज", tomorrow: "कल", dayAfter: "परसों", inDays: (n) => `${n} दिन बाद`, daysAgo: (n) => `${n} दिन पहले` },
+    askFamilyPhone: "परिवार के जिस सदस्य को याद दिलाना है, उनका दस अंकों का मोबाइल नंबर बोलिए।",
+    familySet: (d) => `ठीक है। ${d} की तारीख़ से दो दिन पहले आपके परिवार के सदस्य को भी याद दिलाएँगे।`,
+    familyReminderMsg: (t, c, d, p) => `${t} वाले केस की याद: ${d} को ${c} में सुनवाई है। उस दिन ${p}।`,
     versus: "बनाम",
     or: "या",
   },
@@ -135,6 +142,9 @@ const BASE: Record<BaseLang, Phrases> = {
     error: "Something went wrong. Please try again.",
     sttFailed: "I couldn't understand the recording. Please say it again.",
     rel: { today: "today", tomorrow: "tomorrow", dayAfter: "the day after tomorrow", inDays: (n) => `in ${n} days`, daysAgo: (n) => `${n} days ago` },
+    askFamilyPhone: "Tell me your family member's 10-digit mobile number.",
+    familySet: (d) => `Done. Your family member will also be reminded two days before ${d}.`,
+    familyReminderMsg: (t, c, d, p) => `Reminder for the case ${t}: the hearing is on ${d} at ${c}. That day, ${p}.`,
     versus: "versus",
     or: "or",
   },
@@ -178,6 +188,9 @@ const BASE: Record<BaseLang, Phrases> = {
     error: "काहीतरी चुकले. कृपया पुन्हा प्रयत्न करा.",
     sttFailed: "आवाज समजला नाही. कृपया पुन्हा बोला.",
     rel: { today: "आज", tomorrow: "उद्या", dayAfter: "परवा", inDays: (n) => `${n} दिवसांनी`, daysAgo: (n) => `${n} दिवसांपूर्वी` },
+    askFamilyPhone: "कुटुंबातील ज्या व्यक्तीला आठवण करून द्यायची आहे, त्यांचा दहा अंकी मोबाइल नंबर सांगा.",
+    familySet: (d) => `ठीक आहे. ${d} च्या दोन दिवस आधी तुमच्या कुटुंबातील व्यक्तीलाही आठवण करून देऊ.`,
+    familyReminderMsg: (t, c, d, p) => `${t} या केसची आठवण: ${d} रोजी ${c} मध्ये सुनावणी आहे. त्या दिवशी ${p}.`,
     versus: "विरुद्ध",
     or: "की",
   },
@@ -221,6 +234,9 @@ const BASE: Record<BaseLang, Phrases> = {
     error: "কিছু একটা গোলমাল হয়েছে। আবার চেষ্টা করুন।",
     sttFailed: "আওয়াজ বোঝা যায়নি। আবার বলুন।",
     rel: { today: "আজ", tomorrow: "আগামীকাল", dayAfter: "পরশু", inDays: (n) => `${n} দিন পরে`, daysAgo: (n) => `${n} দিন আগে` },
+    askFamilyPhone: "পরিবারের যাঁকে মনে করিয়ে দিতে হবে, তাঁর দশ সংখ্যার মোবাইল নম্বর বলুন।",
+    familySet: (d) => `ঠিক আছে। ${d} তারিখের দুই দিন আগে আপনার পরিবারের সদস্যকেও মনে করিয়ে দেব।`,
+    familyReminderMsg: (t, c, d, p) => `${t} মামলার কথা মনে করিয়ে দিচ্ছি: ${d} তারিখে ${c}-এ শুনানি আছে। সেদিন ${p}।`,
     versus: "বনাম",
     or: "না",
   },
@@ -264,6 +280,9 @@ const BASE: Record<BaseLang, Phrases> = {
     error: "ஏதோ தவறு நடந்தது. மீண்டும் முயற்சிக்கவும்.",
     sttFailed: "குரல் புரியவில்லை. மீண்டும் சொல்லுங்கள்.",
     rel: { today: "இன்று", tomorrow: "நாளை", dayAfter: "நாளை மறுநாள்", inDays: (n) => `${n} நாட்களில்`, daysAgo: (n) => `${n} நாட்களுக்கு முன்` },
+    askFamilyPhone: "நினைவூட்ட வேண்டிய குடும்ப உறுப்பினரின் பத்து இலக்க மொபைல் எண்ணைச் சொல்லுங்கள்.",
+    familySet: (d) => `சரி. ${d} தேதிக்கு இரண்டு நாள் முன் உங்கள் குடும்ப உறுப்பினருக்கும் நினைவூட்டுவோம்.`,
+    familyReminderMsg: (t, c, d, p) => `${t} வழக்கு நினைவூட்டல்: ${d} அன்று ${c} இல் விசாரணை உள்ளது. அன்று ${p}.`,
     versus: "எதிர்",
     or: "அல்லது",
   },

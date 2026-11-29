@@ -7,6 +7,8 @@ import { getDb, nowIso, tx } from "@/platform/db";
 import type { Channel, Lang } from "@/core/domain/types";
 
 export type DeliveryChannel = "whatsapp" | "call";
+/** Whose reminder it is: the person's own, or a family member's (a son for his father's case). */
+export type Relation = "self" | "family";
 
 export type Subscription = {
   id: number;
@@ -14,6 +16,7 @@ export type Subscription = {
   contact: string;
   channel: DeliveryChannel;
   lang: Lang;
+  relation: Relation;
   consentAt: string;
   active: boolean;
   createdAt: string;
@@ -80,14 +83,14 @@ export function deliveryChannelFor(channel: Channel): DeliveryChannel {
 }
 
 export const subscriptions = {
-  upsert(input: { cnr: string; contact: string; channel: DeliveryChannel; lang: Lang }): Subscription {
+  upsert(input: { cnr: string; contact: string; channel: DeliveryChannel; lang: Lang; relation?: Relation }): Subscription {
     const now = nowIso();
     getDb()
       .prepare(
-        `INSERT INTO subscriptions (cnr, contact, channel, lang, consent_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)
-         ON CONFLICT(cnr, contact) DO UPDATE SET channel = excluded.channel, lang = excluded.lang, active = 1`,
+        `INSERT INTO subscriptions (cnr, contact, channel, lang, relation, consent_at, active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+         ON CONFLICT(cnr, contact) DO UPDATE SET channel = excluded.channel, lang = excluded.lang, relation = excluded.relation, active = 1`,
       )
-      .run(input.cnr, input.contact, input.channel, input.lang, now, now);
+      .run(input.cnr, input.contact, input.channel, input.lang, input.relation ?? "self", now, now);
     return this.find(input.cnr, input.contact)!;
   },
 
@@ -121,6 +124,7 @@ function mapSub(r: Record<string, unknown>): Subscription {
     contact: String(r.contact),
     channel: r.channel as DeliveryChannel,
     lang: r.lang as Lang,
+    relation: r.relation === "family" ? "family" : "self",
     consentAt: String(r.consent_at),
     active: Boolean(r.active),
     createdAt: String(r.created_at),

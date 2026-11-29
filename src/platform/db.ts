@@ -121,6 +121,11 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       );
     `,
   },
+  {
+    version: 2,
+    name: "reminders for family members",
+    sql: `ALTER TABLE subscriptions ADD COLUMN relation TEXT NOT NULL DEFAULT 'self';`,
+  },
 ];
 
 type DbState = { db: DatabaseSync; file: string };

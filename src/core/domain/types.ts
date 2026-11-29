@@ -129,6 +129,8 @@ export type Session = {
   /** Not-found results in a row; after two, a volunteer is offered. */
   misses: number;
   phone?: string;
+  /** Whose number Tareekh is waiting for at await_phone. */
+  phoneFor?: "self" | "family";
   /** Last thing Tareekh said, for "say that again". */
   lastReply?: string;
   /** Last description of the case, handed to a volunteer if needed. */
@@ -169,6 +171,8 @@ export type Slots = {
   caseType?: string;
   phone?: string;
   choiceIndex?: number;
+  /** The reminder is for a family member ("mere bete ko bhi"). */
+  forFamily?: boolean;
 };
 
 export type Understanding = {

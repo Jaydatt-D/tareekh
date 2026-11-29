@@ -149,10 +149,18 @@ export function composeOrder(record: CaseRecord, lang: Lang, now?: Date): Compos
   return { text: out.text, sentences: [{ text: out.text, factIds: ids(ledger, "latest_order") }], ledger, by: "template" };
 }
 
-/** Reminder sent two days before a hearing. */
-export function composeReminder(record: CaseRecord, lang: Lang): string {
+function caseTitle(record: CaseRecord, lang: Lang): string {
+  const name = (p: CaseRecord["petitioners"][number] | undefined) => (p ? (p.local?.[lang] ?? p.name) : "");
+  return [name(record.petitioners[0]), name(record.respondents[0])].filter(Boolean).join(" – ");
+}
+
+/** Reminder sent two days before a hearing. A family member's names the case, since it is not theirs. */
+export function composeReminder(record: CaseRecord, lang: Lang, relation: "self" | "family" = "self"): string {
   const pl = phraseLang(lang);
   if (!record.nextHearing) return phrasesFor(pl).remindNoDate;
+  if (relation === "family") {
+    return phrasesFor(pl).familyReminderMsg(caseTitle(record, pl), courtName(record, pl), shortDate(record.nextHearing.date, pl), stageText(record.nextHearing.stage, pl).next);
+  }
   return phrasesFor(pl).reminderMsg(
     courtName(record, pl),
     shortDate(record.nextHearing.date, pl),
