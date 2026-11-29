@@ -32,7 +32,7 @@ export const POST = route<{ params: Promise<{ cnr: string }> }>("subscribe", asy
   // Limit how often one number can be signed up, so the form cannot be used
   // to flood someone with reminders. (Next step: confirm the number by OTP.)
   enforce(`sub-phone:${phone}`, { capacity: 3, perMinute: 3 / 60 });
-  enforce(`sub-case:${cnr}`, { capacity: 10, perMinute: 10 / 60 });
+  enforce(`sub-case:${cnr}:${clientIp(req)}`, { capacity: 10, perMinute: 10 / 60 });
   const res = await caseService.get(cnr, { track: true });
   if (!res) throw new AppError("CASE_NOT_FOUND");
   const { reminder } = outboxService.subscribe(res.record, phone, body.channel, body.lang);

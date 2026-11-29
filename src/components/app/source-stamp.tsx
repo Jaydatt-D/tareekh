@@ -30,7 +30,7 @@ export function SourceStamp({
     >
       <span>{label}</span>
       <span aria-hidden className="opacity-50">|</span>
-      <span className="tnum">
+      <span className="tnum" suppressHydrationWarning>
         {labels.checked} {when}
       </span>
     </span>
