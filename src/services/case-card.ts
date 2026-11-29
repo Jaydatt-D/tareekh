@@ -10,6 +10,8 @@ import { journeyPosition } from "@/core/lexicon/journeys";
 import { stageText } from "@/core/lexicon/stages";
 import { composeOrderText, hearingDayLines } from "@/core/grounding/templates";
 import { HEARING_DAY } from "@/core/hearing/phrases";
+import { durationSentence } from "@/core/grounding/templates";
+import { insights } from "@/services/insights-service";
 
 function hearingDay(record: CaseRecord, lang: Lang): CaseCard["hearingDay"] {
   const lines = hearingDayLines(record, lang);
@@ -39,7 +41,7 @@ export type CaseCard = {
   family: CaseRecord["caseType"]["family"];
   next?: { date: string; label: string; weekday: string; relative: string; daysAway: number; what: string; purposeRaw: string };
   last?: { date: string; label: string; what: string; purposeRaw: string };
-  journey: { steps: { stage: StageCode; name: string; means: string }[]; index: number; done: boolean; detour?: string };
+  journey: { steps: { stage: StageCode; name: string; means: string }[]; index: number; done: boolean; detour?: string; typical?: string };
   disposed?: { date?: string; label?: string; nature?: string };
   latestOrder?: { date: string; label: string; text: string; plain?: string };
   /** Hearing-day help: courtroom, rough time, what to bring. */
@@ -94,6 +96,8 @@ export function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?: bool
       index: pos.index,
       done: pos.done,
       detour: pos.detour ? stageText(pos.detour, pl).name : undefined,
+      // Only when enough finished cases back it; the card never says "not enough data".
+      typical: durationSentence(record, pl, insights.typical(record)),
     },
     disposed: record.status.disposed
       ? { date: record.status.decisionDate, label: record.status.decisionDate ? shortDate(record.status.decisionDate, pl) : undefined, nature: record.status.nature }

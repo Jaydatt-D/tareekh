@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bell, Briefcase, ChevronDown, FileText, Landmark, Phone, Scale, Volume2 } from "lucide-react";
+import { Bell, Briefcase, ChevronDown, FileText, Hourglass, Landmark, Phone, Scale, Volume2 } from "lucide-react";
 import { ORDER_PHRASES } from "@/core/orders/phrases";
 import type { CaseCard } from "@/services/case-card";
 import type { Lang } from "@/core/domain/types";
@@ -106,6 +106,12 @@ export function CaseFile({
           label={l.journey}
           stepOf={card.journey.done ? l.disposedOn : l.stepOf(step, card.journey.steps.length)}
         />
+        {card.journey.typical && !compact && (
+          <p lang={lang} className="mt-3 flex gap-2 rounded-lg bg-paper px-3 py-2 text-sm leading-snug text-ink/80">
+            <Hourglass className="mt-0.5 size-4 shrink-0 text-stamp" aria-hidden />
+            {card.journey.typical}
+          </p>
+        )}
       </div>
 
       {card.hearingDay && !compact && (
