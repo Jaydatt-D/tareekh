@@ -19,14 +19,14 @@ export async function runCaseWatch(): Promise<WatchReport> {
   if (running) return report;
   running = true;
   try {
-    for (const stored of cases.list({ trackedOnly: true })) {
+    for (const stored of await cases.list({ trackedOnly: true })) {
       report.checked += 1;
       try {
         const res = await caseService.get(stored.record.cnr, { fresh: true });
         if (!res) continue;
         const meaningful = res.changes.filter((c) => c.type === "next_date_changed" || c.type === "disposed");
         if (res.changes.length) report.changed += 1;
-        if (meaningful.length) report.notified += outboxService.onCaseChanged(res.record, { notify: true });
+        if (meaningful.length) report.notified += await outboxService.onCaseChanged(res.record, { notify: true });
       } catch (err) {
         report.failed += 1;
         logger.warn("refresh failed", { cnr: stored.record.cnr, err });

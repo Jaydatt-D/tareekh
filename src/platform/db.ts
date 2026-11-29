@@ -1,13 +1,39 @@
-// SQLite through Node's built-in driver (node:sqlite): real SQL, transactions
-// and migrations with zero native dependencies, so `docker compose up` works
-// everywhere. Repositories in ./repositories are the only callers; moving to
-// Postgres later means rewriting those files, nothing else.
+// Storage: one small async interface, two drivers.
+//
+//   SQLite   (default) Node's built-in node:sqlite. Zero setup, so
+//            `docker compose up` works with no .env. One server.
+//   Postgres DATABASE_URL=postgres://… . Several web servers and workers
+//            can share it: due reminders are claimed with FOR UPDATE SKIP
+//            LOCKED, Case Watch runs under a lease (see repositories/leases),
+//            and migrations take an advisory lock.
+//
+// Repositories in ./repositories are the only callers. SQL is written once
+// with `?` placeholders; the Postgres driver numbers them ($1, $2…) and the
+// migration DDL is translated (AUTOINCREMENT → BIGSERIAL, BLOB → BYTEA).
+//
+// SQLite is a single connection, so a transaction holds a lock that other
+// statements wait for; code inside tx() must use the store it is given.
 
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { config } from "@/platform/config";
 import { log } from "@/platform/logger";
+
+export type Param = string | number | null | Uint8Array;
+export type Row = Record<string, unknown>;
+
+export interface Store {
+  readonly kind: "sqlite" | "postgres";
+  all<T = Row>(sql: string, ...params: Param[]): Promise<T[]>;
+  get<T = Row>(sql: string, ...params: Param[]): Promise<T | undefined>;
+  /** Run a statement; resolves to the number of rows changed. */
+  run(sql: string, ...params: Param[]): Promise<number>;
+  /** Several statements, no parameters (migrations). */
+  exec(sql: string): Promise<void>;
+  tx<T>(fn: (s: Store) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
 
 const MIGRATIONS: { version: number; name: string; sql: string }[] = [
   {
@@ -126,72 +152,294 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
     name: "reminders for family members",
     sql: `ALTER TABLE subscriptions ADD COLUMN relation TEXT NOT NULL DEFAULT 'self';`,
   },
+  {
+    version: 3,
+    name: "shared audio and worker leases",
+    sql: `
+      CREATE TABLE audio_cache (
+        id TEXT PRIMARY KEY,
+        mime TEXT NOT NULL,
+        data BLOB NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE leases (
+        name TEXT PRIMARY KEY,
+        holder TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
-type DbState = { db: DatabaseSync; file: string };
-const g = globalThis as unknown as { __tareekhDb?: DbState };
+/** SQLite DDL → Postgres DDL. The rest of the schema is portable as written. */
+export function toPostgresDdl(sql: string): string {
+  return sql.replace(/INTEGER PRIMARY KEY AUTOINCREMENT/g, "BIGSERIAL PRIMARY KEY").replace(/\bBLOB\b/g, "BYTEA");
+}
 
-function migrate(db: DatabaseSync): void {
-  db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)`);
-  const applied = new Set(
-    (db.prepare("SELECT version FROM schema_migrations").all() as { version: number }[]).map((r) => r.version),
-  );
-  for (const m of MIGRATIONS) {
-    if (applied.has(m.version)) continue;
-    db.exec("BEGIN");
-    try {
-      db.exec(m.sql);
-      db.prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)").run(
-        m.version,
-        m.name,
-        new Date().toISOString(),
-      );
-      db.exec("COMMIT");
-      log.info("database migration applied", { component: "db", version: m.version, name: m.name });
-    } catch (err) {
-      db.exec("ROLLBACK");
-      throw err;
-    }
+/** `?` → `$1, $2…`, skipping quoted strings. */
+export function numberPlaceholders(sql: string): string {
+  let n = 0;
+  let out = "";
+  let quoted = false;
+  for (const ch of sql) {
+    if (ch === "'") quoted = !quoted;
+    out += ch === "?" && !quoted ? `$${++n}` : ch;
+  }
+  return out;
+}
+
+/** One-at-a-time lock, for drivers with a single connection. */
+class Mutex {
+  private tail: Promise<unknown> = Promise.resolve();
+  run<T>(fn: () => Promise<T> | T): Promise<T> {
+    const next = this.tail.then(fn, fn);
+    this.tail = next.catch(() => undefined);
+    return next;
   }
 }
 
-function open(file: string): DatabaseSync {
+// ---------------------------------------------------------------------------
+// SQLite
+
+class SqliteStore implements Store {
+  readonly kind = "sqlite" as const;
+  constructor(
+    private readonly db: DatabaseSync,
+    private readonly lock: Mutex | null = new Mutex(),
+  ) {}
+
+  private use<T>(fn: () => T): Promise<T> {
+    return this.lock ? this.lock.run(fn) : Promise.resolve().then(fn);
+  }
+  all<T = Row>(sql: string, ...params: Param[]): Promise<T[]> {
+    return this.use(() => this.db.prepare(sql).all(...params) as T[]);
+  }
+  get<T = Row>(sql: string, ...params: Param[]): Promise<T | undefined> {
+    return this.use(() => this.db.prepare(sql).get(...params) as T | undefined);
+  }
+  run(sql: string, ...params: Param[]): Promise<number> {
+    return this.use(() => Number(this.db.prepare(sql).run(...params).changes));
+  }
+  exec(sql: string): Promise<void> {
+    return this.use(() => void this.db.exec(sql));
+  }
+  tx<T>(fn: (s: Store) => Promise<T>): Promise<T> {
+    // Inside a transaction, statements run directly (the lock is already held).
+    if (!this.lock) return fn(this);
+    return this.lock.run(async () => {
+      this.db.exec("BEGIN IMMEDIATE");
+      try {
+        const out = await fn(new SqliteStore(this.db, null));
+        this.db.exec("COMMIT");
+        return out;
+      } catch (err) {
+        this.db.exec("ROLLBACK");
+        throw err;
+      }
+    });
+  }
+  async close(): Promise<void> {
+    this.db.close();
+  }
+}
+
+function openSqlite(file: string): SqliteStore {
   if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
-  migrate(db);
-  return db;
+  return new SqliteStore(db);
 }
 
-/** The process-wide connection, opened (and migrated) on first use. */
-export function getDb(): DatabaseSync {
-  if (g.__tareekhDb) return g.__tareekhDb.db;
-  const file = path.resolve(config.dataDir, "tareekh.db");
-  const db = open(file);
-  g.__tareekhDb = { db, file };
-  log.info("database ready", { component: "db", file });
-  return db;
-}
+// ---------------------------------------------------------------------------
+// Postgres (node-postgres Pool in production; PGlite in tests)
 
-/** Tests: use a fresh in-memory database. */
-export function useMemoryDbForTests(): DatabaseSync {
-  const db = open(":memory:");
-  g.__tareekhDb = { db, file: ":memory:" };
-  return db;
-}
+type PgResult = { rows: Row[]; rowCount?: number | null; affectedRows?: number };
+export type PgQueryable = { query(text: string, params?: unknown[]): Promise<PgResult>; exec?(sql: string): Promise<unknown> };
+/** How to open a transaction: a pooled client (pg) or the one connection, locked (PGlite). */
+export type PgTxOpener = () => Promise<{ q: PgQueryable; finish(ok: boolean): Promise<void> }>;
 
-/** Run several statements atomically. */
-export function tx<T>(fn: (db: DatabaseSync) => T): T {
-  const db = getDb();
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const out = fn(db);
-    db.exec("COMMIT");
-    return out;
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
+export class PostgresStore implements Store {
+  readonly kind = "postgres" as const;
+  constructor(
+    private readonly q: PgQueryable,
+    private readonly openTx: PgTxOpener | null,
+    private readonly onClose: () => Promise<void> = async () => undefined,
+  ) {}
+
+  private async query(sql: string, params: Param[]): Promise<PgResult> {
+    return this.q.query(numberPlaceholders(sql), params);
   }
+  async all<T = Row>(sql: string, ...params: Param[]): Promise<T[]> {
+    return (await this.query(sql, params)).rows as T[];
+  }
+  async get<T = Row>(sql: string, ...params: Param[]): Promise<T | undefined> {
+    return (await this.query(sql, params)).rows[0] as T | undefined;
+  }
+  async run(sql: string, ...params: Param[]): Promise<number> {
+    const r = await this.query(sql, params);
+    return Number(r.rowCount ?? r.affectedRows ?? 0);
+  }
+  async exec(sql: string): Promise<void> {
+    if (this.q.exec) await this.q.exec(sql);
+    else await this.q.query(sql);
+  }
+  async tx<T>(fn: (s: Store) => Promise<T>): Promise<T> {
+    if (!this.openTx) return fn(this);
+    const { q, finish } = await this.openTx();
+    try {
+      const out = await fn(new PostgresStore(q, null));
+      await finish(true);
+      return out;
+    } catch (err) {
+      await finish(false);
+      throw err;
+    }
+  }
+  close(): Promise<void> {
+    return this.onClose();
+  }
+}
+
+async function openPostgres(url: string): Promise<PostgresStore> {
+  const { Pool } = await import("pg");
+  const pool = new Pool({ connectionString: url, max: config.db.poolSize, idleTimeoutMillis: 30_000, allowExitOnIdle: true });
+  pool.on("error", (err) => log.error("postgres pool error", { component: "db", err }));
+  return new PostgresStore(
+    pool,
+    async () => {
+      const client = await pool.connect();
+      await client.query("BEGIN");
+      return {
+        q: client,
+        async finish(ok) {
+          try {
+            await client.query(ok ? "COMMIT" : "ROLLBACK");
+          } finally {
+            client.release();
+          }
+        },
+      };
+    },
+    () => pool.end(),
+  );
+}
+
+/** A single-connection Postgres (PGlite): statements and transactions take turns. */
+export function serialPostgres(q: PgQueryable, onClose?: () => Promise<void>): PostgresStore {
+  const lock = new Mutex();
+  const locked: PgQueryable = {
+    query: (text, params) => lock.run(() => q.query(text, params)),
+    exec: q.exec ? (sql) => lock.run(() => q.exec!(sql)) : undefined,
+  };
+  return new PostgresStore(
+    locked,
+    () =>
+      new Promise((resolveOpen) => {
+        void lock.run(
+          () =>
+            new Promise<void>((release) => {
+              void q.query("BEGIN").then(() =>
+                resolveOpen({
+                  q,
+                  async finish(ok) {
+                    try {
+                      await q.query(ok ? "COMMIT" : "ROLLBACK");
+                    } finally {
+                      release();
+                    }
+                  },
+                }),
+              );
+            }),
+        );
+      }),
+    onClose,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Migrations
+
+export async function migrate(store: Store): Promise<void> {
+  const ddl = (sql: string) => (store.kind === "postgres" ? toPostgresDdl(sql) : sql);
+  const work = async (s: Store) => {
+    await s.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)`);
+    const applied = new Set((await s.all<{ version: number }>("SELECT version FROM schema_migrations")).map((r) => Number(r.version)));
+    for (const m of MIGRATIONS) {
+      if (applied.has(m.version)) continue;
+      await s.tx(async (t) => {
+        await t.exec(ddl(m.sql));
+        await t.run("INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)", m.version, m.name, new Date().toISOString());
+      });
+      log.info("database migration applied", { component: "db", version: m.version, name: m.name, driver: store.kind });
+    }
+  };
+  if (store.kind === "postgres") {
+    // Several servers may start together: one migrates, the others wait.
+    await store.tx(async (t) => {
+      await t.get("SELECT pg_advisory_xact_lock(7243001)");
+      await work(t);
+    });
+  } else {
+    await work(store);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The process-wide store
+
+const g = globalThis as unknown as { __tareekhStore?: Promise<Store> };
+
+async function openConfigured(): Promise<Store> {
+  const url = config.db.url;
+  const store = url ? await openPostgres(url) : openSqlite(path.resolve(config.dataDir, "tareekh.db"));
+  await migrate(store);
+  log.info("database ready", { component: "db", driver: store.kind, ...(url ? {} : { file: path.resolve(config.dataDir, "tareekh.db") }) });
+  return store;
+}
+
+/** The process-wide store, opened (and migrated) on first use. */
+export function store(): Promise<Store> {
+  g.__tareekhStore ??= openConfigured().catch((err) => {
+    g.__tareekhStore = undefined;
+    throw err;
+  });
+  return g.__tareekhStore;
+}
+
+const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases"];
+const gt = globalThis as unknown as { __tareekhTestPg?: Promise<Store> };
+
+/**
+ * Tests: a fresh, empty database. SQLite in memory by default; with
+ * TAREEKH_TEST_DB=pglite, a real Postgres (PGlite, in-process) reused across
+ * tests and emptied each time; with TAREEKH_TEST_DB=postgres, DATABASE_URL.
+ */
+export async function useMemoryDbForTests(): Promise<Store> {
+  const mode = process.env.TAREEKH_TEST_DB;
+  if (mode === "pglite" || mode === "postgres") {
+    gt.__tareekhTestPg ??= (async () => {
+      let s: Store;
+      if (mode === "pglite") {
+        // Registered by tests/setup.ts, so the app build never pulls PGlite in.
+        const open = (globalThis as unknown as { __tareekhPglite?: () => Promise<Store> }).__tareekhPglite;
+        if (!open) throw new Error("TAREEKH_TEST_DB=pglite needs tests/setup.ts");
+        s = await open();
+      } else {
+        s = await openPostgres(process.env.DATABASE_URL!);
+      }
+      await migrate(s);
+      return s;
+    })();
+    const s = await gt.__tareekhTestPg;
+    await s.exec(`TRUNCATE ${TABLES.join(", ")} RESTART IDENTITY`);
+    g.__tareekhStore = Promise.resolve(s);
+    return s;
+  }
+  const s = openSqlite(":memory:");
+  await migrate(s);
+  g.__tareekhStore = Promise.resolve(s);
+  return s;
 }
 
 export function nowIso(): string {
@@ -206,3 +454,6 @@ export function json<T>(text: unknown, fallback: T): T {
     return fallback;
   }
 }
+
+/** Postgres returns COUNT(*) and BIGSERIAL ids as strings; SQLite as numbers. */
+export const num = (v: unknown): number => Number(v ?? 0);

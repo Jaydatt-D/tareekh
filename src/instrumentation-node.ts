@@ -1,11 +1,15 @@
-// Node-only boot: open and migrate the database, then start the two
-// background loops:
-//   - outbox dispatcher: sends due reminders and updates
-//   - Case Watch: refreshes tracked cases and detects changes
+// Node-only boot: open and migrate the database, then (unless this server
+// is TAREEKH_ROLE=web) start the two background loops:
+//   - outbox dispatcher: sends due reminders and updates. Safe to run on
+//     several workers: due rows are claimed atomically.
+//   - Case Watch: refreshes tracked cases and detects changes. Runs on one
+//     worker at a time, whichever holds the "case-watch" lease.
 
-import { getDb } from "@/platform/db";
+import { store } from "@/platform/db";
 import { config } from "@/platform/config";
+import os from "node:os";
 import { log } from "@/platform/logger";
+import { leases } from "@/platform/repositories/leases";
 import { outboxService } from "@/services/outbox-service";
 import { runCaseWatch } from "@/services/watch-service";
 import "@/adapters";
@@ -24,9 +28,14 @@ export async function boot(): Promise<void> {
   g.__tareekhLoops = true;
 
   try {
-    getDb();
+    await store();
   } catch (err) {
     log.error("database failed to open", { component: "boot", err });
+    return;
+  }
+
+  if (config.role === "web") {
+    log.info("Tareekh started (web only; background loops run on a worker)", { component: "boot", env: config.env });
     return;
   }
 
@@ -41,9 +50,16 @@ export async function boot(): Promise<void> {
   };
   setTimeout(tick, 5_000);
   setInterval(tick, outboxMs).unref();
-  setInterval(() => {
-    runCaseWatch().catch((err) => log.error("case watch failed", { component: "boot", err }));
+  const holder = `${os.hostname()}:${process.pid}`;
+  setInterval(async () => {
+    try {
+      // The lease outlives one interval, so a dead worker's lease frees up after two.
+      if (!(await leases.acquire("case-watch", holder, watchMs * 2))) return;
+      await runCaseWatch();
+    } catch (err) {
+      log.error("case watch failed", { component: "boot", err });
+    }
   }, watchMs).unref();
 
-  log.info("Tareekh started", { component: "boot", outboxEverySec: outboxMs / 1000, watchEveryMin: watchMs / 60_000, env: config.env });
+  log.info("Tareekh started", { component: "boot", role: config.role, outboxEverySec: outboxMs / 1000, watchEveryMin: watchMs / 60_000, env: config.env });
 }

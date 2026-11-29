@@ -1,0 +1,54 @@
+// The litigant's flow in a real browser, with no keys: tap a sample
+// sentence, confirm, hear the answer, ask follow-ups, set a reminder.
+
+import { test, expect } from "./fixtures";
+
+test("home: ten languages, a sample sentence, read-back, answer and case file", async ({ page }) => {
+  await page.goto("/");
+  const langs = page.getByRole("radiogroup", { name: "Language" }).getByRole("radio");
+  await expect(langs).toHaveCount(11); // Auto + 10 languages
+
+  await page.getByRole("button", { name: /Ram Prasad versus Shyam Lal/ }).click();
+  await expect(page.getByText(/राम प्रसाद/).first()).toBeVisible();
+  await page.getByRole("button", { name: "हाँ, सही है" }).first().click();
+
+  const file = page.getByRole("article");
+  await expect(file).toContainText("पटना");
+  await expect(file).toContainText("सुनवाई के दिन");
+  await expect(file).toContainText("कोर्ट रूम 4");
+  await expect(file).toContainText("₹500");
+});
+
+test("follow-up chip and 'explain this order' button", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Ram Prasad versus Shyam Lal/ }).click();
+  await page.getByRole("button", { name: "हाँ, सही है" }).first().click();
+  await page.getByRole("button", { name: "यह आदेश समझाइए" }).click();
+  await expect(page.getByText(/आसान शब्दों में/).last()).toBeVisible();
+});
+
+test("Telugu: pick the language and finish a conversation in it", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("radio", { name: "తెలుగు" }).click();
+  await page.getByRole("button", { name: /రాము వర్సెస్ సుబ్బయ్య/ }).click();
+  await page.getByRole("button", { name: "అవును, సరే" }).first().click();
+  await expect(page.getByRole("article")).toContainText("హైదరాబాద్");
+});
+
+test("case page: plain-words order, hearing-day help, family reminder", async ({ page }) => {
+  await page.goto("/case/BRPT010012342023?lang=en");
+  await expect(page.getByText("On the hearing day").first()).toBeVisible();
+  await expect(page.getByText(/court room 4/)).toBeVisible();
+  await expect(page.getByText(/cost of ₹500, to be paid to the side that filed the case/)).toBeVisible();
+  await page.getByLabel(/For a family member/).check();
+  await page.locator("#phone").fill("9876543210");
+  await page.getByRole("button", { name: "Remind me" }).last().click();
+  await expect(page.getByRole("status")).toContainText(/family member/);
+});
+
+test("console overview and reminders load", async ({ page }) => {
+  await page.goto("/console");
+  await expect(page.getByRole("heading").first()).toBeVisible();
+  await page.goto("/console/outbox");
+  await expect(page.locator("body")).toContainText(/WhatsApp|simulated|pending/i);
+});

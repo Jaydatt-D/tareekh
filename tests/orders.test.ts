@@ -73,9 +73,9 @@ describe("order sentences", () => {
 });
 
 describe("explain my order (no keys)", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^ECOURTS_/.test(k)) delete process.env[k];
-    useMemoryDbForTests();
+    await useMemoryDbForTests();
   });
 
   it("after finding the case, 'aadesh samjhao' explains the latest order in Hindi", async () => {

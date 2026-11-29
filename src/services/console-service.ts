@@ -9,8 +9,8 @@ import { outbox } from "@/platform/repositories/outbox";
 import { turns } from "@/platform/repositories/turns";
 import { recentLogs } from "@/platform/logger";
 
-export function overview() {
-  const t = turns.stats();
+export async function overview() {
+  const t = await turns.stats();
   const ladder = ladderStatus({ stt: LADDER_ORDER.stt, tts: LADDER_ORDER.tts, llm: LADDER_ORDER.llm, courts: LADDER_ORDER.courts, messaging: LADDER_ORDER.messaging });
   const live = Object.fromEntries(
     Object.entries(ladder).map(([cap, list]) => {
@@ -22,14 +22,14 @@ export function overview() {
   );
   return {
     turns: t,
-    cases: cases.count(),
-    outbox: outbox.stats(),
-    assistOpen: assist.openCount(),
+    cases: await cases.count(),
+    outbox: await outbox.stats(),
+    assistOpen: await assist.openCount(),
     keys: keyStatus(),
     activeProvider: live,
     errors24h: recentLogs({ level: "error", limit: 500 }).filter((e) => Date.now() - Date.parse(e.ts) < 86_400_000).length,
-    recentEvents: cases.events({ limit: 8 }),
+    recentEvents: await cases.events({ limit: 8 }),
   };
 }
 
-export type Overview = ReturnType<typeof overview>;
+export type Overview = Awaited<ReturnType<typeof overview>>;

@@ -22,7 +22,7 @@ export function Brand({ href = "/", sub }: { href?: string; sub?: string }) {
       <BrandMark />
       <span className="leading-none">
         <span className="block text-lg font-bold tracking-tight whitespace-nowrap text-ink">
-          Tareekh <span className="hidden font-semibold text-ink/60 sm:inline">तारीख़</span>
+          Tareekh <span className="hidden font-semibold text-ink/72 sm:inline">तारीख़</span>
         </span>
         {sub && <span className="mt-0.5 hidden text-xs text-muted-foreground sm:block">{sub}</span>}
       </span>

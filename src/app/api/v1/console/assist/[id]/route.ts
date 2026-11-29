@@ -22,7 +22,7 @@ const Body = z.object({
 export const POST = route<{ params: Promise<{ id: string }> }>("console.assist", async (req, ctx) => {
   requireConsole(req);
   const id = Number((await ctx.params).id);
-  const existing = assist.get(id);
+  const existing = await assist.get(id);
   if (!existing) throw new AppError("NOT_FOUND");
   const body = await readJson(req, (v) => Body.parse(v));
   const cnr = body.cnr ? normalizeCnr(body.cnr) : undefined;
@@ -30,7 +30,7 @@ export const POST = route<{ params: Promise<{ id: string }> }>("console.assist",
   if (cnr) {
     const found = await caseService.get(cnr, { track: true });
     if (!found) throw new AppError("CASE_NOT_FOUND");
-    if (existing.contact) outboxService.subscribe(found.record, existing.contact, "whatsapp", existing.lang);
+    if (existing.contact) await outboxService.subscribe(found.record, existing.contact, "whatsapp", existing.lang);
   }
-  return Response.json({ request: assist.resolve(id, { status: body.status, resolvedCnr: cnr, note: body.note }) });
+  return Response.json({ request: await assist.resolve(id, { status: body.status, resolvedCnr: cnr, note: body.note }) });
 });

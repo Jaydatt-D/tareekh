@@ -6,8 +6,8 @@ import { Empty, fmtTime, PageTitle, Panel, Pill } from "@/components/console/ui"
 
 export const dynamic = "force-dynamic";
 
-export default function ConsoleAssist() {
-  const list = assist.list();
+export default async function ConsoleAssist() {
+  const list = await assist.list();
   return (
     <>
       <PageTitle

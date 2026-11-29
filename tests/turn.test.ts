@@ -11,9 +11,9 @@ import { turns } from "@/platform/repositories/turns";
 let n = 0;
 const sid = () => `test-session-${++n}-${Date.now()}`;
 
-beforeEach(() => {
+beforeEach(async () => {
   for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^ECOURTS_/.test(k)) delete process.env[k];
-  useMemoryDbForTests();
+  await useMemoryDbForTests();
 });
 
 describe("turn service (no keys)", () => {
@@ -84,7 +84,7 @@ describe("turn service (no keys)", () => {
     expect(second.kind).toBe("assist_offer");
     const third = await runTurn({ sessionId: s, channel: "web", text: "haan", source: "browser" });
     expect(third.kind).toBe("assist_queued");
-    expect(assist.list("open").length).toBe(1);
+    expect((await assist.list("open")).length).toBe(1);
   });
 
   it("subscribes a WhatsApp user automatically and queues a reminder", async () => {
@@ -94,7 +94,7 @@ describe("turn service (no keys)", () => {
     expect(a.kind).toBe("answer");
     expect(a.reminder?.hearingDate).toBe(a.card?.next?.date);
     // The reminder two days before, and the morning-of message.
-    expect(outbox.list({ cnr: "BRPT010012342023" }).length).toBe(2);
+    expect((await outbox.list({ cnr: "BRPT010012342023" })).length).toBe(2);
   });
 
   it("asks for a phone number on the web before setting a reminder", async () => {
@@ -110,7 +110,7 @@ describe("turn service (no keys)", () => {
   it("logs every turn with timings", async () => {
     const s = sid();
     await runTurn({ sessionId: s, channel: "web", text: "namaste", source: "browser" });
-    const log = turns.list({ limit: 5 });
+    const log = await turns.list({ limit: 5 });
     expect(log[0].replyKind).toBe("greet");
     expect(typeof log[0].timings.total).toBe("number");
   });

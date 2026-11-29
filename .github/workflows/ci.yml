@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main, rebuild, v2]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+  NODE_NO_WARNINGS: 1
+
+jobs:
+  checks:
+    name: Lint, typecheck, unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  databases:
+    name: Tests on ${{ matrix.db }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [pglite, postgres]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: tareekh
+          POSTGRES_PASSWORD: tareekh
+          POSTGRES_DB: tareekh_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tareekh"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      TAREEKH_TEST_DB: ${{ matrix.db }}
+      DATABASE_URL: postgres://tareekh:tareekh@localhost:5432/tareekh_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # One shared Postgres: run test files one after another so they do not
+      # empty each other's tables.
+      - run: npx vitest run --no-file-parallelism
+
+  docker:
+    name: Docker image starts with no keys and no .env
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build
+      - run: docker compose up -d
+      - name: Wait for health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/api/health; then exit 0; fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - name: Smoke test pages and a whole conversation
+        run: |
+          set -e
+          for path in / /help /how-it-works /cases /case/BRPT010012342023 /console /api/v1/status; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:3000$path")
+            echo "$path → $code"; test "$code" = 200
+          done
+          turn() { curl -fsS http://localhost:3000/api/v1/turn --form-string sessionId=ci-smoke-0001 --form-string source=browser --form-string "text=$1"; }
+          turn "Ram Prasad versus Shyam Lal, Patna" | grep -q '"kind":"confirm"'
+          turn "haan" | grep -q '"kind":"answer"'
+      - if: failure()
+        run: docker compose logs
+      - run: docker compose -f docker-compose.scale.yml config --quiet
+
+  e2e:
+    name: Browser tests (Playwright + axe)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7

@@ -98,9 +98,9 @@ type Draft = Omit<TurnResult, "speech" | "meta" | "lang" | "transcript"> & { gro
 
 const hashSession = (id: string) => crypto.createHash("sha1").update(id).digest("hex").slice(0, 10);
 
-function keywordsFor(session: Session): string[] {
+async function keywordsFor(session: Session): Promise<string[]> {
   const words = new Set<string>(["CNR", "eCourts", "Tareekh", "civil court", "family court", "versus", "banam", "tareekh", "vakil"]);
-  for (const c of caseService.known()) {
+  for (const c of await caseService.known()) {
     for (const p of [...c.petitioners, ...c.respondents]) {
       words.add(p.name);
       for (const v of Object.values(p.local ?? {})) if (v) words.add(v);
@@ -245,7 +245,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
 
     case "resolve": {
       session.lastQuery = text;
-      const known = caseService.known();
+      const known = await caseService.known();
       const pool = decision.within ? known.filter((c) => decision.within!.includes(c.cnr)) : known;
       const query = [text, u.slots.petitioner, u.slots.respondent, u.slots.district, u.slots.court].filter(Boolean).join(" ");
       const r = resolve(matchCases(query, pool), query);
@@ -275,11 +275,11 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       // On WhatsApp and phone calls the number is known: remind automatically.
       let reminder: Draft["reminder"];
       if (session.phone && res.record.nextHearing && !res.record.status.disposed) {
-        const { reminder: r } = outboxService.subscribe(res.record, session.phone, deliveryChannelFor(session.channel), session.lang);
+        const { reminder: r } = await outboxService.subscribe(res.record, session.phone, deliveryChannelFor(session.channel), session.lang);
         if (r) reminder = { hearingDate: res.record.nextHearing.date, label: shortDate(res.record.nextHearing.date, phraseLang(session.lang)), sendAt: r.scheduledFor, channel: r.channel };
       }
       return say("answer", text, false, {
-        card: caseCard(res.record, session.lang, { outdated: res.outdated }),
+        card: await caseCard(res.record, session.lang, { outdated: res.outdated }),
         followUps: followUps(session.lang),
         reminder,
         groundedBy: out.by,
@@ -299,12 +299,12 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
             : decision.kind === "next_step"
               ? composeNextStep(r, session.lang)
               : decision.kind === "journey"
-                ? composeJourney(r, session.lang, undefined, insights.typical(r) ?? null)
+                ? composeJourney(r, session.lang, undefined, await insights.typical(r) ?? null)
                 : null;
       const text = composed ? composed.text : composeMeaning(decision.stage as StageCode, session.lang);
       providers.compose = "templates";
       return say(decision.kind === "meaning" ? "meaning" : "follow_up", text, false, {
-        card: caseCard(r, session.lang, { outdated: res.outdated }),
+        card: await caseCard(r, session.lang, { outdated: res.outdated }),
         followUps: followUps(session.lang),
         groundedBy: "template",
       });
@@ -315,7 +315,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       if (!res) return say("no_case", p.noCaseYet, true);
       providers.compose = "templates";
       return say("hearing_day", composeHearingDay(res.record, session.lang).text, false, {
-        card: caseCard(res.record, session.lang, { outdated: res.outdated }),
+        card: await caseCard(res.record, session.lang, { outdated: res.outdated }),
         followUps: followUps(session.lang),
         groundedBy: "template",
       });
@@ -327,7 +327,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       const template = composeOrder(res.record, session.lang);
       const out = res.record.orders.length ? await explain(res.record, session.lang, "order", template, timings, providers) : { text: template.text, by: "template" };
       return say("order_explained", out.text, false, {
-        card: caseCard(res.record, session.lang, { outdated: res.outdated }),
+        card: await caseCard(res.record, session.lang, { outdated: res.outdated }),
         followUps: followUps(session.lang),
         groundedBy: out.by,
         guardReasons: "reasons" in out ? out.reasons : undefined,
@@ -372,11 +372,11 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       if (!decision.family) session.phone = decision.phone;
       if (!res?.record.nextHearing || res.record.status.disposed) return say("reminder_set", p.remindNoDate, false);
       const relation = decision.family ? "family" : "self";
-      const { reminder } = outboxService.subscribe(res.record, decision.phone, deliveryChannelFor(session.channel), session.lang, relation);
+      const { reminder } = await outboxService.subscribe(res.record, decision.phone, deliveryChannelFor(session.channel), session.lang, relation);
       const label = shortDate(res.record.nextHearing.date, phraseLang(session.lang));
       return say("reminder_set", decision.family ? p.familySet(label) : p.remindSet(label), false, {
         reminder: reminder ? { hearingDate: res.record.nextHearing.date, label, sendAt: reminder.scheduledFor, channel: reminder.channel } : undefined,
-        card: caseCard(res.record, session.lang),
+        card: await caseCard(res.record, session.lang),
       });
     }
 
@@ -385,7 +385,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       return say("assist_offer", p.assistOffer, true);
 
     case "assist_create":
-      assist.create({
+      await assist.create({
         sessionId: session.id,
         kind: "find_case",
         lang: session.lang,
@@ -417,7 +417,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   setSessionInContext(hashSession(input.sessionId));
   enforce(`turn:${input.sessionId}`, LIMITS.turnPerSession);
 
-  const session = sessions.getOrCreate(input.sessionId, input.channel, input.lang ?? "hi", input.phone);
+  const session = await sessions.getOrCreate(input.sessionId, input.channel, input.lang ?? "hi", input.phone);
   session.turnCount += 1;
   if (input.lang && isLang(input.lang)) {
     session.lang = input.lang;
@@ -466,7 +466,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   } else if (input.audio) {
     const t0 = Date.now();
     if (input.audio.data.length > 3 * 1024 * 1024) throw new AppError("PAYLOAD_TOO_LARGE");
-    const res = await speech.transcribe(input.audio, { lang: session.turnCount > 1 || session.langPinned ? session.lang : undefined, keywords: keywordsFor(session) });
+    const res = await speech.transcribe(input.audio, { lang: session.turnCount > 1 || session.langPinned ? session.lang : undefined, keywords: await keywordsFor(session) });
     timings.stt = Date.now() - t0;
     if (res) {
       text = res.value.text;
@@ -524,7 +524,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   timings.total = Date.now() - started;
 
   session.lastReply = final.text;
-  sessions.save(session);
+  await sessions.save(session);
 
   const result: TurnResult = {
     ...final,
@@ -544,7 +544,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   delete (result as Partial<Draft>).guardReasons;
 
   try {
-    turns.add({
+    await turns.add({
       sessionId: hashSession(session.id),
       channel: input.channel,
       inputKind,
