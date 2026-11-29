@@ -51,7 +51,7 @@ export async function callStarted(phone: string): Promise<string> {
 
 export async function callReply(phone: string, params: Record<string, string>): Promise<string> {
   const sessionId = callSession(phone);
-  let text = params.SpeechResult ?? "";
+  const text = params.SpeechResult ?? "";
   let audio: { data: Buffer; mimeType: string } | undefined;
   if (!text && params.RecordingUrl) {
     const media = await downloadTwilioMedia(`${params.RecordingUrl}.wav`);

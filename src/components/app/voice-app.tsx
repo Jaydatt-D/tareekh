@@ -77,6 +77,9 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     sid.current = sessionId();
     const saved = localStorage.getItem("tareekh.lang");
     const start: Lang = saved && saved in LANGS ? (saved as Lang) : "hi";
+    // Browser-only state (saved language, mic support) is read after hydration
+    // on purpose: reading it during render would mismatch the server HTML.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (saved) setPinned(start);
     setLang(start);
     setCanListen(capabilities.serverStt && micSupported() ? "server" : browserSpeechSupported() ? "browser" : "none");
@@ -179,7 +182,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       }
     },
     // startListening is defined below and stable enough for this use.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
     [l.offline, lang, pinned, push, say, canListen],
   );
 
