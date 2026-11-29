@@ -140,6 +140,7 @@ export type Session = {
 
 export type Intent =
   | "case_query"
+  | "explain_order"
   | "provide_cnr"
   | "yes"
   | "no"

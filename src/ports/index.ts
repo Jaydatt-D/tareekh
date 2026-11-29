@@ -28,6 +28,9 @@ export interface TtsProvider {
 
 export type NoticeReading = {
   legible: boolean;
+  /** What the paper is; an "order" carries its text for "explain my order". */
+  kind?: "notice" | "summons" | "order" | "cause_list" | "other";
+  orderText?: string;
   cnr?: string;
   petitioner?: string;
   respondent?: string;

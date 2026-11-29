@@ -10,6 +10,8 @@ import { phrasesFor } from "@/core/i18n/phrases";
 import { journeyPosition } from "@/core/lexicon/journeys";
 import { stageText } from "@/core/lexicon/stages";
 import { shortDate, spokenNextDate } from "@/core/speech/format";
+import { readOrder } from "@/core/orders/reader";
+import { ORDER_PHRASES } from "@/core/orders/phrases";
 
 export type Sentence = { text: string; factIds: string[] };
 export type Composed = { text: string; sentences: Sentence[]; ledger: Ledger; by: "template" | "llm" };
@@ -117,6 +119,34 @@ export function composeMeaning(stage: StageCode, lang: Lang): string {
   const pl = phraseLang(lang);
   const t = stageText(stage, pl);
   return phrasesFor(pl).meaning(t.name, t.means);
+}
+
+/**
+ * An order's text in plain words, from the Order Reader's recognised points.
+ * Used for the order in a case record and for an order photographed by the
+ * person. `recognised` is false when no point was found: the reply then says
+ * so and points to free legal aid, instead of guessing.
+ */
+export function composeOrderText(text: string, lang: Lang, dateSpoken?: string): { text: string; recognised: boolean } {
+  const o = ORDER_PHRASES[lang];
+  const points = readOrder(text);
+  if (!points.length) return { text: o.unclear, recognised: false };
+  const lines = points.map((p) =>
+    p.kind === "cost" ? o.cost(p.amount!, p.payee) : p.kind === "decree_money" ? o.decree_money(p.amount!) : p.kind === "interest" ? o.interest(p.percent!) : o[p.kind],
+  );
+  return { text: [dateSpoken ? o.intro(dateSpoken) : "", ...lines].filter(Boolean).join(" "), recognised: true };
+}
+
+/** "What does the order say?" for the latest order on record. */
+export function composeOrder(record: CaseRecord, lang: Lang, now?: Date): Composed {
+  const ledger = buildLedger(record, lang, now);
+  const order = record.orders.at(-1);
+  if (!order?.text) {
+    const text = ORDER_PHRASES[lang].none;
+    return { text, sentences: [{ text, factIds: [] }], ledger, by: "template" };
+  }
+  const out = composeOrderText(order.text, lang, shortDate(order.date, lang));
+  return { text: out.text, sentences: [{ text: out.text, factIds: ids(ledger, "latest_order") }], ledger, by: "template" };
 }
 
 /** Reminder sent two days before a hearing. */
