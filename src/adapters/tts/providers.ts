@@ -10,6 +10,7 @@
 import { config } from "@/platform/config";
 import { LANGS } from "@/core/i18n/languages";
 import type { TtsAudio, TtsProvider } from "@/ports";
+import { bhashiniTts } from "@/adapters/speech/bhashini";
 
 async function failOnHttp(res: Response, who: string): Promise<never> {
   const body = (await res.text().catch(() => "")).slice(0, 200);
@@ -63,4 +64,4 @@ export const elevenTts: TtsProvider = {
   },
 };
 
-export const TTS_PROVIDERS: TtsProvider[] = [sarvamTts, elevenTts];
+export const TTS_PROVIDERS: TtsProvider[] = [sarvamTts, bhashiniTts, elevenTts];

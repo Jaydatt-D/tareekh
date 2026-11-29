@@ -7,9 +7,9 @@ import { Empty, fmtDate, fmtTime, PageTitle, Panel, Pill, td, th } from "@/compo
 
 export const dynamic = "force-dynamic";
 
-export default function ConsoleCases() {
-  const list = cases.list({ limit: 300 });
-  const subs = subscriptions.all();
+export default async function ConsoleCases() {
+  const list = await cases.list({ limit: 300 });
+  const subs = await subscriptions.all();
   const subCount = (cnr: string) => subs.filter((s) => s.cnr === cnr && s.active).length;
 
   return (

@@ -6,9 +6,9 @@ import { Empty, fmtTime, PageTitle, Panel, Pill, td, th } from "@/components/con
 
 export const dynamic = "force-dynamic";
 
-export default function ConsoleOutbox() {
-  const items = outbox.list({ limit: 200 });
-  const stats = outbox.stats();
+export default async function ConsoleOutbox() {
+  const items = await outbox.list({ limit: 200 });
+  const stats = await outbox.stats();
   const live = messaging.whatsappConfigured() || messaging.voiceConfigured();
 
   return (

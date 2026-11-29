@@ -7,8 +7,8 @@ export const dynamic = "force-dynamic";
 
 const STEP_ORDER = ["stt", "understand", "lookup", "compose", "tts"] as const;
 
-export default function ConsoleConversations() {
-  const log = turns.list({ limit: 150 });
+export default async function ConsoleConversations() {
+  const log = await turns.list({ limit: 150 });
   return (
     <>
       <PageTitle

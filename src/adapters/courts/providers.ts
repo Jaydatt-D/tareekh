@@ -5,7 +5,7 @@
 //                  data partnership with eCourts / NJDG).
 //   firecrawl    – Firecrawl's eCourts provider: the public case-status record
 //                  for a CNR (no CAPTCHA involved). https://docs.firecrawl.dev
-//   sample       – eight fictional cases, always available, clearly labelled.
+//   sample       – thirteen fictional cases, always available, clearly labelled.
 //
 // Tareekh never scrapes CAPTCHA-protected eCourts searches.
 

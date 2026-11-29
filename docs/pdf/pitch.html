@@ -24,6 +24,16 @@
   .muted { color: var(--muted); }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; }
   .cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; }
+  table.tight td { font-size: 10.5pt; padding: 1.6mm 3mm; line-height: 1.3; }
+  table.tight th { padding: 1.5mm 3mm; }
+  .cols4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; }
+  .cols4 .card { padding: 4mm 4.5mm; }
+  .cols4 .card h3 { font-size: 12.5pt; }
+  .cols4 .card p { font-size: 10pt; line-height: 1.38; margin: 0; }
+  .step { background:#fff; border:1px solid var(--line); border-radius:4mm; padding:5mm 6mm; border-top:5px solid var(--stamp); }
+  .step .when { font-size:10pt; font-weight:700; color:var(--stamp); text-transform:uppercase; letter-spacing:.5pt; }
+  .step h3 { margin:1.5mm 0 2mm; font-size:14pt; }
+  .step p { font-size:11pt; line-height:1.4; }
   .card { background: #fff; border: 1px solid var(--line); border-radius: 4mm; padding: 5mm 6mm; }
   .card h3 { margin: 0 0 2mm; font-size: 14pt; }
   .card p, .card li { font-size: 11.5pt; }
@@ -54,7 +64,7 @@
   <div>
     <h1>Tareekh <span style="font-family:'Anek Deva'; color:var(--muted); font-size:30pt">तारीख़</span></h1>
     <p style="font-size:19pt; margin-top:4mm">Your court case, explained in your own language.</p>
-    <p class="muted" style="font-size:13pt">A voice-first companion for Indian litigants: say your case in Hindi, Bhojpuri-flavoured Hindi, Marathi, Bengali, Tamil or English, on the web, WhatsApp or any basic phone, and hear your next hearing date, what happened last time and what happens next.</p>
+    <p class="muted" style="font-size:13pt">A voice-first companion for Indian litigants: say your case in any of ten languages (Hindi and Hinglish, English, Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Punjabi), on the web, WhatsApp or any basic phone, and hear your next hearing date, what the last order means and what happens next.</p>
     <p class="muted" style="font-size:11pt; margin-top:6mm">India Runs on Voice · Scaler × Wispr Flow · Track: Civic services</p>
   </div>
   <span class="num">1</span>
@@ -90,8 +100,8 @@
       <div class="flow" style="flex-direction:column">
         <div><b>1. Say your case</b>“Mera Patna civil court mein zameen ka case hai, umm, Ram Prasad versus Shyam Lal”, or read out the CNR, or send a photo of the notice.</div>
         <div><b>2. Tareekh reads it back</b>“आपने कहा: राम प्रसाद बनाम श्याम लाल, पटना सिविल कोर्ट। सही है?” It never answers about the wrong case.</div>
-        <div><b>3. Hear the answer</b>Next date, what happened last time, what happens next, and where the case is on its journey (step 3 of 8).</div>
-        <div><b>4. Get reminded</b>WhatsApp voice note or phone call two days before every hearing, and an update when the date changes. Advice questions go to free legal aid (15100).</div>
+        <div><b>3. Hear the answer</b>Next date, what the last order means in plain words, what happens next, where the case is on its journey (step 3 of 8) and how long that step usually takes.</div>
+        <div><b>4. Get reminded, with the family</b>WhatsApp voice note or call two days before, a message on the morning of the hearing with the courtroom and what to bring, and an update when the date changes. A son or daughter can get them too. Advice questions go to free legal aid (15100).</div>
       </div>
     </div>
     <div><img class="shot" src="img/app-answer.png" alt="Tareekh answer screen"><p class="muted" style="font-size:10pt; margin-top:2mm">The working prototype: spoken answer, calendar leaf, case journey, provenance stamp.</p></div>
@@ -101,12 +111,14 @@
 
 <!-- 4 -->
 <div class="slide">
-  <h2>Why this is hard to copy: six pieces an LLM wrapper doesn't have</h2>
-  <div class="cols3">
-    <div class="card"><h3>Case Resolver</h3><p>Decodes spoken CNRs across languages ("B for Bombay, double zero, ek do teen"), names the court from the CNR prefix, matches party names across Devanagari, Bengali, Tamil and Latin spellings.</p></div>
-    <div class="card"><h3>Legal Lexicon + Journeys</h3><p>Maps court shorthand ("P.E.", "S/R awaited", "313 Cr.P.C.") to 26 stages explained in five languages, and places each case on its path: civil, criminal, cheque bounce, family, motor accident.</p></div>
-    <div class="card"><h3>Grounded Speech</h3><p>Every sentence comes from a fact ledger of the record. A Fact Guard rejects any invented date or number; an Advice Firewall blocks predictions. Every answer shows its source.</p></div>
-    <div class="card"><h3>Case Watch</h3><p>Refreshes tracked cases, detects a changed date, new order or disposal, and tells subscribers in their language.</p></div>
+  <h2>Why this is hard to copy: eight pieces an LLM wrapper doesn't have</h2>
+  <div class="cols4">
+    <div class="card"><h3>Case Resolver</h3><p>Decodes spoken CNRs across languages ("B for Bombay, double zero, ek do teen"), names the court from the CNR prefix, matches party names across nine scripts.</p></div>
+    <div class="card"><h3>Legal Lexicon + Journeys</h3><p>Maps court shorthand ("P.E.", "S/R awaited", "313 Cr.P.C.") to 26 stages explained in ten languages, and places each case on its path: civil, criminal, cheque bounce, family, motor accident.</p></div>
+    <div class="card"><h3>Order Reader</h3><p>Turns an order into plain words: time granted, costs and who pays, stay, bail, warrants, decrees, dismissal. Works from the record or a photo of the order sheet.</p></div>
+    <div class="card"><h3>Grounded Speech</h3><p>Every sentence comes from a fact ledger of the record. A Fact Guard rejects any invented date or number, even one planted in a photo; an Advice Firewall blocks predictions.</p></div>
+    <div class="card"><h3>Case Watch + Hearing Day</h3><p>Detects a changed date, new order or disposal and tells subscribers. On the day: courtroom, rough slot in the list, what to bring.</p></div>
+    <div class="card"><h3>Step durations</h3><p>e.g. "This step usually takes about 4 months in this court", from finished case histories per court, said only when enough cases back it, and never as a promise.</p></div>
     <div class="card"><h3>Resilience Ladder</h3><p>Each outside service has alternatives, circuit breakers and a free floor. Tareekh steps down instead of going silent.</p></div>
     <div class="card"><h3>Saathi Console</h3><p>What the machine cannot do (find a case with no CNR) goes to a legal-aid volunteer's queue: it fits how legal aid already works.</p></div>
   </div>
@@ -136,17 +148,31 @@
 
 <!-- 6 -->
 <div class="slide">
-  <h2>What it depends on, and what happens if a dependency gets costly or stops</h2>
-  <table>
+  <h2 style="margin-bottom:4mm">What it depends on, and what happens if a dependency gets costly or stops</h2>
+  <table class="tight">
     <tr><th style="width:15%">Need</th><th style="width:27%">Services we use</th><th style="width:28%">If it stops working</th><th>If it gets costly</th></tr>
-    <tr><td><b>Listening</b></td><td>Wispr Flow API (primary), Sarvam Saaras, ElevenLabs Scribe</td><td>Next provider in line; browser speech on the web; Twilio speech on calls</td><td>Reorder with one setting; Sarvam and the government's Bhashini are low-cost Indian options</td></tr>
-    <tr><td><b>Speaking</b></td><td>Sarvam Bulbul, ElevenLabs</td><td>Browser voice; Twilio Say on calls; text is always shown</td><td>Audio is cached by content; fixed phrases are generated once</td></tr>
-    <tr><td><b>Understanding</b></td><td>Claude (Anthropic)</td><td>Rules + Legal Lexicon templates answer the core flow in five languages with no model</td><td>Most turns are decided by rules already; switch to a smaller model by setting</td></tr>
-    <tr><td><b>Case records</b></td><td>eCourts by CNR (via Firecrawl or a partner API)</td><td>Last saved copy, spoken as "may be out of date"</td><td>Cached for 6 hours; tracked cases refreshed once a day; aim for a direct eCourts/NJDG partnership</td></tr>
+    <tr><td><b>Listening</b></td><td>Wispr Flow API (primary), Sarvam Saaras, Bhashini, ElevenLabs Scribe</td><td>Next provider in line; browser speech on the web; Twilio speech on calls</td><td>Reorder with one setting; Bhashini (Government of India) is free</td></tr>
+    <tr><td><b>Speaking</b></td><td>Sarvam Bulbul, Bhashini, ElevenLabs</td><td>Browser voice; Twilio Say on calls; text is always shown</td><td>Audio is cached by content; fixed phrases are generated once</td></tr>
+    <tr><td><b>Understanding</b></td><td>Claude (Anthropic)</td><td>Rules, the Legal Lexicon and the Order Reader answer the core flow in ten languages with no model</td><td>Most turns are decided by rules already; switch to a smaller model by setting</td></tr>
+    <tr><td><b>Case records</b></td><td>eCourts by CNR (partner API or Firecrawl); a photo of the order</td><td>Last saved copy, spoken as "may be out of date"; the litigant can always send a photo</td><td>Cached for 6 hours; tracked cases refreshed once a day; aim for a direct eCourts/NJDG partnership (next slide)</td></tr>
     <tr><td><b>Messaging</b></td><td>Twilio WhatsApp and voice</td><td>Outbox keeps messages and retries; nothing is lost</td><td>Same interface fits Indian telephony (Exotel, Plivo)</td></tr>
+    <tr><td><b>Hosting</b></td><td>One container with SQLite; Postgres + workers to scale</td><td>Any managed Postgres; reminders are claimed safely by several workers</td><td>Starts on one small server; adds web servers and workers only when needed</td></tr>
   </table>
-  <p class="muted" style="margin-top:4mm; font-size:11.5pt">Measured cost: ₹0 per answered case on the free floor; roughly ₹2–3 with every paid service switched on. Each provider has a circuit breaker that pauses it after three failures.</p>
+  <p class="muted" style="margin-top:3mm; font-size:10.5pt">Measured cost: ₹0 per answered case on the free floor; roughly ₹2–3 with every paid service switched on. Each provider has a circuit breaker that pauses it after three failures.</p>
   <span class="brand">Tareekh</span><span class="num">6</span>
+</div>
+
+<!-- 7 -->
+<div class="slide">
+  <h2>Case data: no scraping, no lock-in, in three steps</h2>
+  <p class="muted" style="max-width:240mm">eCourts has no open public API, and its searches are behind a CAPTCHA. Tareekh never scrapes CAPTCHA pages. Instead, the data source grows with the product:</p>
+  <div class="cols3" style="margin-top:5mm">
+    <div class="step"><div class="when">Today · free</div><h3>The litigant brings the record</h3><p>A photo of the order sheet or notice, or the CNR from the eCourts SMS. The Order Reader explains it; the Fact Guard checks every number against the photo. Works in every district from day one.</p></div>
+    <div class="step"><div class="when">Pilot · about ₹1.50 a lookup</div><h3>A CNR case-status API</h3><p>Plugs into the partner-API setting: next date, history and orders by CNR. Cached for 6 hours; a case is refreshed once a day only while someone tracks it, and one lookup serves every family member who asks.</p></div>
+    <div class="step"><div class="when">Scale · official</div><h3>eCourts / NJDG partnership</h3><p>Direct case data through a Legal Services Authority, the institutions that already serve litigants for free. Same interface, so nothing above it changes.</p></div>
+  </div>
+  <div class="docket" style="margin-top:6mm"><p style="font-size:12pt; margin:0">If any source stops, Tareekh falls back to the last saved copy (spoken as "may be out of date") and the photo route, which needs no one's permission.</p></div>
+  <span class="brand">Tareekh</span><span class="num">7</span>
 </div>
 
 <!-- 7 -->
@@ -160,28 +186,28 @@
   <div class="docket" style="margin-top:7mm">
     <p style="font-size:12.5pt; margin:0"><b>How it pays for itself:</b> free for litigants, always. Funded by Legal Services Authorities and court modernisation budgets (per-district licence for the console and messaging), CSR grants for access to justice, and a paid tier for small law offices that want automatic client updates.</p>
   </div>
-  <span class="brand">Tareekh</span><span class="num">7</span>
+  <span class="brand">Tareekh</span><span class="num">8</span>
 </div>
 
-<!-- 8 -->
+<!-- 9 -->
 <div class="slide">
   <h2>What works today</h2>
   <div class="cols">
     <ul>
-      <li><b>Runs with one command</b> (<code>docker compose up</code>) and no keys: full voice flow on the free floor with eight fictional sample cases.</li>
-      <li><b>Five languages</b> end to end: Hindi (incl. Hinglish), English, Marathi, Bengali, Tamil, with phrases and 26 stage explanations written by hand.</li>
-      <li><b>Three channels</b> on one engine: web app, WhatsApp bot and phone line (Twilio), plus reminders.</li>
-      <li><b>Operator console:</b> upcoming hearings, reminders, conversations with per-step timings, volunteer queue, live provider status and logs.</li>
+      <li><b>Runs with one command</b> (<code>docker compose up</code>) and no keys: full voice flow on the free floor with 13 fictional sample cases across 12 states and UTs.</li>
+      <li><b>Ten languages</b> end to end: Hindi (incl. Hinglish), English, Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Punjabi, each with 26 stage explanations.</li>
+      <li><b>Explain my order</b> from the record or a photo; <b>hearing-day help</b>; <b>reminders for family</b> and a morning-of message.</li>
+      <li><b>Three channels</b> on one engine: web app, WhatsApp bot and phone line (Twilio), plus an operator console with a volunteer queue.</li>
     </ul>
     <ul>
-      <li><b>Every vendor is optional</b> and swappable: Wispr Flow, Sarvam, ElevenLabs, Claude, Firecrawl/eCourts, Twilio.</li>
-      <li><b>Tested:</b> CNR decoding, the lexicon, cross-script matching, the fact guard and whole conversations in four languages.</li>
-      <li><b>Honest by design:</b> sample data labelled everywhere; no CAPTCHA scraping; advice always routed to legal aid.</li>
-      <li><b>Built by talking:</b> specs and prompts dictated with Wispr Flow.</li>
+      <li><b>Every vendor is optional</b> and swappable: Wispr Flow, Sarvam, Bhashini, ElevenLabs, Claude, eCourts, Twilio.</li>
+      <li><b>Tested:</b> 127 unit tests (also on Postgres), browser tests in Hindi and Telugu on desktop and phone, accessibility checks; CI on every push.</li>
+      <li><b>Ready to scale:</b> SQLite for one box, Postgres with web servers and a background worker for many.</li>
+      <li><b>Honest by design:</b> sample data labelled everywhere; no CAPTCHA scraping; advice always routed to legal aid. <b>Built by talking</b> with Wispr Flow.</li>
     </ul>
   </div>
-  <p style="margin-top:6mm; font-size:15pt"><b>Ask:</b> a pilot district, an introduction to a Legal Services Authority, and a data partnership path with eCourts.</p>
-  <span class="brand">Tareekh</span><span class="num">8</span>
+  <p style="margin-top:5mm; font-size:15pt"><b>Ask:</b> a pilot district, an introduction to a Legal Services Authority, and a data partnership path with eCourts.</p>
+  <span class="brand">Tareekh</span><span class="num">9</span>
 </div>
 
 </body>

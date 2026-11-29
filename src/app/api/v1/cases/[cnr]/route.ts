@@ -20,7 +20,7 @@ export const GET = route<{ params: Promise<{ cnr: string }> }>("case", async (re
   const res = await caseService.get(cnr);
   if (!res) throw new AppError("CASE_NOT_FOUND");
   return Response.json({
-    card: caseCard(res.record, lang, { outdated: res.outdated }),
+    card: await caseCard(res.record, lang, { outdated: res.outdated }),
     summary: composeAnswer(res.record, lang, { outdated: res.outdated }).text,
   });
 });

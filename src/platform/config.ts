@@ -30,6 +30,11 @@ const Schema = z.object({
   NODE_ENV: z.string().optional().default("development"),
   PUBLIC_BASE_URL: z.string().optional().default("http://localhost:3000"),
   DATA_DIR: z.string().optional().default("./data"),
+  /** postgres://… to use Postgres (several servers); unset = SQLite in DATA_DIR. */
+  DATABASE_URL: optional,
+  DB_POOL_SIZE: intFrom(10, 1, 100),
+  /** web = serve requests only; worker = background loops only; all = both (single container). */
+  TAREEKH_ROLE: z.enum(["all", "web", "worker"]).optional().default("all"),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).optional().default("info"),
   LOG_FORMAT: z.enum(["json", "pretty"]).optional(),
   CONSOLE_PASSWORD: optional,
@@ -47,6 +52,11 @@ const Schema = z.object({
   SARVAM_TTS_MODEL: z.string().optional().default("bulbul:v3"),
   SARVAM_TTS_SPEAKER: z.string().optional().default("shubh"),
 
+  BHASHINI_USER_ID: optional,
+  BHASHINI_API_KEY: optional,
+  BHASHINI_PIPELINE_ID: z.string().optional().default("64392f96daac500b55c543cd"),
+  BHASHINI_TTS_GENDER: z.enum(["female", "male"]).optional().default("female"),
+
   ANTHROPIC_API_KEY: optional,
   ANTHROPIC_MODEL: z.string().optional().default("claude-opus-5-5"),
 
@@ -60,11 +70,14 @@ const Schema = z.object({
   ECOURTS_API_KEY: optional,
   FIRECRAWL_API_KEY: optional,
 
-  STT_ORDER: z.string().optional().default("wispr,sarvam,elevenlabs"),
-  TTS_ORDER: z.string().optional().default("sarvam,elevenlabs"),
+  STT_ORDER: z.string().optional().default("wispr,sarvam,bhashini,elevenlabs"),
+  TTS_ORDER: z.string().optional().default("sarvam,bhashini,elevenlabs"),
 
   REMINDER_DAYS_BEFORE: intFrom(2, 0, 14),
   REMINDER_HOUR_IST: intFrom(8, 0, 23),
+  REMINDER_DAY_OF: z.string().optional().default("true"),
+  STATS_MIN_CASES: intFrom(5, 2, 1000),
+  REMINDER_DAY_OF_HOUR_IST: intFrom(7, 0, 23),
   WATCH_INTERVAL_MINUTES: intFrom(360, 1, 10_080),
   OUTBOX_INTERVAL_SECONDS: intFrom(60, 5, 3_600),
 });
@@ -101,6 +114,17 @@ export const config = {
   },
   get isProd() {
     return load().NODE_ENV === "production";
+  },
+  db: {
+    get url() {
+      return load().DATABASE_URL;
+    },
+    get poolSize() {
+      return load().DB_POOL_SIZE;
+    },
+  },
+  get role() {
+    return load().TAREEKH_ROLE;
   },
   get publicBaseUrl() {
     return load().PUBLIC_BASE_URL.replace(/\/+$/, "");
@@ -151,6 +175,20 @@ export const config = {
     },
     get ttsSpeaker() {
       return load().SARVAM_TTS_SPEAKER;
+    },
+  },
+  bhashini: {
+    get userId() {
+      return load().BHASHINI_USER_ID;
+    },
+    get apiKey() {
+      return load().BHASHINI_API_KEY;
+    },
+    get pipelineId() {
+      return load().BHASHINI_PIPELINE_ID;
+    },
+    get ttsGender() {
+      return load().BHASHINI_TTS_GENDER;
     },
   },
   anthropic: {
@@ -204,6 +242,16 @@ export const config = {
     get reminderHourIst() {
       return load().REMINDER_HOUR_IST;
     },
+    /** Finished cases needed before "how long this step usually takes" is said. */
+    get statsMinCases() {
+      return load().STATS_MIN_CASES;
+    },
+    get dayOf() {
+      return load().REMINDER_DAY_OF !== "false";
+    },
+    get dayOfHourIst() {
+      return load().REMINDER_DAY_OF_HOUR_IST;
+    },
     get watchIntervalMinutes() {
       return load().WATCH_INTERVAL_MINUTES;
     },
@@ -220,6 +268,7 @@ export function keyStatus() {
     wispr: Boolean(config.wispr.apiKey),
     elevenlabs: Boolean(config.elevenlabs.apiKey),
     sarvam: Boolean(config.sarvam.apiKey),
+    bhashini: Boolean(config.bhashini.userId && config.bhashini.apiKey),
     anthropic: Boolean(config.anthropic.apiKey),
     twilioWhatsapp: twilio && Boolean(config.twilio.whatsappFrom),
     twilioVoice: twilio && Boolean(config.twilio.voiceFrom),

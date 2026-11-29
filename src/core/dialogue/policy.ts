@@ -19,13 +19,15 @@ export type Decision =
   | { do: "answer"; cnr: string }
   | { do: "follow_up"; cnr: string; kind: FollowUp; stage?: StageCode }
   | { do: "meaning"; stage: StageCode }
+  | { do: "explain_order"; cnr: string }
+  | { do: "hearing_day"; cnr: string }
   | { do: "ask_rest_of_cnr"; partial: string }
   | { do: "say_no" }
   | { do: "advice_offer" }
   | { do: "legal_help" }
-  | { do: "ask_phone" }
+  | { do: "ask_phone"; family?: boolean }
   | { do: "bad_phone" }
-  | { do: "subscribe"; cnr: string; phone: string }
+  | { do: "subscribe"; cnr: string; phone: string; family?: boolean }
   | { do: "assist_offer" }
   | { do: "assist_create" }
   | { do: "repeat" }
@@ -50,7 +52,7 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
 
   // 1. Answers to the question Tareekh just asked.
   if (stage === "await_phone") {
-    if (u.slots.phone && session.lastCnr) return { do: "subscribe", cnr: session.lastCnr, phone: u.slots.phone };
+    if (u.slots.phone && session.lastCnr) return { do: "subscribe", cnr: session.lastCnr, phone: u.slots.phone, family: session.phoneFor === "family" };
     if (u.intent === "case_query" || u.intent === "provide_cnr" || u.intent === "advice") {
       // The person moved on; fall through to the general handling below.
     } else {
@@ -98,11 +100,19 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
       break;
     case "remind":
       if (!session.lastCnr) return { do: "no_case_yet" };
+      // For a family member: their number, said now or asked for next. Never
+      // fall back to the person's own saved number.
+      if (u.slots.forFamily) return u.slots.phone ? { do: "subscribe", cnr: session.lastCnr, phone: u.slots.phone, family: true } : { do: "ask_phone", family: true };
+      if (u.slots.phone) return { do: "subscribe", cnr: session.lastCnr, phone: u.slots.phone };
       if (session.phone) return { do: "subscribe", cnr: session.lastCnr, phone: session.phone };
       return { do: "ask_phone" };
     case "phone_number":
       if (session.lastCnr && u.slots.phone) return { do: "subscribe", cnr: session.lastCnr, phone: u.slots.phone };
       break;
+    case "hearing_day":
+      return session.lastCnr ? { do: "hearing_day", cnr: session.lastCnr } : { do: "no_case_yet" };
+    case "explain_order":
+      return session.lastCnr ? { do: "explain_order", cnr: session.lastCnr } : { do: "no_case_yet" };
     case "repeat":
       return { do: "repeat" };
     case "greet":

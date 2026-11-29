@@ -20,10 +20,10 @@ function form(fields: Record<string, string>) {
   return f;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^ECOURTS_|^CONSOLE_/.test(k)) delete process.env[k];
   reloadConfig();
-  useMemoryDbForTests();
+  await useMemoryDbForTests();
 });
 
 describe("POST /api/v1/turn", () => {
@@ -84,7 +84,7 @@ describe("WhatsApp webhook", () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("<Response>");
     await new Promise((r) => setTimeout(r, 50));
-    const log = turns.list({ limit: 1 })[0];
+    const log = (await turns.list({ limit: 1 }))[0];
     expect(log.channel).toBe("whatsapp");
     expect(log.replyKind).toBe("confirm");
   });

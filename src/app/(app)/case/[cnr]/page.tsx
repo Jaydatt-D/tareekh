@@ -44,7 +44,7 @@ export default async function CasePage({ params, searchParams }: Props) {
   if (!isValidCnr(cnr)) notFound();
   const res = await caseService.get(cnr);
   if (!res) notFound();
-  const card = caseCard(res.record, lang, { outdated: res.outdated });
+  const card = await caseCard(res.record, lang, { outdated: res.outdated });
   const summary = composeAnswer(res.record, lang, { outdated: res.outdated }).text;
   const audio = await speech.synthesize(summary, lang).catch(() => null);
   const l = ui(lang);

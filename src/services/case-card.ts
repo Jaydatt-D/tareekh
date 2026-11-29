@@ -8,6 +8,21 @@ import { displayCnr } from "@/core/cnr/cnr";
 import { phraseLang } from "@/core/i18n/languages";
 import { journeyPosition } from "@/core/lexicon/journeys";
 import { stageText } from "@/core/lexicon/stages";
+import { composeOrderText, hearingDayLines } from "@/core/grounding/templates";
+import { HEARING_DAY } from "@/core/hearing/phrases";
+import { durationSentence } from "@/core/grounding/templates";
+import { insights } from "@/services/insights-service";
+
+function hearingDay(record: CaseRecord, lang: Lang): CaseCard["hearingDay"] {
+  const lines = hearingDayLines(record, lang);
+  return lines ? { title: HEARING_DAY[lang].label, lines, ask: HEARING_DAY[lang].say } : undefined;
+}
+
+/** The order in plain words, when the Order Reader recognises it. */
+function plainOrder(text: string, lang: Lang): string | undefined {
+  const out = composeOrderText(text, lang);
+  return out.recognised ? out.text : undefined;
+}
 import { daysBetween, relativeDay, shortDate, todayIst, weekday } from "@/core/speech/format";
 
 export type CaseCard = {
@@ -26,9 +41,11 @@ export type CaseCard = {
   family: CaseRecord["caseType"]["family"];
   next?: { date: string; label: string; weekday: string; relative: string; daysAway: number; what: string; purposeRaw: string };
   last?: { date: string; label: string; what: string; purposeRaw: string };
-  journey: { steps: { stage: StageCode; name: string; means: string }[]; index: number; done: boolean; detour?: string };
+  journey: { steps: { stage: StageCode; name: string; means: string }[]; index: number; done: boolean; detour?: string; typical?: string };
   disposed?: { date?: string; label?: string; nature?: string };
-  latestOrder?: { date: string; label: string; text: string };
+  latestOrder?: { date: string; label: string; text: string; plain?: string };
+  /** Hearing-day help: courtroom, rough time, what to bring. */
+  hearingDay?: { title: string; lines: string[]; ask: string };
   timeline: { date: string; label: string; purposeRaw: string; stageName: string; business?: string; future?: boolean }[];
   stats: { daysPending?: number; hearings: number };
   source: { kind: CaseRecord["source"]["kind"]; provider: string; observedAt: string };
@@ -36,7 +53,7 @@ export type CaseCard = {
   facts: { id: string; key: string; spoken: string; source: string }[];
 };
 
-export function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?: boolean; now?: Date } = {}): CaseCard {
+export async function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?: boolean; now?: Date } = {}): Promise<CaseCard> {
   const pl = phraseLang(lang);
   const now = opts.now ?? new Date();
   const today = todayIst(now);
@@ -79,11 +96,14 @@ export function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?: bool
       index: pos.index,
       done: pos.done,
       detour: pos.detour ? stageText(pos.detour, pl).name : undefined,
+      // Only when enough finished cases back it; the card never says "not enough data".
+      typical: durationSentence(record, pl, await insights.typical(record)),
     },
     disposed: record.status.disposed
       ? { date: record.status.decisionDate, label: record.status.decisionDate ? shortDate(record.status.decisionDate, pl) : undefined, nature: record.status.nature }
       : undefined,
-    latestOrder: order?.text ? { date: order.date, label: shortDate(order.date, pl), text: order.text } : undefined,
+    hearingDay: hearingDay(record, pl),
+    latestOrder: order?.text ? { date: order.date, label: shortDate(order.date, pl), text: order.text, plain: plainOrder(order.text, pl) } : undefined,
     timeline: [
       ...record.hearings.map((h) => ({ date: h.date, label: shortDate(h.date, pl), purposeRaw: h.purposeRaw, stageName: stageText(h.stage, pl).name, business: h.business })),
       ...(record.nextHearing && !record.status.disposed

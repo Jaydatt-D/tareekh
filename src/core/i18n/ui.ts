@@ -1,8 +1,10 @@
-// On-screen labels for the litigant app, in the five hand-written languages.
+// On-screen labels for the litigant app. Five languages are inline here; the
+// other five are in ui-more.ts.
 // Follow-up chips carry the sentence they stand for, so tapping a chip and
 // saying the sentence go through exactly the same understanding step.
 
-import type { Lang, PhraseLang } from "@/core/domain/types";
+import type { BaseLang, Lang, PhraseLang } from "@/core/domain/types";
+import { MORE_UI } from "@/core/i18n/ui-more";
 import { phraseLang } from "@/core/i18n/languages";
 
 export type FollowUpChip = { key: "last" | "next_step" | "journey" | "remind" | "legal_help" | "next_date"; label: string; say: string };
@@ -58,10 +60,11 @@ export type UiLabels = {
   openCase: string;
   share: string;
   emptyCases: string;
+  forFamily: string;
   orTry: string;
 };
 
-const L: Record<PhraseLang, UiLabels> = {
+const BASE: Record<BaseLang, UiLabels> = {
   hi: {
     tagline: "आपका केस, आपकी भाषा में",
     tapToSpeak: "बोलने के लिए दबाएँ",
@@ -117,6 +120,7 @@ const L: Record<PhraseLang, UiLabels> = {
     openCase: "पूरा केस देखें",
     share: "परिवार को भेजें",
     emptyCases: "अभी कोई केस नहीं। ऊपर माइक दबाकर अपने केस के बारे में बोलिए।",
+    forFamily: "परिवार के सदस्य के लिए (जैसे माता-पिता)",
     orTry: "या यह आज़माएँ",
   },
   en: {
@@ -174,6 +178,7 @@ const L: Record<PhraseLang, UiLabels> = {
     openCase: "Open full case",
     share: "Send to family",
     emptyCases: "No cases yet. Tap the mic above and tell Tareekh about your case.",
+    forFamily: "For a family member (e.g. a parent)",
     orTry: "Or try",
   },
   mr: {
@@ -231,6 +236,7 @@ const L: Record<PhraseLang, UiLabels> = {
     openCase: "पूर्ण केस पाहा",
     share: "कुटुंबाला पाठवा",
     emptyCases: "अजून केस नाही. वर माइक दाबून तुमच्या केसबद्दल बोला.",
+    forFamily: "कुटुंबातील व्यक्तीसाठी (उदा. आई-वडील)",
     orTry: "किंवा हे वापरून पाहा",
   },
   bn: {
@@ -288,6 +294,7 @@ const L: Record<PhraseLang, UiLabels> = {
     openCase: "পুরো মামলা দেখুন",
     share: "পরিবারকে পাঠান",
     emptyCases: "এখনও কোনো মামলা নেই। উপরে মাইক চেপে আপনার মামলার কথা বলুন।",
+    forFamily: "পরিবারের সদস্যের জন্য (যেমন মা-বাবা)",
     orTry: "অথবা এটা চেষ্টা করুন",
   },
   ta: {
@@ -345,9 +352,12 @@ const L: Record<PhraseLang, UiLabels> = {
     openCase: "முழு வழக்கைப் பார்",
     share: "குடும்பத்துக்கு அனுப்பு",
     emptyCases: "இன்னும் வழக்கு இல்லை. மேலே மைக்கை அழுத்தி உங்கள் வழக்கைப் பற்றிச் சொல்லுங்கள்.",
+    forFamily: "குடும்ப உறுப்பினருக்காக (எ.கா. பெற்றோர்)",
     orTry: "அல்லது இதை முயற்சிக்கவும்",
   },
 };
+
+const L: Record<PhraseLang, UiLabels> = { ...BASE, ...MORE_UI };
 
 export function ui(lang: Lang): UiLabels {
   return L[phraseLang(lang)];

@@ -4,8 +4,6 @@
 // adapter directly.
 
 import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { config } from "@/platform/config";
 import { log } from "@/platform/logger";
 import { registerProvider, runLadder, type LadderResult } from "@/platform/registry";
@@ -17,15 +15,19 @@ import { TTS_PROVIDERS } from "@/adapters/tts/providers";
 import { anthropicLlm } from "@/adapters/llm/anthropic";
 import { COURT_PROVIDERS } from "@/adapters/courts/providers";
 import { twilioMessaging } from "@/adapters/messaging/twilio";
+import { audioStore } from "@/platform/repositories/audio";
+import { bhashiniConfigured } from "@/adapters/speech/bhashini";
 
 const twilioReady = () => Boolean(config.twilio.accountSid && config.twilio.authToken);
 
 registerProvider({ id: "wispr", label: "Wispr Flow", capability: "stt", keys: ["WISPR_API_KEY"], configured: () => Boolean(config.wispr.apiKey), docs: "https://api-docs.wisprflow.ai" });
 registerProvider({ id: "sarvam", label: "Sarvam Saaras", capability: "stt", keys: ["SARVAM_API_KEY"], configured: () => Boolean(config.sarvam.apiKey), docs: "https://docs.sarvam.ai" });
+registerProvider({ id: "bhashini", label: "Bhashini (Govt. of India)", capability: "stt", keys: ["BHASHINI_USER_ID", "BHASHINI_API_KEY"], configured: bhashiniConfigured, docs: "https://bhashini.gitbook.io/bhashini-apis" });
 registerProvider({ id: "elevenlabs", label: "ElevenLabs Scribe", capability: "stt", keys: ["ELEVENLABS_API_KEY"], configured: () => Boolean(config.elevenlabs.apiKey), docs: "https://elevenlabs.io/docs" });
 registerProvider({ id: "browser", label: "Browser speech recognition", capability: "stt", keys: [], free: true, configured: () => true });
 
 registerProvider({ id: "sarvam", label: "Sarvam Bulbul", capability: "tts", keys: ["SARVAM_API_KEY"], configured: () => Boolean(config.sarvam.apiKey), docs: "https://docs.sarvam.ai" });
+registerProvider({ id: "bhashini", label: "Bhashini voices (Govt. of India)", capability: "tts", keys: ["BHASHINI_USER_ID", "BHASHINI_API_KEY"], configured: bhashiniConfigured, docs: "https://bhashini.gitbook.io/bhashini-apis" });
 registerProvider({ id: "elevenlabs", label: "ElevenLabs voices", capability: "tts", keys: ["ELEVENLABS_API_KEY"], configured: () => Boolean(config.elevenlabs.apiKey), docs: "https://elevenlabs.io/docs" });
 registerProvider({ id: "browser", label: "Browser voice", capability: "tts", keys: [], free: true, configured: () => true });
 
@@ -79,25 +81,25 @@ export const speech = {
     if (!clean || !speech.serverTtsAvailable()) return null;
     const id = crypto
       .createHash("sha1")
-      .update(`tts-v1|${lang}|${config.ladders.tts.join(",")}|${config.sarvam.ttsModel}|${config.sarvam.ttsSpeaker}|${config.elevenlabs.voiceId}|${clean}`)
+      .update(`tts-v1|${lang}|${config.ladders.tts.join(",")}|${config.sarvam.ttsModel}|${config.sarvam.ttsSpeaker}|${config.bhashini.ttsGender}|${config.elevenlabs.voiceId}|${clean}`)
       .digest("hex");
-    const file = audioFile(id);
-    if (file && fs.existsSync(file)) return { id, url: `/api/audio/${id}`, provider: "cache", cached: true, ms: 0 };
+    if (await audioStore.has(id)) return { id, url: `/api/audio/${id}`, provider: "cache", cached: true, ms: 0 };
     const order = LADDER_ORDER.tts.filter((p) => p !== "browser");
     const res = await runLadder("tts", order, (pid) => TTS_PROVIDERS.find((p) => p.id === pid)!.synthesize(clean, lang));
-    if (!res || !file) return null;
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, res.value.data);
+    if (!res) return null;
+    // In the database, not on local disk: any web server can then serve it.
+    await audioStore.put(id, res.value.data, res.value.mimeType);
     return { id, url: `/api/audio/${id}`, provider: res.provider, cached: false, ms: res.ms };
   },
 };
 
-export function audioFile(id: string): string | null {
-  if (!/^[a-f0-9]{40}$/.test(id)) return null;
-  return path.resolve(config.dataDir, "audio", `${id}.mp3`);
+/** Cached speech ids are 40-character content hashes. */
+export function isAudioId(id: string): boolean {
+  return /^[a-f0-9]{40}$/.test(id);
 }
 
 function registryConfigured(cap: "stt" | "tts", id: string): boolean {
+  if (id === "bhashini") return bhashiniConfigured();
   if (cap === "stt") return (id === "wispr" && Boolean(config.wispr.apiKey)) || (id === "sarvam" && Boolean(config.sarvam.apiKey)) || (id === "elevenlabs" && Boolean(config.elevenlabs.apiKey));
   return (id === "sarvam" && Boolean(config.sarvam.apiKey)) || (id === "elevenlabs" && Boolean(config.elevenlabs.apiKey));
 }

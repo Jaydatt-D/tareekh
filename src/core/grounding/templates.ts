@@ -10,6 +10,12 @@ import { phrasesFor } from "@/core/i18n/phrases";
 import { journeyPosition } from "@/core/lexicon/journeys";
 import { stageText } from "@/core/lexicon/stages";
 import { shortDate, spokenNextDate } from "@/core/speech/format";
+import { readOrder } from "@/core/orders/reader";
+import { ORDER_PHRASES } from "@/core/orders/phrases";
+import { hearingDayPlan } from "@/core/hearing/day";
+import { HEARING_DAY } from "@/core/hearing/phrases";
+import { span, type Typical } from "@/core/insights/durations";
+import { DURATION } from "@/core/insights/phrases";
 
 export type Sentence = { text: string; factIds: string[] };
 export type Composed = { text: string; sentences: Sentence[]; ledger: Ledger; by: "template" | "llm" };
@@ -98,7 +104,24 @@ export function composeNextStep(record: CaseRecord, lang: Lang, now?: Date): Com
   return { text: join(s), sentences: s, ledger, by: "template" };
 }
 
-export function composeJourney(record: CaseRecord, lang: Lang, now?: Date): Composed {
+/**
+ * How long the current step usually takes, or that there is not enough data
+ * yet. Always followed by "not a promise for your case".
+ */
+export function durationSentence(record: CaseRecord, lang: Lang, typical: (Typical & { sample?: boolean }) | null | undefined): string | undefined {
+  const pos = journeyPosition(record);
+  if (pos.done || typical === undefined) return undefined;
+  const d = DURATION[lang];
+  if (!typical) return d.notEnough;
+  const s = span(typical.days);
+  const spanText = s.unit === "weeks" ? d.weeks(s.n) : d.months(s.n);
+  const step = stageText(pos.steps[pos.index].stage, lang).name;
+  const k = d.cases(typical.cases, Boolean(typical.sample));
+  return `${typical.scope === "court" ? d.court(step, spanText, courtName(record, lang), k) : d.all(step, spanText, k)} ${d.notPromise}`;
+}
+
+/** typical: undefined = not asked; null = asked, but too few cases to say. */
+export function composeJourney(record: CaseRecord, lang: Lang, now?: Date, typical?: (Typical & { sample?: boolean }) | null): Composed {
   const pl = phraseLang(lang);
   const p = phrasesFor(pl);
   const ledger = buildLedger(record, pl, now);
@@ -109,6 +132,7 @@ export function composeJourney(record: CaseRecord, lang: Lang, now?: Date): Comp
     : [
         { text: p.journey(pos.index + 1, pos.steps.length, t.name), factIds: ids(ledger, "journey_step", "stage") },
         { text: t.means, factIds: ids(ledger, "stage") },
+        ...(durationSentence(record, lang, typical) ? [{ text: durationSentence(record, lang, typical)!, factIds: [] }] : []),
       ];
   return { text: join(s), sentences: s, ledger, by: "template" };
 }
@@ -119,10 +143,84 @@ export function composeMeaning(stage: StageCode, lang: Lang): string {
   return phrasesFor(pl).meaning(t.name, t.means);
 }
 
-/** Reminder sent two days before a hearing. */
-export function composeReminder(record: CaseRecord, lang: Lang): string {
+/**
+ * An order's text in plain words, from the Order Reader's recognised points.
+ * Used for the order in a case record and for an order photographed by the
+ * person. `recognised` is false when no point was found: the reply then says
+ * so and points to free legal aid, instead of guessing.
+ */
+export function composeOrderText(text: string, lang: Lang, dateSpoken?: string): { text: string; recognised: boolean } {
+  const o = ORDER_PHRASES[lang];
+  const points = readOrder(text);
+  if (!points.length) return { text: o.unclear, recognised: false };
+  const lines = points.map((p) =>
+    p.kind === "cost" ? o.cost(p.amount!, p.payee) : p.kind === "decree_money" ? o.decree_money(p.amount!) : p.kind === "interest" ? o.interest(p.percent!) : o[p.kind],
+  );
+  return { text: [dateSpoken ? o.intro(dateSpoken) : "", ...lines].filter(Boolean).join(" "), recognised: true };
+}
+
+/** "What does the order say?" for the latest order on record. */
+export function composeOrder(record: CaseRecord, lang: Lang, now?: Date): Composed {
+  const ledger = buildLedger(record, lang, now);
+  const order = record.orders.at(-1);
+  if (!order?.text) {
+    const text = ORDER_PHRASES[lang].none;
+    return { text, sentences: [{ text, factIds: [] }], ledger, by: "template" };
+  }
+  const out = composeOrderText(order.text, lang, shortDate(order.date, lang));
+  return { text: out.text, sentences: [{ text: out.text, factIds: ids(ledger, "latest_order") }], ledger, by: "template" };
+}
+
+/** Hearing-day help as separate lines (the case file shows them as a list). */
+export function hearingDayLines(record: CaseRecord, lang: Lang): string[] | undefined {
+  const plan = hearingDayPlan(record);
+  if (!plan) return undefined;
+  const h = HEARING_DAY[lang];
+  return [
+    plan.room ? h.room(plan.room) : h.noRoom,
+    ...(plan.item && plan.slot ? [`${h.item(plan.item)} ${h.slot[plan.slot]}`] : []),
+    h.beThere,
+    h.bring,
+    ...(plan.tip ? [h.tip[plan.tip]] : []),
+  ];
+}
+
+/** "What do I bring, which courtroom, what time?" */
+export function composeHearingDay(record: CaseRecord, lang: Lang, now?: Date): Composed {
+  const ledger = buildLedger(record, lang, now);
+  const lines = hearingDayLines(record, lang);
+  if (!lines) {
+    const p = phrasesFor(lang);
+    const text = record.status.disposed ? p.disposed(fact(ledger, "decision_date")?.spoken ?? "") : p.noNextDate;
+    return { text, sentences: [{ text, factIds: [] }], ledger, by: "template" };
+  }
+  const next = fact(ledger, "next_date");
+  const first = next ? [{ text: phrasesFor(lang).next(next.spoken, courtName(record, lang)), factIds: ids(ledger, "next_date", "court") }] : [];
+  const s: Sentence[] = [...first, ...lines.map((text) => ({ text, factIds: [] }))];
+  return { text: join(s), sentences: s, ledger, by: "template" };
+}
+
+/** The morning-of message: today's hearing, where, roughly when, what to bring. */
+export function composeDayOf(record: CaseRecord, lang: Lang, relation: "self" | "family" = "self"): string | undefined {
+  const lines = hearingDayLines(record, lang);
+  if (!lines) return undefined;
+  const h = HEARING_DAY[lang];
+  const first = relation === "family" ? h.todayFamily(caseTitle(record, lang), courtName(record, lang)) : h.today(courtName(record, lang));
+  return [first, ...lines].join(" ");
+}
+
+function caseTitle(record: CaseRecord, lang: Lang): string {
+  const name = (p: CaseRecord["petitioners"][number] | undefined) => (p ? (p.local?.[lang] ?? p.name) : "");
+  return [name(record.petitioners[0]), name(record.respondents[0])].filter(Boolean).join(" – ");
+}
+
+/** Reminder sent two days before a hearing. A family member's names the case, since it is not theirs. */
+export function composeReminder(record: CaseRecord, lang: Lang, relation: "self" | "family" = "self"): string {
   const pl = phraseLang(lang);
   if (!record.nextHearing) return phrasesFor(pl).remindNoDate;
+  if (relation === "family") {
+    return phrasesFor(pl).familyReminderMsg(caseTitle(record, pl), courtName(record, pl), shortDate(record.nextHearing.date, pl), stageText(record.nextHearing.stage, pl).next);
+  }
   return phrasesFor(pl).reminderMsg(
     courtName(record, pl),
     shortDate(record.nextHearing.date, pl),
