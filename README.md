@@ -2,7 +2,7 @@
 
 **Your court case, explained in your own language.**
 
-Tareekh is a voice-first companion for Indian litigants. A farmer or daily-wage worker *says* their case in Hindi, Hinglish, Marathi, Bengali, Tamil or English, or sends a photo of a court notice. Tareekh finds the case, reads it back for a "yes", then answers aloud: the next hearing date, what happened last time, what happens next, and where the case is on its journey. It reminds them two days before every hearing, tells them when the date changes, and sends anyone who asks for advice to free legal aid.
+Tareekh is a voice-first companion for Indian litigants. A farmer or daily-wage worker *says* their case in any of ten languages (Hindi and Hinglish, English, Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Punjabi), or sends a photo of a court notice or order. Tareekh finds the case, reads it back for a "yes", then answers aloud: the next hearing date, what the last order means in plain words, what happens next, where the case is on its journey and how long that step usually takes. It reminds them (and, if they want, a son or daughter) two days before every hearing and on the morning of it, with the courtroom and what to bring; tells them when the date changes; and sends anyone who asks for advice to free legal aid.
 
 Built for **India Runs on Voice** (Scaler × Wispr Flow), Civic services track.
 
@@ -17,7 +17,7 @@ docker compose up --build
 |---|---|---|
 | ![Home](docs/img/home.png) | ![Answer](docs/img/answer.png) | ![Console](docs/img/console.png) |
 
-No `.env` and no keys are needed. Without keys the whole flow runs on the free floor: the browser's speech recognition and voice, rule-based understanding, and eight fictional sample cases (clearly labelled "Sample data"). Use Chrome or Edge for voice input; in any browser you can tap a sample sentence or type.
+No `.env` and no keys are needed. Without keys the whole flow runs on the free floor: the browser's speech recognition and voice, rule-based understanding, and 13 fictional sample cases across 12 states and UTs (clearly labelled "Sample data"). Use Chrome or Edge for voice input; in any browser you can tap a sample sentence or type.
 
 ---
 
@@ -50,10 +50,12 @@ Full design, moat and trade-offs: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 | | |
 |---|---|
-| **Case Resolver** | Decodes spoken CNRs across languages ("B for Bombay, double zero, ek do teen"), reads the court from the CNR prefix, and matches party names across Devanagari, Bengali, Tamil and Latin spellings. Asks only about the detail that differs when two cases are close. |
-| **Legal Lexicon + Case Journeys** | Maps court shorthand ("P.E.", "For W.S.", "S/R awaited", "313 Cr.P.C.") to 26 stages explained in five languages, and places every case on its journey (civil, criminal, cheque bounce, family, motor accident). |
+| **Case Resolver** | Decodes spoken CNRs across languages ("B for Bombay, double zero, ek do teen"), reads the court from the CNR prefix, and matches party names across nine scripts. Asks only about the detail that differs when two cases are close. |
+| **Legal Lexicon + Case Journeys** | Maps court shorthand ("P.E.", "For W.S.", "S/R awaited", "313 Cr.P.C.") to 26 stages explained in ten languages, and places every case on its journey (civil, criminal, cheque bounce, family, motor accident). |
+| **Order Reader** | Turns an order into plain words (time granted, costs and who pays, stay, bail, warrants, decrees, dismissal), from the record or a photo of the order sheet. |
 | **Grounded Speech** | Every spoken sentence is built from a typed fact ledger. The Fact Guard rejects any date or number not in the record; the Advice Firewall blocks predictions and recommendations. Answers carry provenance. |
-| **Case Watch** | Snapshots tracked cases, turns changes into events, and tells subscribers. |
+| **Case Watch + Hearing Day** | Snapshots tracked cases, turns changes into events, and tells subscribers. On the day: courtroom, a rough slot in the list, what to bring. |
+| **Step durations** | "How long this step usually takes", from finished case histories per court, said only when enough cases back it, never as a promise. |
 | **Resilience Ladder** | Every outside service has alternatives, circuit breakers and a free floor, so nothing goes silent when a vendor fails or gets expensive. |
 | **Saathi Console** | What the machine cannot do goes to a legal-aid volunteer's queue. |
 
@@ -64,7 +66,7 @@ src/
 ├── core/          Pure domain logic, no I/O (unit-tested)
 │   ├── cnr/           CNR parse, decode, spoken-CNR decoder
 │   ├── gazetteer/     State and court establishment codes
-│   ├── lexicon/       Legal Lexicon (stages × 5 languages) and case journeys
+│   ├── lexicon/       Legal Lexicon (stages × 10 languages) and case journeys
 │   ├── resolve/       Cross-script phonetic matching
 │   ├── nlu/           Rule-based understanding + merge with the LLM
 │   ├── dialogue/      Dialogue policy (state machine)
@@ -72,7 +74,7 @@ src/
 │   ├── i18n/          Phrases and UI labels in hi, en, mr, bn, ta
 │   └── speech/        Dates and numbers as they are spoken
 ├── ports/         Interfaces for speech, language model, court data, messaging
-├── adapters/      Vendors: Wispr, Sarvam, ElevenLabs, Claude, Firecrawl/eCourts, Twilio, ffmpeg
+├── adapters/      Vendors: Wispr, Sarvam, Bhashini, ElevenLabs, Claude, Firecrawl/eCourts, Twilio, ffmpeg
 ├── services/      Turn, case, outbox, Case Watch, console, phone/WhatsApp
 ├── platform/      Config (zod), logger, errors, rate limits, SQLite + repositories, provider registry
 ├── app/           Next.js routes: litigant app, case pages, console, API v1, Twilio webhooks
@@ -88,6 +90,8 @@ Copy `.env.example` to `.env` and fill in what you have. Each one is independent
 |---|---|---|
 | `WISPR_API_KEY` | [Wispr Flow](https://api-docs.wisprflow.ai) | Primary speech-to-text (web, WhatsApp, calls) |
 | `SARVAM_API_KEY` | [Sarvam AI](https://docs.sarvam.ai) | Indian-language speech-to-text and natural voices |
+| `BHASHINI_USER_ID`, `BHASHINI_API_KEY` | [Bhashini](https://bhashini.gitbook.io/bhashini-apis) (Government of India, free) | Indian-language speech-to-text and voices |
+| `DATABASE_URL` | Postgres | Shared storage for several web servers and a worker (default: SQLite, no setup) |
 | `ELEVENLABS_API_KEY` | ElevenLabs | Voices; backup speech-to-text |
 | `ANTHROPIC_API_KEY` | Claude | Messy speech, notice photos, richer explanations (guarded) |
 | `FIRECRAWL_API_KEY` | [Firecrawl](https://docs.firecrawl.dev) | Live eCourts case status by CNR |
@@ -132,6 +136,6 @@ Errors use one envelope: `{ "error": { "code", "message", "requestId" } }`, and 
 
 ## Honest limits
 
-- **eCourts access.** eCourts has no open public API, and its searches by party name are behind a CAPTCHA. Tareekh looks cases up only by CNR (through Firecrawl's eCourts provider or a partner API) and never scrapes CAPTCHA-protected pages. Without a key, it uses eight fictional sample cases, labelled everywhere.
+- **eCourts access.** eCourts has no open public API, and its searches by party name are behind a CAPTCHA. Tareekh looks cases up only by CNR (through Firecrawl's eCourts provider or a partner API) and never scrapes CAPTCHA-protected pages. Without a key, it uses 13 fictional sample cases, labelled everywhere. A litigant can always send a photo of the order instead.
 - **Explain only.** Tareekh never advises or predicts outcomes; advice requests go to the Legal Services Authority (15100).
-- **Languages.** Hand-written phrases and stage explanations cover Hindi, English, Marathi, Bengali and Tamil. Other Indian languages are understood and explained through Claude when its key is set.
+- **Languages.** Hand-written phrases and stage explanations cover Hindi, English, Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam and Punjabi. Other Indian languages are understood and explained through Claude when its key is set.

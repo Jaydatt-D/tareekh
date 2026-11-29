@@ -7,10 +7,10 @@ Record in Chrome at 1366×768, sound on. Use Wispr Flow on screen for 5 seconds 
 | 0:00–0:20 | The court-paper quote from slide 2 of the deck, then the home screen | "Five crore cases are pending in India. The date that decides each one is written in English shorthand most litigants can't read. Tareekh lets them just ask, in their own language." |
 | 0:20–0:55 | Home → tap the mic | Say: **"Mera Patna civil court mein zameen ka case hai, umm, Ram Prasad versus Shyam Lal."** Tareekh reads it back: "आपने कहा: राम प्रसाद बनाम श्याम लाल, पटना सिविल कोर्ट। सही है?" Say **"haan"** (the mic re-opens by itself). |
 | 0:55–1:25 | Answer + case file | Let the answer play. Point at the calendar leaf (two days away), "last time / next time", the journey (step 3 of 8), and the "Sample data" stamp. "Every sentence is built from the court record; a fact guard rejects any invented date." |
-| 1:25–1:45 | Follow-ups | Say **"pichhli baar kya hua?"**, then **"written statement ka matlab kya hai?"** |
+| 1:25–1:45 | Follow-ups | Say **"order ka matlab kya hai?"** (the last order in plain words), then **"kya lekar jaana hai?"** (courtroom, rough slot, what to bring). |
 | 1:45–2:00 | Advice | Say **"kya main case jeet jaunga?"** → Tareekh refuses and offers free legal aid (15100). "Explain, never advise." |
-| 2:00–2:20 | Other languages | Pick தமிழ், tap the Tamil sample, tap ஆம், சரி. Show the Tamil answer. Mention Bengali and Marathi work the same way. |
-| 2:20–2:40 | Reminders + console | Say **"yaad dilao"** and a phone number. Open /console/outbox: the reminder is queued for two days before the hearing. Show /console/conversations with per-step timings. |
-| 2:40–3:00 | /how-it-works | "Every service — Wispr Flow, Sarvam, Claude, eCourts, Twilio — has a fallback and a free floor. With no keys at all, it still works end to end. One command: docker compose up." |
+| 2:00–2:20 | Other languages | Pick தமிழ் or తెలుగు, tap its sample, confirm. Show the answer. "Ten languages, each with all 26 court stages written by hand." |
+| 2:20–2:40 | Reminders + console | Say **"yaad dilao, mere bete ko bhi"** and a phone number (the family reminder names the case). Open /console/outbox: the reminder is queued for two days before the hearing. Show /console/conversations with per-step timings. |
+| 2:40–3:00 | /how-it-works | "Every service — Wispr Flow, Sarvam, Bhashini, ElevenLabs, Claude, eCourts, Twilio — has a fallback and a free floor. With no keys at all, it still works end to end. One command: docker compose up." |
 
 Tip: if the room is noisy, tap the sample sentences instead of speaking; the flow is identical.
