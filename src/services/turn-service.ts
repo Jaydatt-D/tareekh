@@ -354,7 +354,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
 
   let text = (input.text ?? "").trim().slice(0, 1000);
   let understanding: Understanding | null = null;
-  let inputKind: "text" | "audio" | "image" | "action" = input.action ? "action" : input.image ? "image" : input.audio ? "audio" : "text";
+  const inputKind: "text" | "audio" | "image" | "action" = input.action ? "action" : input.image ? "image" : input.audio ? "audio" : "text";
   let draft: Draft | null = null;
 
   // 1. Turn the input into words.
