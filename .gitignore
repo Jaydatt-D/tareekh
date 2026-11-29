@@ -1,7 +1,8 @@
 node_modules/
 .next/
 out/
-data/
+# Runtime data (SQLite database, cached audio). Only the folder at the repo root.
+/data/
 *.tsbuildinfo
 next-env.d.ts
 .env
@@ -9,3 +10,5 @@ next-env.d.ts
 .env*.local
 npm-debug.log*
 .DS_Store
+.playwright-mcp/
+coverage/

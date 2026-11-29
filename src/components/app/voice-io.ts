@@ -1,0 +1,268 @@
+"use client";
+
+// Everything the browser does with sound.
+//
+// Listening, two ways:
+//   - recordUtterance(): MediaRecorder with echo cancellation, noise
+//     suppression and auto gain; stops by itself after the speaker goes quiet
+//     (voice-activity detection against the measured background noise), and
+//     encodes 16 kHz mono WAV on the device for the server's speech-to-text.
+//   - browserRecognize(): the browser's own speech recognition, used when no
+//     speech key is set on the server (the free floor of the ladder).
+//
+// Speaking: play server audio when there is a URL, else the browser's voice.
+
+export type Utterance = { wav?: Blob; text?: string; heardSpeech: boolean; durationMs: number };
+export type ListenHandle = { stop: () => void; done: Promise<Utterance> };
+
+type Level = (level: number) => void;
+
+async function openMic() {
+  return navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+  });
+}
+
+function meter(stream: MediaStream, onLevel: Level | undefined) {
+  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const ctx = new AudioCtx();
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 1024;
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  const buf = new Float32Array(analyser.fftSize);
+  const rms = () => {
+    analyser.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (const v of buf) sum += v * v;
+    const r = Math.sqrt(sum / buf.length);
+    onLevel?.(Math.min(1, r * 14));
+    return r;
+  };
+  return { ctx, rms };
+}
+
+export function micSupported(): boolean {
+  return typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== "undefined";
+}
+
+export async function recordUtterance(opts: { onLevel?: Level; maxMs?: number } = {}): Promise<ListenHandle> {
+  const stream = await openMic();
+  const { ctx, rms } = meter(stream, opts.onLevel);
+  const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((m) => MediaRecorder.isTypeSupported(m));
+  const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  const chunks: Blob[] = [];
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+
+  const started = performance.now();
+  const maxMs = opts.maxMs ?? 20_000;
+  let noise = 0;
+  let samples = 0;
+  let heard = false;
+  let lastVoice = started;
+  let raf = 0;
+  let stopped = false;
+
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    cancelAnimationFrame(raf);
+    if (recorder.state !== "inactive") recorder.stop();
+  };
+
+  const tick = () => {
+    const r = rms();
+    const now = performance.now();
+    if (now - started < 400) {
+      noise = (noise * samples + r) / (samples + 1);
+      samples++;
+    } else {
+      if (r > Math.max(0.015, noise * 2.5)) {
+        heard = true;
+        lastVoice = now;
+      }
+      if ((heard && now - lastVoice > 1400) || (!heard && now - started > 7000) || now - started > maxMs) return stop();
+    }
+    raf = requestAnimationFrame(tick);
+  };
+
+  const done = new Promise<Utterance>((resolve, reject) => {
+    recorder.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      opts.onLevel?.(0);
+      try {
+        const blob = new Blob(chunks, { type: recorder.mimeType });
+        const wav = heard ? await toWav16k(blob, ctx) : undefined;
+        resolve({ wav, heardSpeech: heard, durationMs: performance.now() - started });
+      } catch (err) {
+        reject(err);
+      } finally {
+        ctx.close().catch(() => undefined);
+      }
+    };
+  });
+  recorder.start(250);
+  raf = requestAnimationFrame(tick);
+  return { stop, done };
+}
+
+async function toWav16k(blob: Blob, ctx: AudioContext): Promise<Blob> {
+  const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+  const rate = 16000;
+  const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration * rate)), rate);
+  const src = offline.createBufferSource();
+  src.buffer = decoded;
+  src.connect(offline.destination);
+  src.start();
+  const samples = (await offline.startRendering()).getChannelData(0);
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+  const str = (o: number, s: string) => [...s].forEach((c, i) => view.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  str(8, "WAVE");
+  str(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  str(36, "data");
+  view.setUint32(40, samples.length * 2, true);
+  let o = 44;
+  for (const s of samples) {
+    const v = Math.max(-1, Math.min(1, s));
+    view.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+    o += 2;
+  }
+  return new Blob([buffer], { type: "audio/wav" });
+}
+
+// ---------------------------------------------------------------------------
+// Browser speech recognition (free floor)
+
+type SR = {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  continuous: boolean;
+  onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+
+export function browserSpeechSupported(): boolean {
+  if (typeof window === "undefined") return false;
+  const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+  return Boolean(w.SpeechRecognition || w.webkitSpeechRecognition);
+}
+
+export class MicDeniedError extends Error {}
+
+export function browserRecognize(lang: string, opts: { onPartial?: (text: string) => void; onLevel?: Level } = {}): ListenHandle {
+  const w = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
+  const rec = new (w.SpeechRecognition || w.webkitSpeechRecognition)!();
+  rec.lang = lang;
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+  rec.continuous = false;
+  const started = performance.now();
+  let finalText = "";
+  let interim = "";
+  let denied = false;
+  let level: { stream: MediaStream; ctx: AudioContext; raf: number } | null = null;
+
+  // A level meter alongside recognition, so the mic visibly reacts.
+  if (opts.onLevel && micSupported()) {
+    openMic()
+      .then((stream) => {
+        const m = meter(stream, opts.onLevel);
+        const loop = () => {
+          m.rms();
+          if (level) level.raf = requestAnimationFrame(loop);
+        };
+        level = { stream, ctx: m.ctx, raf: requestAnimationFrame(loop) };
+      })
+      .catch(() => undefined);
+  }
+  const cleanup = () => {
+    if (level) {
+      cancelAnimationFrame(level.raf);
+      level.stream.getTracks().forEach((t) => t.stop());
+      level.ctx.close().catch(() => undefined);
+      level = null;
+    }
+    opts.onLevel?.(0);
+  };
+
+  const done = new Promise<Utterance>((resolve, reject) => {
+    rec.onresult = (e) => {
+      interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) finalText += `${r[0]?.transcript ?? ""} `;
+        else interim += r[0]?.transcript ?? "";
+      }
+      opts.onPartial?.(`${finalText}${interim}`.trim());
+    };
+    rec.onerror = (e) => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") denied = true;
+    };
+    rec.onend = () => {
+      cleanup();
+      if (denied) return reject(new MicDeniedError("mic denied"));
+      const text = `${finalText}${interim}`.trim();
+      resolve({ text, heardSpeech: Boolean(text), durationMs: performance.now() - started });
+    };
+  });
+  rec.start();
+  return { stop: () => rec.stop(), done };
+}
+
+// ---------------------------------------------------------------------------
+// Speaking
+
+let current: HTMLAudioElement | null = null;
+
+export function stopSpeaking(): void {
+  if (current) {
+    current.pause();
+    current = null;
+  }
+  if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+}
+
+export function browserVoiceFor(bcp47: string): boolean {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
+  const short = bcp47.slice(0, 2).toLowerCase();
+  return window.speechSynthesis.getVoices().some((v) => v.lang.replace("_", "-").toLowerCase().startsWith(short));
+}
+
+/** Speak a reply. Resolves when speech ends (or immediately if nothing can speak). */
+export function speak(opts: { url?: string; text: string; bcp47: string }): Promise<void> {
+  stopSpeaking();
+  return new Promise((resolve) => {
+    if (opts.url) {
+      const audio = new Audio(opts.url);
+      current = audio;
+      audio.onended = () => resolve();
+      audio.onerror = () => resolve();
+      audio.play().catch(() => resolve());
+      return;
+    }
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return resolve();
+    const u = new SpeechSynthesisUtterance(opts.text);
+    u.lang = opts.bcp47;
+    const short = opts.bcp47.slice(0, 2).toLowerCase();
+    const voice = window.speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-").toLowerCase().startsWith(short));
+    if (voice) u.voice = voice;
+    u.rate = 0.95;
+    u.onend = () => resolve();
+    u.onerror = () => resolve();
+    window.speechSynthesis.speak(u);
+  });
+}

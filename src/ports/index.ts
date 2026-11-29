@@ -1,0 +1,61 @@
+// Ports: what the application needs from the outside world, independent of
+// any vendor. Adapters in src/adapters implement these; the registry walks
+// them in order (the Resilience Ladder).
+
+import type { CaseRecord, Lang, Understanding } from "@/core/domain/types";
+
+export type AudioInput = {
+  /** Original bytes as recorded (webm/ogg/mp3/wav). */
+  data: Buffer;
+  mimeType: string;
+  /** 16 kHz mono PCM WAV, when ffmpeg could produce it. */
+  wav16k?: Buffer;
+};
+
+export type SttResult = { text: string; lang?: Lang };
+
+export interface SttProvider {
+  id: string;
+  transcribe(audio: AudioInput, opts: { lang?: Lang; keywords: string[] }): Promise<SttResult | null>;
+}
+
+export type TtsAudio = { data: Buffer; mimeType: "audio/mpeg" | "audio/wav" };
+
+export interface TtsProvider {
+  id: string;
+  synthesize(text: string, lang: Lang): Promise<TtsAudio | null>;
+}
+
+export type NoticeReading = {
+  legible: boolean;
+  cnr?: string;
+  petitioner?: string;
+  respondent?: string;
+  court?: string;
+  district?: string;
+  nextDate?: string;
+  lang?: Lang;
+};
+
+export type ExplainOutput = { sentences: { text: string; factIds: string[] }[] };
+
+export interface LlmProvider {
+  id: string;
+  understand(transcript: string, ctx: { stage: string; lang?: Lang; knownCase?: string }): Promise<Understanding | null>;
+  readNotice(image: { data: Buffer; mediaType: string }): Promise<NoticeReading | null>;
+  explain(input: { lang: Lang; facts: { id: string; key: string; spoken: string }[]; question: string }): Promise<ExplainOutput | null>;
+}
+
+export interface CourtDataProvider {
+  id: string;
+  /** null = the source answered and has no such case; throws when the source is unreachable. */
+  fetchByCnr(cnr: string): Promise<CaseRecord | null>;
+}
+
+export type SendResult = { provider: string; ids: string[] };
+
+export interface MessagingProvider {
+  id: string;
+  sendWhatsApp(to: string, text: string, audioUrl?: string): Promise<SendResult>;
+  call(to: string, opts: { audioUrl?: string; text: string; lang: Lang }): Promise<SendResult>;
+}

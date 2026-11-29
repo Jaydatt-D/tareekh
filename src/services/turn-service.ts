@@ -1,0 +1,498 @@
+// One conversation turn, end to end:
+//
+//   input (text | audio | photo | button) → speech-to-text ladder
+//   → understand (rules ∥ Claude, merged) → dialogue policy → carry out the
+//   decision (resolve / look up / compose) → Fact Guard → speech → log.
+//
+// The web app, the WhatsApp bot and the phone line all call `runTurn`.
+
+import crypto from "node:crypto";
+import { llm, speech } from "@/adapters";
+import { AppError } from "@/platform/errors";
+import { log, setSessionInContext } from "@/platform/logger";
+import { assist } from "@/platform/repositories/assist";
+import { deliveryChannelFor } from "@/platform/repositories/outbox";
+import { sessions } from "@/platform/repositories/sessions";
+import { turns, type TurnProviders, type TurnTimings } from "@/platform/repositories/turns";
+import { enforce, LIMITS } from "@/platform/rate-limit";
+import type { CaseRecord, Channel, Lang, Session, StageCode, Understanding } from "@/core/domain/types";
+import { decide, type Decision } from "@/core/dialogue/policy";
+import { spokenCnr } from "@/core/cnr/cnr";
+import { establishmentFor } from "@/core/gazetteer/courts";
+import { checkAgainstLedger } from "@/core/grounding/guard";
+import { courtName, partyName } from "@/core/grounding/ledger";
+import { composeAnswer, composeJourney, composeLast, composeMeaning, composeNextDate, composeNextStep, type Composed } from "@/core/grounding/templates";
+import { detectLang, isLang, isPhraseLang, phraseLang } from "@/core/i18n/languages";
+import { phrases } from "@/core/i18n/phrases";
+import { ui } from "@/core/i18n/ui";
+import { mergeUnderstanding, understandByRules } from "@/core/nlu/rules";
+import { matchCases, resolve } from "@/core/resolve/matcher";
+import { shortDate } from "@/core/speech/format";
+import { caseCard, type CaseCard } from "@/services/case-card";
+import { caseService } from "@/services/case-service";
+import { outboxService } from "@/services/outbox-service";
+
+const logger = log.child("turn");
+
+export type TurnAction = "yes" | "no" | "remind" | "legal_help" | "choose" | "reset" | "assist";
+
+export type TurnInput = {
+  sessionId: string;
+  channel: Channel;
+  text?: string;
+  audio?: { data: Buffer; mimeType: string };
+  image?: { data: Buffer; mediaType: string };
+  action?: TurnAction;
+  choice?: string;
+  /** A language the person picked; detection then stops switching it. */
+  lang?: Lang;
+  phone?: string;
+  /** Where a text came from: the browser's speech recognition, a typed message, a sample chip. */
+  source?: "browser" | "typed" | "sample" | "whatsapp" | "phone";
+  requestId?: string;
+};
+
+export type TurnKind =
+  | "greet"
+  | "help"
+  | "confirm"
+  | "choose"
+  | "answer"
+  | "follow_up"
+  | "meaning"
+  | "retry"
+  | "not_found"
+  | "partial_cnr"
+  | "blurry"
+  | "photo_unavailable"
+  | "no"
+  | "advice"
+  | "legal_help"
+  | "ask_phone"
+  | "reminder_set"
+  | "assist_offer"
+  | "assist_queued"
+  | "no_case";
+
+export type TurnResult = {
+  kind: TurnKind;
+  lang: Lang;
+  text: string;
+  transcript?: string;
+  speech: { engine: "server" | "browser"; url?: string; provider?: string };
+  card?: CaseCard;
+  confirm?: { cnr: string; petitioner: string; respondent: string; court: string; spokenCnr: string };
+  options?: { cnr: string; label: string }[];
+  followUps?: { key: string; label: string; say: string }[];
+  reminder?: { hearingDate: string; label: string; sendAt: string; channel: string };
+  expectsReply: boolean;
+  meta: { requestId?: string; understoodBy: string; groundedBy?: string; guardReasons?: string[]; providers: TurnProviders; timings: TurnTimings };
+};
+
+type Draft = Omit<TurnResult, "speech" | "meta" | "lang" | "transcript"> & { groundedBy?: string; guardReasons?: string[] };
+
+const hashSession = (id: string) => crypto.createHash("sha1").update(id).digest("hex").slice(0, 10);
+
+function keywordsFor(session: Session): string[] {
+  const words = new Set<string>(["CNR", "eCourts", "Tareekh", "civil court", "family court", "versus", "banam", "tareekh", "vakil"]);
+  for (const c of caseService.known()) {
+    for (const p of [...c.petitioners, ...c.respondents]) {
+      words.add(p.name);
+      for (const v of Object.values(p.local ?? {})) if (v) words.add(v);
+    }
+    words.add(c.court.district);
+  }
+  if (session.lastCnr) words.add(session.lastCnr);
+  return [...words].filter((w) => w && w !== "State");
+}
+
+function say(kind: TurnKind, text: string, expectsReply: boolean, extra: Partial<Draft> = {}): Draft {
+  return { kind, text, expectsReply, ...extra };
+}
+
+/** Compose an explanation: Claude when available (guarded by the Fact Guard), templates otherwise. */
+async function explain(record: CaseRecord, lang: Lang, question: string, template: Composed, timings: TurnTimings, providers: TurnProviders): Promise<{ text: string; by: string; reasons?: string[] }> {
+  // Hand-written languages already read naturally from templates; use Claude
+  // for the main answer (richer) and for languages without hand-written phrases.
+  if (!llm.available() || (question !== "answer" && isPhraseLang(lang))) {
+    providers.compose = "templates";
+    return { text: template.text, by: "template" };
+  }
+  const started = Date.now();
+  const { buildLedger } = await import("@/core/grounding/ledger");
+  const ledger = buildLedger(record, lang);
+  try {
+    const out = await llm.explain({ lang, question, facts: ledger.facts.map((f) => ({ id: f.id, key: f.key, spoken: f.spoken })) });
+    timings.compose = Date.now() - started;
+    if (out) {
+      const text = out.sentences.map((s) => s.text.trim()).join(" ");
+      const guard = checkAgainstLedger(text, ledger, out.sentences.flatMap((s) => s.factIds));
+      if (guard.ok) {
+        providers.compose = "anthropic";
+        return { text, by: "llm" };
+      }
+      logger.warn("fact guard rejected LLM explanation; using template", { reasons: guard.reasons });
+      providers.compose = "templates (guard)";
+      return { text: template.text, by: "template-guarded", reasons: guard.reasons };
+    }
+  } catch (err) {
+    logger.warn("LLM explanation failed; using template", { err });
+  }
+  providers.compose = "templates";
+  return { text: template.text, by: "template" };
+}
+
+function followUps(lang: Lang) {
+  const l = ui(lang);
+  return [...l.followUps, { key: "remind", label: l.remind, say: l.remind }, { key: "legal_help", label: l.legalHelp, say: l.legalHelp }];
+}
+
+function confirmDraft(session: Session, record: CaseRecord): Draft {
+  const pl = phraseLang(session.lang);
+  const p = phrases(session.lang);
+  const petitioner = partyName(record.petitioners[0], pl);
+  const respondent = partyName(record.respondents[0], pl);
+  const court = courtName(record, pl);
+  session.stage = "confirm";
+  session.pendingCnr = record.cnr;
+  session.candidates = undefined;
+  session.failures = 0;
+  session.misses = 0;
+  return say("confirm", p.confirm(petitioner, respondent, court), true, {
+    confirm: { cnr: record.cnr, petitioner, respondent, court, spokenCnr: spokenCnr(record.cnr) },
+  });
+}
+
+function notFound(session: Session, text: string): Draft {
+  session.misses += 1;
+  session.stage = session.misses >= 2 ? "assist_offer" : "idle";
+  const p = phrases(session.lang);
+  return session.misses >= 2 ? say("assist_offer", `${text} ${p.assistOffer}`, true) : say("not_found", text, true);
+}
+
+async function execute(decision: Decision, session: Session, u: Understanding, text: string, timings: TurnTimings, providers: TurnProviders): Promise<Draft> {
+  const p = phrases(session.lang);
+  const lookup = async (cnr: string, track = false) => {
+    const started = Date.now();
+    const res = await caseService.get(cnr, { track });
+    timings.lookup = (timings.lookup ?? 0) + (Date.now() - started);
+    if (res) providers.cases = res.provider;
+    return res;
+  };
+
+  switch (decision.do) {
+    case "greet":
+      session.stage = "idle";
+      return say("greet", p.greet, true);
+    case "help":
+      return say("help", p.help, true);
+    case "retry":
+      return say("retry", p.retry, true);
+
+    case "lookup_confirm":
+    case "confirm_known": {
+      const res = await lookup(decision.cnr);
+      if (res) return confirmDraft(session, res.record);
+      // The court can still be named from the CNR prefix, even if the case is not found.
+      const est = establishmentFor(decision.cnr);
+      const extra = est ? ` (${est.local[phraseLang(session.lang)] ?? est.name})` : "";
+      return notFound(session, p.notFoundCnr(`${spokenCnr(decision.cnr)}${extra}`));
+    }
+
+    case "resolve": {
+      session.lastQuery = text;
+      const known = caseService.known();
+      const pool = decision.within ? known.filter((c) => decision.within!.includes(c.cnr)) : known;
+      const query = [text, u.slots.petitioner, u.slots.respondent, u.slots.district, u.slots.court].filter(Boolean).join(" ");
+      const r = resolve(matchCases(query, pool));
+      if (r.kind === "match") return confirmDraft(session, r.record);
+      if (r.kind === "ambiguous") {
+        const pl = phraseLang(session.lang);
+        const options = r.records.map((c) => ({
+          cnr: c.cnr,
+          label: r.differBy === "district" ? c.court.districtLocal?.[pl] ?? c.court.district : `${partyName(c.petitioners[0], pl)} – ${partyName(c.respondents[0], pl)}`,
+        }));
+        session.stage = "choose";
+        session.candidates = r.records.map((c) => c.cnr);
+        return say("choose", p.choice(options.map((o) => o.label)), true, { options });
+      }
+      return notFound(session, p.notFound);
+    }
+
+    case "answer": {
+      const res = await lookup(decision.cnr, true);
+      if (!res) return notFound(session, p.notFound);
+      session.stage = "idle";
+      session.pendingCnr = undefined;
+      session.lastCnr = res.record.cnr;
+      const template = composeAnswer(res.record, session.lang, { outdated: res.outdated });
+      const out = await explain(res.record, session.lang, "answer", template, timings, providers);
+      const text = res.outdated && out.by === "llm" ? `${out.text} ${p.outdated}` : out.text;
+      // On WhatsApp and phone calls the number is known: remind automatically.
+      let reminder: Draft["reminder"];
+      if (session.phone && res.record.nextHearing && !res.record.status.disposed) {
+        const { reminder: r } = outboxService.subscribe(res.record, session.phone, deliveryChannelFor(session.channel), session.lang);
+        if (r) reminder = { hearingDate: res.record.nextHearing.date, label: shortDate(res.record.nextHearing.date, phraseLang(session.lang)), sendAt: r.scheduledFor, channel: r.channel };
+      }
+      return say("answer", text, false, {
+        card: caseCard(res.record, session.lang, { outdated: res.outdated }),
+        followUps: followUps(session.lang),
+        reminder,
+        groundedBy: out.by,
+        guardReasons: out.reasons,
+      });
+    }
+
+    case "follow_up": {
+      const res = await lookup(decision.cnr);
+      if (!res) return say("no_case", p.noCaseYet, true);
+      const r = res.record;
+      const composed =
+        decision.kind === "next_date"
+          ? composeNextDate(r, session.lang)
+          : decision.kind === "last"
+            ? composeLast(r, session.lang)
+            : decision.kind === "next_step"
+              ? composeNextStep(r, session.lang)
+              : decision.kind === "journey"
+                ? composeJourney(r, session.lang)
+                : null;
+      const text = composed ? composed.text : composeMeaning(decision.stage as StageCode, session.lang);
+      providers.compose = "templates";
+      return say(decision.kind === "meaning" ? "meaning" : "follow_up", text, false, {
+        card: caseCard(r, session.lang, { outdated: res.outdated }),
+        followUps: followUps(session.lang),
+        groundedBy: "template",
+      });
+    }
+
+    case "meaning":
+      return say("meaning", composeMeaning(decision.stage, session.lang), false);
+
+    case "ask_rest_of_cnr":
+      session.stage = "await_cnr_rest";
+      session.partialCnr = decision.partial;
+      return say("partial_cnr", p.partialCnr, true);
+
+    case "say_no":
+      session.stage = "idle";
+      session.pendingCnr = undefined;
+      return say("no", p.no, true);
+
+    case "advice_offer":
+      session.stage = "advice_offer";
+      return say("advice", p.advice, true);
+
+    case "legal_help":
+      session.stage = "idle";
+      return say("legal_help", p.legalHelp, false);
+
+    case "ask_phone":
+      session.stage = "await_phone";
+      return say("ask_phone", p.askPhone, true);
+
+    case "bad_phone":
+      session.failures += 1;
+      return say("ask_phone", p.badPhone, true);
+
+    case "subscribe": {
+      const res = await lookup(decision.cnr, true);
+      session.stage = "idle";
+      session.phone = decision.phone;
+      if (!res?.record.nextHearing || res.record.status.disposed) return say("reminder_set", p.remindNoDate, false);
+      const { reminder } = outboxService.subscribe(res.record, decision.phone, deliveryChannelFor(session.channel), session.lang);
+      const label = shortDate(res.record.nextHearing.date, phraseLang(session.lang));
+      return say("reminder_set", p.remindSet(label), false, {
+        reminder: reminder ? { hearingDate: res.record.nextHearing.date, label, sendAt: reminder.scheduledFor, channel: reminder.channel } : undefined,
+        card: caseCard(res.record, session.lang),
+      });
+    }
+
+    case "assist_offer":
+      session.stage = "assist_offer";
+      return say("assist_offer", p.assistOffer, true);
+
+    case "assist_create":
+      assist.create({
+        sessionId: session.id,
+        kind: "find_case",
+        lang: session.lang,
+        contact: session.phone,
+        details: { said: session.lastQuery ?? text, channel: session.channel, slots: u.slots },
+      });
+      session.stage = "idle";
+      session.misses = 0;
+      return say("assist_queued", p.assistQueued, false);
+
+    case "repeat":
+      return say("follow_up", session.lastReply ?? p.nothingToRepeat, false);
+
+    case "no_case_yet":
+      return say("no_case", p.noCaseYet, true);
+  }
+}
+
+function actionUnderstanding(action: TurnAction, choiceIndex: number | undefined): Understanding {
+  const intent = action === "choose" ? "choose" : action === "remind" ? "remind" : action === "legal_help" ? "legal_help" : action === "reset" ? "greet" : action === "assist" ? "yes" : action;
+  return { intent, slots: choiceIndex !== undefined ? { choiceIndex } : {}, confidence: 1, by: "rules" };
+}
+
+/** Run one turn and persist the session and turn log. */
+export async function runTurn(input: TurnInput): Promise<TurnResult> {
+  const started = Date.now();
+  const timings: TurnTimings = {};
+  const providers: TurnProviders = {};
+  setSessionInContext(hashSession(input.sessionId));
+  enforce(`turn:${input.sessionId}`, LIMITS.turnPerSession);
+
+  const session = sessions.getOrCreate(input.sessionId, input.channel, input.lang ?? "hi", input.phone);
+  session.turnCount += 1;
+  if (input.lang && isLang(input.lang)) {
+    session.lang = input.lang;
+    session.langPinned = true;
+  }
+
+  let text = (input.text ?? "").trim().slice(0, 1000);
+  let understanding: Understanding | null = null;
+  let inputKind: "text" | "audio" | "image" | "action" = input.action ? "action" : input.image ? "image" : input.audio ? "audio" : "text";
+  let draft: Draft | null = null;
+
+  // 1. Turn the input into words.
+  if (input.action === "reset") {
+    session.stage = "idle";
+    session.pendingCnr = undefined;
+    session.candidates = undefined;
+    session.failures = 0;
+    session.misses = 0;
+  }
+  if (input.action) {
+    const idx = input.action === "choose" && input.choice ? session.candidates?.indexOf(input.choice) : undefined;
+    understanding = actionUnderstanding(input.action, idx !== undefined && idx >= 0 ? idx : undefined);
+    if (input.action === "assist" && session.stage !== "assist_offer") session.stage = "assist_offer";
+  } else if (input.image) {
+    const t0 = Date.now();
+    const reading = await llm.readNotice(input.image);
+    timings.understand = Date.now() - t0;
+    if (!reading) draft = say("photo_unavailable", phrases(session.lang).photoKeyNotSet, true);
+    else if (!reading.legible) draft = say("blurry", phrases(session.lang).blurry, true);
+    else {
+      providers.understand = "anthropic (vision)";
+      if (reading.lang && !session.langPinned) session.lang = reading.lang;
+      text = [reading.petitioner, reading.respondent, reading.court, reading.district].filter(Boolean).join(" ");
+      understanding = {
+        intent: reading.cnr ? "provide_cnr" : "case_query",
+        slots: { cnr: reading.cnr, petitioner: reading.petitioner, respondent: reading.respondent, court: reading.court, district: reading.district },
+        confidence: 0.9,
+        by: "llm",
+      };
+    }
+  } else if (input.audio) {
+    const t0 = Date.now();
+    if (input.audio.data.length > 3 * 1024 * 1024) throw new AppError("PAYLOAD_TOO_LARGE");
+    const res = await speech.transcribe(input.audio, { lang: session.turnCount > 1 || session.langPinned ? session.lang : undefined, keywords: keywordsFor(session) });
+    timings.stt = Date.now() - t0;
+    if (res) {
+      text = res.value.text;
+      providers.stt = res.provider;
+      if (res.value.lang && !session.langPinned) session.lang = res.value.lang;
+    } else if (!speech.serverSttAvailable()) {
+      providers.stt = "none (key not set)";
+    }
+  } else if (input.source) {
+    providers.stt = input.source === "browser" ? "browser" : input.source;
+  }
+
+  // 2. Understand.
+  if (!draft && !understanding) {
+    if (text.replace(/[^\p{L}\p{N}\p{M}]/gu, "").length < 2) {
+      session.failures += 1;
+      draft = say("retry", session.failures >= 2 ? phrases(session.lang).retryPhoto : phrases(session.lang).retry, true);
+    } else {
+      session.failures = 0;
+      if (!session.langPinned) {
+        const detected = detectLang(text, session.lang);
+        if (detected) session.lang = detected;
+      }
+      const t0 = Date.now();
+      const rules = understandByRules(text, session.stage, session.lang);
+      const exact = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "repeat", "greet"].includes(rules.intent) && rules.confidence >= 0.8;
+      let fromLlm: Understanding | null = null;
+      if (!exact && llm.available()) {
+        fromLlm = await llm.understand(text, { stage: session.stage, lang: session.lang, knownCase: session.lastCnr }).catch(() => null);
+        if (fromLlm?.lang && !session.langPinned && !/[ऀ-෿]/.test(text)) session.lang = fromLlm.lang;
+      }
+      understanding = mergeUnderstanding(rules, fromLlm);
+      timings.understand = Date.now() - t0;
+      providers.understand = fromLlm ? "anthropic + rules" : "rules";
+    }
+  }
+
+  // 3. Decide and act.
+  if (!draft && understanding) {
+    const decision = decide(session, understanding, text);
+    draft = await execute(decision, session, understanding, text, timings, providers);
+  }
+  const final = draft ?? say("retry", phrases(session.lang).retry, true);
+
+  // 4. Speak.
+  const t0 = Date.now();
+  const audio = await speech.synthesize(final.text, session.lang).catch((err) => {
+    logger.warn("tts failed", { err });
+    return null;
+  });
+  if (audio) {
+    timings.tts = Date.now() - t0;
+    providers.tts = audio.provider;
+  }
+  timings.total = Date.now() - started;
+
+  session.lastReply = final.text;
+  sessions.save(session);
+
+  const result: TurnResult = {
+    ...final,
+    lang: session.lang,
+    transcript: inputKind === "audio" || inputKind === "image" ? text || undefined : undefined,
+    speech: audio ? { engine: "server", url: audio.url, provider: audio.provider } : { engine: "browser" },
+    meta: {
+      requestId: input.requestId,
+      understoodBy: understanding?.by ?? "none",
+      groundedBy: final.groundedBy,
+      guardReasons: final.guardReasons,
+      providers,
+      timings,
+    },
+  };
+  delete (result as Partial<Draft>).groundedBy;
+  delete (result as Partial<Draft>).guardReasons;
+
+  try {
+    turns.add({
+      sessionId: hashSession(session.id),
+      channel: input.channel,
+      inputKind,
+      transcript: text || (input.action ? `[${input.action}]` : undefined),
+      lang: session.lang,
+      intent: understanding?.intent,
+      understoodBy: understanding?.by,
+      replyKind: result.kind,
+      replyText: result.text,
+      cnr: result.card?.cnr ?? result.confirm?.cnr ?? session.pendingCnr,
+      groundedBy: result.meta.groundedBy,
+      providers,
+      timings,
+      requestId: input.requestId,
+    });
+  } catch (err) {
+    logger.warn("could not log turn", { err });
+  }
+  logger.info("turn", { kind: result.kind, lang: result.lang, intent: understanding?.intent, by: understanding?.by, ms: timings.total, channel: input.channel });
+  return result;
+}
+
+/** The greeting shown and spoken when the app opens. */
+export async function greeting(lang: Lang): Promise<{ lang: Lang; text: string; speech: TurnResult["speech"] }> {
+  const text = phrases(lang).greet;
+  const audio = await speech.synthesize(text, lang).catch(() => null);
+  return { lang, text, speech: audio ? { engine: "server", url: audio.url, provider: audio.provider } : { engine: "browser" } };
+}

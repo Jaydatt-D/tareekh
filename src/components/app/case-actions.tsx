@@ -1,0 +1,114 @@
+"use client";
+
+// Case page actions: hear the summary, and set up reminders on WhatsApp or a
+// phone call.
+
+import { useState } from "react";
+import { Bell, Loader2, Volume2 } from "lucide-react";
+import type { Lang } from "@/core/domain/types";
+import { LANGS } from "@/core/i18n/languages";
+import { ui } from "@/core/i18n/ui";
+import { speak, stopSpeaking } from "@/components/app/voice-io";
+import { cn } from "@/lib/utils";
+
+export function ListenButton({ text, lang, audioUrl }: { text: string; lang: Lang; audioUrl?: string }) {
+  const [playing, setPlaying] = useState(false);
+  const l = ui(lang);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        if (playing) {
+          stopSpeaking();
+          setPlaying(false);
+          return;
+        }
+        setPlaying(true);
+        await speak({ url: audioUrl, text, bcp47: LANGS[lang].bcp47 });
+        setPlaying(false);
+      }}
+      className="inline-flex h-11 items-center gap-2 rounded-full bg-stamp px-5 font-semibold text-white hover:bg-stamp/90"
+    >
+      <Volume2 className="size-5" aria-hidden /> {playing ? l.stop : l.replay}
+    </button>
+  );
+}
+
+export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; disabled?: boolean }) {
+  const l = ui(lang);
+  const [phone, setPhone] = useState("");
+  const [channel, setChannel] = useState<"whatsapp" | "call">("whatsapp");
+  const [state, setState] = useState<{ kind: "idle" | "busy" | "ok" | "error"; message?: string }>({ kind: "idle" });
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setState({ kind: "busy" });
+    try {
+      const res = await fetch(`/api/v1/cases/${cnr}/subscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone, channel, lang }),
+      });
+      const body = await res.json();
+      if (!res.ok) setState({ kind: "error", message: body?.error?.message ?? "Could not set the reminder." });
+      else setState({ kind: "ok", message: body.message });
+    } catch {
+      setState({ kind: "error", message: "Network error. Check your connection and try again." });
+    }
+  };
+
+  if (state.kind === "ok") {
+    return (
+      <p className="flex items-center gap-2 rounded-lg bg-seal-soft px-4 py-3 font-medium text-seal" role="status">
+        <Bell className="size-4" aria-hidden /> {state.message}
+      </p>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <label className="block text-sm font-semibold text-muted-foreground" htmlFor="phone">
+        {l.phonePrompt}
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <div className="flex h-11 min-w-0 flex-1 items-center rounded-full border bg-white pl-4 focus-within:border-stamp">
+          <span className="tnum text-muted-foreground">+91</span>
+          <input
+            id="phone"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value.replace(/[^\d ]/g, "").slice(0, 12))}
+            placeholder={l.phonePlaceholder}
+            className="tnum h-full min-w-0 flex-1 bg-transparent px-2 text-base outline-none"
+            required
+            disabled={disabled}
+          />
+        </div>
+        <button type="submit" disabled={disabled || state.kind === "busy" || phone.replace(/\D/g, "").length < 10} className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 font-semibold text-white disabled:opacity-40">
+          {state.kind === "busy" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Bell className="size-4" aria-hidden />}
+          {l.remind}
+        </button>
+      </div>
+      <div className="flex gap-2 text-sm" role="radiogroup" aria-label="Reminder channel">
+        {(["whatsapp", "call"] as const).map((c) => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={channel === c}
+            onClick={() => setChannel(c)}
+            className={cn("h-8 rounded-full border px-3 font-medium", channel === c ? "border-ink bg-ink text-white" : "bg-white text-ink")}
+          >
+            {c === "whatsapp" ? "WhatsApp" : "Phone call"}
+          </button>
+        ))}
+      </div>
+      {state.kind === "error" && (
+        <p className="text-sm text-tareekh" role="alert">
+          {state.message}
+        </p>
+      )}
+    </form>
+  );
+}

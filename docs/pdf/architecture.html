@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tareekh — Architecture</title>
+<style>
+  @font-face { font-family: "Anek"; src: url("../../node_modules/@fontsource-variable/anek-latin/files/anek-latin-latin-standard-normal.woff2") format("woff2"); font-weight: 100 800; font-stretch: 75% 125%; }
+  @font-face { font-family: "Anek"; src: url("../../node_modules/@fontsource-variable/anek-latin/files/anek-latin-latin-ext-standard-normal.woff2") format("woff2"); font-weight: 100 800; font-stretch: 75% 125%; unicode-range: U+0100-024F, U+1E00-1EFF, U+20A0-20CF; }
+  @font-face { font-family: "Anek Deva"; src: url("../../node_modules/@fontsource-variable/anek-devanagari/files/anek-devanagari-devanagari-standard-normal.woff2") format("woff2"); font-weight: 100 800; }
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --paper:#f6f7fa; --ink:#161c38; --stamp:#2d43a3; --red:#c0292b; --khaki:#cdbd92; --khaki-soft:#f3eddd; --seal:#1c7a4f; --muted:#565d7a; --line:#dde0ea; }
+  * { box-sizing: border-box; }
+  body { font-family: "Anek", "Anek Deva", "Segoe UI", sans-serif; color: var(--ink); font-size: 10.6pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 30pt; line-height: 1.05; margin: 0; font-stretch: 112%; font-weight: 750; }
+  h2 { font-size: 16pt; margin: 0 0 6pt; font-weight: 700; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 10pt 0 3pt; font-weight: 700; break-after: avoid; }
+  p { margin: 0 0 7pt; }
+  .muted { color: var(--muted); }
+  section { break-inside: auto; margin-bottom: 14pt; }
+  .page { break-after: page; }
+  .cover { height: 255mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .leaf { width: 46mm; border-radius: 4mm; overflow: hidden; border: 1px solid var(--line); text-align: center; background: #fff; }
+  .leaf .band { background: var(--stamp); color: #fff; padding: 4mm 0 2mm; font-weight: 700; font-size: 13pt; }
+  .leaf .num { color: var(--red); font-size: 64pt; font-weight: 800; font-stretch: 125%; line-height: 1; padding-top: 3mm; letter-spacing: -2pt; }
+  .leaf .wd { font-weight: 600; padding: 1mm 0 4mm; }
+  .tag { display: inline-block; border: 1.2px dashed currentColor; border-radius: 99px; padding: 0 8pt; font-size: 9pt; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin: 4pt 0 8pt; font-size: 9.6pt; }
+  th { text-align: left; font-weight: 650; color: var(--muted); border-bottom: 1.2px solid var(--ink); padding: 4pt 6pt; }
+  td { border-bottom: 1px solid var(--line); padding: 4.5pt 6pt; vertical-align: top; }
+  .moat td:first-child { font-weight: 700; width: 30%; }
+  .docket { background: var(--khaki-soft); border-left: 4px solid var(--khaki); padding: 7pt 10pt; margin: 6pt 0 9pt; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
+  .card { border: 1px solid var(--line); border-radius: 6pt; padding: 8pt 10pt; background: #fff; }
+  .card h3 { margin-top: 0; }
+  .step { display: grid; grid-template-columns: 18pt 1fr; gap: 6pt; margin-bottom: 4pt; }
+  .step b.n { display: inline-grid; place-items: center; width: 16pt; height: 16pt; border-radius: 99px; background: var(--stamp); color: #fff; font-size: 8.5pt; }
+  .diagram { width: 100%; border: 1px solid var(--line); border-radius: 6pt; }
+  code { font-family: Consolas, monospace; font-size: 9pt; background: #eef0f5; padding: 0 3pt; border-radius: 3pt; }
+  .kpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8pt; margin: 8pt 0; }
+  .kpi div { border: 1px solid var(--line); border-radius: 6pt; padding: 6pt 8pt; }
+  .kpi b { display: block; font-size: 15pt; }
+  .foot { font-size: 8.5pt; color: var(--muted); }
+  .seq { font-size: 9.4pt; }
+  .seq td:first-child { width: 22%; font-weight: 650; color: var(--stamp); }
+</style>
+</head>
+<body>
+
+<div class="page cover">
+  <div>
+    <div style="display:flex; gap:12mm; align-items:flex-start;">
+      <div class="leaf"><div class="band">November</div><div class="num">30</div><div class="wd">Monday</div></div>
+      <div style="padding-top:4mm">
+        <h1>Tareekh<br><span style="font-family:'Anek Deva'; font-size:24pt; color:#565d7a">तारीख़</span></h1>
+        <p style="font-size:14pt; margin-top:6pt">Your court case, explained in your own language.</p>
+        <p class="muted">Architecture, moat and design decisions · v1.0 · India Runs on Voice (Scaler × Wispr Flow) · Civic services</p>
+      </div>
+    </div>
+    <div class="docket" style="margin-top:14mm; font-size:11.5pt">
+      More than five crore cases are pending in Indian courts. The people in them, often farmers and daily-wage workers, cannot read the English case-status page that holds their next date. Tareekh lets them ask by voice in their own language, confirms which case they mean, and answers aloud with the next date, what happened last time and what happens next, then reminds them before every hearing.
+    </div>
+  </div>
+  <div>
+    <div class="kpi">
+      <div><b>3</b>channels: web, WhatsApp, phone</div>
+      <div><b>5</b>hand-written languages, 22 understood with keys</div>
+      <div><b>26</b>court stages in the Legal Lexicon</div>
+      <div><b>₹0</b>marginal cost on the free floor</div>
+    </div>
+    <p class="foot">Source of truth: docs/ARCHITECTURE.md in the repository. Diagrams: docs/architecture.svg.</p>
+  </div>
+</div>
+
+<section>
+  <h2>1. What the system must do</h2>
+  <table>
+    <tr><th>Requirement</th><th>How Tareekh meets it</th></tr>
+    <tr><td>Speak, don't type</td><td>Every flow works by voice: web mic, WhatsApp voice note, or a phone call. Text is optional.</td></tr>
+    <tr><td>Find the right case from messy speech</td><td>Case Resolver: spoken CNR, a photo of the notice, or party names and court, then a read-back and a "yes" before any answer.</td></tr>
+    <tr><td>Never wrong, never advice</td><td>Grounded Speech: answers are built from the record's facts; the Fact Guard and Advice Firewall check every reply.</td></tr>
+    <tr><td>Keep people informed</td><td>Case Watch and the outbox: reminders two days before each hearing; spoken updates when the date changes.</td></tr>
+    <tr><td>Start anywhere, without keys</td><td><code>docker compose up</code> → port 3000; every vendor is optional; free floor for every capability.</td></tr>
+    <tr><td>Survive vendor failure or cost</td><td>Resilience Ladder: alternatives, circuit breakers, free floor; switch providers with one environment variable.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>2. System overview</h2>
+  <img class="diagram" src="../architecture.svg" alt="Tareekh architecture diagram">
+  <p class="muted" style="margin-top:4pt">Hexagonal layout: the pure core never imports vendors or the framework; services depend on ports; the registry wires adapters into ordered ladders.</p>
+</section>
+
+<section class="page">
+  <h2>3. One turn, end to end</h2>
+  <table class="seq">
+    <tr><th>Step</th><th>What happens (example: “Mera Patna civil court mein zameen ka case hai, umm, Ram Prasad versus Shyam Lal”)</th></tr>
+    <tr><td>1 Listen</td><td>Recorded 16 kHz WAV → Wispr Flow → Sarvam → ElevenLabs; or the browser's recognition when no key is set. Fillers dropped, Hinglish kept.</td></tr>
+    <tr><td>2 Understand</td><td>Rules (CNR, yes/no, phone, advice, follow-ups in five languages) run first; Claude extracts names and court from messy speech; rules win for exact things.</td></tr>
+    <tr><td>3 Decide</td><td>Pure dialogue policy: stage idle + case description → resolve. Stage confirm + "haan" → answer. Advice → legal aid.</td></tr>
+    <tr><td>4 Resolve</td><td>Phonetic match across scripts: राम प्रसाद ≈ Ram Prashad. One clear match → read back: “आपने कहा: राम प्रसाद बनाम श्याम लाल, पटना सिविल कोर्ट। सही है?”</td></tr>
+    <tr><td>5 Look up</td><td>eCourts partner → Firecrawl (eCourts by CNR) → saved copy (marked "may be out of date") → sample data. Snapshot stored; changes become events.</td></tr>
+    <tr><td>6 Ground</td><td>Fact Ledger: next date 30 Nov (Monday, day after tomorrow), last hearing 16 Nov (For W.S.), stage: written reply, step 3 of 8. Templates or Claude compose 3–4 sentences citing fact ids.</td></tr>
+    <tr><td>7 Guard</td><td>Every number and month in the reply must exist in the ledger; advice-like wording is rejected; failure falls back to templates and is logged with the reason.</td></tr>
+    <tr><td>8 Speak + remember</td><td>Sarvam / ElevenLabs audio (cached by hash) or the browser's voice. Turn logged with transcript, intent, providers and per-step timings. Phone known → reminder queued.</td></tr>
+  </table>
+
+  <h2 style="margin-top:12pt">4. What is hard to copy</h2>
+  <table class="moat">
+    <tr><th>Component</th><th>Why it is defensible</th></tr>
+    <tr><td>Case Resolver</td><td>Litigants rarely know their 16-character CNR. Decoding it from speech in many languages ("B for Bombay, double zero, ek do teen"), naming the court from its prefix, and matching names across scripts is domain work. Every resolved conversation improves the gazetteer and alias tables.</td></tr>
+    <tr><td>Legal Lexicon + Journeys</td><td>Courts write in shorthand that differs by district ("P.E.", "For W.S.", "S/R awaited", "313 Cr.P.C."). The lexicon maps it to 26 stages, explained in five languages, and places each case on its journey. It grows as new shorthand is seen.</td></tr>
+    <tr><td>Grounded Speech</td><td>Fact Ledger + Fact Guard + Advice Firewall + provenance on every answer. This is what lets a DLSA, an NGO or a court deploy it: an LLM wrapper cannot promise it never invents a hearing date.</td></tr>
+    <tr><td>Case Watch</td><td>Turns a one-off lookup into a relationship (reminders, change alerts). Its event history becomes process-timing knowledge per court.</td></tr>
+    <tr><td>Resilience Ladder</td><td>Runs at ₹0 marginal cost on the free floor and survives any vendor failing or getting expensive.</td></tr>
+    <tr><td>Saathi Console</td><td>Volunteers resolve what the machine cannot. It plugs Tareekh into existing legal-aid workflows: distribution through institutions.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>5. Resilience Ladder (dependencies and what happens if they fail or get costly)</h2>
+  <table>
+    <tr><th>Capability</th><th>Ladder (first healthy wins)</th><th>Free floor</th><th>If it gets costly</th></tr>
+    <tr><td>Listening</td><td>Wispr Flow → Sarvam Saaras → ElevenLabs Scribe</td><td>Browser speech; Twilio Gather; typing, chips</td><td>Reorder with <code>STT_ORDER</code>; Sarvam is the low-cost Indian option</td></tr>
+    <tr><td>Speaking</td><td>Sarvam Bulbul → ElevenLabs</td><td>Browser voice; Twilio Say; text</td><td>Audio cached by content hash; fixed phrases are synthesized once</td></tr>
+    <tr><td>Understanding</td><td>Claude (structured output)</td><td>Rules + Legal Lexicon templates</td><td>Most turns are decided by rules; switch model with <code>ANTHROPIC_MODEL</code></td></tr>
+    <tr><td>Case data</td><td>eCourts partner → Firecrawl eCourts (CNR)</td><td>Saved copy, sample data</td><td>Snapshots cached for 6 hours in conversation; daily refresh for tracked cases</td></tr>
+    <tr><td>Messaging</td><td>Twilio WhatsApp / voice</td><td>Outbox marks "simulated"</td><td>Indian telephony (Exotel, Plivo) fits the same port</td></tr>
+  </table>
+  <p>Circuit breakers open after three consecutive failures for 60 seconds, then allow one trial call. The console's System page shows every rung live: ready, key not set, or paused.</p>
+</section>
+
+<section class="page">
+  <h2>6. Data model (SQLite through node:sqlite, versioned migrations)</h2>
+  <table>
+    <tr><th>Table</th><th>Holds</th></tr>
+    <tr><td>sessions</td><td>Dialogue state per conversation (stage, pending case, language, last reply)</td></tr>
+    <tr><td>cases · case_snapshots · case_events</td><td>Latest normalized record; a snapshot whenever it changes; events (date changed, new hearing, new order, disposed)</td></tr>
+    <tr><td>subscriptions · outbox</td><td>Who wants reminders for which case; every message, claimed atomically before sending (no double sends)</td></tr>
+    <tr><td>turns</td><td>Conversation log: transcript, intent, reply, providers per step, per-step timings, request id</td></tr>
+    <tr><td>assist_requests</td><td>Volunteer queue (find a case, legal aid)</td></tr>
+  </table>
+
+  <h2 style="margin-top:12pt">7. Security, privacy and observability</h2>
+  <div class="grid2">
+    <div class="card"><h3>Security</h3><p>zod validation on every route; payload caps (audio 3 MB, photo 8 MB); token-bucket rate limits per session and IP; Twilio signature checks; console password with HMAC cookie; secrets only in env, status endpoints expose booleans only.</p></div>
+    <div class="card"><h3>Privacy</h3><p>Phone numbers masked in logs and the console; session ids hashed in the turn log; consent asked before saving a number; sample data labelled everywhere; no CAPTCHA scraping.</p></div>
+    <div class="card"><h3>Logging</h3><p>Structured JSON in production with request id and hashed session id; redaction of phone numbers, keys and tokens; last 500 entries viewable in the console.</p></div>
+    <div class="card"><h3>Errors</h3><p>Typed codes (CASE_NOT_FOUND, RATE_LIMITED, STT_FAILED…) map to HTTP status and spoken, localized messages; one JSON envelope with the request id.</p></div>
+  </div>
+
+  <h2 style="margin-top:12pt">8. Deployment and growth</h2>
+  <p>One container (<code>docker compose up</code>) runs the web app, the API, the webhooks and two background loops (outbox every 60 s, Case Watch every 6 h). Data lives in a volume.</p>
+  <p><b>Next steps at scale:</b> Postgres behind the same repositories; a job queue and worker for the loops; object storage for audio; a data partnership with eCourts/NJDG or a State Legal Services Authority; all 22 scheduled languages in the lexicon with reviewed legal glossaries.</p>
+
+  <h2 style="margin-top:12pt">9. Key trade-offs</h2>
+  <table>
+    <tr><th>Decision</th><th>Chosen</th><th>Why</th></tr>
+    <tr><td>Deployable</td><td>One Next.js process</td><td>One-command start; worker split is a known later step</td></tr>
+    <tr><td>Store</td><td>Built-in node:sqlite</td><td>Real SQL and migrations, zero native dependencies</td></tr>
+    <tr><td>Understanding</td><td>Rules first, LLM second</td><td>Deterministic, free, offline; LLM for the long tail</td></tr>
+    <tr><td>Explanation</td><td>Templates + guarded LLM</td><td>A wrong date costs a day's wages; templates guarantee the facts</td></tr>
+    <tr><td>Case data</td><td>CNR lookups only</td><td>CAPTCHA scraping is not acceptable; partner path is the honest route</td></tr>
+  </table>
+</section>
+
+</body>
+</html>
