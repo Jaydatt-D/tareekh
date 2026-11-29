@@ -1,0 +1,175 @@
+// Domain types shared by every layer. Pure TypeScript: no I/O, no framework.
+
+export const LANG_CODES = ["hi", "en", "bn", "ta", "mr", "te", "gu", "kn", "ml", "pa"] as const;
+export type Lang = (typeof LANG_CODES)[number];
+
+/** Languages with hand-written phrases (the full flow works in these without an LLM). */
+export const PHRASE_LANGS = ["hi", "en", "bn", "ta", "mr"] as const;
+export type PhraseLang = (typeof PHRASE_LANGS)[number];
+
+export type Channel = "web" | "whatsapp" | "voice";
+
+export type CaseFamily = "civil" | "criminal" | "cheque" | "family" | "motor" | "other";
+
+/** Canonical case stages. Court shorthand ("P.E.", "Def. Ev.", "For Orders") maps onto these. */
+export const STAGE_CODES = [
+  "filing",
+  "notice",
+  "appearance",
+  "written_statement",
+  "reply",
+  "issues",
+  "plaintiff_evidence",
+  "defendant_evidence",
+  "evidence",
+  "cognizance",
+  "bail",
+  "charge",
+  "plea",
+  "prosecution_evidence",
+  "accused_statement",
+  "defence_evidence",
+  "arguments",
+  "judgment",
+  "orders",
+  "mediation",
+  "lok_adalat",
+  "interim_application",
+  "execution",
+  "adjourned",
+  "disposed",
+  "misc",
+] as const;
+export type StageCode = (typeof STAGE_CODES)[number];
+
+export type LocalNames = Partial<Record<Lang, string>>;
+
+export type Party = {
+  name: string;
+  advocate?: string;
+  /** How a speaker of each language writes and says the name. */
+  local?: LocalNames;
+};
+
+export type Hearing = {
+  /** ISO date, yyyy-mm-dd (India time). */
+  date: string;
+  /** Purpose exactly as the court wrote it, e.g. "P.E." or "For W.S.". */
+  purposeRaw: string;
+  stage: StageCode;
+  judge?: string;
+  /** Business on the date, in the court's own words. */
+  business?: string;
+};
+
+export type Order = {
+  date: string;
+  number?: string;
+  kind: "interim" | "final";
+  text?: string;
+};
+
+export type CaseSourceKind = "live" | "cache" | "sample";
+
+export type CaseSource = {
+  kind: CaseSourceKind;
+  /** Adapter id that produced the record: "ecourts-http", "firecrawl", "sample". */
+  provider: string;
+  /** When the record was read from its source (ISO timestamp). */
+  observedAt: string;
+};
+
+export type CaseRecord = {
+  cnr: string;
+  caseType: { label: string; family: CaseFamily };
+  caseNumber?: string;
+  filedOn?: string;
+  court: {
+    name: string;
+    /** Short spoken name, e.g. "Patna civil court", in each language. */
+    local?: LocalNames;
+    district: string;
+    districtLocal?: LocalNames;
+    state: string;
+    courtNumber?: string;
+    judge?: string;
+  };
+  petitioners: Party[];
+  respondents: Party[];
+  acts?: { act: string; section?: string }[];
+  status: { disposed: boolean; decisionDate?: string; nature?: string };
+  nextHearing?: { date: string; purposeRaw: string; stage: StageCode };
+  /** Oldest first. */
+  hearings: Hearing[];
+  orders: Order[];
+  /** Other words people use for this case ("zameen wala case"). */
+  aliases?: string[];
+  source: CaseSource;
+};
+
+export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer";
+
+export type Session = {
+  id: string;
+  channel: Channel;
+  lang: Lang;
+  /** True when the person picked a language; detection then stops switching it. */
+  langPinned: boolean;
+  stage: DialogueStage;
+  pendingCnr?: string;
+  candidates?: string[];
+  partialCnr?: string;
+  lastCnr?: string;
+  failures: number;
+  /** Not-found results in a row; after two, a volunteer is offered. */
+  misses: number;
+  phone?: string;
+  /** Last thing Tareekh said, for "say that again". */
+  lastReply?: string;
+  /** Last description of the case, handed to a volunteer if needed. */
+  lastQuery?: string;
+  turnCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Intent =
+  | "case_query"
+  | "provide_cnr"
+  | "yes"
+  | "no"
+  | "choose"
+  | "advice"
+  | "remind"
+  | "phone_number"
+  | "ask_next_date"
+  | "ask_last"
+  | "ask_next_step"
+  | "ask_meaning"
+  | "ask_journey"
+  | "legal_help"
+  | "repeat"
+  | "greet"
+  | "help"
+  | "other";
+
+export type Slots = {
+  cnr?: string;
+  partialCnr?: string;
+  petitioner?: string;
+  respondent?: string;
+  court?: string;
+  district?: string;
+  caseType?: string;
+  phone?: string;
+  choiceIndex?: number;
+};
+
+export type Understanding = {
+  intent: Intent;
+  slots: Slots;
+  lang?: Lang;
+  /** 0..1, how sure the understanding step is about the intent. */
+  confidence: number;
+  by: "rules" | "llm" | "merged";
+};

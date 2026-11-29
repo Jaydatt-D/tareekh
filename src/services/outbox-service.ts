@@ -1,0 +1,108 @@
+// Reminders and updates. Subscribing queues a reminder for the morning two
+// days before the next hearing; the dispatcher sends due messages through
+// WhatsApp or a phone call, or marks them "simulated" when no messaging keys
+// are set, so the whole flow is visible in the console during a demo.
+
+import { messaging, speech } from "@/adapters";
+import { config } from "@/platform/config";
+import { log, maskContact } from "@/platform/logger";
+import { cases } from "@/platform/repositories/cases";
+import { outbox, subscriptions, type DeliveryChannel, type OutboxItem } from "@/platform/repositories/outbox";
+import type { CaseRecord, Lang } from "@/core/domain/types";
+import { composeReminder, composeUpdate } from "@/core/grounding/templates";
+import { addDays } from "@/core/speech/format";
+
+const logger = log.child("outbox");
+
+/** When to send the reminder for a hearing: REMINDER_HOUR_IST on D-N, or now if that has passed. */
+export function reminderTime(hearingDate: string, now: Date = new Date(), daysBefore = config.schedule.reminderDaysBefore, hourIst = config.schedule.reminderHourIst): string | null {
+  const hearingStart = Date.parse(`${hearingDate}T00:00:00+05:30`);
+  if (hearingStart <= now.getTime()) return null;
+  const day = addDays(hearingDate, -daysBefore);
+  const at = Date.parse(`${day}T${String(hourIst).padStart(2, "0")}:00:00+05:30`);
+  return new Date(Math.max(at, now.getTime())).toISOString();
+}
+
+function queueReminder(record: CaseRecord, contact: string, channel: DeliveryChannel, lang: Lang) {
+  if (!record.nextHearing || record.status.disposed) return undefined;
+  const when = reminderTime(record.nextHearing.date);
+  if (!when) return undefined;
+  return outbox.enqueue({
+    kind: "reminder",
+    cnr: record.cnr,
+    contact,
+    channel,
+    lang,
+    text: composeReminder(record, lang),
+    scheduledFor: when,
+    dedupeKey: `reminder:${record.cnr}:${contact}:${record.nextHearing.date}`,
+  });
+}
+
+export const outboxService = {
+  /** Subscribe a phone number to a case and queue its next reminder. */
+  subscribe(record: CaseRecord, contact: string, channel: DeliveryChannel, lang: Lang) {
+    const sub = subscriptions.upsert({ cnr: record.cnr, contact, channel, lang });
+    cases.setTracked(record.cnr, true);
+    const reminder = queueReminder(record, contact, channel, lang);
+    logger.info("subscribed", { cnr: record.cnr, contact: maskContact(contact), channel, reminderAt: reminder?.scheduledFor });
+    return { subscription: sub, reminder };
+  },
+
+  /** The case changed: re-plan reminders and tell every subscriber. */
+  onCaseChanged(record: CaseRecord, opts: { notify: boolean }) {
+    const subs = subscriptions.forCase(record.cnr);
+    if (!subs.length) return 0;
+    outbox.cancelPending(record.cnr, "reminder");
+    for (const s of subs) {
+      queueReminder(record, s.contact, s.channel, s.lang);
+      if (opts.notify) {
+        outbox.enqueue({
+          kind: "update",
+          cnr: record.cnr,
+          contact: s.contact,
+          channel: s.channel,
+          lang: s.lang,
+          text: composeUpdate(record, s.lang),
+          scheduledFor: new Date().toISOString(),
+          dedupeKey: `update:${record.cnr}:${s.contact}:${record.nextHearing?.date ?? "none"}:${record.status.disposed ? "d" : "p"}`,
+        });
+      }
+    }
+    return subs.length;
+  },
+
+  async deliver(item: OutboxItem): Promise<OutboxItem | undefined> {
+    try {
+      const audio = await speech.synthesize(item.text, item.lang).catch(() => null);
+      const audioUrl = audio ? `${config.publicBaseUrl}${audio.url}` : undefined;
+      const res = item.channel === "call" ? await messaging.call(item.contact, { audioUrl, text: item.text, lang: item.lang }) : await messaging.sendWhatsApp(item.contact, item.text, audioUrl);
+      const status = res.provider === "simulated" ? "simulated" : "sent";
+      outbox.finish(item.id, { status, provider: res.provider });
+      logger.info(`message ${status}`, { id: item.id, kind: item.kind, channel: item.channel, contact: maskContact(item.contact), provider: res.provider });
+    } catch (err) {
+      const retry = item.attempts < 3;
+      outbox.finish(item.id, {
+        status: retry ? "pending" : "failed",
+        error: err instanceof Error ? err.message : String(err),
+        retryAt: retry ? new Date(Date.now() + item.attempts * 5 * 60_000).toISOString() : undefined,
+      });
+      logger.error("message delivery failed", { id: item.id, attempts: item.attempts, willRetry: retry, err });
+    }
+    return outbox.get(item.id);
+  },
+
+  /** Send everything that is due. Called by the background loop. */
+  async dispatchDue(): Promise<number> {
+    const due = outbox.claimDue();
+    for (const item of due) await outboxService.deliver(item);
+    return due.length;
+  },
+
+  /** "Send now" from the console. */
+  async sendNow(id: number): Promise<OutboxItem | undefined> {
+    const item = outbox.claim(id);
+    if (!item) return outbox.get(id);
+    return outboxService.deliver(item);
+  },
+};

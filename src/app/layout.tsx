@@ -1,35 +1,29 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import "@fontsource-variable/anek-latin/standard.css";
+import "@fontsource-variable/anek-devanagari";
+import "@fontsource-variable/anek-bangla";
+import "@fontsource-variable/anek-tamil";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
 import "./globals.css";
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
-
 export const metadata: Metadata = {
-  title: "Tareekh · your court case, in your language",
-  description: "A voice-first companion that explains Indian court cases to litigants in their own language.",
+  title: { default: "Tareekh · your court case, in your language", template: "%s · Tareekh" },
+  description:
+    "Tareekh is a voice-first companion for Indian litigants: say your case in your own language and hear the next hearing date, what happened last time and what happens next.",
+  applicationName: "Tareekh",
+  icons: { icon: "/favicon.svg" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fbf8f3" },
-    { media: "(prefers-color-scheme: dark)", color: "#1d1714" },
-  ],
+  themeColor: "#f6f7fa",
 };
-
-// Follow the system theme before first paint, so there is no flash.
-const themeScript = `try{if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.classList.add('dark')}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="hi" className={cn("font-sans antialiased", geist.variable)} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-      </head>
-      <body className="min-h-dvh bg-background bg-paper">
+    <html lang="hi" suppressHydrationWarning>
+      <body className="min-h-dvh">
         <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
       </body>
     </html>

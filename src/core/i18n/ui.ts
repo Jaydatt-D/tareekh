@@ -1,0 +1,354 @@
+// On-screen labels for the litigant app, in the five hand-written languages.
+// Follow-up chips carry the sentence they stand for, so tapping a chip and
+// saying the sentence go through exactly the same understanding step.
+
+import type { Lang, PhraseLang } from "@/core/domain/types";
+import { phraseLang } from "@/core/i18n/languages";
+
+export type FollowUpChip = { key: "last" | "next_step" | "journey" | "remind" | "legal_help" | "next_date"; label: string; say: string };
+
+export type UiLabels = {
+  tagline: string;
+  tapToSpeak: string;
+  listening: string;
+  thinking: string;
+  speaking: string;
+  photo: string;
+  typeInstead: string;
+  typePlaceholder: string;
+  send: string;
+  replay: string;
+  stop: string;
+  yes: string;
+  no: string;
+  remind: string;
+  legalHelp: string;
+  nextDate: string;
+  lastHearing: string;
+  nextTime: string;
+  journey: string;
+  stepOf: (s: number, t: number) => string;
+  sampleData: string;
+  liveData: string;
+  savedCopy: string;
+  checked: string;
+  myCases: string;
+  newQuestion: string;
+  youSaid: string;
+  tryDemo: string;
+  noMic: string;
+  micDenied: string;
+  latestOrder: string;
+  courtOrderNote: string;
+  days: (n: number) => string;
+  pending: string;
+  hearings: string;
+  disposedOn: string;
+  reminderSet: (d: string) => string;
+  phonePrompt: string;
+  phonePlaceholder: string;
+  helpline: string;
+  callNow: string;
+  followUps: FollowUpChip[];
+  voiceOnlyHint: string;
+  speakerOff: string;
+  offline: string;
+  howItWorks: string;
+  console: string;
+  openCase: string;
+  share: string;
+  emptyCases: string;
+  orTry: string;
+};
+
+const L: Record<PhraseLang, UiLabels> = {
+  hi: {
+    tagline: "आपका केस, आपकी भाषा में",
+    tapToSpeak: "बोलने के लिए दबाएँ",
+    listening: "सुन रहा हूँ… बोलना ख़त्म हो तो दबाएँ",
+    thinking: "देख रहा हूँ…",
+    speaking: "बोल रहा हूँ…",
+    photo: "कोर्ट काग़ज़ की फ़ोटो",
+    typeInstead: "लिखकर पूछें",
+    typePlaceholder: "जैसे: राम प्रसाद बनाम श्याम लाल, पटना",
+    send: "भेजें",
+    replay: "फिर सुनें",
+    stop: "रोकें",
+    yes: "हाँ, सही है",
+    no: "नहीं",
+    remind: "याद दिलाएँ",
+    legalHelp: "मुफ़्त क़ानूनी मदद",
+    nextDate: "अगली तारीख़",
+    lastHearing: "पिछली बार",
+    nextTime: "अगली बार",
+    journey: "केस का सफ़र",
+    stepOf: (s, t) => `${t} में से ${s}वाँ पड़ाव`,
+    sampleData: "नमूना डेटा",
+    liveData: "eCourts से",
+    savedCopy: "सहेजी हुई जानकारी",
+    checked: "जाँचा गया",
+    myCases: "मेरे केस",
+    newQuestion: "नया सवाल",
+    youSaid: "आपने कहा",
+    tryDemo: "बोलकर देखें",
+    noMic: "इस ब्राउज़र में आवाज़ से बोलना नहीं चलता। नीचे दिए वाक्य दबाएँ या लिखकर पूछें।",
+    micDenied: "माइक की अनुमति नहीं मिली। ब्राउज़र में माइक चालू कीजिए, या लिखकर पूछें।",
+    latestOrder: "आख़िरी आदेश (कोर्ट के शब्दों में)",
+    courtOrderNote: "यह कोर्ट की मूल भाषा है। ऊपर आसान शब्दों में समझाया गया है।",
+    days: (n) => `${n} दिन`,
+    pending: "केस चलते हुए",
+    hearings: "सुनवाइयाँ",
+    disposedOn: "निपटारा",
+    reminderSet: (d) => `${d} से पहले याद दिलाया जाएगा`,
+    phonePrompt: "रिमाइंडर के लिए मोबाइल नंबर",
+    phonePlaceholder: "10 अंक का नंबर",
+    helpline: "विधिक सेवा हेल्पलाइन",
+    callNow: "अभी कॉल करें",
+    followUps: [
+      { key: "last", label: "पिछली बार क्या हुआ?", say: "पिछली बार क्या हुआ?" },
+      { key: "next_step", label: "आगे क्या होगा?", say: "आगे क्या होगा?" },
+      { key: "journey", label: "केस कहाँ तक पहुँचा?", say: "केस कहाँ तक पहुँचा, कितना बचा?" },
+    ],
+    voiceOnlyHint: "बिना पढ़े भी: बस बोलिए और सुनिए",
+    speakerOff: "आवाज़ बंद",
+    offline: "इंटरनेट नहीं है। जुड़ते ही दोबारा कोशिश करें।",
+    howItWorks: "कैसे काम करता है",
+    console: "कंसोल",
+    openCase: "पूरा केस देखें",
+    share: "परिवार को भेजें",
+    emptyCases: "अभी कोई केस नहीं। ऊपर माइक दबाकर अपने केस के बारे में बोलिए।",
+    orTry: "या यह आज़माएँ",
+  },
+  en: {
+    tagline: "Your court case, in your language",
+    tapToSpeak: "Tap to speak",
+    listening: "Listening… tap when you finish",
+    thinking: "Looking it up…",
+    speaking: "Speaking…",
+    photo: "Photo of court paper",
+    typeInstead: "Type instead",
+    typePlaceholder: "e.g. Ram Prasad vs Shyam Lal, Patna",
+    send: "Send",
+    replay: "Replay",
+    stop: "Stop",
+    yes: "Yes, that's right",
+    no: "No",
+    remind: "Remind me",
+    legalHelp: "Free legal help",
+    nextDate: "Next date",
+    lastHearing: "Last time",
+    nextTime: "Next time",
+    journey: "Case journey",
+    stepOf: (s, t) => `Step ${s} of ${t}`,
+    sampleData: "Sample data",
+    liveData: "From eCourts",
+    savedCopy: "Saved copy",
+    checked: "Checked",
+    myCases: "My cases",
+    newQuestion: "New question",
+    youSaid: "You said",
+    tryDemo: "Try saying",
+    noMic: "Voice input isn't available in this browser. Tap a sentence below or type your question.",
+    micDenied: "Microphone permission was denied. Allow the mic in your browser, or type instead.",
+    latestOrder: "Latest order (in the court's words)",
+    courtOrderNote: "This is the court's original wording. The plain explanation is above.",
+    days: (n) => `${n} days`,
+    pending: "Pending for",
+    hearings: "Hearings",
+    disposedOn: "Disposed",
+    reminderSet: (d) => `You'll be reminded before ${d}`,
+    phonePrompt: "Mobile number for reminders",
+    phonePlaceholder: "10-digit number",
+    helpline: "Legal services helpline",
+    callNow: "Call now",
+    followUps: [
+      { key: "last", label: "What happened last time?", say: "What happened last time?" },
+      { key: "next_step", label: "What happens next?", say: "What happens next?" },
+      { key: "journey", label: "How far along is my case?", say: "How far along is my case, which stage?" },
+    ],
+    voiceOnlyHint: "No reading needed: just speak and listen",
+    speakerOff: "Sound off",
+    offline: "You're offline. Try again once you're connected.",
+    howItWorks: "How it works",
+    console: "Console",
+    openCase: "Open full case",
+    share: "Send to family",
+    emptyCases: "No cases yet. Tap the mic above and tell Tareekh about your case.",
+    orTry: "Or try",
+  },
+  mr: {
+    tagline: "तुमची केस, तुमच्या भाषेत",
+    tapToSpeak: "बोलण्यासाठी दाबा",
+    listening: "ऐकत आहे… बोलून झाल्यावर दाबा",
+    thinking: "पाहत आहे…",
+    speaking: "बोलत आहे…",
+    photo: "कोर्ट कागदाचा फोटो",
+    typeInstead: "लिहून विचारा",
+    typePlaceholder: "उदा: सुनीता पवार विरुद्ध गणेश शिंदे, पुणे",
+    send: "पाठवा",
+    replay: "पुन्हा ऐका",
+    stop: "थांबवा",
+    yes: "हो, बरोबर",
+    no: "नाही",
+    remind: "आठवण करा",
+    legalHelp: "मोफत कायदेशीर मदत",
+    nextDate: "पुढची तारीख",
+    lastHearing: "मागच्या वेळी",
+    nextTime: "पुढच्या वेळी",
+    journey: "केसचा प्रवास",
+    stepOf: (s, t) => `${t} पैकी ${s}वा टप्पा`,
+    sampleData: "नमुना डेटा",
+    liveData: "eCourts वरून",
+    savedCopy: "जतन केलेली माहिती",
+    checked: "तपासले",
+    myCases: "माझ्या केसेस",
+    newQuestion: "नवीन प्रश्न",
+    youSaid: "तुम्ही म्हणालात",
+    tryDemo: "बोलून पाहा",
+    noMic: "या ब्राउझरमध्ये आवाजाने बोलता येत नाही. खालील वाक्य दाबा किंवा लिहून विचारा.",
+    micDenied: "माइकची परवानगी मिळाली नाही. ब्राउझरमध्ये माइक सुरू करा, किंवा लिहून विचारा.",
+    latestOrder: "शेवटचा आदेश (कोर्टाच्या शब्दांत)",
+    courtOrderNote: "हे कोर्टाचे मूळ शब्द आहेत. वर सोप्या भाषेत समजावले आहे.",
+    days: (n) => `${n} दिवस`,
+    pending: "केस चालू",
+    hearings: "सुनावण्या",
+    disposedOn: "निकाली",
+    reminderSet: (d) => `${d} च्या आधी आठवण करून दिली जाईल`,
+    phonePrompt: "रिमाइंडरसाठी मोबाइल नंबर",
+    phonePlaceholder: "10 अंकी नंबर",
+    helpline: "विधी सेवा हेल्पलाइन",
+    callNow: "आता फोन करा",
+    followUps: [
+      { key: "last", label: "मागच्या वेळी काय झाले?", say: "मागच्या वेळी काय झाले?" },
+      { key: "next_step", label: "पुढे काय होईल?", say: "पुढे काय होईल?" },
+      { key: "journey", label: "केस कुठपर्यंत आली?", say: "केस किती बाकी आहे, कोणत्या टप्प्यावर?" },
+    ],
+    voiceOnlyHint: "वाचायची गरज नाही: फक्त बोला आणि ऐका",
+    speakerOff: "आवाज बंद",
+    offline: "इंटरनेट नाही. जोडल्यावर पुन्हा प्रयत्न करा.",
+    howItWorks: "कसे काम करते",
+    console: "कन्सोल",
+    openCase: "पूर्ण केस पाहा",
+    share: "कुटुंबाला पाठवा",
+    emptyCases: "अजून केस नाही. वर माइक दाबून तुमच्या केसबद्दल बोला.",
+    orTry: "किंवा हे वापरून पाहा",
+  },
+  bn: {
+    tagline: "আপনার মামলা, আপনার ভাষায়",
+    tapToSpeak: "বলতে চাপুন",
+    listening: "শুনছি… বলা শেষ হলে চাপুন",
+    thinking: "দেখছি…",
+    speaking: "বলছি…",
+    photo: "কোর্টের কাগজের ছবি",
+    typeInstead: "লিখে জিজ্ঞেস করুন",
+    typePlaceholder: "যেমন: রফিক শেখ বনাম অঞ্জলি ঘোষ, কলকাতা",
+    send: "পাঠান",
+    replay: "আবার শুনুন",
+    stop: "থামান",
+    yes: "হ্যাঁ, ঠিক",
+    no: "না",
+    remind: "মনে করিয়ে দিন",
+    legalHelp: "বিনামূল্যে আইনি সাহায্য",
+    nextDate: "পরের তারিখ",
+    lastHearing: "গতবার",
+    nextTime: "পরের বার",
+    journey: "মামলার যাত্রা",
+    stepOf: (s, t) => `${t}টির মধ্যে ${s} নম্বর ধাপ`,
+    sampleData: "নমুনা তথ্য",
+    liveData: "eCourts থেকে",
+    savedCopy: "সংরক্ষিত তথ্য",
+    checked: "যাচাই",
+    myCases: "আমার মামলা",
+    newQuestion: "নতুন প্রশ্ন",
+    youSaid: "আপনি বললেন",
+    tryDemo: "বলে দেখুন",
+    noMic: "এই ব্রাউজারে কথা বলে লেখা যায় না। নিচের বাক্য চাপুন বা লিখে জিজ্ঞেস করুন।",
+    micDenied: "মাইকের অনুমতি পাওয়া যায়নি। ব্রাউজারে মাইক চালু করুন, বা লিখে জিজ্ঞেস করুন।",
+    latestOrder: "শেষ আদেশ (কোর্টের ভাষায়)",
+    courtOrderNote: "এটি কোর্টের মূল ভাষা। উপরে সহজ করে বোঝানো হয়েছে।",
+    days: (n) => `${n} দিন`,
+    pending: "মামলা চলছে",
+    hearings: "শুনানি",
+    disposedOn: "নিষ্পত্তি",
+    reminderSet: (d) => `${d}-এর আগে মনে করিয়ে দেওয়া হবে`,
+    phonePrompt: "রিমাইন্ডারের জন্য মোবাইল নম্বর",
+    phonePlaceholder: "১০ সংখ্যার নম্বর",
+    helpline: "আইনি পরিষেবা হেল্পলাইন",
+    callNow: "এখনই ফোন করুন",
+    followUps: [
+      { key: "last", label: "গতবার কী হয়েছিল?", say: "গতবার কী হয়েছিল?" },
+      { key: "next_step", label: "এরপর কী হবে?", say: "এরপর কী হবে?" },
+      { key: "journey", label: "মামলা কতদূর এগোল?", say: "মামলা কোন পর্যায়ে আছে?" },
+    ],
+    voiceOnlyHint: "পড়তে হবে না: শুধু বলুন আর শুনুন",
+    speakerOff: "শব্দ বন্ধ",
+    offline: "ইন্টারনেট নেই। সংযোগ হলে আবার চেষ্টা করুন।",
+    howItWorks: "কীভাবে কাজ করে",
+    console: "কনসোল",
+    openCase: "পুরো মামলা দেখুন",
+    share: "পরিবারকে পাঠান",
+    emptyCases: "এখনও কোনো মামলা নেই। উপরে মাইক চেপে আপনার মামলার কথা বলুন।",
+    orTry: "অথবা এটা চেষ্টা করুন",
+  },
+  ta: {
+    tagline: "உங்கள் வழக்கு, உங்கள் மொழியில்",
+    tapToSpeak: "பேச அழுத்தவும்",
+    listening: "கேட்கிறேன்… பேசி முடித்ததும் அழுத்தவும்",
+    thinking: "பார்க்கிறேன்…",
+    speaking: "பேசுகிறேன்…",
+    photo: "நீதிமன்ற காகிதத்தின் புகைப்படம்",
+    typeInstead: "எழுதிக் கேளுங்கள்",
+    typePlaceholder: "எ.கா: முருகன் எதிர் செல்வி, சென்னை",
+    send: "அனுப்பு",
+    replay: "மீண்டும் கேள்",
+    stop: "நிறுத்து",
+    yes: "ஆம், சரி",
+    no: "இல்லை",
+    remind: "நினைவூட்டு",
+    legalHelp: "இலவச சட்ட உதவி",
+    nextDate: "அடுத்த தேதி",
+    lastHearing: "கடந்த முறை",
+    nextTime: "அடுத்த முறை",
+    journey: "வழக்கின் பயணம்",
+    stepOf: (s, t) => `${t} கட்டங்களில் ${s}-வது`,
+    sampleData: "மாதிரி தரவு",
+    liveData: "eCourts இலிருந்து",
+    savedCopy: "சேமித்த தகவல்",
+    checked: "சரிபார்த்தது",
+    myCases: "என் வழக்குகள்",
+    newQuestion: "புதிய கேள்வி",
+    youSaid: "நீங்கள் சொன்னது",
+    tryDemo: "சொல்லிப் பாருங்கள்",
+    noMic: "இந்த உலாவியில் குரல் உள்ளீடு இல்லை. கீழே உள்ள வாக்கியத்தை அழுத்தவும் அல்லது எழுதிக் கேளுங்கள்.",
+    micDenied: "மைக் அனுமதி கிடைக்கவில்லை. உலாவியில் மைக்கை இயக்கவும், அல்லது எழுதிக் கேளுங்கள்.",
+    latestOrder: "கடைசி உத்தரவு (நீதிமன்றத்தின் வார்த்தைகளில்)",
+    courtOrderNote: "இது நீதிமன்றத்தின் மூல வார்த்தைகள். மேலே எளிமையாக விளக்கப்பட்டுள்ளது.",
+    days: (n) => `${n} நாட்கள்`,
+    pending: "நிலுவையில்",
+    hearings: "விசாரணைகள்",
+    disposedOn: "முடிந்தது",
+    reminderSet: (d) => `${d}-க்கு முன் நினைவூட்டப்படும்`,
+    phonePrompt: "நினைவூட்டலுக்கான மொபைல் எண்",
+    phonePlaceholder: "10 இலக்க எண்",
+    helpline: "சட்டப் பணிகள் உதவி எண்",
+    callNow: "இப்போது அழையுங்கள்",
+    followUps: [
+      { key: "last", label: "கடந்த முறை என்ன நடந்தது?", say: "கடந்த முறை என்ன நடந்தது?" },
+      { key: "next_step", label: "அடுத்து என்ன?", say: "அடுத்து என்ன?" },
+      { key: "journey", label: "வழக்கு எந்த கட்டம்?", say: "வழக்கு எந்த கட்டத்தில் உள்ளது?" },
+    ],
+    voiceOnlyHint: "படிக்கத் தேவையில்லை: பேசுங்கள், கேளுங்கள்",
+    speakerOff: "ஒலி அணை",
+    offline: "இணையம் இல்லை. இணைந்ததும் மீண்டும் முயற்சிக்கவும்.",
+    howItWorks: "எப்படி வேலை செய்கிறது",
+    console: "கன்சோல்",
+    openCase: "முழு வழக்கைப் பார்",
+    share: "குடும்பத்துக்கு அனுப்பு",
+    emptyCases: "இன்னும் வழக்கு இல்லை. மேலே மைக்கை அழுத்தி உங்கள் வழக்கைப் பற்றிச் சொல்லுங்கள்.",
+    orTry: "அல்லது இதை முயற்சிக்கவும்",
+  },
+};
+
+export function ui(lang: Lang): UiLabels {
+  return L[phraseLang(lang)];
+}

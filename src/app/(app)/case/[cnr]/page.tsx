@@ -1,0 +1,121 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { speech } from "@/adapters";
+import { isValidCnr, normalizeCnr } from "@/core/cnr/cnr";
+import { composeAnswer } from "@/core/grounding/templates";
+import { isLang, LANGS } from "@/core/i18n/languages";
+import { ui } from "@/core/i18n/ui";
+import { caseCard } from "@/services/case-card";
+import { caseService } from "@/services/case-service";
+import { CaseFile } from "@/components/app/case-file";
+import { ListenButton, RemindForm } from "@/components/app/case-actions";
+
+export const dynamic = "force-dynamic";
+
+type Props = { params: Promise<{ cnr: string }>; searchParams: Promise<{ lang?: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  return { title: `Case ${normalizeCnr((await params).cnr)}` };
+}
+
+const FACT_LABEL: Record<string, string> = {
+  court: "Court",
+  parties: "Parties",
+  case_type: "Case type",
+  next_date: "Next hearing date",
+  next_purpose: "Next hearing is for",
+  last_date: "Last hearing date",
+  last_purpose: "Last hearing was for",
+  stage: "Stage",
+  journey_step: "Step on the journey",
+  disposed: "Disposed",
+  decision_date: "Decision date",
+  days_pending: "Days pending",
+  hearings_count: "Hearings so far",
+  latest_order: "Latest order",
+};
+
+export default async function CasePage({ params, searchParams }: Props) {
+  const cnr = normalizeCnr((await params).cnr);
+  const langParam = (await searchParams).lang;
+  const lang = isLang(langParam) ? langParam : "hi";
+  if (!isValidCnr(cnr)) notFound();
+  const res = await caseService.get(cnr);
+  if (!res) notFound();
+  const card = caseCard(res.record, lang, { outdated: res.outdated });
+  const summary = composeAnswer(res.record, lang, { outdated: res.outdated }).text;
+  const audio = await speech.synthesize(summary, lang).catch(() => null);
+  const l = ui(lang);
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 pb-16" lang={lang}>
+      <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-stamp hover:underline">
+        <ArrowLeft className="size-4" aria-hidden /> {l.newQuestion}
+      </Link>
+
+      <div className="mt-4 rounded-xl border bg-white p-5">
+        <p className="text-[1.12rem] leading-relaxed text-ink">{summary}</p>
+        <div className="mt-4">
+          <ListenButton text={summary} lang={lang} audioUrl={audio?.url} />
+        </div>
+      </div>
+
+      <div className="mt-5">
+        <CaseFile card={card} lang={lang} showOpenLink={false} />
+      </div>
+
+      <div className="mt-5 grid gap-5 md:grid-cols-2">
+        <section className="rounded-xl border bg-white p-5" aria-labelledby="remind">
+          <h2 id="remind" className="text-lg font-semibold">
+            {l.remind}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">Two days before each hearing, in {LANGS[lang].native}. Updates when the date changes.</p>
+          <div className="mt-4">
+            <RemindForm cnr={cnr} lang={lang} disabled={!card.next} />
+          </div>
+        </section>
+
+        <section className="rounded-xl border bg-white p-5" aria-labelledby="timeline">
+          <h2 id="timeline" className="text-lg font-semibold">
+            {l.hearings}
+          </h2>
+          <ol className="mt-3 space-y-3">
+            {card.timeline.map((h) => (
+              <li key={`${h.date}-${h.purposeRaw}`} className="grid grid-cols-[5.5rem_1fr] gap-3">
+                <span className={`tnum text-sm font-semibold ${h.future ? "text-tareekh" : "text-ink"}`}>{h.label}</span>
+                <span>
+                  <span className="font-medium">{h.stageName}</span>
+                  <span className="ml-1.5 text-sm text-muted-foreground">“{h.purposeRaw}”</span>
+                  {h.business && <span className="block text-sm text-muted-foreground">{h.business}</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+
+      <details className="mt-5 rounded-xl border bg-white p-5">
+        <summary className="cursor-pointer text-lg font-semibold">Why Tareekh says this</summary>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Every sentence Tareekh speaks is built from these facts in the court record. A reply that mentions any date or number not on this list is rejected before it is spoken.
+        </p>
+        <table className="mt-3 w-full text-sm">
+          <tbody>
+            {card.facts
+              .filter((f) => f.key !== "latest_order")
+              .map((f) => (
+                <tr key={f.id} className="border-t align-top">
+                  <td className="tnum w-10 py-2 text-muted-foreground">{f.id}</td>
+                  <td className="py-2 pr-3 font-medium">{FACT_LABEL[f.key] ?? f.key}</td>
+                  <td className="py-2 pr-3">{f.spoken}</td>
+                  <td className="py-2 text-muted-foreground">{f.source}</td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </details>
+    </div>
+  );
+}

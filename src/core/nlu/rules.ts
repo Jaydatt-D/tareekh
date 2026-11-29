@@ -1,0 +1,132 @@
+// Rule-based understanding. Runs on every turn, with or without an LLM:
+//   - without a key it is the whole understanding step;
+//   - with a key it is the guard: yes/no, CNRs, phone numbers, advice
+//     requests and follow-up questions are decided by rules first, because
+//     they must be exact.
+
+import type { DialogueStage, Intent, Lang, Slots, Understanding } from "@/core/domain/types";
+import { cnrFromSpeech, phoneFromSpeech } from "@/core/cnr/cnr";
+import { TERM_WORDS } from "@/core/lexicon/stages";
+import type { StageCode } from "@/core/domain/types";
+
+function norm(text: string): string {
+  return ` ${text
+    .toLowerCase()
+    .normalize("NFC")
+    .replace(/़/g, "")
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()} `;
+}
+
+function has(text: string, phrases: string[]): boolean {
+  const n = norm(text);
+  return phrases.some((p) => n.includes(norm(p)));
+}
+
+const YES = ["haan", "han", "haa", "ha", "ji haan", "ji", "sahi", "sahi hai", "theek", "thik", "yes", "yeah", "yep", "yup", "correct", "right", "ok", "okay", "bilkul", "हाँ", "हां", "हा", "जी", "जी हाँ", "सही", "ठीक", "बिल्कुल", "हो", "होय", "बरोबर", "हाँ जी", "হ্যাঁ", "হ্যা", "ঠিক", "আচ্ছা", "ঠিক আছে", "ஆம்", "ஆமாம்", "சரி", "aam", "aamaa", "sari", "seri"];
+const NO = ["nahi", "nahin", "nai", "na", "no", "nope", "galat", "wrong", "not", "नहीं", "नही", "ना", "गलत", "ग़लत", "नाही", "না", "ভুল", "இல்லை", "illai", "illa", "தவறு", "thappu"];
+const ADVICE = [
+  "kya karun", "kya karu", "kya karoon", "kya karna chahiye", "kya karna hai", "jeetunga", "jeet jaunga", "jeetenge", "harunga", "haar jaunga", "salah", "advice", "should i", "will i win", "what should", "kaun sa vakil", "vakil badal", "lawyer change", "kitna paisa", "settle karun", "chances",
+  "क्या करूँ", "क्या करूं", "क्या करू", "क्या करना चाहिए", "जीतूंगा", "जीतूँगा", "जीत जाऊँगा", "हार जाऊँगा", "सलाह", "वकील बदल", "कितना पैसा",
+  "काय करू", "काय करावे", "जिंकेन", "सल्ला", "কী করব", "কি করব", "জিতব", "পরামর্শ", "என்ன செய்வது", "என்ன செய்ய", "ஜெயிப்பேன்", "ஆலோசனை",
+];
+const LEGAL_HELP = ["legal help", "legal aid", "free lawyer", "free vakil", "muft vakil", "kanooni madad", "kanuni madad", "मुफ़्त वकील", "मुफ्त वकील", "क़ानूनी मदद", "कानूनी मदद", "कायदेशीर मदत", "আইনি সাহায্য", "சட்ட உதவி", "15100", "tele law", "tele-law", "dlsa"];
+const REMIND = ["yaad", "remind", "reminder", "yaad dila", "याद", "रिमाइंडर", "आठवण", "মনে করিয়ে", "রিমাইন্ডার", "நினைவூட்டு", "நினைவூட்டல்", "alert", "bata dena", "batana"];
+const GREET = ["hi", "hello", "hey", "namaste", "namaskar", "start", "नमस्ते", "नमस्कार", "हेलो", "নমস্কার", "হ্যালো", "வணக்கம்", "vanakkam", "good morning"];
+const REPEAT = ["phir se", "fir se", "dobara", "repeat", "again", "say again", "फिर से", "दोबारा", "पुन्हा", "আবার", "மீண்டும்", "once more"];
+const NEXT_DATE = ["agli tareekh", "agli tarikh", "next date", "next hearing", "kab hai", "tareekh kab", "date kab", "अगली तारीख", "अगली तारीख़", "तारीख कब", "कब है", "पुढची तारीख", "तारीख कधी", "পরের তারিখ", "কবে", "அடுத்த தேதி", "எப்போது"];
+const LAST = ["pichli baar", "pichhli baar", "last time", "last hearing", "kya hua", "पिछली बार", "क्या हुआ", "मागच्या वेळी", "काय झाले", "গতবার", "কী হয়েছিল", "கடந்த முறை", "என்ன நடந்தது"];
+const NEXT_STEP = ["aage kya", "aage kya hoga", "next kya", "what happens next", "what next", "ab kya hoga", "आगे क्या", "अब क्या होगा", "पुढे काय", "এরপর কী", "এর পর কী", "அடுத்து என்ன"];
+const MEANING = ["matlab", "meaning", "kya hota hai", "what is", "what does", "मतलब", "अर्थ", "क्या होता है", "म्हणजे काय", "মানে", "অর্থ", "அர்த்தம்", "என்றால் என்ன"];
+const JOURNEY = ["kitna bacha", "kab khatam", "kahan tak", "how long", "which stage", "kis stage", "kab tak chalega", "कितना बचा", "कब ख़त्म", "कब खत्म", "कहाँ तक", "किती बाकी", "কত দিন", "কোন পর্যায়", "எவ்வளவு நாள்", "எந்த கட்டம்"];
+const ORDINALS: [RegExp, number][] = [
+  [/^\s*(1|ek|pehla|pahla|पहला|पहिला|first|one|প্রথম|முதல்)\s*$/i, 0],
+  [/^\s*(2|do|doosra|dusra|दूसरा|दुसरा|second|two|দ্বিতীয়|இரண்டாவது)\s*$/i, 1],
+];
+
+export const isYes = (t: string) => has(t, YES) && !has(t, NO);
+export const isNo = (t: string) => has(t, NO);
+export const isAdvice = (t: string) => has(t, ADVICE);
+export const isLegalHelp = (t: string) => has(t, LEGAL_HELP);
+
+/** A bare greeting with nothing else in it. */
+export function isGreeting(text: string): boolean {
+  const words = norm(text).trim().split(" ").filter(Boolean);
+  return words.length > 0 && words.length <= 3 && words.every((w) => GREET.some((g) => norm(g).trim() === w) || w === "ji" || w === "जी");
+}
+
+/** Which stage a "what does X mean" question is about. */
+export function termAsked(text: string): StageCode | undefined {
+  return TERM_WORDS.find((t) => t.words.test(text))?.stage;
+}
+
+function shortAnswer(text: string): boolean {
+  return norm(text).trim().split(" ").length <= 4;
+}
+
+export function understandByRules(text: string, stage: DialogueStage, lang?: Lang): Understanding {
+  const slots: Slots = {};
+  const cnr = cnrFromSpeech(text);
+  if (cnr.cnr) slots.cnr = cnr.cnr;
+  else if (cnr.partial) slots.partialCnr = cnr.partial;
+  const phone = phoneFromSpeech(text);
+  if (phone) slots.phone = phone;
+
+  const pick = (intent: Intent, confidence: number): Understanding => ({ intent, slots, lang, confidence, by: "rules" });
+
+  if (stage === "await_phone" && phone) return pick("phone_number", 0.95);
+  if (stage === "choose") {
+    for (const [re, idx] of ORDINALS) {
+      if (re.test(text)) {
+        slots.choiceIndex = idx;
+        return pick("choose", 0.95);
+      }
+    }
+  }
+  if (slots.cnr) return pick("provide_cnr", 0.95);
+  if (isLegalHelp(text)) return pick("legal_help", 0.9);
+  if (isAdvice(text)) return pick("advice", 0.9);
+  const asked = stage === "confirm" || stage === "advice_offer" || stage === "assist_offer";
+  if (asked && shortAnswer(text)) {
+    if (isYes(text)) return pick("yes", 0.9);
+    if (isNo(text)) return pick("no", 0.9);
+  }
+  // A longer reply that starts with "no" usually carries a correction
+  // ("nahi, Purnia wala"); a longer reply with "ji" in it is not a yes.
+  if (asked && isNo(text)) return pick("no", 0.75);
+  if (has(text, REPEAT)) return pick("repeat", 0.8);
+  if (has(text, REMIND)) return pick("remind", 0.85);
+  if (has(text, MEANING) && termAsked(text)) return pick("ask_meaning", 0.85);
+  if (has(text, JOURNEY)) return pick("ask_journey", 0.8);
+  if (has(text, NEXT_STEP)) return pick("ask_next_step", 0.8);
+  if (has(text, LAST)) return pick("ask_last", 0.8);
+  if (has(text, NEXT_DATE)) return pick("ask_next_date", 0.8);
+  if (stage === "idle" && isGreeting(text)) return pick("greet", 0.9);
+  if (slots.partialCnr) return pick("provide_cnr", 0.6);
+  return pick("case_query", 0.4);
+}
+
+/**
+ * Combine rule and LLM understanding. Rules win for exact things (CNR, phone,
+ * yes/no, advice, follow-ups); the LLM wins for names and messy descriptions.
+ */
+export function mergeUnderstanding(rules: Understanding, llm: Understanding | null): Understanding {
+  if (!llm) return rules;
+  const exact: Intent[] = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "repeat"];
+  const intent = exact.includes(rules.intent) && rules.confidence >= 0.75 ? rules.intent : rules.intent === "case_query" ? llm.intent : rules.confidence >= llm.confidence ? rules.intent : llm.intent;
+  return {
+    intent,
+    slots: {
+      ...llm.slots,
+      // Exact slots from rules override what the LLM guessed.
+      ...(rules.slots.cnr ? { cnr: rules.slots.cnr } : {}),
+      ...(rules.slots.partialCnr && !llm.slots.cnr ? { partialCnr: rules.slots.partialCnr } : {}),
+      ...(rules.slots.phone ? { phone: rules.slots.phone } : {}),
+      ...(rules.slots.choiceIndex !== undefined ? { choiceIndex: rules.slots.choiceIndex } : {}),
+    },
+    lang: llm.lang ?? rules.lang,
+    confidence: Math.max(rules.confidence, llm.confidence),
+    by: "merged",
+  };
+}

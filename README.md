@@ -1,143 +1,135 @@
 # Tareekh (तारीख़)
 
-**Your court case, explained in your own language.** Tareekh is a voice-first companion for Indian litigants. A farmer or daily-wage worker *speaks* about their case in Hindi, Hinglish, Marathi, Bengali, Tamil or another Indian language, or sends a photo of a court notice. Tareekh finds the case, reads it back to confirm, then answers aloud in the same language: the next hearing date, what happened last time and what happens next. It reminds them two days before every hearing. It never gives legal advice: anyone who asks for advice is pointed to free government legal aid.
+**Your court case, explained in your own language.**
 
-Built for the **India Runs on Voice** hackathon (Scaler × Wispr Flow). Theme: **Public infrastructure and civic services**.
+Tareekh is a voice-first companion for Indian litigants. A farmer or daily-wage worker *says* their case in Hindi, Hinglish, Marathi, Bengali, Tamil or English, or sends a photo of a court notice. Tareekh finds the case, reads it back for a "yes", then answers aloud: the next hearing date, what happened last time, what happens next, and where the case is on its journey. It reminds them two days before every hearing, tells them when the date changes, and sends anyone who asks for advice to free legal aid.
 
-## Why voice
-
-More than five crore cases are pending in Indian courts, most of them in district courts. Case status is on eCourts, but in English legal language behind a search form. The people who need it most can't read English, and many have never typed in their own script. They *can* talk, and they already send WhatsApp voice notes. With Tareekh, a voice note replaces a middleman's fee or a wasted day's travel to court.
-
-## The core flow
-
-```
-"Mera Patna civil court mein zameen ka case hai, umm, Ram Prasad versus Shyam Lal"
-        │  Wispr Flow (speech-to-text: removes fillers, keeps self-corrections, handles Hinglish)
-        ▼
-Understand: Claude (or built-in rules without a key) → CNR, parties, court, intent
-        ▼
-Read back: "आपने कहा: राम प्रसाद बनाम श्याम लाल, पटना सिविल कोर्ट। सही है?"   ← user says "haan" or taps ✓
-        ▼
-Look up: eCourts adapter (live) or stored sample record
-        ▼
-Explain: 3–4 plain sentences in the user's language, explain-only
-        ▼
-Speak: ElevenLabs voice → played in the app / sent as a WhatsApp voice note
-        ▼
-Remind: voice reminder 2 days before the hearing (WhatsApp or phone call via Twilio)
-```
-
-Three channels share one conversation engine (`src/server/conversation/conversation.ts`):
-
-| Channel | How people use it |
-| --- | --- |
-| **Web app** (`/`) | One big mic button. It stops by itself when you stop talking and listens again when Tareekh asks a question. Plus a camera button for court notices. No text boxes. |
-| **WhatsApp** (Twilio) | Send a voice note (or a photo, or a typed message). The reply comes back as text plus a voice note. Reminders arrive automatically. |
-| **Phone call** (Twilio Voice) | Call the number and talk. Works on any basic phone. |
-
-`/dashboard` lists tracked cases, upcoming dates and reminder status (Scheduled / Sent / Failed), with a **Send now** button for demos.
-
-### When things go wrong
-
-| Situation | What Tareekh does |
-| --- | --- |
-| Background noise, silence | Browser noise suppression and voice-activity detection; an empty or garbled transcript gets "आवाज़ साफ़ नहीं आई, दोबारा बोलिए". After 2 failures it suggests a photo instead. |
-| Fillers and self-corrections | Wispr Flow cleans "umm" and "matlab"; "Patna… nahi nahi, Purnia" keeps Purnia. A "no" reply that carries a correction is used directly. |
-| Mixed languages | Hinglish stays as spoken; the reply is in the dominant language, keeping words like "date" and "court". The script is detected, and so is Latin-script Hinglish. |
-| Accents, misheard names | Fuzzy matching across scripts (राम प्रसाद ≈ Ram Prasad ≈ Ram Prashad); with two close matches it asks "पटना या पूर्णिया?" |
-| Partial CNR | It keeps what it heard and asks for the rest; spoken digits ("ek", "double zero", "B for Bombay") are normalised. |
-| Advice requests ("kya karun?", "case jeetunga?") | "मैं क़ानूनी सलाह नहीं दे सकता…" plus the legal services helpline 15100 and Tele-Law. |
-| Wispr fails on a regional language | The same audio is retried with ElevenLabs Scribe. |
-| eCourts down | The stored copy is shown, with a spoken note that it may be out of date. |
-
-## Run it
+Built for **India Runs on Voice** (Scaler × Wispr Flow), Civic services track.
 
 ```bash
 docker compose up --build
 # open http://localhost:3000
 ```
 
-No `.env` file or keys are needed to start. **Without keys** the whole flow still works on the five sample cases:
+| Ask by voice | Hear and see the answer | Operator console |
+|---|---|---|
+| ![Home](docs/img/home.png) | ![Answer](docs/img/answer.png) | ![Console](docs/img/console.png) |
 
-- **Listening:** the browser's own speech recognition (Chrome/Edge). You can also tap a demo line under the mic.
-- **Replies:** the browser's own voice.
-- **Understanding:** built-in rules.
-- **Status:** the footer shows which services say "key not set".
+No `.env` and no keys are needed. Without keys the whole flow runs on the free floor: the browser's speech recognition and voice, rule-based understanding, and eight fictional sample cases (clearly labelled "Sample data"). Use Chrome or Edge for voice input; in any browser you can tap a sample sentence or type.
 
-To turn on the real services, copy `.env.example` to `.env` and fill in what you have:
+---
 
-| Variable | Service | What it unlocks |
-| --- | --- | --- |
-| `WISPR_API_KEY` | [Wispr Flow API](https://api-docs.wisprflow.ai) | Primary speech-to-text (web mic, WhatsApp voice notes, calls) |
-| `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | ElevenLabs | Natural Indian-language voice replies; Scribe as backup speech-to-text |
-| `ANTHROPIC_API_KEY` | Claude | Understanding messy speech in any Indian language, reading notice photos, plain-language summaries |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM`, `TWILIO_VOICE_FROM` | Twilio | WhatsApp bot, phone line, reminder messages and calls |
-| `PUBLIC_BASE_URL` | Your public URL | Twilio needs it to fetch reply audio and to check webhook signatures |
-| `ECOURTS_API_URL` | eCourts adapter | Live case data instead of sample records |
+## What to try
 
-### Twilio setup
+1. Tap **“Mera Patna civil court mein zameen ka case hai… Ram Prasad versus Shyam Lal”** (or say it). Tareekh reads it back: *“आपने कहा: राम प्रसाद बनाम श्याम लाल, पटना सिविल कोर्ट। सही है?”*
+2. Say **“haan”** or tap *हाँ, सही है*. You get the answer spoken, and the case file: a calendar leaf with the date (two days away), last time / next time, and the case journey (step 3 of 8: written reply).
+3. Ask a follow-up by voice or chip: *“pichli baar kya hua?”*, *“aage kya hoga?”*, *“written statement ka matlab kya hai?”*
+4. Ask for advice: *“kya main case jeetunga?”* → Tareekh does not answer; it offers free legal aid (15100).
+5. Say *“yaad dilao”* and a phone number → a reminder is queued. See it in **/console/outbox**.
+6. Try the Tamil, Bengali and Marathi samples, or say a CNR: *“B R P T zero one double zero one two three four two zero two three”*.
+7. Open **/how-it-works** for the architecture and the live provider status, and **/console** for the operator view.
 
-1. Expose the app publicly (deploy it, or `ngrok http 3000`) and set `PUBLIC_BASE_URL` to that URL.
-2. **WhatsApp:** in the Twilio console (Messaging → WhatsApp sandbox, or your sender), set *When a message comes in* to `POST {PUBLIC_BASE_URL}/api/twilio/whatsapp`.
-3. **Voice:** on your Twilio number, set *A call comes in* to `POST {PUBLIC_BASE_URL}/api/twilio/voice`.
-4. Webhook signatures are verified with `TWILIO_AUTH_TOKEN`. For local testing only, `TWILIO_VALIDATE_SIGNATURE=false` turns this off.
+## Architecture in one picture
 
-Without a speech key, calls fall back to Twilio's own speech recognition (`<Gather input="speech">`), so the phone line still works.
-
-### Local development
-
-```bash
-npm install
-npm run dev        # http://localhost:3000
-npm test           # conversation, CNR parsing, language detection, reminder timing
-npm run typecheck
+```
+ Web app (mic, camera)   WhatsApp voice notes   Phone line (IVR)
+            \                    |                    /
+             └──────────── Turn Service ─────────────┘
+   speech-to-text ladder → understand (rules ∥ Claude) → dialogue policy
+   → Case Resolver → case data ladder → Fact Ledger → compose
+   → Fact Guard + Advice Firewall → text-to-speech ladder → turn log
+                               │
+      Case Watch (diff snapshots) → Outbox → WhatsApp / call / simulated
 ```
 
-## How it is built
+Full design, moat and trade-offs: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** (also as a PDF with diagrams in `docs/`).
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4 and [shadcn/ui](https://ui.shadcn.com).
+### What makes it hard to copy
+
+| | |
+|---|---|
+| **Case Resolver** | Decodes spoken CNRs across languages ("B for Bombay, double zero, ek do teen"), reads the court from the CNR prefix, and matches party names across Devanagari, Bengali, Tamil and Latin spellings. Asks only about the detail that differs when two cases are close. |
+| **Legal Lexicon + Case Journeys** | Maps court shorthand ("P.E.", "For W.S.", "S/R awaited", "313 Cr.P.C.") to 26 stages explained in five languages, and places every case on its journey (civil, criminal, cheque bounce, family, motor accident). |
+| **Grounded Speech** | Every spoken sentence is built from a typed fact ledger. The Fact Guard rejects any date or number not in the record; the Advice Firewall blocks predictions and recommendations. Answers carry provenance. |
+| **Case Watch** | Snapshots tracked cases, turns changes into events, and tells subscribers. |
+| **Resilience Ladder** | Every outside service has alternatives, circuit breakers and a free floor, so nothing goes silent when a vendor fails or gets expensive. |
+| **Saathi Console** | What the machine cannot do goes to a legal-aid volunteer's queue. |
+
+### Code layout
 
 ```
 src/
-├── app/                      Routes only
-│   ├── page.tsx              Voice screen
-│   ├── dashboard/            Tracked cases and reminders
-│   └── api/                  turn, greet, status, audio, cases, reminders, twilio/*
-├── components/
-│   ├── ui/                   shadcn/ui components
-│   ├── layout/               Site header
-│   ├── voice/                Voice screen, mic recorder, service status
-│   └── dashboard/            Dashboard pieces
-├── lib/                      Safe for browser and server
-│   ├── config.ts             Env vars and "key not set" status
-│   ├── i18n/languages.ts     Phrases and labels in 5 languages
-│   └── utils.ts
-├── server/                   Server-only logic
-│   ├── conversation/         State machine, matching, summaries, spoken replies
-│   ├── data/                 JSON store, eCourts adapter, sample cases
-│   ├── speech/               Wispr Flow / ElevenLabs STT, ElevenLabs TTS, ffmpeg
-│   ├── channels/             Twilio WhatsApp + voice, phone TwiML
-│   ├── llm.ts                Claude: understanding, notice photos, explanations
-│   └── reminders.ts          Reminder timing and delivery loop
-└── instrumentation.ts        Starts the reminder loop
-tests/                        Vitest
+├── core/          Pure domain logic, no I/O (unit-tested)
+│   ├── cnr/           CNR parse, decode, spoken-CNR decoder
+│   ├── gazetteer/     State and court establishment codes
+│   ├── lexicon/       Legal Lexicon (stages × 5 languages) and case journeys
+│   ├── resolve/       Cross-script phonetic matching
+│   ├── nlu/           Rule-based understanding + merge with the LLM
+│   ├── dialogue/      Dialogue policy (state machine)
+│   ├── grounding/     Fact ledger, templates, Fact Guard, Advice Firewall
+│   ├── i18n/          Phrases and UI labels in hi, en, mr, bn, ta
+│   └── speech/        Dates and numbers as they are spoken
+├── ports/         Interfaces for speech, language model, court data, messaging
+├── adapters/      Vendors: Wispr, Sarvam, ElevenLabs, Claude, Firecrawl/eCourts, Twilio, ffmpeg
+├── services/      Turn, case, outbox, Case Watch, console, phone/WhatsApp
+├── platform/      Config (zod), logger, errors, rate limits, SQLite + repositories, provider registry
+├── app/           Next.js routes: litigant app, case pages, console, API v1, Twilio webhooks
+└── components/    UI
+tests/             Vitest: core logic and whole conversations
 ```
 
-| Piece | File |
-| --- | --- |
-| Conversation state machine (describe → confirm → answer → remind; advice → legal aid) | `src/server/conversation/conversation.ts` |
-| Rule-based understanding: spoken CNR / phone parsing, yes/no/advice, cross-script fuzzy matching | `src/server/conversation/match.ts` |
-| Wispr Flow + ElevenLabs Scribe speech-to-text | `src/server/speech/stt.ts` |
-| ElevenLabs text-to-speech (cached, served at `/api/audio/…`) | `src/server/speech/tts.ts` |
-| Claude: understanding, notice photos, explanations | `src/server/llm.ts`, `src/server/conversation/explain.ts` |
-| eCourts lookup + 5 sample cases | `src/server/data/ecourts.ts`, `src/server/data/sample-cases.ts` |
-| Twilio WhatsApp / voice / reminders | `src/server/channels/`, `src/server/reminders.ts`, `src/app/api/twilio/*` |
-| On-device recording, noise handling, 16 kHz WAV | `src/components/voice/recorder.ts` |
+## Turning on real services
 
-Data (sessions, tracked cases, reminders, cached audio) is kept in a JSON file under `DATA_DIR`, stored in a Docker volume.
+Copy `.env.example` to `.env` and fill in what you have. Each one is independent.
+
+| Variable | Service | Unlocks |
+|---|---|---|
+| `WISPR_API_KEY` | [Wispr Flow](https://api-docs.wisprflow.ai) | Primary speech-to-text (web, WhatsApp, calls) |
+| `SARVAM_API_KEY` | [Sarvam AI](https://docs.sarvam.ai) | Indian-language speech-to-text and natural voices |
+| `ELEVENLABS_API_KEY` | ElevenLabs | Voices; backup speech-to-text |
+| `ANTHROPIC_API_KEY` | Claude | Messy speech, notice photos, richer explanations (guarded) |
+| `FIRECRAWL_API_KEY` | [Firecrawl](https://docs.firecrawl.dev) | Live eCourts case status by CNR |
+| `ECOURTS_API_URL` | Partner API | Alternative live case source |
+| `TWILIO_*` | Twilio | WhatsApp bot, phone line, reminders |
+| `CONSOLE_PASSWORD` | — | Locks `/console` |
+
+### WhatsApp and phone (Twilio)
+
+1. Expose the app publicly (deploy it, or `ngrok http 3000`) and set `PUBLIC_BASE_URL`.
+2. WhatsApp: set *When a message comes in* to `POST {PUBLIC_BASE_URL}/api/twilio/whatsapp`.
+3. Voice: set *A call comes in* on your number to `POST {PUBLIC_BASE_URL}/api/twilio/voice`.
+4. Signatures are verified with `TWILIO_AUTH_TOKEN`.
+
+Without a speech key, calls use Twilio's own speech recognition, so the phone line still works.
+
+## Local development
+
+```bash
+npm install
+npm run dev         # http://localhost:3000
+npm test            # core logic + full conversations, no keys needed
+npm run typecheck
+```
+
+Requires Node 22.13+ (uses the built-in `node:sqlite`). The Docker image uses Node 24 and includes ffmpeg.
+
+## API
+
+| Method | Path | |
+|---|---|---|
+| POST | `/api/v1/turn` | One conversation turn (multipart: `sessionId` + `text` / `audio` / `image` / `action`) |
+| GET | `/api/v1/greet?lang=hi` | Greeting text and speech |
+| GET | `/api/v1/status` | Keys set (booleans) and the provider ladder |
+| GET | `/api/v1/cases/{cnr}?lang=hi` | Case card, journey, provenance |
+| POST | `/api/v1/cases/{cnr}/subscribe` | `{ phone, channel, lang }` reminders |
+| GET | `/api/health` | Liveness (used by the Docker health check) |
+| POST | `/api/twilio/whatsapp`, `/api/twilio/voice`, `/api/twilio/voice/reply` | Twilio webhooks |
+| GET/POST | `/api/v1/console/*` | Console data and actions |
+
+Errors use one envelope: `{ "error": { "code", "message", "requestId" } }`, and every response carries `x-request-id`, which also appears in the logs.
 
 ## Honest limits
 
-- **eCourts access.** eCourts has no open public API, and its case status pages use a captcha. The prototype uses an adapter (`ECOURTS_API_URL`) plus five **fictional** sample cases, labelled "Sample data" everywhere. Scaling up needs a data partnership with the eCourts project or NJDG.
-- **Explain only.** Tareekh never advises or predicts outcomes. Every answer ends with "check your court notice or the court office if anything looks different".
-- **Languages.** Hand-written phrases cover Hindi, English, Bengali, Tamil and Marathi. With a Claude key, other Indian languages are understood and explained too, but fixed prompts in those languages fall back to Hindi.
+- **eCourts access.** eCourts has no open public API, and its searches by party name are behind a CAPTCHA. Tareekh looks cases up only by CNR (through Firecrawl's eCourts provider or a partner API) and never scrapes CAPTCHA-protected pages. Without a key, it uses eight fictional sample cases, labelled everywhere.
+- **Explain only.** Tareekh never advises or predicts outcomes; advice requests go to the Legal Services Authority (15100).
+- **Languages.** Hand-written phrases and stage explanations cover Hindi, English, Marathi, Bengali and Tamil. Other Indian languages are understood and explained through Claude when its key is set.

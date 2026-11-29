@@ -1,6 +1,6 @@
 {
   "name": "tareekh",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Tareekh: your court case, explained in your own language. A voice-first companion for Indian litigants.",
   "scripts": {
@@ -12,6 +12,10 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
+    "@fontsource-variable/anek-bangla": "^5.3.0",
+    "@fontsource-variable/anek-devanagari": "^5.3.0",
+    "@fontsource-variable/anek-latin": "^5.3.0",
+    "@fontsource-variable/anek-tamil": "^5.3.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.83.0",

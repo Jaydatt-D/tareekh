@@ -1,0 +1,25 @@
+// Console sign-in (only when CONSOLE_PASSWORD is set) and sign-out.
+
+import { z } from "zod";
+import { AppError } from "@/platform/errors";
+import { CONSOLE_COOKIE, consoleCookieValue, readJson, route } from "@/platform/http";
+import { clientIp, enforce } from "@/platform/rate-limit";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export const POST = route("console.login", async (req) => {
+  enforce(`login:${clientIp(req)}`, { capacity: 10, perMinute: 5 });
+  const { password } = await readJson(req, (v) => z.object({ password: z.string().max(200) }).parse(v));
+  const value = consoleCookieValue(password);
+  if (!value) throw new AppError("UNAUTHORIZED", "Wrong password.");
+  const res = Response.json({ ok: true });
+  res.headers.append("Set-Cookie", `${CONSOLE_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200`);
+  return res;
+});
+
+export const DELETE = route("console.logout", async () => {
+  const res = Response.json({ ok: true });
+  res.headers.append("Set-Cookie", `${CONSOLE_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+  return res;
+});

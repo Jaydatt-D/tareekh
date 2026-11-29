@@ -1,0 +1,84 @@
+// Case lookup with a saved copy: live sources first (when configured), the
+// last saved copy when they are unreachable, and the sample dataset as the
+// free floor. Every fetch is snapshotted; Case Watch diffs snapshots into
+// events.
+
+import { courtData } from "@/adapters";
+import { sampleCases } from "@/adapters/courts/sample-data";
+import { cases, type CaseEvent } from "@/platform/repositories/cases";
+import { log } from "@/platform/logger";
+import type { CaseRecord } from "@/core/domain/types";
+
+const logger = log.child("cases");
+const FRESH_MS = 6 * 60 * 60 * 1000;
+
+export type CaseLookup = { record: CaseRecord; outdated: boolean; provider: string };
+
+export type CaseChange = { type: CaseEvent["type"]; payload: Record<string, unknown> };
+
+/** What changed between two versions of the same case. */
+export function diffCase(prev: CaseRecord | undefined, next: CaseRecord): CaseChange[] {
+  if (!prev) return [{ type: "first_seen", payload: { nextDate: next.nextHearing?.date ?? null } }];
+  const out: CaseChange[] = [];
+  if (!prev.status.disposed && next.status.disposed) {
+    out.push({ type: "disposed", payload: { decisionDate: next.status.decisionDate ?? null, nature: next.status.nature ?? null } });
+  }
+  if ((prev.nextHearing?.date ?? null) !== (next.nextHearing?.date ?? null) && !next.status.disposed) {
+    out.push({ type: "next_date_changed", payload: { from: prev.nextHearing?.date ?? null, to: next.nextHearing?.date ?? null } });
+  }
+  const seen = new Set(prev.hearings.map((h) => `${h.date}|${h.purposeRaw}`));
+  for (const h of next.hearings) if (!seen.has(`${h.date}|${h.purposeRaw}`)) out.push({ type: "new_hearing", payload: { date: h.date, purpose: h.purposeRaw, stage: h.stage } });
+  const orders = new Set(prev.orders.map((o) => `${o.date}|${o.kind}|${o.number ?? ""}`));
+  for (const o of next.orders) if (!orders.has(`${o.date}|${o.kind}|${o.number ?? ""}`)) out.push({ type: "new_order", payload: { date: o.date, kind: o.kind } });
+  if ((prev.nextHearing?.stage ?? null) !== (next.nextHearing?.stage ?? null) && next.nextHearing) {
+    out.push({ type: "stage_changed", payload: { from: prev.nextHearing?.stage ?? null, to: next.nextHearing.stage } });
+  }
+  return out;
+}
+
+function save(record: CaseRecord, track: boolean): CaseChange[] {
+  const { previous, changed } = cases.upsert(record, { track });
+  if (!changed) return [];
+  const changes = diffCase(previous, record);
+  for (const c of changes) cases.addEvent(record.cnr, c.type, c.payload);
+  return changes;
+}
+
+export const caseService = {
+  /**
+   * Find a case by CNR. `fresh` skips the saved copy (used by Case Watch and
+   * reminders). Returns null when no source has the case.
+   */
+  async get(cnr: string, opts: { fresh?: boolean; track?: boolean } = {}): Promise<(CaseLookup & { changes: CaseChange[] }) | null> {
+    const stored = cases.get(cnr);
+    if (!opts.fresh && stored && stored.record.source.kind === "live" && Date.now() - Date.parse(stored.record.source.observedAt) < FRESH_MS) {
+      if (opts.track && !stored.tracked) cases.setTracked(cnr, true);
+      return { record: stored.record, outdated: false, provider: "cache", changes: [] };
+    }
+    const fetched = await courtData.fetch(cnr);
+    if (fetched.record) {
+      const changes = save(fetched.record, Boolean(opts.track));
+      return { record: fetched.record, outdated: false, provider: fetched.provider ?? fetched.record.source.provider, changes };
+    }
+    if (fetched.unreachable && stored) {
+      logger.warn("live sources unreachable, using saved copy", { cnr });
+      const record: CaseRecord = { ...stored.record, source: { ...stored.record.source, kind: "cache" } };
+      return { record, outdated: true, provider: "cache", changes: [] };
+    }
+    return null;
+  },
+
+  /** Every case the resolver can match spoken names against. */
+  known(): CaseRecord[] {
+    const byCnr = new Map<string, CaseRecord>();
+    for (const c of sampleCases()) byCnr.set(c.cnr, c);
+    for (const s of cases.list({ limit: 1000 })) {
+      if (s.record.source.kind !== "sample") byCnr.set(s.record.cnr, s.record);
+    }
+    return [...byCnr.values()];
+  },
+
+  track(cnr: string): void {
+    cases.setTracked(cnr, true);
+  },
+};
