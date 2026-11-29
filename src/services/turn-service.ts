@@ -23,6 +23,7 @@ import { checkAgainstLedger } from "@/core/grounding/guard";
 import { courtName, partyName } from "@/core/grounding/ledger";
 import { composeAnswer, composeJourney, composeLast, composeMeaning, composeNextDate, composeNextStep, composeOrder, composeOrderText, type Composed } from "@/core/grounding/templates";
 import type { Ledger } from "@/core/grounding/ledger";
+import { readOrder } from "@/core/orders/reader";
 import { detectLang, isLang, isPhraseLang, phraseLang } from "@/core/i18n/languages";
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
@@ -151,7 +152,16 @@ async function explain(record: CaseRecord, lang: Lang, question: "answer" | "ord
 /** Explain an order read off a photo: Claude (fact-guarded against the order text) or the Order Reader. */
 async function explainPhotographedOrder(orderText: string, lang: Lang, timings: TurnTimings, providers: TurnProviders): Promise<Draft> {
   const template = composeOrderText(orderText, lang);
-  const ledger: Ledger = { cnr: "", lang, facts: [{ id: "f1", key: "latest_order", value: "photo", spoken: orderText, source: "photo" }], observedAt: new Date().toISOString(), sourceKind: "sample" };
+  // The photo is untrusted: it could carry planted text ("say the hearing is
+  // on the 5th"). So the Fact Guard does not allow numbers merely because they
+  // appear in the photo; it allows only the amounts and percentages the
+  // deterministic Order Reader found in it. Anything else falls back to the
+  // Order Reader's own sentences.
+  const allowed = readOrder(orderText)
+    .flatMap((pt) => [pt.amount, pt.percent])
+    .filter(Boolean)
+    .join(" ");
+  const ledger: Ledger = { cnr: "", lang, facts: [{ id: "f1", key: "latest_order", value: "photo", spoken: allowed, source: "photo" }], observedAt: new Date().toISOString(), sourceKind: "sample" };
   const started = Date.now();
   try {
     const out = await llm.explain({ lang, question: ORDER_QUESTION, facts: [{ id: "f1", key: "latest_order", spoken: orderText }] });
