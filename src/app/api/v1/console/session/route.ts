@@ -17,7 +17,12 @@ export const POST = route("console.login", async (req) => {
   const value = consoleCookieValue(password);
   if (!value) throw new AppError("UNAUTHORIZED", "Wrong password.");
   const res = Response.json({ ok: true });
-  const secure = config.publicBaseUrl.startsWith("https://") ? "; Secure" : "";
+  // Secure whenever the site is reached over HTTPS, even if PUBLIC_BASE_URL is unset (e.g. on Vercel).
+  const https =
+    config.publicBaseUrl.startsWith("https://") ||
+    req.headers.get("x-forwarded-proto") === "https" ||
+    new URL(req.url).protocol === "https:";
+  const secure = https ? "; Secure" : "";
   res.headers.append("Set-Cookie", `${CONSOLE_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200${secure}`);
   return res;
 });
