@@ -69,3 +69,4 @@ Architecture: see `docs/ARCHITECTURE.md`. Hackathon rules: public repo, `docker 
 - 2026-11-28 (iteration 2): tests/api.test.ts added (turn validation + error envelope + request id, status hides keys, case 404 envelope, WhatsApp webhook signature rejection + simulated turn). 40/40 tests pass. Docker image rebuilt; all pages 200 with no .env. All phases complete.
   Left for the team: push to GitHub (`gh auth login`), add real keys to .env to try live services, record the demo video, optionally deploy for a live link.
 - 2026-11-28 (iteration 3): hands-free mic re-opens after read-back questions too (yes/no by voice), taps supersede an open mic; README screenshots (docs/img); docs/DEMO-SCRIPT.md for the 3-minute video.
+- 2026-11-29: Committed the rebuild on branch `rebuild` and pushed to GitHub (main untouched). Fresh clone verified to contain everything Docker needs; only build artifacts are ignored. To submit: merge `rebuild` into `main`.
