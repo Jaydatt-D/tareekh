@@ -2,7 +2,8 @@
 // works without any LLM. Sentences are short and spoken-style: they are read
 // aloud to people who may not read at all.
 
-import type { Lang, PhraseLang } from "@/core/domain/types";
+import type { BaseLang, Lang, PhraseLang } from "@/core/domain/types";
+import { MORE_PHRASES } from "@/core/i18n/phrases-more";
 import { phraseLang } from "@/core/i18n/languages";
 
 export type Phrases = {
@@ -50,7 +51,7 @@ export type Phrases = {
   or: string;
 };
 
-const PH: Record<PhraseLang, Phrases> = {
+const BASE: Record<BaseLang, Phrases> = {
   hi: {
     greet: "नमस्ते, मैं तारीख़ हूँ। अपने केस के बारे में बोलिए, या कोर्ट के काग़ज़ की फ़ोटो भेजिए।",
     help: "आप बोल सकते हैं: किसके बीच केस है और किस कोर्ट में, या काग़ज़ पर लिखा CNR नंबर। मैं अगली तारीख़ और पिछली बार क्या हुआ, बताऊँगा।",
@@ -267,6 +268,8 @@ const PH: Record<PhraseLang, Phrases> = {
     or: "அல்லது",
   },
 };
+
+const PH: Record<PhraseLang, Phrases> = { ...BASE, ...MORE_PHRASES };
 
 export function phrases(lang: Lang): Phrases {
   return PH[phraseLang(lang)];

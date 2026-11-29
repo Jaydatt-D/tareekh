@@ -204,7 +204,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       const known = caseService.known();
       const pool = decision.within ? known.filter((c) => decision.within!.includes(c.cnr)) : known;
       const query = [text, u.slots.petitioner, u.slots.respondent, u.slots.district, u.slots.court].filter(Boolean).join(" ");
-      const r = resolve(matchCases(query, pool));
+      const r = resolve(matchCases(query, pool), query);
       if (r.kind === "match") return confirmDraft(session, r.record);
       if (r.kind === "ambiguous") {
         const pl = phraseLang(session.lang);

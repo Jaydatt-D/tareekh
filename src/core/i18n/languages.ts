@@ -30,11 +30,11 @@ const FALLBACK: Record<Lang, PhraseLang> = {
   bn: "bn",
   ta: "ta",
   mr: "mr",
-  te: "en",
-  kn: "en",
-  ml: "en",
-  gu: "hi",
-  pa: "hi",
+  te: "te",
+  kn: "kn",
+  ml: "ml",
+  gu: "gu",
+  pa: "pa",
 };
 
 export function phraseLang(lang: Lang): PhraseLang {
