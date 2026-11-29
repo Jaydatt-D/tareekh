@@ -1,0 +1,232 @@
+// Environment configuration, validated once and read everywhere through
+// `config`. Every external service is optional: Tareekh starts and runs its
+// full voice flow without any key, and each capability reports whether its
+// key is set so the UI can show "key not set" instead of failing.
+//
+// Values copied unchanged from .env.example (placeholders) count as "not set".
+
+import { z } from "zod";
+
+const PLACEHOLDER = /^(your-|ACx{8,}|\+10000000000$|changeme$|xxx)/i;
+
+function clean(value: string | undefined): string | undefined {
+  const v = value?.trim();
+  if (!v || PLACEHOLDER.test(v)) return undefined;
+  return v;
+}
+
+const intFrom = (fallback: number, min: number, max: number) =>
+  z
+    .string()
+    .optional()
+    .transform((v) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= min && n <= max ? Math.round(n) : fallback;
+    });
+
+const optional = z.string().optional();
+
+const Schema = z.object({
+  NODE_ENV: z.string().optional().default("development"),
+  PUBLIC_BASE_URL: z.string().optional().default("http://localhost:3000"),
+  DATA_DIR: z.string().optional().default("./data"),
+  LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).optional().default("info"),
+  LOG_FORMAT: z.enum(["json", "pretty"]).optional(),
+  CONSOLE_PASSWORD: optional,
+
+  WISPR_API_KEY: optional,
+  WISPR_API_URL: z.string().optional().default("https://platform-api.wisprflow.ai/api/v1/dash"),
+
+  ELEVENLABS_API_KEY: optional,
+  ELEVENLABS_VOICE_ID: z.string().optional().default("21m00Tcm4TlvDq8ikWAM"),
+  ELEVENLABS_TTS_MODEL: z.string().optional().default("eleven_multilingual_v2"),
+  ELEVENLABS_STT_MODEL: z.string().optional().default("scribe_v1"),
+
+  SARVAM_API_KEY: optional,
+  SARVAM_STT_MODEL: z.string().optional().default("saaras:v4"),
+  SARVAM_TTS_MODEL: z.string().optional().default("bulbul:v3"),
+  SARVAM_TTS_SPEAKER: z.string().optional().default("shubh"),
+
+  ANTHROPIC_API_KEY: optional,
+  ANTHROPIC_MODEL: z.string().optional().default("claude-opus-5-5"),
+
+  TWILIO_ACCOUNT_SID: optional,
+  TWILIO_AUTH_TOKEN: optional,
+  TWILIO_WHATSAPP_FROM: optional,
+  TWILIO_VOICE_FROM: optional,
+  TWILIO_VALIDATE_SIGNATURE: z.string().optional().default("true"),
+
+  ECOURTS_API_URL: optional,
+  ECOURTS_API_KEY: optional,
+  FIRECRAWL_API_KEY: optional,
+
+  STT_ORDER: z.string().optional().default("wispr,sarvam,elevenlabs"),
+  TTS_ORDER: z.string().optional().default("sarvam,elevenlabs"),
+
+  REMINDER_DAYS_BEFORE: intFrom(2, 0, 14),
+  REMINDER_HOUR_IST: intFrom(8, 0, 23),
+  WATCH_INTERVAL_MINUTES: intFrom(360, 1, 10_080),
+  OUTBOX_INTERVAL_SECONDS: intFrom(60, 5, 3_600),
+});
+
+type Env = z.infer<typeof Schema>;
+
+let cached: Env | null = null;
+
+function load(): Env {
+  if (cached) return cached;
+  const raw: Record<string, string | undefined> = {};
+  for (const key of Object.keys(Schema.shape)) raw[key] = clean(process.env[key]);
+  const parsed = Schema.safeParse(raw);
+  // A malformed optional value must never stop the app from starting:
+  // fall back to defaults for everything and keep going.
+  cached = parsed.success ? parsed.data : Schema.parse({});
+  return cached;
+}
+
+/** Re-read the environment (used by tests). */
+export function reloadConfig(): void {
+  cached = null;
+}
+
+const list = (v: string) =>
+  v
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+
+export const config = {
+  get env() {
+    return load().NODE_ENV;
+  },
+  get isProd() {
+    return load().NODE_ENV === "production";
+  },
+  get publicBaseUrl() {
+    return load().PUBLIC_BASE_URL.replace(/\/+$/, "");
+  },
+  get dataDir() {
+    return load().DATA_DIR;
+  },
+  get logLevel() {
+    return load().LOG_LEVEL;
+  },
+  get logFormat(): "json" | "pretty" {
+    return load().LOG_FORMAT ?? (load().NODE_ENV === "production" ? "json" : "pretty");
+  },
+  get consolePassword() {
+    return load().CONSOLE_PASSWORD;
+  },
+  wispr: {
+    get apiKey() {
+      return load().WISPR_API_KEY;
+    },
+    get baseUrl() {
+      return load().WISPR_API_URL.replace(/\/+$/, "");
+    },
+  },
+  elevenlabs: {
+    get apiKey() {
+      return load().ELEVENLABS_API_KEY;
+    },
+    get voiceId() {
+      return load().ELEVENLABS_VOICE_ID;
+    },
+    get ttsModel() {
+      return load().ELEVENLABS_TTS_MODEL;
+    },
+    get sttModel() {
+      return load().ELEVENLABS_STT_MODEL;
+    },
+  },
+  sarvam: {
+    get apiKey() {
+      return load().SARVAM_API_KEY;
+    },
+    get sttModel() {
+      return load().SARVAM_STT_MODEL;
+    },
+    get ttsModel() {
+      return load().SARVAM_TTS_MODEL;
+    },
+    get ttsSpeaker() {
+      return load().SARVAM_TTS_SPEAKER;
+    },
+  },
+  anthropic: {
+    get apiKey() {
+      return load().ANTHROPIC_API_KEY;
+    },
+    get model() {
+      return load().ANTHROPIC_MODEL;
+    },
+  },
+  twilio: {
+    get accountSid() {
+      return load().TWILIO_ACCOUNT_SID;
+    },
+    get authToken() {
+      return load().TWILIO_AUTH_TOKEN;
+    },
+    get whatsappFrom() {
+      return load().TWILIO_WHATSAPP_FROM;
+    },
+    get voiceFrom() {
+      return load().TWILIO_VOICE_FROM;
+    },
+    get validateSignature() {
+      return load().TWILIO_VALIDATE_SIGNATURE !== "false";
+    },
+  },
+  courts: {
+    get ecourtsApiUrl() {
+      return load().ECOURTS_API_URL?.replace(/\/+$/, "");
+    },
+    get ecourtsApiKey() {
+      return load().ECOURTS_API_KEY;
+    },
+    get firecrawlApiKey() {
+      return load().FIRECRAWL_API_KEY;
+    },
+  },
+  ladders: {
+    get stt() {
+      return list(load().STT_ORDER);
+    },
+    get tts() {
+      return list(load().TTS_ORDER);
+    },
+  },
+  schedule: {
+    get reminderDaysBefore() {
+      return load().REMINDER_DAYS_BEFORE;
+    },
+    get reminderHourIst() {
+      return load().REMINDER_HOUR_IST;
+    },
+    get watchIntervalMinutes() {
+      return load().WATCH_INTERVAL_MINUTES;
+    },
+    get outboxIntervalSeconds() {
+      return load().OUTBOX_INTERVAL_SECONDS;
+    },
+  },
+};
+
+/** Which keys are set. Booleans only: never expose a key value. */
+export function keyStatus() {
+  const twilio = Boolean(config.twilio.accountSid && config.twilio.authToken);
+  return {
+    wispr: Boolean(config.wispr.apiKey),
+    elevenlabs: Boolean(config.elevenlabs.apiKey),
+    sarvam: Boolean(config.sarvam.apiKey),
+    anthropic: Boolean(config.anthropic.apiKey),
+    twilioWhatsapp: twilio && Boolean(config.twilio.whatsappFrom),
+    twilioVoice: twilio && Boolean(config.twilio.voiceFrom),
+    ecourts: Boolean(config.courts.ecourtsApiUrl),
+    firecrawl: Boolean(config.courts.firecrawlApiKey),
+    consolePassword: Boolean(config.consolePassword),
+  };
+}
+
+export type KeyStatus = ReturnType<typeof keyStatus>;

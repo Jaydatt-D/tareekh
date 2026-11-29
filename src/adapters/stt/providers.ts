@@ -1,0 +1,104 @@
+// Speech-to-text adapters. Each returns null when it has nothing useful and
+// throws on real failures, so the registry can count failures and fall
+// through to the next provider.
+//
+//   Wispr Flow   – POST {WISPR_API_URL}/api, 16 kHz WAV as base64, removes
+//                  fillers and keeps self-corrections. https://api-docs.wisprflow.ai
+//   Sarvam       – POST https://api.sarvam.ai/speech-to-text (saaras:v4),
+//                  22 Indian languages, auto-detect. https://docs.sarvam.ai
+//   ElevenLabs   – POST https://api.elevenlabs.io/v1/speech-to-text (Scribe).
+
+import { config } from "@/platform/config";
+import { isLang } from "@/core/i18n/languages";
+import type { Lang } from "@/core/domain/types";
+import type { AudioInput, SttProvider, SttResult } from "@/ports";
+
+function toLang(code: string | null | undefined): Lang | undefined {
+  if (!code) return undefined;
+  const short = code.toLowerCase().slice(0, 2);
+  if (isLang(short)) return short;
+  const iso3: Record<string, Lang> = { hin: "hi", eng: "en", ben: "bn", tam: "ta", mar: "mr", tel: "te", guj: "gu", kan: "kn", mal: "ml", pan: "pa" };
+  return iso3[code.toLowerCase().slice(0, 3)];
+}
+
+function weak(text: string | undefined): boolean {
+  return !text || text.replace(/[^\p{L}\p{N}\p{M}]/gu, "").length < 2;
+}
+
+async function failOnHttp(res: Response, who: string): Promise<never> {
+  const body = (await res.text().catch(() => "")).slice(0, 200);
+  throw new Error(`${who} HTTP ${res.status}: ${body}`);
+}
+
+export const wispr: SttProvider = {
+  id: "wispr",
+  async transcribe(audio: AudioInput, opts): Promise<SttResult | null> {
+    const key = config.wispr.apiKey;
+    if (!key || !audio.wav16k) return null;
+    const body: Record<string, unknown> = {
+      audio: audio.wav16k.toString("base64"),
+      context: { app: { name: "Tareekh", type: "other" }, dictionary_context: opts.keywords.slice(0, 200) },
+    };
+    // First turn: let Wispr detect the language. Later: the person's language plus English for code-mixing.
+    if (opts.lang) body.language = opts.lang === "en" ? ["en"] : [opts.lang, "en"];
+    const res = await fetch(`${config.wispr.baseUrl}/api`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) await failOnHttp(res, "wispr");
+    const json = (await res.json()) as { text?: string; detected_language?: string };
+    const text = (json.text ?? "").trim();
+    return weak(text) ? null : { text, lang: toLang(json.detected_language) ?? opts.lang };
+  },
+};
+
+export const sarvamStt: SttProvider = {
+  id: "sarvam",
+  async transcribe(audio: AudioInput, opts): Promise<SttResult | null> {
+    const key = config.sarvam.apiKey;
+    if (!key) return null;
+    const form = new FormData();
+    const bytes = audio.wav16k ?? audio.data;
+    const type = audio.wav16k ? "audio/wav" : audio.mimeType;
+    form.append("file", new Blob([new Uint8Array(bytes)], { type }), type.includes("wav") ? "audio.wav" : "audio");
+    form.append("model", config.sarvam.sttModel);
+    form.append("mode", "transcribe");
+    form.append("language_code", opts.lang ? `${opts.lang}-IN` : "unknown");
+    const res = await fetch("https://api.sarvam.ai/speech-to-text", {
+      method: "POST",
+      headers: { "api-subscription-key": key },
+      body: form,
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) await failOnHttp(res, "sarvam");
+    const json = (await res.json()) as { transcript?: string; language_code?: string | null };
+    const text = (json.transcript ?? "").trim();
+    return weak(text) ? null : { text, lang: toLang(json.language_code) ?? opts.lang };
+  },
+};
+
+export const elevenStt: SttProvider = {
+  id: "elevenlabs",
+  async transcribe(audio: AudioInput, opts): Promise<SttResult | null> {
+    const key = config.elevenlabs.apiKey;
+    if (!key) return null;
+    const form = new FormData();
+    form.append("model_id", config.elevenlabs.sttModel);
+    form.append("file", new Blob([new Uint8Array(audio.data)], { type: audio.mimeType }), "audio");
+    if (opts.lang && opts.lang !== "en") form.append("language_code", opts.lang);
+    const res = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
+      method: "POST",
+      headers: { "xi-api-key": key },
+      body: form,
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) await failOnHttp(res, "elevenlabs");
+    const json = (await res.json()) as { text?: string; language_code?: string };
+    const text = (json.text ?? "").trim();
+    return weak(text) ? null : { text, lang: toLang(json.language_code) ?? opts.lang };
+  },
+};
+
+export const STT_PROVIDERS: SttProvider[] = [wispr, sarvamStt, elevenStt];

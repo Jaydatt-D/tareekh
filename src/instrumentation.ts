@@ -1,7 +1,9 @@
-// Runs once when the Next.js server starts: begin checking for due reminders.
+// Runs once when the Next.js server starts. The Node-only boot code
+// (database, background loops) lives in instrumentation-node.ts.
+
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    const { startReminderLoop } = await import("@/server/reminders");
-    startReminderLoop();
+    const { boot } = await import("./instrumentation-node");
+    await boot();
   }
 }

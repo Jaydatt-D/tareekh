@@ -1,0 +1,178 @@
+// Wiring: every adapter is registered with the provider registry (so the
+// console can show the Resilience Ladder), and exposed through small
+// capability facades the services call. Services never import a vendor
+// adapter directly.
+
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { config } from "@/platform/config";
+import { log } from "@/platform/logger";
+import { registerProvider, runLadder, type LadderResult } from "@/platform/registry";
+import type { CaseRecord, Lang, Understanding } from "@/core/domain/types";
+import type { AudioInput, ExplainOutput, NoticeReading, SendResult, SttResult } from "@/ports";
+import { toWav16k, wavHasAudio } from "@/adapters/audio/ffmpeg";
+import { STT_PROVIDERS } from "@/adapters/stt/providers";
+import { TTS_PROVIDERS } from "@/adapters/tts/providers";
+import { anthropicLlm } from "@/adapters/llm/anthropic";
+import { COURT_PROVIDERS } from "@/adapters/courts/providers";
+import { twilioMessaging } from "@/adapters/messaging/twilio";
+
+const twilioReady = () => Boolean(config.twilio.accountSid && config.twilio.authToken);
+
+registerProvider({ id: "wispr", label: "Wispr Flow", capability: "stt", keys: ["WISPR_API_KEY"], configured: () => Boolean(config.wispr.apiKey), docs: "https://api-docs.wisprflow.ai" });
+registerProvider({ id: "sarvam", label: "Sarvam Saaras", capability: "stt", keys: ["SARVAM_API_KEY"], configured: () => Boolean(config.sarvam.apiKey), docs: "https://docs.sarvam.ai" });
+registerProvider({ id: "elevenlabs", label: "ElevenLabs Scribe", capability: "stt", keys: ["ELEVENLABS_API_KEY"], configured: () => Boolean(config.elevenlabs.apiKey), docs: "https://elevenlabs.io/docs" });
+registerProvider({ id: "browser", label: "Browser speech recognition", capability: "stt", keys: [], free: true, configured: () => true });
+
+registerProvider({ id: "sarvam", label: "Sarvam Bulbul", capability: "tts", keys: ["SARVAM_API_KEY"], configured: () => Boolean(config.sarvam.apiKey), docs: "https://docs.sarvam.ai" });
+registerProvider({ id: "elevenlabs", label: "ElevenLabs voices", capability: "tts", keys: ["ELEVENLABS_API_KEY"], configured: () => Boolean(config.elevenlabs.apiKey), docs: "https://elevenlabs.io/docs" });
+registerProvider({ id: "browser", label: "Browser voice", capability: "tts", keys: [], free: true, configured: () => true });
+
+registerProvider({ id: "anthropic", label: `Claude (${config.anthropic.model})`, capability: "llm", keys: ["ANTHROPIC_API_KEY"], configured: () => Boolean(config.anthropic.apiKey), docs: "https://docs.claude.com" });
+registerProvider({ id: "rules", label: "Rules + templates (Legal Lexicon)", capability: "llm", keys: [], free: true, configured: () => true });
+
+registerProvider({ id: "ecourts-http", label: "eCourts partner API", capability: "courts", keys: ["ECOURTS_API_URL"], configured: () => Boolean(config.courts.ecourtsApiUrl) });
+registerProvider({ id: "firecrawl", label: "eCourts via Firecrawl (CNR)", capability: "courts", keys: ["FIRECRAWL_API_KEY"], configured: () => Boolean(config.courts.firecrawlApiKey), docs: "https://docs.firecrawl.dev" });
+registerProvider({ id: "cache", label: "Last saved copy (SQLite)", capability: "courts", keys: [], free: true, configured: () => true });
+registerProvider({ id: "sample", label: "Sample cases (fictional)", capability: "courts", keys: [], free: true, configured: () => true });
+
+registerProvider({ id: "twilio-whatsapp", label: "Twilio WhatsApp", capability: "messaging", keys: ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_WHATSAPP_FROM"], configured: () => twilioReady() && Boolean(config.twilio.whatsappFrom), docs: "https://www.twilio.com/docs/whatsapp" });
+registerProvider({ id: "twilio-voice", label: "Twilio voice calls", capability: "messaging", keys: ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_VOICE_FROM"], configured: () => twilioReady() && Boolean(config.twilio.voiceFrom), docs: "https://www.twilio.com/docs/voice" });
+registerProvider({ id: "outbox", label: "Outbox (simulated delivery)", capability: "messaging", keys: [], free: true, configured: () => true });
+
+export const LADDER_ORDER = {
+  get stt() {
+    return [...config.ladders.stt.filter((id) => STT_PROVIDERS.some((p) => p.id === id)), "browser"];
+  },
+  get tts() {
+    return [...config.ladders.tts.filter((id) => TTS_PROVIDERS.some((p) => p.id === id)), "browser"];
+  },
+  llm: ["anthropic", "rules"],
+  courts: ["ecourts-http", "firecrawl", "cache", "sample"],
+  messaging: ["twilio-whatsapp", "twilio-voice", "outbox"],
+};
+
+// ---------------------------------------------------------------------------
+// Speech
+
+export const speech = {
+  serverSttAvailable(): boolean {
+    return STT_PROVIDERS.some((p) => config.ladders.stt.includes(p.id) && registryConfigured("stt", p.id));
+  },
+  serverTtsAvailable(): boolean {
+    return TTS_PROVIDERS.some((p) => registryConfigured("tts", p.id));
+  },
+
+  async transcribe(audio: { data: Buffer; mimeType: string }, opts: { lang?: Lang; keywords: string[] }): Promise<LadderResult<SttResult> | null> {
+    // The web app already sends 16 kHz mono WAV; phone channels need ffmpeg.
+    const wav16k = (await toWav16k(audio.data)) ?? (/wav/.test(audio.mimeType) ? audio.data : undefined);
+    if (wav16k && !wavHasAudio(wav16k)) return null;
+    const input: AudioInput = { ...audio, wav16k };
+    const order = LADDER_ORDER.stt.filter((id) => id !== "browser");
+    return runLadder("stt", order, (id) => STT_PROVIDERS.find((p) => p.id === id)!.transcribe(input, opts));
+  },
+
+  /** Synthesize (or reuse) speech; returns a URL under /api/audio. */
+  async synthesize(text: string, lang: Lang): Promise<{ id: string; url: string; provider: string; cached: boolean; ms: number } | null> {
+    const clean = text.trim();
+    if (!clean || !speech.serverTtsAvailable()) return null;
+    const id = crypto
+      .createHash("sha1")
+      .update(`tts-v1|${lang}|${config.ladders.tts.join(",")}|${config.sarvam.ttsModel}|${config.sarvam.ttsSpeaker}|${config.elevenlabs.voiceId}|${clean}`)
+      .digest("hex");
+    const file = audioFile(id);
+    if (file && fs.existsSync(file)) return { id, url: `/api/audio/${id}`, provider: "cache", cached: true, ms: 0 };
+    const order = LADDER_ORDER.tts.filter((p) => p !== "browser");
+    const res = await runLadder("tts", order, (pid) => TTS_PROVIDERS.find((p) => p.id === pid)!.synthesize(clean, lang));
+    if (!res || !file) return null;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, res.value.data);
+    return { id, url: `/api/audio/${id}`, provider: res.provider, cached: false, ms: res.ms };
+  },
+};
+
+export function audioFile(id: string): string | null {
+  if (!/^[a-f0-9]{40}$/.test(id)) return null;
+  return path.resolve(config.dataDir, "audio", `${id}.mp3`);
+}
+
+function registryConfigured(cap: "stt" | "tts", id: string): boolean {
+  if (cap === "stt") return (id === "wispr" && Boolean(config.wispr.apiKey)) || (id === "sarvam" && Boolean(config.sarvam.apiKey)) || (id === "elevenlabs" && Boolean(config.elevenlabs.apiKey));
+  return (id === "sarvam" && Boolean(config.sarvam.apiKey)) || (id === "elevenlabs" && Boolean(config.elevenlabs.apiKey));
+}
+
+// ---------------------------------------------------------------------------
+// Language model
+
+export const llm = {
+  available(): boolean {
+    return Boolean(config.anthropic.apiKey);
+  },
+  async understand(transcript: string, ctx: { stage: string; lang?: Lang; knownCase?: string }): Promise<Understanding | null> {
+    const r = await runLadder("llm", ["anthropic"], () => anthropicLlm.understand(transcript, ctx));
+    return r?.value ?? null;
+  },
+  async readNotice(image: { data: Buffer; mediaType: string }): Promise<NoticeReading | null> {
+    const r = await runLadder("llm", ["anthropic"], () => anthropicLlm.readNotice(image));
+    return r?.value ?? null;
+  },
+  async explain(input: Parameters<typeof anthropicLlm.explain>[0]): Promise<ExplainOutput | null> {
+    const r = await runLadder("llm", ["anthropic"], () => anthropicLlm.explain(input));
+    return r?.value ?? null;
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Court data
+
+export const courtData = {
+  liveConfigured(): boolean {
+    return Boolean(config.courts.ecourtsApiUrl || config.courts.firecrawlApiKey);
+  },
+  /**
+   * Fetch a case from the first source that has it. `unreachable` is true when
+   * a configured live source failed (the caller may then use its saved copy).
+   */
+  async fetch(cnr: string): Promise<{ record: CaseRecord | null; provider?: string; unreachable: boolean }> {
+    const live = COURT_PROVIDERS.filter((p) => p.id !== "sample");
+    let unreachable = false;
+    const res = await runLadder("courts", live.map((p) => p.id), async (id) => {
+      try {
+        return await live.find((p) => p.id === id)!.fetchByCnr(cnr);
+      } catch (err) {
+        unreachable = true;
+        throw err;
+      }
+    });
+    if (res) return { record: res.value, provider: res.provider, unreachable: false };
+    const sample = await COURT_PROVIDERS.find((p) => p.id === "sample")!.fetchByCnr(cnr);
+    return { record: sample, provider: sample ? "sample" : undefined, unreachable };
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Messaging
+
+export const messaging = {
+  whatsappConfigured(): boolean {
+    return twilioReady() && Boolean(config.twilio.whatsappFrom);
+  },
+  voiceConfigured(): boolean {
+    return twilioReady() && Boolean(config.twilio.voiceFrom);
+  },
+  async sendWhatsApp(to: string, text: string, audioUrl?: string): Promise<SendResult> {
+    if (!messaging.whatsappConfigured()) return { provider: "simulated", ids: [] };
+    const r = await runLadder("messaging", ["twilio-whatsapp"], () => twilioMessaging.sendWhatsApp(to, text, audioUrl));
+    if (!r) throw new Error("WhatsApp delivery failed");
+    return r.value;
+  },
+  async call(to: string, opts: { audioUrl?: string; text: string; lang: Lang }): Promise<SendResult> {
+    if (!messaging.voiceConfigured()) return { provider: "simulated", ids: [] };
+    const r = await runLadder("messaging", ["twilio-voice"], () => twilioMessaging.call(to, opts));
+    if (!r) throw new Error("Call failed");
+    return r.value;
+  },
+};
+
+log.debug("adapters registered", { component: "adapters" });
