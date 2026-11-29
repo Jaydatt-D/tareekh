@@ -21,7 +21,8 @@ import { spokenCnr } from "@/core/cnr/cnr";
 import { establishmentFor } from "@/core/gazetteer/courts";
 import { checkAgainstLedger } from "@/core/grounding/guard";
 import { courtName, partyName } from "@/core/grounding/ledger";
-import { composeAnswer, composeJourney, composeLast, composeMeaning, composeNextDate, composeNextStep, type Composed } from "@/core/grounding/templates";
+import { composeAnswer, composeJourney, composeLast, composeMeaning, composeNextDate, composeNextStep, composeOrder, composeOrderText, type Composed } from "@/core/grounding/templates";
+import type { Ledger } from "@/core/grounding/ledger";
 import { detectLang, isLang, isPhraseLang, phraseLang } from "@/core/i18n/languages";
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
@@ -59,6 +60,7 @@ export type TurnKind =
   | "choose"
   | "answer"
   | "follow_up"
+  | "order_explained"
   | "meaning"
   | "retry"
   | "not_found"
@@ -110,11 +112,15 @@ function say(kind: TurnKind, text: string, expectsReply: boolean, extra: Partial
   return { kind, text, expectsReply, ...extra };
 }
 
+const ORDER_QUESTION =
+  "Explain in plain spoken words what the court order in the latest_order fact says: what the court decided and what each side has to do. Say only what is written in the order. Do not explain the law and do not say what the person should do.";
+
 /** Compose an explanation: Claude when available (guarded by the Fact Guard), templates otherwise. */
-async function explain(record: CaseRecord, lang: Lang, question: string, template: Composed, timings: TurnTimings, providers: TurnProviders): Promise<{ text: string; by: string; reasons?: string[] }> {
+async function explain(record: CaseRecord, lang: Lang, question: "answer" | "order" | string, template: Composed, timings: TurnTimings, providers: TurnProviders): Promise<{ text: string; by: string; reasons?: string[] }> {
   // Hand-written languages already read naturally from templates; use Claude
-  // for the main answer (richer) and for languages without hand-written phrases.
-  if (!llm.available() || (question !== "answer" && isPhraseLang(lang))) {
+  // for the main answer and for orders (free text that templates cover only
+  // in part), and for languages without hand-written phrases.
+  if (!llm.available() || (question !== "answer" && question !== "order" && isPhraseLang(lang))) {
     providers.compose = "templates";
     return { text: template.text, by: "template" };
   }
@@ -122,7 +128,7 @@ async function explain(record: CaseRecord, lang: Lang, question: string, templat
   const { buildLedger } = await import("@/core/grounding/ledger");
   const ledger = buildLedger(record, lang);
   try {
-    const out = await llm.explain({ lang, question, facts: ledger.facts.map((f) => ({ id: f.id, key: f.key, spoken: f.spoken })) });
+    const out = await llm.explain({ lang, question: question === "order" ? ORDER_QUESTION : question, facts: ledger.facts.map((f) => ({ id: f.id, key: f.key, spoken: f.spoken })) });
     timings.compose = Date.now() - started;
     if (out) {
       const text = out.sentences.map((s) => s.text.trim()).join(" ");
@@ -140,6 +146,32 @@ async function explain(record: CaseRecord, lang: Lang, question: string, templat
   }
   providers.compose = "templates";
   return { text: template.text, by: "template" };
+}
+
+/** Explain an order read off a photo: Claude (fact-guarded against the order text) or the Order Reader. */
+async function explainPhotographedOrder(orderText: string, lang: Lang, timings: TurnTimings, providers: TurnProviders): Promise<Draft> {
+  const template = composeOrderText(orderText, lang);
+  const ledger: Ledger = { cnr: "", lang, facts: [{ id: "f1", key: "latest_order", value: "photo", spoken: orderText, source: "photo" }], observedAt: new Date().toISOString(), sourceKind: "sample" };
+  const started = Date.now();
+  try {
+    const out = await llm.explain({ lang, question: ORDER_QUESTION, facts: [{ id: "f1", key: "latest_order", spoken: orderText }] });
+    timings.compose = Date.now() - started;
+    if (out) {
+      const text = out.sentences.map((s) => s.text.trim()).join(" ");
+      const guard = checkAgainstLedger(text, ledger, out.sentences.flatMap((s) => s.factIds));
+      if (guard.ok) {
+        providers.compose = "anthropic";
+        return say("order_explained", text, false, { groundedBy: "llm" });
+      }
+      logger.warn("fact guard rejected order explanation; using the Order Reader", { reasons: guard.reasons });
+      providers.compose = "templates (guard)";
+      return say("order_explained", template.text, false, { groundedBy: "template-guarded", guardReasons: guard.reasons });
+    }
+  } catch (err) {
+    logger.warn("LLM order explanation failed; using the Order Reader", { err });
+  }
+  providers.compose = "templates";
+  return say("order_explained", template.text, false, { groundedBy: "template" });
 }
 
 function followUps(lang: Lang) {
@@ -266,6 +298,19 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       });
     }
 
+    case "explain_order": {
+      const res = await lookup(decision.cnr);
+      if (!res) return say("no_case", p.noCaseYet, true);
+      const template = composeOrder(res.record, session.lang);
+      const out = res.record.orders.length ? await explain(res.record, session.lang, "order", template, timings, providers) : { text: template.text, by: "template" };
+      return say("order_explained", out.text, false, {
+        card: caseCard(res.record, session.lang, { outdated: res.outdated }),
+        followUps: followUps(session.lang),
+        groundedBy: out.by,
+        guardReasons: "reasons" in out ? out.reasons : undefined,
+      });
+    }
+
     case "meaning":
       return say("meaning", composeMeaning(decision.stage, session.lang), false);
 
@@ -375,7 +420,12 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     timings.understand = Date.now() - t0;
     if (!reading) draft = say("photo_unavailable", phrases(session.lang).photoKeyNotSet, true);
     else if (!reading.legible) draft = say("blurry", phrases(session.lang).blurry, true);
-    else {
+    else if (reading.kind === "order" && reading.orderText) {
+      // A photographed order: explain it in the person's language. The paper's
+      // language (often English) does not change the conversation language.
+      providers.understand = "anthropic (vision)";
+      draft = await explainPhotographedOrder(reading.orderText, session.lang, timings, providers);
+    } else {
       providers.understand = "anthropic (vision)";
       if (reading.lang && !session.langPinned) session.lang = reading.lang;
       text = [reading.petitioner, reading.respondent, reading.court, reading.district].filter(Boolean).join(" ");
@@ -415,7 +465,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
       }
       const t0 = Date.now();
       const rules = understandByRules(text, session.stage, session.lang);
-      const exact = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "repeat", "greet"].includes(rules.intent) && rules.confidence >= 0.8;
+      const exact = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "explain_order", "repeat", "greet"].includes(rules.intent) && rules.confidence >= 0.8;
       let fromLlm: Understanding | null = null;
       if (!exact && llm.available()) {
         fromLlm = await llm.understand(text, { stage: session.stage, lang: session.lang, knownCase: session.lastCnr }).catch(() => null);

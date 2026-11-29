@@ -6,7 +6,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bell, ChevronDown, FileText, Landmark, Phone, Scale } from "lucide-react";
+import { Bell, ChevronDown, FileText, Landmark, Phone, Scale, Volume2 } from "lucide-react";
+import { ORDER_PHRASES } from "@/core/orders/phrases";
 import type { CaseCard } from "@/services/case-card";
 import type { Lang } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
@@ -121,6 +122,20 @@ export function CaseFile({
             </span>
             <ChevronDown className={cn("size-4 transition-transform", orderOpen && "rotate-180")} aria-hidden />
           </button>
+          {card.latestOrder.plain && (
+            <p lang={lang} className="mt-1.5 text-[0.98rem] leading-relaxed text-ink">
+              {card.latestOrder.plain}
+            </p>
+          )}
+          {onSay && (
+            <button
+              type="button"
+              onClick={() => onSay(ORDER_PHRASES[lang].say)}
+              className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-full border border-docket bg-docket-soft px-3.5 text-sm font-semibold text-ink hover:border-ink/40"
+            >
+              <Volume2 className="size-4" aria-hidden /> {ORDER_PHRASES[lang].label}
+            </button>
+          )}
           {orderOpen && (
             <div className="docket mt-2 rounded-r-md px-4 py-3">
               <p lang="en" className="text-[0.95rem] leading-relaxed text-ink/90">

@@ -41,6 +41,11 @@ const LAST = ["pichli baar", "pichhli baar", "last time", "last hearing", "kya h
 const NEXT_STEP = ["aage kya", "aage kya hoga", "next kya", "what happens next", "what next", "ab kya hoga", "आगे क्या", "अब क्या होगा", "पुढे काय", "এরপর কী", "এর পর কী", "அடுத்து என்ன", "తర్వాత ఏమిటి", "తర్వాత ఏం", "આગળ શું", "હવે શું", "ಮುಂದೆ ಏನು", "ഇനി എന്ത്", "ਅੱਗੇ ਕੀ"];
 const MEANING = ["matlab", "meaning", "kya hota hai", "what is", "what does", "मतलब", "अर्थ", "क्या होता है", "म्हणजे काय", "মানে", "অর্থ", "அர்த்தம்", "என்றால் என்ன", "అంటే ఏమిటి", "అర్థం", "એટલે શું", "અર્થ", "મતલબ", "ಅಂದರೆ ಏನು", "ಅರ್ಥ", "എന്നാൽ എന്ത്", "അർത്ഥം", "ਮਤਲਬ", "ਅਰਥ"];
 const JOURNEY = ["kitna bacha", "kab khatam", "kahan tak", "how long", "which stage", "kis stage", "kab tak chalega", "कितना बचा", "कब ख़त्म", "कब खत्म", "कहाँ तक", "किती बाकी", "কত দিন", "কোন পর্যায়", "কোন পর্যায়ে", "পর্যায়ে", "எவ்வளவு நாள்", "எந்த கட்டம்", "எந்த கட்டத்தில்", "ఏ దశ", "ఏ దశలో", "ఎంత కాలం", "કયા પગથિયે", "કેટલો સમય", "ಯಾವ ಹಂತ", "ಯಾವ ಹಂತದಲ್ಲಿದೆ", "ಎಷ್ಟು ಸಮಯ", "ഏത് ഘട്ടം", "ഏത് ഘട്ടത്തിലാണ്", "എത്ര കാലം", "ਕਿਹੜੇ ਪੜਾਅ", "ਕਿੰਨਾ ਸਮਾਂ"];
+/** Asking what the court's order says. Inflected forms are listed because matching is by whole word. */
+const EXPLAIN_ORDER = [
+  "order", "orders", "aadesh", "adesh", "hukum", "hukm", "आदेश", "आदेशात", "हुक्म", "हुकुम", "আদেশ", "আদেশে", "உத்தரவு", "உத்தரவை",
+  "ఉత్తర్వు", "ఉత్తర్వులు", "હુકમ", "ಆದೇಶ", "ಆದೇಶವನ್ನು", "ഉത്തരവ്", "ഉത്തരവിൽ", "ਹੁਕਮ",
+];
 const ORDINALS: [RegExp, number][] = [
   [/^\s*(1|ek|pehla|pahla|पहला|पहिला|first|one|প্রথম|முதல்|మొదటి|પહેલો|ಮೊದಲ|ഒന്നാമത്തെ|ਪਹਿਲਾ)\s*$/i, 0],
   [/^\s*(2|do|doosra|dusra|दूसरा|दुसरा|second|two|দ্বিতীয়|இரண்டாவது|రెండవ|બીજો|ಎರಡನೇ|രണ്ടാമത്തെ|ਦੂਜਾ)\s*$/i, 1],
@@ -96,6 +101,7 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   // A longer reply that starts with "no" usually carries a correction
   // ("nahi, Purnia wala"); a longer reply with "ji" in it is not a yes.
   if (asked && isNo(text)) return pick("no", 0.75);
+  if (has(text, EXPLAIN_ORDER)) return pick("explain_order", 0.85);
   if (has(text, REPEAT)) return pick("repeat", 0.8);
   if (has(text, REMIND)) return pick("remind", 0.85);
   if (has(text, MEANING) && termAsked(text)) return pick("ask_meaning", 0.85);
@@ -114,7 +120,7 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
  */
 export function mergeUnderstanding(rules: Understanding, llm: Understanding | null): Understanding {
   if (!llm) return rules;
-  const exact: Intent[] = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "repeat"];
+  const exact: Intent[] = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "explain_order", "repeat"];
   const intent = exact.includes(rules.intent) && rules.confidence >= 0.75 ? rules.intent : rules.intent === "case_query" ? llm.intent : rules.confidence >= llm.confidence ? rules.intent : llm.intent;
   return {
     intent,
