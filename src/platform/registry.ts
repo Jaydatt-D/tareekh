@@ -10,7 +10,7 @@
 // Breaker: 3 consecutive failures open the circuit for 60 s; after that one
 // trial call is allowed (half-open); success closes it again.
 
-import { log } from "@/platform/logger";
+import { log, redact } from "@/platform/logger";
 
 export type Capability = "stt" | "tts" | "llm" | "courts" | "messaging";
 
@@ -78,7 +78,7 @@ export function recordFailure(cap: Capability, id: string, err: unknown, ms?: nu
   s.calls += 1;
   s.failures += 1;
   s.consecutiveFailures += 1;
-  s.lastError = err instanceof Error ? err.message : String(err);
+  s.lastError = redact(err instanceof Error ? err.message : String(err)).slice(0, 300);
   s.lastErrorAt = new Date().toISOString();
   if (ms !== undefined) s.lastLatencyMs = ms;
   if (s.consecutiveFailures >= FAILURE_THRESHOLD) {
@@ -172,6 +172,21 @@ export function ladderStatus(orders: Partial<Record<Capability, string[]>> = {})
 function rank(order: string[], id: string): number {
   const i = order.indexOf(id);
   return i === -1 ? 999 : i;
+}
+
+/** The ladder without error text or call counts, for public pages and APIs. */
+export function publicLadder(orders: Partial<Record<Capability, string[]>> = {}): Record<Capability, ProviderStatus[]> {
+  const full = ladderStatus(orders);
+  for (const list of Object.values(full)) {
+    for (const p of list) {
+      delete p.lastError;
+      delete p.lastErrorAt;
+      p.calls = 0;
+      p.failures = 0;
+      delete p.lastLatencyMs;
+    }
+  }
+  return full;
 }
 
 /** Tests: forget breaker state. */

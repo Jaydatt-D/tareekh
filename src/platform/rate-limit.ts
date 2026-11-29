@@ -38,6 +38,9 @@ export function enforce(key: string, limit: Limit): void {
 }
 
 export function clientIp(req: Request): string {
+  // The leftmost X-Forwarded-For entry is whatever the client sent; the
+  // rightmost is the address our own proxy saw, so only that one is trusted.
   const fwd = req.headers.get("x-forwarded-for");
-  return (fwd?.split(",")[0] ?? req.headers.get("x-real-ip") ?? "local").trim();
+  const hops = fwd?.split(",").map((h) => h.trim()).filter(Boolean);
+  return hops?.at(-1) ?? "local";
 }
