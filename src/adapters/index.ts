@@ -17,15 +17,18 @@ import { TTS_PROVIDERS } from "@/adapters/tts/providers";
 import { anthropicLlm } from "@/adapters/llm/anthropic";
 import { COURT_PROVIDERS } from "@/adapters/courts/providers";
 import { twilioMessaging } from "@/adapters/messaging/twilio";
+import { bhashiniConfigured } from "@/adapters/speech/bhashini";
 
 const twilioReady = () => Boolean(config.twilio.accountSid && config.twilio.authToken);
 
 registerProvider({ id: "wispr", label: "Wispr Flow", capability: "stt", keys: ["WISPR_API_KEY"], configured: () => Boolean(config.wispr.apiKey), docs: "https://api-docs.wisprflow.ai" });
 registerProvider({ id: "sarvam", label: "Sarvam Saaras", capability: "stt", keys: ["SARVAM_API_KEY"], configured: () => Boolean(config.sarvam.apiKey), docs: "https://docs.sarvam.ai" });
+registerProvider({ id: "bhashini", label: "Bhashini (Govt. of India)", capability: "stt", keys: ["BHASHINI_USER_ID", "BHASHINI_API_KEY"], configured: bhashiniConfigured, docs: "https://bhashini.gitbook.io/bhashini-apis" });
 registerProvider({ id: "elevenlabs", label: "ElevenLabs Scribe", capability: "stt", keys: ["ELEVENLABS_API_KEY"], configured: () => Boolean(config.elevenlabs.apiKey), docs: "https://elevenlabs.io/docs" });
 registerProvider({ id: "browser", label: "Browser speech recognition", capability: "stt", keys: [], free: true, configured: () => true });
 
 registerProvider({ id: "sarvam", label: "Sarvam Bulbul", capability: "tts", keys: ["SARVAM_API_KEY"], configured: () => Boolean(config.sarvam.apiKey), docs: "https://docs.sarvam.ai" });
+registerProvider({ id: "bhashini", label: "Bhashini voices (Govt. of India)", capability: "tts", keys: ["BHASHINI_USER_ID", "BHASHINI_API_KEY"], configured: bhashiniConfigured, docs: "https://bhashini.gitbook.io/bhashini-apis" });
 registerProvider({ id: "elevenlabs", label: "ElevenLabs voices", capability: "tts", keys: ["ELEVENLABS_API_KEY"], configured: () => Boolean(config.elevenlabs.apiKey), docs: "https://elevenlabs.io/docs" });
 registerProvider({ id: "browser", label: "Browser voice", capability: "tts", keys: [], free: true, configured: () => true });
 
@@ -79,7 +82,7 @@ export const speech = {
     if (!clean || !speech.serverTtsAvailable()) return null;
     const id = crypto
       .createHash("sha1")
-      .update(`tts-v1|${lang}|${config.ladders.tts.join(",")}|${config.sarvam.ttsModel}|${config.sarvam.ttsSpeaker}|${config.elevenlabs.voiceId}|${clean}`)
+      .update(`tts-v1|${lang}|${config.ladders.tts.join(",")}|${config.sarvam.ttsModel}|${config.sarvam.ttsSpeaker}|${config.bhashini.ttsGender}|${config.elevenlabs.voiceId}|${clean}`)
       .digest("hex");
     const file = audioFile(id);
     if (file && fs.existsSync(file)) return { id, url: `/api/audio/${id}`, provider: "cache", cached: true, ms: 0 };
@@ -98,6 +101,7 @@ export function audioFile(id: string): string | null {
 }
 
 function registryConfigured(cap: "stt" | "tts", id: string): boolean {
+  if (id === "bhashini") return bhashiniConfigured();
   if (cap === "stt") return (id === "wispr" && Boolean(config.wispr.apiKey)) || (id === "sarvam" && Boolean(config.sarvam.apiKey)) || (id === "elevenlabs" && Boolean(config.elevenlabs.apiKey));
   return (id === "sarvam" && Boolean(config.sarvam.apiKey)) || (id === "elevenlabs" && Boolean(config.elevenlabs.apiKey));
 }
