@@ -7,7 +7,7 @@ import { messaging, speech } from "@/adapters";
 import { config } from "@/platform/config";
 import { log, maskContact } from "@/platform/logger";
 import { cases } from "@/platform/repositories/cases";
-import { outbox, subscriptions, type DeliveryChannel, type OutboxItem } from "@/platform/repositories/outbox";
+import { outbox, subscriptions, type DeliveryChannel, type OutboxItem, type Relation } from "@/platform/repositories/outbox";
 import type { CaseRecord, Lang } from "@/core/domain/types";
 import { composeReminder, composeUpdate } from "@/core/grounding/templates";
 import { addDays } from "@/core/speech/format";
@@ -23,7 +23,7 @@ export function reminderTime(hearingDate: string, now: Date = new Date(), daysBe
   return new Date(Math.max(at, now.getTime())).toISOString();
 }
 
-function queueReminder(record: CaseRecord, contact: string, channel: DeliveryChannel, lang: Lang) {
+function queueReminder(record: CaseRecord, contact: string, channel: DeliveryChannel, lang: Lang, relation: Relation = "self") {
   if (!record.nextHearing || record.status.disposed) return undefined;
   const when = reminderTime(record.nextHearing.date);
   if (!when) return undefined;
@@ -33,7 +33,7 @@ function queueReminder(record: CaseRecord, contact: string, channel: DeliveryCha
     contact,
     channel,
     lang,
-    text: composeReminder(record, lang),
+    text: composeReminder(record, lang, relation),
     scheduledFor: when,
     dedupeKey: `reminder:${record.cnr}:${contact}:${record.nextHearing.date}`,
   });
@@ -41,11 +41,11 @@ function queueReminder(record: CaseRecord, contact: string, channel: DeliveryCha
 
 export const outboxService = {
   /** Subscribe a phone number to a case and queue its next reminder. */
-  subscribe(record: CaseRecord, contact: string, channel: DeliveryChannel, lang: Lang) {
-    const sub = subscriptions.upsert({ cnr: record.cnr, contact, channel, lang });
+  subscribe(record: CaseRecord, contact: string, channel: DeliveryChannel, lang: Lang, relation: Relation = "self") {
+    const sub = subscriptions.upsert({ cnr: record.cnr, contact, channel, lang, relation });
     cases.setTracked(record.cnr, true);
-    const reminder = queueReminder(record, contact, channel, lang);
-    logger.info("subscribed", { cnr: record.cnr, contact: maskContact(contact), channel, reminderAt: reminder?.scheduledFor });
+    const reminder = queueReminder(record, contact, channel, lang, relation);
+    logger.info("subscribed", { cnr: record.cnr, contact: maskContact(contact), channel, relation, reminderAt: reminder?.scheduledFor });
     return { subscription: sub, reminder };
   },
 
@@ -55,7 +55,7 @@ export const outboxService = {
     if (!subs.length) return 0;
     outbox.cancelPending(record.cnr, "reminder");
     for (const s of subs) {
-      queueReminder(record, s.contact, s.channel, s.lang);
+      queueReminder(record, s.contact, s.channel, s.lang, s.relation);
       if (opts.notify) {
         outbox.enqueue({
           kind: "update",

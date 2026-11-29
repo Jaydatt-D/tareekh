@@ -344,7 +344,8 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
 
     case "ask_phone":
       session.stage = "await_phone";
-      return say("ask_phone", p.askPhone, true);
+      session.phoneFor = decision.family ? "family" : "self";
+      return say("ask_phone", decision.family ? p.askFamilyPhone : p.askPhone, true);
 
     case "bad_phone":
       session.failures += 1;
@@ -353,11 +354,14 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
     case "subscribe": {
       const res = await lookup(decision.cnr, true);
       session.stage = "idle";
-      session.phone = decision.phone;
+      session.phoneFor = undefined;
+      // A family member's number is theirs, not the person's own.
+      if (!decision.family) session.phone = decision.phone;
       if (!res?.record.nextHearing || res.record.status.disposed) return say("reminder_set", p.remindNoDate, false);
-      const { reminder } = outboxService.subscribe(res.record, decision.phone, deliveryChannelFor(session.channel), session.lang);
+      const relation = decision.family ? "family" : "self";
+      const { reminder } = outboxService.subscribe(res.record, decision.phone, deliveryChannelFor(session.channel), session.lang, relation);
       const label = shortDate(res.record.nextHearing.date, phraseLang(session.lang));
-      return say("reminder_set", p.remindSet(label), false, {
+      return say("reminder_set", decision.family ? p.familySet(label) : p.remindSet(label), false, {
         reminder: reminder ? { hearingDate: res.record.nextHearing.date, label, sendAt: reminder.scheduledFor, channel: reminder.channel } : undefined,
         card: caseCard(res.record, session.lang),
       });

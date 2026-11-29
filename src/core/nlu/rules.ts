@@ -41,6 +41,15 @@ const LAST = ["pichli baar", "pichhli baar", "last time", "last hearing", "kya h
 const NEXT_STEP = ["aage kya", "aage kya hoga", "next kya", "what happens next", "what next", "ab kya hoga", "आगे क्या", "अब क्या होगा", "पुढे काय", "এরপর কী", "এর পর কী", "அடுத்து என்ன", "తర్వాత ఏమిటి", "తర్వాత ఏం", "આગળ શું", "હવે શું", "ಮುಂದೆ ಏನು", "ഇനി എന്ത്", "ਅੱਗੇ ਕੀ"];
 const MEANING = ["matlab", "meaning", "kya hota hai", "what is", "what does", "मतलब", "अर्थ", "क्या होता है", "म्हणजे काय", "মানে", "অর্থ", "அர்த்தம்", "என்றால் என்ன", "అంటే ఏమిటి", "అర్థం", "એટલે શું", "અર્થ", "મતલબ", "ಅಂದರೆ ಏನು", "ಅರ್ಥ", "എന്നാൽ എന്ത്", "അർത്ഥം", "ਮਤਲਬ", "ਅਰਥ"];
 const JOURNEY = ["kitna bacha", "kab khatam", "kahan tak", "how long", "which stage", "kis stage", "kab tak chalega", "कितना बचा", "कब ख़त्म", "कब खत्म", "कहाँ तक", "किती बाकी", "কত দিন", "কোন পর্যায়", "কোন পর্যায়ে", "পর্যায়ে", "எவ்வளவு நாள்", "எந்த கட்டம்", "எந்த கட்டத்தில்", "ఏ దశ", "ఏ దశలో", "ఎంత కాలం", "કયા પગથિયે", "કેટલો સમય", "ಯಾವ ಹಂತ", "ಯಾವ ಹಂತದಲ್ಲಿದೆ", "ಎಷ್ಟು ಸಮಯ", "ഏത് ഘട്ടം", "ഏത് ഘട്ടത്തിലാണ്", "എത്ര കാലം", "ਕਿਹੜੇ ਪੜਾਅ", "ਕਿੰਨਾ ਸਮਾਂ"];
+/** A reminder for someone else in the family ("mere bete ko bhi yaad dilao"). */
+const FAMILY = [
+  "beta", "bete", "beti", "son", "daughter", "family", "parivar", "ghar wale", "gharwale", "papa", "mummy", "father", "mother",
+  "बेटा", "बेटे", "बेटी", "परिवार", "घरवाले", "घर वाले", "पापा", "मम्मी", "मुलगा", "मुलाला", "मुलगी", "मुलीला", "कुटुंब",
+  "ছেলে", "ছেলেকে", "মেয়ে", "মেয়েকে", "পরিবার", "மகன்", "மகனுக்கு", "மகள்", "மகளுக்கு", "குடும்ப",
+  "కొడుకు", "కొడుకుకు", "కూతురు", "కూతురికి", "కుటుంబం", "દીકરો", "દીકરાને", "દીકરી", "દીકરીને", "પરિવાર",
+  "ಮಗ", "ಮಗನಿಗೆ", "ಮಗಳು", "ಮಗಳಿಗೆ", "ಕುಟುಂಬ", "മകൻ", "മകന്", "മകൾ", "മകൾക്ക്", "കുടുംബം", "ਪੁੱਤਰ", "ਪੁੱਤ", "ਧੀ", "ਪਰਿਵਾਰ",
+];
+
 /** Asking what the court's order says. Inflected forms are listed because matching is by whole word. */
 const EXPLAIN_ORDER = [
   "order", "orders", "aadesh", "adesh", "hukum", "hukm", "आदेश", "आदेशात", "हुक्म", "हुकुम", "আদেশ", "আদেশে", "உத்தரவு", "உத்தரவை",
@@ -78,6 +87,9 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   else if (cnr.partial) slots.partialCnr = cnr.partial;
   const phone = phoneFromSpeech(text);
   if (phone) slots.phone = phone;
+  // "Family court" names a court, not a relative.
+  const withoutCourts = text.replace(/family\s*court|फ़ैमिली कोर्ट|फ़ैमिली कोर्ट|फैमिली कोर्ट|पारिवारिक न्यायालय|कौटुंबिक न्यायालय|পারিবারিক আদালত|குடும்ப நீதிமன்ற\S*|కుటుంబ న్యాయస్థాన\S*|ಕುಟುಂಬ ನ್ಯಾಯಾಲಯ\S*|കുടുംബ കോടതി\S*|ਪਰਿਵਾਰਕ ਅਦਾਲਤ/gi, " ");
+  if (has(withoutCourts, FAMILY)) slots.forFamily = true;
 
   const pick = (intent: Intent, confidence: number): Understanding => ({ intent, slots, lang, confidence, by: "rules" });
 

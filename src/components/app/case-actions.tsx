@@ -38,6 +38,7 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
   const l = ui(lang);
   const [phone, setPhone] = useState("");
   const [channel, setChannel] = useState<"whatsapp" | "call">("whatsapp");
+  const [family, setFamily] = useState(false);
   const [state, setState] = useState<{ kind: "idle" | "busy" | "ok" | "error"; message?: string }>({ kind: "idle" });
 
   const submit = async (e: React.FormEvent) => {
@@ -47,7 +48,7 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
       const res = await fetch(`/api/v1/cases/${cnr}/subscribe`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, channel, lang }),
+        body: JSON.stringify({ phone, channel, lang, relation: family ? "family" : "self" }),
       });
       const body = await res.json();
       if (!res.ok) setState({ kind: "error", message: body?.error?.message ?? "Could not set the reminder." });
@@ -104,6 +105,10 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
           </button>
         ))}
       </div>
+      <label className="flex cursor-pointer items-center gap-2 text-sm text-ink" lang={lang}>
+        <input type="checkbox" checked={family} onChange={(e) => setFamily(e.target.checked)} className="size-4 accent-stamp" />
+        {l.forFamily}
+      </label>
       {state.kind === "error" && (
         <p className="text-sm text-tareekh" role="alert">
           {state.message}
