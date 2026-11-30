@@ -143,6 +143,20 @@ describe("Understanding and policy", () => {
     expect(decide(s, understandByRules(correction, s.stage), correction).do).toBe("resolve");
   });
 
+  it("understands Hindi follow-ups as speech-to-text writes them, in Devanagari", () => {
+    const cases: [string, string][] = [
+      ["ऑर्डर का मतलब क्या है?", "explain_order"],
+      ["आदेश का मतलब क्या है?", "explain_order"],
+      ["क्या मैं केस जीत जाऊंगा?", "advice"],
+      ["क्या मैं केस जीत जाऊँगा?", "advice"],
+      ["मैं केस जीत जाऊंगी क्या?", "advice"],
+      ["सुनवाई के दिन क्या लेकर जाना है?", "hearing_day"],
+      ["मुझे याद दिलाना, और मेरे बेटे को भी।", "remind"],
+    ];
+    for (const [text, intent] of cases) expect(understandByRules(text, "idle", "hi").intent, text).toBe(intent);
+    expect(understandByRules("मुझे याद दिलाना, और मेरे बेटे को भी।", "idle", "hi").slots.forFamily).toBe(true);
+  });
+
   it("answers follow-ups from the last case", () => {
     const s = newSession("t3", "web");
     s.lastCnr = "BRPT010012342023";

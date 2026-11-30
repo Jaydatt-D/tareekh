@@ -14,6 +14,8 @@ function norm(text: string): string {
     .toLowerCase()
     .normalize("NFC")
     .replace(/़/g, "")
+    // Speech-to-text spells nasals either way (जाऊँगा / जाऊंगा); treat them alike.
+    .replace(/ँ/g, "ं")
     .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim()} `;
@@ -29,17 +31,19 @@ const NO = ["nahi", "nahin", "nai", "na", "no", "nope", "galat", "wrong", "not",
 const ADVICE = [
   "kya karun", "kya karu", "kya karoon", "kya karna chahiye", "kya karna hai", "jeetunga", "jeet jaunga", "jeetenge", "harunga", "haar jaunga", "salah", "advice", "should i", "will i win", "what should", "kaun sa vakil", "vakil badal", "lawyer change", "kitna paisa", "settle karun", "chances",
   "क्या करूँ", "क्या करूं", "क्या करू", "क्या करना चाहिए", "जीतूंगा", "जीतूँगा", "जीत जाऊँगा", "हार जाऊँगा", "सलाह", "वकील बदल", "कितना पैसा",
+  // As speech-to-text writes them: feminine forms, and English words in Devanagari.
+  "जीतूंगी", "जीत जाऊंगी", "जीत जाउंगा", "जीत जाउंगी", "जीतेंगे", "जीत पाऊंगा", "जीत पाऊंगी", "हार जाऊंगी", "केस जीत", "एडवाइस", "चांस",
   "काय करू", "काय करावे", "जिंकेन", "सल्ला", "কী করব", "কি করব", "জিতব", "পরামর্শ", "என்ன செய்வது", "என்ன செய்ய", "ஜெயிப்பேன்", "ஆலோசனை",
   "ఏం చేయాలి", "గెలుస్తానా", "సలహా", "શું કરું", "શું કરવું", "જીતીશ", "સલાહ", "ಏನು ಮಾಡಲಿ", "ಏನು ಮಾಡಬೇಕು", "ಗೆಲ್ಲುತ್ತೇನಾ", "ಸಲಹೆ", "എന്ത് ചെയ്യണം", "ജയിക്കുമോ", "ഉപദേശം", "ਕੀ ਕਰਾਂ", "ਕੀ ਕਰਨਾ ਚਾਹੀਦਾ", "ਜਿੱਤਾਂਗਾ", "ਸਲਾਹ",
 ];
 const LEGAL_HELP = ["legal help", "legal aid", "free lawyer", "free vakil", "muft vakil", "kanooni madad", "kanuni madad", "मुफ़्त वकील", "मुफ्त वकील", "क़ानूनी मदद", "कानूनी मदद", "कायदेशीर मदत", "আইনি সাহায্য", "சட்ட உதவி", "15100", "tele law", "tele-law", "dlsa", "న్యాయ సహాయం", "કાનૂની મદદ", "ಕಾನೂನು ನೆರವು", "നിയമസഹായം", "നിയമ സഹായം", "ਕਾਨੂੰਨੀ ਮਦਦ"];
-const REMIND = ["yaad", "remind", "reminder", "yaad dila", "याद", "रिमाइंडर", "आठवण", "মনে করিয়ে", "রিমাইন্ডার", "நினைவூட்டு", "நினைவூட்டல்", "alert", "bata dena", "batana", "గుర్తు", "గుర్తుచేయండి", "గుర్తు చేయండి", "યાદ", "ನೆನಪು", "ನೆನಪಿಸಿ", "ഓർമ്മിപ്പിക്കൂ", "ഓർമ്മിപ്പിക്കണം", "ഓർമ്മ", "ਯਾਦ"];
+const REMIND = ["yaad", "remind", "reminder", "yaad dila", "याद", "रिमाइंडर", "रिमाइंड", "आठवण", "মনে করিয়ে", "রিমাইন্ডার", "நினைவூட்டு", "நினைவூட்டல்", "alert", "bata dena", "batana", "గుర్తు", "గుర్తుచేయండి", "గుర్తు చేయండి", "યાદ", "ನೆನಪು", "ನೆನಪಿಸಿ", "ഓർമ്മിപ്പിക്കൂ", "ഓർമ്മിപ്പിക്കണം", "ഓർമ്മ", "ਯਾਦ"];
 const GREET = ["hi", "hello", "hey", "namaste", "namaskar", "start", "नमस्ते", "नमस्कार", "हेलो", "নমস্কার", "হ্যালো", "வணக்கம்", "vanakkam", "good morning", "నమస్కారం", "નમસ્તે", "ನಮಸ್ಕಾರ", "നമസ്കാരം", "ਨਮਸਤੇ", "ਸਤ", "ਸ੍ਰੀ", "ਅਕਾਲ"];
 const REPEAT = ["phir se", "fir se", "dobara", "repeat", "again", "say again", "फिर से", "दोबारा", "पुन्हा", "আবার", "மீண்டும்", "once more", "మళ్ళీ", "ફરી", "ಮತ್ತೆ", "വീണ്ടും", "ਦੁਬਾਰਾ", "ਫਿਰ ਤੋਂ"];
 const NEXT_DATE = ["agli tareekh", "agli tarikh", "next date", "next hearing", "kab hai", "tareekh kab", "date kab", "अगली तारीख", "अगली तारीख़", "तारीख कब", "कब है", "पुढची तारीख", "तारीख कधी", "পরের তারিখ", "কবে", "அடுத்த தேதி", "எப்போது", "తదుపరి తేదీ", "ఎప్పుడు", "આગળની તારીખ", "ક્યારે", "ಮುಂದಿನ ದಿನಾಂಕ", "ಯಾವಾಗ", "അടുത്ത തീയതി", "എപ്പോൾ", "ਅਗਲੀ ਤਾਰੀਖ਼", "ਅਗਲੀ ਤਾਰੀਖ", "ਕਦੋਂ"];
 const LAST = ["pichli baar", "pichhli baar", "last time", "last hearing", "kya hua", "पिछली बार", "क्या हुआ", "मागच्या वेळी", "काय झाले", "গতবার", "কী হয়েছিল", "கடந்த முறை", "என்ன நடந்தது", "పోయిన సారి", "గత సారి", "ఏం జరిగింది", "ગઈ વખતે", "શું થયું", "ಹಿಂದಿನ ಬಾರಿ", "ಏನಾಯಿತು", "കഴിഞ്ഞ തവണ", "എന്ത് നടന്നു", "ਪਿਛਲੀ ਵਾਰ", "ਕੀ ਹੋਇਆ"];
 const NEXT_STEP = ["aage kya", "aage kya hoga", "next kya", "what happens next", "what next", "ab kya hoga", "आगे क्या", "अब क्या होगा", "पुढे काय", "এরপর কী", "এর পর কী", "அடுத்து என்ன", "తర్వాత ఏమిటి", "తర్వాత ఏం", "આગળ શું", "હવે શું", "ಮುಂದೆ ಏನು", "ഇനി എന്ത്", "ਅੱਗੇ ਕੀ"];
-const MEANING = ["matlab", "meaning", "kya hota hai", "what is", "what does", "मतलब", "अर्थ", "क्या होता है", "म्हणजे काय", "মানে", "অর্থ", "அர்த்தம்", "என்றால் என்ன", "అంటే ఏమిటి", "అర్థం", "એટલે શું", "અર્થ", "મતલબ", "ಅಂದರೆ ಏನು", "ಅರ್ಥ", "എന്നാൽ എന്ത്", "അർത്ഥം", "ਮਤਲਬ", "ਅਰਥ"];
+const MEANING = ["matlab", "meaning", "kya hota hai", "what is", "what does", "मतलब", "मीनिंग", "अर्थ", "क्या होता है", "म्हणजे काय", "মানে", "অর্থ", "அர்த்தம்", "என்றால் என்ன", "అంటే ఏమిటి", "అర్థం", "એટલે શું", "અર્થ", "મતલબ", "ಅಂದರೆ ಏನು", "ಅರ್ಥ", "എന്നാൽ എന്ത്", "അർത്ഥം", "ਮਤਲਬ", "ਅਰਥ"];
 const JOURNEY = ["kitna bacha", "kab khatam", "kahan tak", "how long", "which stage", "kis stage", "kab tak chalega", "कितना बचा", "कब ख़त्म", "कब खत्म", "कहाँ तक", "किती बाकी", "কত দিন", "কোন পর্যায়", "কোন পর্যায়ে", "পর্যায়ে", "எவ்வளவு நாள்", "எந்த கட்டம்", "எந்த கட்டத்தில்", "ఏ దశ", "ఏ దశలో", "ఎంత కాలం", "કયા પગથિયે", "કેટલો સમય", "ಯಾವ ಹಂತ", "ಯಾವ ಹಂತದಲ್ಲಿದೆ", "ಎಷ್ಟು ಸಮಯ", "ഏത് ഘട്ടം", "ഏത് ഘട്ടത്തിലാണ്", "എത്ര കാലം", "ਕਿਹੜੇ ਪੜਾਅ", "ਕਿੰਨਾ ਸਮਾਂ"];
 /** A reminder for someone else in the family ("mere bete ko bhi yaad dilao"). */
 const FAMILY = [
@@ -53,7 +57,7 @@ const FAMILY = [
 /** Hearing-day questions: what to bring, which courtroom, what time. */
 const HEARING_DAY = [
   "kya le jaana", "kya le jana", "kya lekar", "kya laana", "kya lana", "kaun sa court room", "court room", "courtroom", "kitne baje", "kis samay", "what to bring", "bring", "le jaun", "le jaaun", "le jaaoon",
-  "need to bring", "which courtroom", "which court room", "what time", "hearing day", "क्या लेकर", "क्या ले जाना", "क्या लाना", "कोर्ट रूम", "कितने बजे",
+  "need to bring", "which courtroom", "which court room", "what time", "hearing day", "क्या लेकर", "क्या ले जाना", "क्या लाना", "कोर्ट रूम", "कितने बजे", "कोर्टरूम", "लेकर जाना", "ले जाऊं",
   "काय घेऊन", "किती वाजता", "কী নিয়ে যেতে", "কি নিয়ে যেতে", "কোন এজলাস", "কটার সময়", "என்ன கொண்டு", "எந்த அறை", "எத்தனை மணி",
   "ఏం తీసుకెళ్లాలి", "కోర్టు హాలు", "ఎన్ని గంటలకు", "શું લઈ જવાનું", "કોર્ટ રૂમ", "કેટલા વાગ્યે", "ಏನು ತೆಗೆದುಕೊಂಡು", "ಕೋರ್ಟ್ ಹಾಲ್", "ಎಷ್ಟು ಗಂಟೆಗೆ",
   "എന്ത് കൊണ്ടുപോകണം", "കോടതി മുറി", "എത്ര മണിക്ക്", "ਕੀ ਲੈ ਕੇ", "ਕੋਰਟ ਰੂਮ", "ਕਿੰਨੇ ਵਜੇ",
@@ -61,7 +65,7 @@ const HEARING_DAY = [
 
 /** Asking what the court's order says. Inflected forms are listed because matching is by whole word. */
 const EXPLAIN_ORDER = [
-  "order", "orders", "aadesh", "adesh", "hukum", "hukm", "आदेश", "आदेशात", "हुक्म", "हुकुम", "আদেশ", "আদেশে", "உத்தரவு", "உத்தரவை",
+  "order", "orders", "aadesh", "adesh", "hukum", "hukm", "आदेश", "आदेशात", "हुक्म", "हुकुम", "ऑर्डर", "आर्डर", "ऑर्डर्स", "ऑर्डरचा", "আদেশ", "আদেশে", "உத்தரவு", "உத்தரவை",
   "ఉత్తర్వు", "ఉత్తర్వులు", "હુકમ", "ಆದೇಶ", "ಆದೇಶವನ್ನು", "ഉത്തരവ്", "ഉത്തരവിൽ", "ਹੁਕਮ",
 ];
 const ORDINALS: [RegExp, number][] = [
