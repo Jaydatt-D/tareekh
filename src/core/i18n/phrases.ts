@@ -31,6 +31,7 @@ export type Phrases = {
   updateMsg: (court: string, change: string) => string;
   outdated: string;
   photoKeyNotSet: string;
+  photoFailed: string;
   needsCheck: string;
   next: (date: string, court: string) => string;
   last: (date: string, what: string) => string;
@@ -81,6 +82,7 @@ const BASE: Record<BaseLang, Phrases> = {
     updateMsg: (c, w) => `${c} में आपके केस में बदलाव हुआ है: ${w}`,
     outdated: "कोर्ट की वेबसाइट अभी नहीं खुल रही, यह जानकारी पुरानी हो सकती है।",
     photoKeyNotSet: "फ़ोटो पढ़ने की सुविधा अभी चालू नहीं है (key not set)। कृपया केस के बारे में बोलिए।",
+    photoFailed: "अभी फ़ोटो पढ़ी नहीं जा सकी। थोड़ी देर में फिर कोशिश कीजिए, या केस के बारे में बोलिए।",
     needsCheck: "कोई बात अलग लगे तो अपने कोर्ट नोटिस या कोर्ट ऑफ़िस से मिला लें।",
     next: (d, c) => `आपकी अगली तारीख़ ${d} है, ${c} में।`,
     last: (d, w) => `पिछली बार ${d} को ${w}।`,
@@ -127,6 +129,7 @@ const BASE: Record<BaseLang, Phrases> = {
     updateMsg: (c, w) => `There is an update in your case at ${c}: ${w}`,
     outdated: "The court website is not responding right now, so this may be out of date.",
     photoKeyNotSet: "Photo reading is not switched on yet (key not set). Please tell me about your case.",
+    photoFailed: "I couldn't read the photo just now. Please try again in a moment, or tell me about your case.",
     needsCheck: "If anything looks different, check your court notice or the court office.",
     next: (d, c) => `Your next date is ${d}, at ${c}.`,
     last: (d, w) => `Last time, on ${d}, ${w}.`,
@@ -173,6 +176,7 @@ const BASE: Record<BaseLang, Phrases> = {
     updateMsg: (c, w) => `${c} मधील तुमच्या केसमध्ये बदल झाला आहे: ${w}`,
     outdated: "कोर्टाची वेबसाइट सध्या उघडत नाही, ही माहिती जुनी असू शकते.",
     photoKeyNotSet: "फोटो वाचण्याची सुविधा अजून चालू नाही (key not set). कृपया केसबद्दल बोला.",
+    photoFailed: "आत्ता फोटो वाचता आला नाही. थोड्या वेळाने पुन्हा प्रयत्न करा, किंवा केसबद्दल बोला.",
     needsCheck: "काही वेगळं वाटलं तर कोर्ट नोटीस किंवा कोर्ट ऑफिसमध्ये खात्री करा.",
     next: (d, c) => `तुमची पुढची तारीख ${d} आहे, ${c} मध्ये.`,
     last: (d, w) => `मागच्या वेळी ${d} रोजी ${w}.`,
@@ -219,6 +223,7 @@ const BASE: Record<BaseLang, Phrases> = {
     updateMsg: (c, w) => `${c}-এ আপনার মামলায় পরিবর্তন হয়েছে: ${w}`,
     outdated: "কোর্টের ওয়েবসাইট এখন খুলছে না, এই তথ্য পুরনো হতে পারে।",
     photoKeyNotSet: "ছবি পড়ার সুবিধা এখনও চালু নেই (key not set)। দয়া করে মামলার কথা বলুন।",
+    photoFailed: "এখন ছবিটি পড়া গেল না। একটু পরে আবার চেষ্টা করুন, অথবা মামলার কথা বলুন।",
     needsCheck: "কিছু আলাদা মনে হলে কোর্টের নোটিস বা কোর্ট অফিসে মিলিয়ে নিন।",
     next: (d, c) => `আপনার পরের তারিখ ${d}, ${c}-এ।`,
     last: (d, w) => `গতবার ${d} তারিখে ${w}।`,
@@ -265,6 +270,7 @@ const BASE: Record<BaseLang, Phrases> = {
     updateMsg: (c, w) => `${c}-இல் உங்கள் வழக்கில் மாற்றம்: ${w}`,
     outdated: "நீதிமன்ற இணையதளம் இப்போது திறக்கவில்லை, இந்தத் தகவல் பழையதாக இருக்கலாம்.",
     photoKeyNotSet: "புகைப்படம் படிக்கும் வசதி இன்னும் இயக்கப்படவில்லை (key not set). வழக்கைப் பற்றிச் சொல்லுங்கள்.",
+    photoFailed: "இப்போது புகைப்படத்தைப் படிக்க முடியவில்லை. சிறிது நேரத்தில் மீண்டும் முயலுங்கள், அல்லது வழக்கைப் பற்றிச் சொல்லுங்கள்.",
     needsCheck: "ஏதாவது வேறுபாடு தெரிந்தால் நீதிமன்ற அறிவிப்பு அல்லது நீதிமன்ற அலுவலகத்தில் சரிபார்க்கவும்.",
     next: (d, c) => `உங்கள் அடுத்த விசாரணை தேதி ${d}, ${c}-இல்.`,
     last: (d, w) => `கடந்த முறை ${d} அன்று ${w}.`,

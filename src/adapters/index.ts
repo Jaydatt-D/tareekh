@@ -8,11 +8,12 @@ import { config } from "@/platform/config";
 import { log } from "@/platform/logger";
 import { registerProvider, runHedged, runLadder, type LadderResult } from "@/platform/registry";
 import type { CaseRecord, Lang, Understanding } from "@/core/domain/types";
-import type { AudioInput, ExplainOutput, NoticeReading, SendResult, SttResult } from "@/ports";
+import type { AudioInput, ExplainOutput, LlmProvider, NoticeReading, SendResult, SttResult } from "@/ports";
 import { toWav16k, wavHasAudio } from "@/adapters/audio/ffmpeg";
 import { STT_PROVIDERS } from "@/adapters/stt/providers";
 import { TTS_PROVIDERS } from "@/adapters/tts/providers";
 import { anthropicLlm } from "@/adapters/llm/anthropic";
+import { openrouterLlm } from "@/adapters/llm/openrouter";
 import { COURT_PROVIDERS } from "@/adapters/courts/providers";
 import { twilioMessaging } from "@/adapters/messaging/twilio";
 import { audioStore } from "@/platform/repositories/audio";
@@ -31,6 +32,7 @@ registerProvider({ id: "bhashini", label: "Bhashini voices (Govt. of India)", ca
 registerProvider({ id: "elevenlabs", label: "ElevenLabs voices", capability: "tts", keys: ["ELEVENLABS_API_KEY"], configured: () => Boolean(config.elevenlabs.apiKey), docs: "https://elevenlabs.io/docs" });
 registerProvider({ id: "browser", label: "Browser voice", capability: "tts", keys: [], free: true, configured: () => true });
 
+registerProvider({ id: "openrouter", label: "Free models (OpenRouter)", capability: "llm", keys: ["OPENROUTER_API_KEY"], configured: () => Boolean(config.openrouter.apiKey), docs: "https://openrouter.ai/docs" });
 registerProvider({ id: "anthropic", label: `Claude (${config.anthropic.model})`, capability: "llm", keys: ["ANTHROPIC_API_KEY"], configured: () => Boolean(config.anthropic.apiKey), docs: "https://docs.claude.com" });
 registerProvider({ id: "rules", label: "Rules + templates (Legal Lexicon)", capability: "llm", keys: [], free: true, configured: () => true });
 
@@ -50,7 +52,7 @@ export const LADDER_ORDER = {
   get tts() {
     return [...config.ladders.tts.filter((id) => TTS_PROVIDERS.some((p) => p.id === id)), "browser"];
   },
-  llm: ["anthropic", "rules"],
+  llm: ["openrouter", "anthropic", "rules"],
   courts: ["ecourts-http", "firecrawl", "cache", "sample"],
   messaging: ["twilio-whatsapp", "twilio-voice", "outbox"],
 };
@@ -107,21 +109,35 @@ function registryConfigured(cap: "stt" | "tts", id: string): boolean {
 // ---------------------------------------------------------------------------
 // Language model
 
+/** photo = read a court paper. Explaining what it says is "explain". */
+export type LlmJob = "photo" | "understand" | "explain";
+
+/** The providers that may do a job, in order: free models first, then Claude. */
+function llmFor(job: LlmJob): LlmProvider[] {
+  const out: LlmProvider[] = [];
+  if (config.openrouter.apiKey && config.openrouter.use.includes(job)) out.push(openrouterLlm);
+  if (config.anthropic.apiKey) out.push(anthropicLlm);
+  return out;
+}
+
+async function runLlm<T extends object>(job: LlmJob, call: (p: LlmProvider) => Promise<T | null>): Promise<(T & { provider?: string }) | null> {
+  const providers = llmFor(job);
+  const r = await runLadder("llm", providers.map((p) => p.id), (id) => call(providers.find((p) => p.id === id)!));
+  return r ? { ...r.value, provider: r.provider } : null;
+}
+
 export const llm = {
-  available(): boolean {
-    return Boolean(config.anthropic.apiKey);
+  available(job: LlmJob): boolean {
+    return llmFor(job).length > 0;
   },
-  async understand(transcript: string, ctx: { stage: string; lang?: Lang; knownCase?: string }): Promise<Understanding | null> {
-    const r = await runLadder("llm", ["anthropic"], () => anthropicLlm.understand(transcript, ctx));
-    return r?.value ?? null;
+  async understand(transcript: string, ctx: { stage: string; lang?: Lang; knownCase?: string }): Promise<(Understanding & { provider?: string }) | null> {
+    return runLlm("understand", (p) => p.understand(transcript, ctx));
   },
-  async readNotice(image: { data: Buffer; mediaType: string }): Promise<NoticeReading | null> {
-    const r = await runLadder("llm", ["anthropic"], () => anthropicLlm.readNotice(image));
-    return r?.value ?? null;
+  async readNotice(image: { data: Buffer; mediaType: string }): Promise<(NoticeReading & { provider?: string }) | null> {
+    return runLlm("photo", (p) => p.readNotice(image));
   },
-  async explain(input: Parameters<typeof anthropicLlm.explain>[0]): Promise<ExplainOutput | null> {
-    const r = await runLadder("llm", ["anthropic"], () => anthropicLlm.explain(input));
-    return r?.value ?? null;
+  async explain(input: Parameters<LlmProvider["explain"]>[0]): Promise<(ExplainOutput & { provider?: string }) | null> {
+    return runLlm("explain", (p) => p.explain(input));
   },
 };
 

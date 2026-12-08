@@ -57,6 +57,12 @@ const Schema = z.object({
   BHASHINI_PIPELINE_ID: z.string().optional().default("64392f96daac500b55c543cd"),
   BHASHINI_TTS_GENDER: z.enum(["female", "male"]).optional().default("female"),
 
+  OPENROUTER_API_KEY: optional,
+  /** Tried in order. Each must be able to read images. */
+  OPENROUTER_MODELS: z.string().optional().default("nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free,google/gemma-4-31b-it:free"),
+  /** Jobs it may do: photo, understand, explain. */
+  OPENROUTER_USE: z.string().optional().default("photo"),
+
   ANTHROPIC_API_KEY: optional,
   ANTHROPIC_MODEL: z.string().optional().default("claude-opus-5-5"),
 
@@ -198,6 +204,17 @@ export const config = {
       return load().BHASHINI_TTS_GENDER;
     },
   },
+  openrouter: {
+    get apiKey() {
+      return load().OPENROUTER_API_KEY;
+    },
+    get models() {
+      return list(load().OPENROUTER_MODELS);
+    },
+    get use() {
+      return list(load().OPENROUTER_USE);
+    },
+  },
   anthropic: {
     get apiKey() {
       return load().ANTHROPIC_API_KEY;
@@ -285,6 +302,7 @@ export function keyStatus() {
     elevenlabs: Boolean(config.elevenlabs.apiKey),
     sarvam: Boolean(config.sarvam.apiKey),
     bhashini: Boolean(config.bhashini.userId && config.bhashini.apiKey),
+    openrouter: Boolean(config.openrouter.apiKey),
     anthropic: Boolean(config.anthropic.apiKey),
     twilioWhatsapp: twilio && Boolean(config.twilio.whatsappFrom),
     twilioVoice: twilio && Boolean(config.twilio.voiceFrom),

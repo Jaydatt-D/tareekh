@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 const PIPELINE = [
   { name: "Listen", body: "Wispr Flow, Sarvam or ElevenLabs turn speech into text, keeping Hinglish and self-corrections. Without a key, the browser listens." },
-  { name: "Understand", body: "Rules in five languages catch CNRs, yes/no, phone numbers and advice requests exactly. Claude handles messy descriptions." },
+  { name: "Understand", body: "Rules in ten languages catch CNRs, yes/no, phone numbers and advice requests exactly. A language model, if switched on, reads photos and messy descriptions." },
   { name: "Find the case", body: "Spoken CNRs are decoded across languages; party names are matched across scripts and spellings; one clear match is read back for a yes." },
   { name: "Explain", body: "The answer is built from a fact ledger of the court record, in the person's language, then checked so no date or number is invented." },
   { name: "Speak and remind", body: "The reply is spoken. Two days before each hearing, a WhatsApp voice note or a phone call reminds them, and changes are announced." },

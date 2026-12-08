@@ -33,7 +33,7 @@ export default async function ConsoleOverview() {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Stat label="Conversations" value={o.turns.sessions} hint={`${o.turns.turns} turns`} />
-        <Stat label="Answers given" value={o.turns.answered} hint={`${Math.round(o.turns.llmShare * 100)}% used Claude`} />
+        <Stat label="Answers given" value={o.turns.answered} hint={`${Math.round(o.turns.llmShare * 100)}% used a language model`} />
         <Stat label="Advice redirected" value={o.turns.adviceDeflected} hint="sent to free legal aid" />
         <Stat label="Cases tracked" value={o.cases.tracked} hint={`${o.cases.upcoming7d} hearings in 7 days`} />
         <Stat label="Reminders" value={o.outbox.sent + o.outbox.simulated} hint={`${o.outbox.pending} pending · ${o.outbox.failed} failed`} tone={o.outbox.failed ? "warn" : undefined} />

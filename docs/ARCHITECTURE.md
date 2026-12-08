@@ -153,7 +153,7 @@ src/
 ├── adapters/                    INFRASTRUCTURE: one folder per vendor, each key-optional
 │   ├── stt/ wispr · elevenlabs · sarvam
 │   ├── tts/ elevenlabs · sarvam
-│   ├── llm/ anthropic
+│   ├── llm/ openrouter, anthropic
 │   ├── courts/ ecourts-http · firecrawl · sample
 │   ├── messaging/ twilio
 │   └── audio/ ffmpeg
@@ -215,7 +215,7 @@ Phone numbers are stored only where needed for delivery (`subscriptions.contact`
 | Text-to-speech | ElevenLabs → Sarvam Bulbul | Browser speechSynthesis (web); Twilio `<Say>` (phone); text |
 | Understanding | Claude (structured output) | Rule-based NLU (always runs, also as a guard) |
 | Explanation | Claude (guarded) | Language templates |
-| Notice photo | Claude vision | Ask for spoken CNR |
+| Notice photo | Free vision models (OpenRouter), then Claude | Ask for spoken CNR |
 | Case data | eCourts partner HTTP → Firecrawl (eCourts CNR) | SQLite cache → sample dataset |
 | Messaging | Twilio WhatsApp / Voice | Outbox marks "simulated", visible in console |
 

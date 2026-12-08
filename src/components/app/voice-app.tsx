@@ -22,6 +22,7 @@ import { ui } from "@/core/i18n/ui";
 import { CaseFile } from "@/components/app/case-file";
 import { browserRecognize, browserSpeechSupported, MicDeniedError, micSupported, recordUtterance, speak, stopSpeaking, type ListenHandle } from "@/components/app/voice-io";
 import { rememberCase } from "@/components/app/recent-cases";
+import { shrinkPhoto } from "@/components/app/shrink-photo";
 import { cn } from "@/lib/utils";
 
 type Msg = { id: number; who: "tareekh" | "you"; text: string; lang: Lang; turn?: TurnResult; error?: { code: string; requestId?: string } };
@@ -269,12 +270,12 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     send({ text, source: "typed" }, text);
   };
 
-  const onPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     usedVoice.current = false;
-    send({ image: file }, `📷 ${l.photo}`);
+    send({ image: await shrinkPhoto(file) }, `📷 ${l.photo}`);
   };
 
   const busy = phase === "thinking";

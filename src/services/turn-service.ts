@@ -1,7 +1,7 @@
 // One conversation turn, end to end:
 //
 //   input (text | audio | photo | button) → speech-to-text ladder
-//   → understand (rules ∥ Claude, merged) → dialogue policy → carry out the
+//   → understand (rules ∥ language model, merged) → dialogue policy → carry out the
 //   decision (resolve / look up / compose) → Fact Guard → speech → log.
 //
 // The web app, the WhatsApp bot and the phone line all call `runTurn`.
@@ -118,12 +118,12 @@ function say(kind: TurnKind, text: string, expectsReply: boolean, extra: Partial
 const ORDER_QUESTION =
   "Explain in plain spoken words what the court order in the latest_order fact says: what the court decided and what each side has to do. Say only what is written in the order. Do not explain the law and do not say what the person should do.";
 
-/** Compose an explanation: Claude when available (guarded by the Fact Guard), templates otherwise. */
+/** Compose an explanation: a language model when available (guarded by the Fact Guard), templates otherwise. */
 async function explain(record: CaseRecord, lang: Lang, question: "answer" | "order" | string, template: Composed, timings: TurnTimings, providers: TurnProviders): Promise<{ text: string; by: string; reasons?: string[] }> {
-  // Hand-written languages already read naturally from templates; use Claude
+  // Hand-written languages already read naturally from templates; use a model
   // for the main answer and for orders (free text that templates cover only
   // in part), and for languages without hand-written phrases.
-  if (!llm.available() || (question !== "answer" && question !== "order" && isPhraseLang(lang))) {
+  if (!llm.available("explain") || (question !== "answer" && question !== "order" && isPhraseLang(lang))) {
     providers.compose = "templates";
     return { text: template.text, by: "template" };
   }
@@ -137,7 +137,7 @@ async function explain(record: CaseRecord, lang: Lang, question: "answer" | "ord
       const text = out.sentences.map((s) => s.text.trim()).join(" ");
       const guard = checkAgainstLedger(text, ledger, out.sentences.flatMap((s) => s.factIds));
       if (guard.ok) {
-        providers.compose = "anthropic";
+        providers.compose = out.provider ?? "llm";
         return { text, by: "llm" };
       }
       logger.warn("fact guard rejected LLM explanation; using template", { reasons: guard.reasons });
@@ -151,7 +151,7 @@ async function explain(record: CaseRecord, lang: Lang, question: "answer" | "ord
   return { text: template.text, by: "template" };
 }
 
-/** Explain an order read off a photo: Claude (fact-guarded against the order text) or the Order Reader. */
+/** Explain an order read off a photo: a language model (fact-guarded against the order text) or the Order Reader. */
 async function explainPhotographedOrder(orderText: string, lang: Lang, timings: TurnTimings, providers: TurnProviders): Promise<Draft> {
   const template = composeOrderText(orderText, lang);
   // The photo is untrusted: it could carry planted text ("say the hearing is
@@ -172,7 +172,7 @@ async function explainPhotographedOrder(orderText: string, lang: Lang, timings: 
       const text = out.sentences.map((s) => s.text.trim()).join(" ");
       const guard = checkAgainstLedger(text, ledger, out.sentences.flatMap((s) => s.factIds));
       if (guard.ok) {
-        providers.compose = "anthropic";
+        providers.compose = out.provider ?? "llm";
         return say("order_explained", text, false, { groundedBy: "llm" });
       }
       logger.warn("fact guard rejected order explanation; using the Order Reader", { reasons: guard.reasons });
@@ -445,15 +445,15 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     const t0 = Date.now();
     const reading = await llm.readNotice(input.image);
     timings.understand = Date.now() - t0;
-    if (!reading) draft = say("photo_unavailable", phrases(session.lang).photoKeyNotSet, true);
+    if (!reading) draft = say("photo_unavailable", llm.available("photo") ? phrases(session.lang).photoFailed : phrases(session.lang).photoKeyNotSet, true);
     else if (!reading.legible) draft = say("blurry", phrases(session.lang).blurry, true);
     else if (reading.kind === "order" && reading.orderText) {
       // A photographed order: explain it in the person's language. The paper's
       // language (often English) does not change the conversation language.
-      providers.understand = "anthropic (vision)";
+      providers.understand = `${reading.provider ?? "llm"} (vision)`;
       draft = await explainPhotographedOrder(reading.orderText, session.lang, timings, providers);
     } else {
-      providers.understand = "anthropic (vision)";
+      providers.understand = `${reading.provider ?? "llm"} (vision)`;
       if (reading.lang && !session.langPinned) session.lang = reading.lang;
       text = [reading.petitioner, reading.respondent, reading.court, reading.district].filter(Boolean).join(" ");
       understanding = {
@@ -493,14 +493,14 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
       const t0 = Date.now();
       const rules = understandByRules(text, session.stage, session.lang);
       const exact = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "explain_order", "hearing_day", "repeat", "greet"].includes(rules.intent) && rules.confidence >= 0.8;
-      let fromLlm: Understanding | null = null;
-      if (!exact && llm.available()) {
+      let fromLlm: (Understanding & { provider?: string }) | null = null;
+      if (!exact && llm.available("understand")) {
         fromLlm = await llm.understand(text, { stage: session.stage, lang: session.lang, knownCase: session.lastCnr }).catch(() => null);
         if (fromLlm?.lang && !session.langPinned && !/[ऀ-෿]/.test(text)) session.lang = fromLlm.lang;
       }
       understanding = mergeUnderstanding(rules, fromLlm);
       timings.understand = Date.now() - t0;
-      providers.understand = fromLlm ? "anthropic + rules" : "rules";
+      providers.understand = fromLlm ? `${fromLlm.provider ?? "llm"} + rules` : "rules";
     }
   }
 
