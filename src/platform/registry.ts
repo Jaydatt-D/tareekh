@@ -9,6 +9,11 @@
 //
 // Breaker: 3 consecutive failures open the circuit for 60 s; after that one
 // trial call is allowed (half-open); success closes it again.
+//
+// Speech uses the hedged walk (runHedged): someone is waiting in silence, so a
+// provider that is merely slow must not hold up the turn. If it has not
+// answered within hedgeMs, the next rung starts alongside it and the first good
+// answer wins; deadlineMs bounds the whole walk.
 
 import { log, redact } from "@/platform/logger";
 
@@ -121,6 +126,102 @@ export async function runLadder<T>(
     }
   }
   return null;
+}
+
+export type HedgeOptions = { hedgeMs: number; deadlineMs: number };
+
+/**
+ * Walk a ladder without waiting for slow rungs. The next rung starts when the
+ * current one fails, has nothing, or is still silent after hedgeMs. When no
+ * other rung is left, the first one is asked once more if it is still silent
+ * (a stuck request often succeeds when sent again). Losers are aborted.
+ *
+ * If every configured rung has an open breaker, the first is tried anyway:
+ * one bounded attempt is better than certain silence.
+ */
+export async function runHedged<T>(
+  cap: Capability,
+  order: string[],
+  attempt: (providerId: string, signal: AbortSignal) => Promise<T | null>,
+  { hedgeMs, deadlineMs }: HedgeOptions,
+): Promise<LadderResult<T> | null> {
+  const configured = order.filter((id) => state.providers.get(keyOf(cap, id))?.configured());
+  const closed = configured.filter((id) => !isOpen(cap, id));
+  const rungs = closed.length ? closed : configured.slice(0, 1);
+  if (!rungs.length) return null;
+  const plan = [...rungs, rungs[0]];
+
+  const started = Date.now();
+  const tried: string[] = [];
+  const settled = new Set<string>();
+  type Run = { id: string; at: number; abort: AbortController };
+  const pending = new Set<Run>();
+
+  return new Promise((resolve) => {
+    let next = 0;
+    let done = false;
+    let hedge: ReturnType<typeof setTimeout> | undefined;
+
+    const finish = (result: LadderResult<T> | null, why: string) => {
+      if (done) return;
+      done = true;
+      clearTimeout(hedge);
+      clearTimeout(deadline);
+      // A provider that was overtaken or ran out of time counts as a failure, so
+      // the breaker soon skips it. Not when its own second request won.
+      const slow = new Set([...pending].map((r) => r.id).filter((id) => id !== result?.provider && !settled.has(id)));
+      for (const id of slow) {
+        const first = [...pending].find((r) => r.id === id)!;
+        const ms = Date.now() - first.at;
+        if (ms >= hedgeMs) {
+          recordFailure(cap, id, new Error(`${why} after ${ms} ms`), ms);
+          log.warn("provider too slow", { component: "registry", capability: cap, provider: id, ms, why });
+        }
+      }
+      for (const r of pending) r.abort.abort();
+      resolve(result);
+    };
+
+    const launch = () => {
+      clearTimeout(hedge);
+      if (done) return;
+      const id = plan[next];
+      // The repeat only makes sense while the first request is still silent.
+      if (id === undefined || (next === plan.length - 1 && settled.has(id))) {
+        if (!pending.size) finish(null, "no answer");
+        return;
+      }
+      next += 1;
+      if (!tried.includes(id)) tried.push(id);
+      const run: Run = { id, at: Date.now(), abort: new AbortController() };
+      pending.add(run);
+      hedge = setTimeout(launch, hedgeMs);
+      Promise.resolve()
+        .then(() => attempt(id, run.abort.signal))
+        .then(
+          (value) => {
+            if (done) return;
+            pending.delete(run);
+            settled.add(id);
+            recordSuccess(cap, id, Date.now() - run.at);
+            if (value === null || value === undefined) launch();
+            else finish({ value, provider: id, ms: Date.now() - started, tried }, "overtaken");
+          },
+          (err) => {
+            if (done) return;
+            pending.delete(run);
+            settled.add(id);
+            const ms = Date.now() - run.at;
+            recordFailure(cap, id, err, ms);
+            log.warn("provider failed, trying next", { component: "registry", capability: cap, provider: id, ms, err });
+            launch();
+          },
+        );
+    };
+
+    const deadline = setTimeout(() => finish(null, "timed out"), deadlineMs);
+    launch();
+  });
 }
 
 export type ProviderStatus = {

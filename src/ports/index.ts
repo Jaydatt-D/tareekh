@@ -16,14 +16,14 @@ export type SttResult = { text: string; lang?: Lang };
 
 export interface SttProvider {
   id: string;
-  transcribe(audio: AudioInput, opts: { lang?: Lang; keywords: string[] }): Promise<SttResult | null>;
+  transcribe(audio: AudioInput, opts: { lang?: Lang; keywords: string[]; signal?: AbortSignal }): Promise<SttResult | null>;
 }
 
 export type TtsAudio = { data: Buffer; mimeType: "audio/mpeg" | "audio/wav" };
 
 export interface TtsProvider {
   id: string;
-  synthesize(text: string, lang: Lang): Promise<TtsAudio | null>;
+  synthesize(text: string, lang: Lang, signal?: AbortSignal): Promise<TtsAudio | null>;
 }
 
 export type NoticeReading = {

@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:pg": "cross-env TAREEKH_TEST_DB=pglite vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "eval": "vitest run --config vitest.eval.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

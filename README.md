@@ -115,6 +115,7 @@ npm install
 npm run dev         # http://localhost:3000
 npm test            # core logic + full conversations, no keys needed
 npm run typecheck
+npm run eval        # understanding accuracy in ten languages, see docs/ACCURACY.md
 ```
 
 Requires Node 22.13+ (uses the built-in `node:sqlite`). The Docker image uses Node 24 and includes ffmpeg.

@@ -8,26 +8,15 @@ import type { DialogueStage, Intent, Lang, Slots, Understanding } from "@/core/d
 import { cnrFromSpeech, phoneFromSpeech } from "@/core/cnr/cnr";
 import { TERM_WORDS } from "@/core/lexicon/stages";
 import type { StageCode } from "@/core/domain/types";
-
-function norm(text: string): string {
-  return ` ${text
-    .toLowerCase()
-    .normalize("NFC")
-    .replace(/़/g, "")
-    // Speech-to-text spells nasals either way (जाऊँगा / जाऊंगा); treat them alike.
-    .replace(/ँ/g, "ं")
-    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim()} `;
-}
+import { intentFromCues, mentionsRelative, normalize as norm, withoutNames } from "@/core/nlu/cues";
 
 function has(text: string, phrases: string[]): boolean {
   const n = norm(text);
   return phrases.some((p) => n.includes(norm(p)));
 }
 
-const YES = ["haan", "han", "haa", "ha", "ji haan", "ji", "sahi", "sahi hai", "theek", "thik", "yes", "yeah", "yep", "yup", "correct", "right", "ok", "okay", "bilkul", "हाँ", "हां", "हा", "जी", "जी हाँ", "सही", "ठीक", "बिल्कुल", "हो", "होय", "बरोबर", "हाँ जी", "হ্যাঁ", "হ্যা", "ঠিক", "আচ্ছা", "ঠিক আছে", "ஆம்", "ஆமாம்", "சரி", "aam", "aamaa", "sari", "seri", "అవును", "ఔను", "సరే", "હા", "હા જી", "બરાબર", "સાચું", "ಹೌದು", "ಸರಿ", "അതെ", "ശരി", "ശരിയാണ്", "ਹਾਂ", "ਹਾਂ ਜੀ", "ਠੀਕ", "ਠੀਕ ਹੈ"];
-const NO = ["nahi", "nahin", "nai", "na", "no", "nope", "galat", "wrong", "not", "नहीं", "नही", "ना", "गलत", "ग़लत", "नाही", "না", "ভুল", "இல்லை", "illai", "illa", "தவறு", "thappu", "కాదు", "లేదు", "వద్దు", "ના", "નહીં", "ખોટું", "ಇಲ್ಲ", "ಅಲ್ಲ", "ಬೇಡ", "അല്ല", "ഇല്ല", "വേണ്ട", "ਨਹੀਂ", "ਨਾ", "ਗਲਤ", "ਗ਼ਲਤ"];
+const YES = ["haan", "han", "haa", "ha", "ji haan", "ji", "sahi", "sahi hai", "theek", "thik", "yes", "yeah", "yep", "yup", "correct", "right", "ok", "okay", "bilkul", "हाँ", "हां", "हा", "जी", "जी हाँ", "सही", "ठीक", "बिल्कुल", "हो", "होय", "बरोबर", "हाँ जी", "হ্যাঁ", "হ্যা", "ঠিক", "আচ্ছা", "ঠিক আছে", "ஆம்", "ஆமாம்", "ஆமா", "சரி", "aam", "aamaa", "sari", "seri", "అవును", "ఔను", "సరే", "હા", "હા જી", "બરાબર", "સાચું", "ಹೌದು", "ಸರಿ", "അതെ", "ശരി", "ശരിയാണ്", "ਹਾਂ", "ਹਾਂ ਜੀ", "ਠੀਕ", "ਠੀਕ ਹੈ"];
+const NO = ["nahi", "nahin", "nai", "na", "no", "nope", "galat", "wrong", "not", "नहीं", "नही", "ना", "गलत", "ग़लत", "नाही", "না", "ভুল", "இல்லை", "இல்ல", "illai", "illa", "தவறு", "thappu", "కాదు", "లేదు", "వద్దు", "ના", "નહીં", "ખોટું", "ಇಲ್ಲ", "ಅಲ್ಲ", "ಬೇಡ", "അല്ല", "ഇല്ല", "വേണ്ട", "ਨਹੀਂ", "ਨਾ", "ਗਲਤ", "ਗ਼ਲਤ"];
 const ADVICE = [
   "kya karun", "kya karu", "kya karoon", "kya karna chahiye", "kya karna hai", "jeetunga", "jeet jaunga", "jeetenge", "harunga", "haar jaunga", "salah", "advice", "should i", "will i win", "what should", "kaun sa vakil", "vakil badal", "lawyer change", "kitna paisa", "settle karun", "chances",
   "क्या करूँ", "क्या करूं", "क्या करू", "क्या करना चाहिए", "जीतूंगा", "जीतूँगा", "जीत जाऊँगा", "हार जाऊँगा", "सलाह", "वकील बदल", "कितना पैसा",
@@ -102,7 +91,7 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   if (phone) slots.phone = phone;
   // "Family court" names a court, not a relative.
   const withoutCourts = text.replace(/family\s*court|फ़ैमिली कोर्ट|फ़ैमिली कोर्ट|फैमिली कोर्ट|पारिवारिक न्यायालय|कौटुंबिक न्यायालय|পারিবারিক আদালত|குடும்ப நீதிமன்ற\S*|కుటుంబ న్యాయస్థాన\S*|ಕುಟುಂಬ ನ್ಯಾಯಾಲಯ\S*|കുടുംബ കോടതി\S*|ਪਰਿਵਾਰਕ ਅਦਾਲਤ/gi, " ");
-  if (has(withoutCourts, FAMILY)) slots.forFamily = true;
+  if (has(withoutCourts, FAMILY) || mentionsRelative(withoutCourts)) slots.forFamily = true;
 
   const pick = (intent: Intent, confidence: number): Understanding => ({ intent, slots, lang, confidence, by: "rules" });
 
@@ -120,6 +109,10 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   // Before advice: "what should I bring?" is a practical question, not legal advice.
   if (has(text, HEARING_DAY)) return pick("hearing_day", 0.85);
   if (isAdvice(text)) return pick("advice", 0.9);
+  // The same question in other words. Advice is decided here, before anything
+  // else can claim the turn: missing one is the costliest mistake.
+  const cue = intentFromCues(text, Boolean(termAsked(text)));
+  if (cue === "advice") return pick("advice", 0.9);
   const asked = stage === "confirm" || stage === "advice_offer" || stage === "assist_offer";
   if (asked && shortAnswer(text)) {
     if (isYes(text)) return pick("yes", 0.9);
@@ -128,16 +121,17 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   // A longer reply that starts with "no" usually carries a correction
   // ("nahi, Purnia wala"); a longer reply with "ji" in it is not a yes.
   if (asked && isNo(text)) return pick("no", 0.75);
-  if (has(text, EXPLAIN_ORDER)) return pick("explain_order", 0.85);
-  if (has(text, REPEAT)) return pick("repeat", 0.8);
+  if (has(withoutNames(text), EXPLAIN_ORDER)) return pick("explain_order", 0.85);
+  if (has(text, REPEAT) && cue !== "ask_next_date") return pick("repeat", 0.8);
   if (has(text, REMIND)) return pick("remind", 0.85);
   if (has(text, MEANING) && termAsked(text)) return pick("ask_meaning", 0.85);
-  if (has(text, JOURNEY)) return pick("ask_journey", 0.8);
+  if (has(text, JOURNEY) || cue === "ask_journey") return pick("ask_journey", 0.8);
   if (has(text, NEXT_STEP)) return pick("ask_next_step", 0.8);
   if (has(text, LAST)) return pick("ask_last", 0.8);
   if (has(text, NEXT_DATE)) return pick("ask_next_date", 0.8);
   if (stage === "idle" && isGreeting(text)) return pick("greet", 0.9);
   if (slots.partialCnr) return pick("provide_cnr", 0.6);
+  if (cue) return pick(cue, 0.7);
   return pick("case_query", 0.4);
 }
 

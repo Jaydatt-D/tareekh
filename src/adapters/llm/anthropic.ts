@@ -16,13 +16,15 @@ import { LANG_CODES, type Intent, type Lang, type Understanding } from "@/core/d
 import { LANGS } from "@/core/i18n/languages";
 import type { ExplainOutput, LlmProvider, NoticeReading } from "@/ports";
 
+// Someone is waiting: understanding and explaining have a rule/template floor,
+// so they get a short limit and no retry. Reading a photo has no floor.
 const logger = log.child("llm");
 let client: Anthropic | null = null;
 
 function getClient(): Anthropic | null {
   const key = config.anthropic.apiKey;
   if (!key) return null;
-  if (!client) client = new Anthropic({ apiKey: key, timeout: 20_000, maxRetries: 1 });
+  if (!client) client = new Anthropic({ apiKey: key, maxRetries: 0 });
   return client;
 }
 
@@ -109,6 +111,7 @@ You are given a list of FACTS (each with an id and a spoken form). Rules:
 
 async function parse<T>(
   label: string,
+  timeout: number,
   params: Omit<Anthropic.MessageCreateParamsNonStreaming, "model" | "max_tokens"> & { format: ReturnType<typeof zodOutputFormat> },
 ): Promise<T | null> {
   const c = getClient();
@@ -120,7 +123,7 @@ async function parse<T>(
     max_tokens: 4000,
     output_config: { effort: "low", format },
     ...rest,
-  });
+  }, { timeout });
   const ms = Date.now() - started;
   if (res.stop_reason === "refusal") {
     logger.warn(`${label}: model declined`, { ms });
@@ -134,7 +137,7 @@ export const anthropicLlm: LlmProvider = {
   id: "anthropic",
 
   async understand(transcript, ctx): Promise<Understanding | null> {
-    const out = await parse<z.infer<typeof UnderstandSchema>>("understand", {
+    const out = await parse<z.infer<typeof UnderstandSchema>>("understand", 6_000, {
       format: zodOutputFormat(UnderstandSchema),
       system: UNDERSTAND_SYSTEM,
       messages: [
@@ -167,7 +170,7 @@ export const anthropicLlm: LlmProvider = {
   async readNotice(image): Promise<NoticeReading | null> {
     const allowed = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
     const mediaType = (allowed as readonly string[]).includes(image.mediaType) ? (image.mediaType as (typeof allowed)[number]) : "image/jpeg";
-    const out = await parse<z.infer<typeof NoticeSchema>>("readNotice", {
+    const out = await parse<z.infer<typeof NoticeSchema>>("readNotice", 25_000, {
       format: zodOutputFormat(NoticeSchema),
       system: NOTICE_SYSTEM,
       messages: [
@@ -196,7 +199,7 @@ export const anthropicLlm: LlmProvider = {
   },
 
   async explain(input): Promise<ExplainOutput | null> {
-    const out = await parse<z.infer<typeof ExplainSchema>>("explain", {
+    const out = await parse<z.infer<typeof ExplainSchema>>("explain", 8_000, {
       format: zodOutputFormat(ExplainSchema),
       system: EXPLAIN_SYSTEM,
       messages: [

@@ -73,6 +73,13 @@ const Schema = z.object({
   STT_ORDER: z.string().optional().default("wispr,sarvam,bhashini,elevenlabs"),
   TTS_ORDER: z.string().optional().default("sarvam,bhashini,elevenlabs"),
 
+  // How long a waiting person is kept waiting. Listening and speaking together
+  // must stay under the 15 s Twilio allows a phone-call webhook.
+  STT_HEDGE_MS: intFrom(2_500, 200, 60_000),
+  STT_DEADLINE_MS: intFrom(6_500, 500, 60_000),
+  TTS_HEDGE_MS: intFrom(4_500, 200, 60_000),
+  TTS_DEADLINE_MS: intFrom(7_500, 500, 60_000),
+
   REMINDER_DAYS_BEFORE: intFrom(2, 0, 14),
   REMINDER_HOUR_IST: intFrom(8, 0, 23),
   REMINDER_DAY_OF: z.string().optional().default("true"),
@@ -233,6 +240,15 @@ export const config = {
     },
     get tts() {
       return list(load().TTS_ORDER);
+    },
+  },
+  /** Ask the next speech provider after hedgeMs of silence; give up at deadlineMs. */
+  patience: {
+    get stt() {
+      return { hedgeMs: load().STT_HEDGE_MS, deadlineMs: load().STT_DEADLINE_MS };
+    },
+    get tts() {
+      return { hedgeMs: load().TTS_HEDGE_MS, deadlineMs: load().TTS_DEADLINE_MS };
     },
   },
   schedule: {

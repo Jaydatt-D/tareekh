@@ -6,7 +6,7 @@
 import crypto from "node:crypto";
 import { config } from "@/platform/config";
 import { log } from "@/platform/logger";
-import { registerProvider, runLadder, type LadderResult } from "@/platform/registry";
+import { registerProvider, runHedged, runLadder, type LadderResult } from "@/platform/registry";
 import type { CaseRecord, Lang, Understanding } from "@/core/domain/types";
 import type { AudioInput, ExplainOutput, NoticeReading, SendResult, SttResult } from "@/ports";
 import { toWav16k, wavHasAudio } from "@/adapters/audio/ffmpeg";
@@ -72,7 +72,7 @@ export const speech = {
     if (wav16k && !wavHasAudio(wav16k)) return null;
     const input: AudioInput = { ...audio, wav16k };
     const order = LADDER_ORDER.stt.filter((id) => id !== "browser");
-    return runLadder("stt", order, (id) => STT_PROVIDERS.find((p) => p.id === id)!.transcribe(input, opts));
+    return runHedged("stt", order, (id, signal) => STT_PROVIDERS.find((p) => p.id === id)!.transcribe(input, { ...opts, signal }), config.patience.stt);
   },
 
   /** Synthesize (or reuse) speech; returns a URL under /api/audio. */
@@ -85,7 +85,7 @@ export const speech = {
       .digest("hex");
     if (await audioStore.has(id)) return { id, url: `/api/audio/${id}`, provider: "cache", cached: true, ms: 0 };
     const order = LADDER_ORDER.tts.filter((p) => p !== "browser");
-    const res = await runLadder("tts", order, (pid) => TTS_PROVIDERS.find((p) => p.id === pid)!.synthesize(clean, lang));
+    const res = await runHedged("tts", order, (pid, signal) => TTS_PROVIDERS.find((p) => p.id === pid)!.synthesize(clean, lang, signal), config.patience.tts);
     if (!res) return null;
     // In the database, not on local disk: any web server can then serve it.
     await audioStore.put(id, res.value.data, res.value.mimeType);

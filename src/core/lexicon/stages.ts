@@ -368,15 +368,15 @@ export function isSideStage(code: StageCode): boolean {
 export const TERM_WORDS: { stage: StageCode; words: RegExp }[] = [
   { stage: "written_statement", words: /(written statement|w\.?s\.?\b|लिखित|लेखी|লিখিত|எழுத்து|లిఖిత|લેખિત|ಲಿಖಿತ|രേഖാമൂല|ਲਿਖਤੀ)/i },
   { stage: "reply", words: /(reply|jawab|जवाब|उत्तर|জবাব|பதில்|జవాబు|જવાબ|ಉತ್ತರ|മറുപടി|ਜਵਾਬ)/i },
-  { stage: "evidence", words: /(evidence|gawahi|gavahi|saboot|गवाही|सबूत|साक्ष|পুরাব|সাক্ষ্য|சாட்சி|సాక్ష్య|సాక్షి|પુરાવા|સાક્ષી|ಸಾಕ್ಷ್ಯ|ಸಾಕ್ಷಿ|തെളിവ്|സാക്ഷി|ਗਵਾਹੀ|ਸਬੂਤ)/i },
+  { stage: "evidence", words: /(evidence|gawahi|gavahi|saboot|गवाही|सबूत|साक्ष|পুরাব|সাক্ষ্য|சாட்சி|సాక్ష్య|సాక్షి|వాంగ్మూల|પુરાવ|પુરાવા|સાક્ષી|ಸಾಕ್ಷ್ಯ|ಸಾಕ್ಷಿ|തെളിവ്|സാക്ഷി|ਗਵਾਹੀ|ਸਬੂਤ)/i },
   { stage: "arguments", words: /(argument|bahas|बहस|युक्तिवाद|সওয়াল|வாதம்|వాదన|દલીલ|ವಾದ|വാദം|ਬਹਿਸ)/i },
   { stage: "judgment", words: /(judg(e)?ment|faisla|faisala|फ़ैसला|फैसला|निकाल|রায়|தீர்ப்பு|తీర్పు|ચુકાદો|ತೀರ್ಪು|വിധി|ਫ਼ੈਸਲਾ|ਫੈਸਲਾ)/i },
   { stage: "adjourned", words: /(adjourn|tal gayi|टल|पुढे ढकल|মুলতবি|ஒத்திவை|వాయిదా|મુલતવી|ಮುಂದೂಡ|മാറ്റിവ|ਮੁਲਤਵੀ)/i },
   { stage: "issues", words: /(issues|mudde|मुद्दे|बिचार्य|বিচার্য|பிரச்சினை|వివాదాంశ|મુદ્દા|ವಿವಾದಾಂಶ|തർക്കവിഷയ|ਮੁੱਦੇ)/i },
   { stage: "charge", words: /(charge|aarop|आरोप|অভিযোগ|குற்றச்சாட்டு|అభియోగ|આરોપ|ಆರೋಪ|കുറ്റം|ਦੋਸ਼)/i },
-  { stage: "bail", words: /(bail|zamanat|jamanat|ज़मानत|जमानत|जामीन|জামিন|பிணை|బెయిల్|જામીન|ಜಾಮೀನು|ജാമ്യം|ਜ਼ਮਾਨਤ|ਜਮਾਨਤ)/i },
+  { stage: "bail", words: /(bail|zamanat|jamanat|ज़मानत|जमानत|जामीन|জামিন|பிணை|ஜாமீன்|பெயில்|বেল|बेल|બેલ|ಬೇಲ್|ബെയിൽ|ਬੇਲ|బెయిల్|જામીન|ಜಾಮೀನು|ജാമ്യം|ਜ਼ਮਾਨਤ|ਜਮਾਨਤ)/i },
   { stage: "mediation", words: /(mediation|madhyasth|मध्यस्थ|মধ্যস্থ|மத்தியஸ்த|మధ్యవర్తి|મધ્યસ્થી|ಮಧ್ಯಸ್ಥ|മധ്യസ്ഥ|ਵਿਚੋਲ)/i },
-  { stage: "notice", words: /(notice|summons?|samman|नोटिस|समन|নোটিস|அறிவிப்பு|నోటీసు|సమన్లు|નોટિસ|સમન્સ|ನೋಟಿಸ್|സമൻസ്|നോട്ടീസ്|ਨੋਟਿਸ|ਸੰਮਨ)/i },
+  { stage: "notice", words: /(notice|summons?|samman|नोटिस|समन|নোটিস|அறிவிப்பு|నోటీసు|సమన్లు|సమన్స్|সমন|சம்மன்|ಸಮನ್ಸ್|સમન|ਸਮਨ|નોટિસ|સમન્સ|ನೋಟಿಸ್|സമൻസ്|നോട്ടീസ്|ਨੋਟਿਸ|ਸੰਮਨ)/i },
   { stage: "execution", words: /(execution|amal|अमल|अंमलबजावणी|কার্যকর|நிறைவேற்ற|అమలు|અમલ|ಜಾರಿ|നടപ്പാക്ക|ਅਮਲ)/i },
   { stage: "lok_adalat", words: /(lok adalat|लोक अदालत|লোক আদালত|லோக் அதாலத்|లోక్ అదాలత్|લોક અદાલત|ಲೋಕ ಅದಾಲತ್|ലോക് അദാലത്ത്|ਲੋਕ ਅਦਾਲਤ)/i },
 ];

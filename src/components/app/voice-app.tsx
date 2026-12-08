@@ -145,7 +145,12 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       if (input.audio) form.set("audio", input.audio, "speech.wav");
       if (input.image) form.set("image", input.image, input.image.name || "notice.jpg");
       try {
-        const res = await fetch("/api/v1/turn", { method: "POST", body: form });
+        const res = await fetch("/api/v1/turn", {
+          method: "POST",
+          body: form,
+          // Never leave someone on "thinking": reading a photo takes longest.
+          signal: AbortSignal.timeout(input.image ? 45_000 : 25_000),
+        });
         const body = await res.json();
         if (!res.ok) {
           const code = body?.error?.code ?? "INTERNAL";

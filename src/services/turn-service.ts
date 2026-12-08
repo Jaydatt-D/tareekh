@@ -513,10 +513,15 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
 
   // 4. Speak.
   const t0 = Date.now();
-  const audio = await speech.synthesize(final.text, session.lang).catch((err) => {
-    logger.warn("tts failed", { err });
-    return null;
-  });
+  // On a call, the phone service speaks the reply itself (with its own closing
+  // line); synthesizing it here too would double the wait.
+  const audio =
+    input.channel === "voice"
+      ? null
+      : await speech.synthesize(final.text, session.lang).catch((err) => {
+          logger.warn("tts failed", { err });
+          return null;
+        });
   if (audio) {
     timings.tts = Date.now() - t0;
     providers.tts = audio.provider;

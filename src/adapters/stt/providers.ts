@@ -14,6 +14,7 @@ import { config } from "@/platform/config";
 import { isLang } from "@/core/i18n/languages";
 import type { Lang } from "@/core/domain/types";
 import type { AudioInput, SttProvider, SttResult } from "@/ports";
+import { withTimeout } from "@/adapters/abort";
 import { bhashiniStt } from "@/adapters/speech/bhashini";
 
 function toLang(code: string | null | undefined): Lang | undefined {
@@ -48,7 +49,7 @@ export const wispr: SttProvider = {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
+      signal: withTimeout(15_000, opts.signal),
     });
     if (!res.ok) await failOnHttp(res, "wispr");
     const json = (await res.json()) as { text?: string; detected_language?: string };
@@ -73,7 +74,7 @@ export const sarvamStt: SttProvider = {
       method: "POST",
       headers: { "api-subscription-key": key },
       body: form,
-      signal: AbortSignal.timeout(15_000),
+      signal: withTimeout(15_000, opts.signal),
     });
     if (!res.ok) await failOnHttp(res, "sarvam");
     const json = (await res.json()) as { transcript?: string; language_code?: string | null };
@@ -95,7 +96,7 @@ export const elevenStt: SttProvider = {
       method: "POST",
       headers: { "xi-api-key": key },
       body: form,
-      signal: AbortSignal.timeout(20_000),
+      signal: withTimeout(20_000, opts.signal),
     });
     if (!res.ok) await failOnHttp(res, "elevenlabs");
     const json = (await res.json()) as { text?: string; language_code?: string };

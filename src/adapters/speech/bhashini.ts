@@ -15,6 +15,7 @@
 // the pipeline does not serve returns null, so the ladder tries the next one.
 
 import { config } from "@/platform/config";
+import { withTimeout } from "@/adapters/abort";
 import { log } from "@/platform/logger";
 import type { Lang } from "@/core/domain/types";
 import type { AudioInput, SttProvider, SttResult, TtsAudio, TtsProvider } from "@/ports";
@@ -46,7 +47,7 @@ type ConfigResponse = {
   pipelineInferenceAPIEndPoint?: { callbackUrl?: string; inferenceApiKey?: { name?: string; value?: string } };
 };
 
-async function endpointFor(task: Task, lang: Lang): Promise<Endpoint | null> {
+async function endpointFor(task: Task, lang: Lang, signal?: AbortSignal): Promise<Endpoint | null> {
   const key = `${task}:${lang}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.endpoint;
@@ -58,7 +59,7 @@ async function endpointFor(task: Task, lang: Lang): Promise<Endpoint | null> {
       pipelineTasks: [{ taskType: task, config: { language: { sourceLanguage: lang } } }],
       pipelineRequestConfig: { pipelineId: config.bhashini.pipelineId },
     }),
-    signal: AbortSignal.timeout(10_000),
+    signal: withTimeout(10_000, signal),
   });
   if (!res.ok) await failOnHttp(res, "config");
   const json = (await res.json()) as ConfigResponse;
@@ -76,12 +77,12 @@ async function endpointFor(task: Task, lang: Lang): Promise<Endpoint | null> {
 
 type ComputeResponse = { pipelineResponse?: { output?: { source?: string }[] | null; audio?: { audioContent?: string | null }[] | null }[] };
 
-async function compute(endpoint: Endpoint, body: unknown): Promise<ComputeResponse> {
+async function compute(endpoint: Endpoint, body: unknown, signal?: AbortSignal): Promise<ComputeResponse> {
   const res = await fetch(endpoint.url, {
     method: "POST",
     headers: { [endpoint.header.name]: endpoint.header.value, "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(20_000),
+    signal: withTimeout(20_000, signal),
   });
   if (!res.ok) await failOnHttp(res, "compute");
   return (await res.json()) as ComputeResponse;
@@ -94,12 +95,12 @@ export const bhashiniStt: SttProvider = {
     // Hindi is the likeliest guess; later turns use the detected language.
     if (!bhashiniConfigured() || !audio.wav16k) return null;
     const lang = opts.lang ?? "hi";
-    const endpoint = await endpointFor("asr", lang);
+    const endpoint = await endpointFor("asr", lang, opts.signal);
     if (!endpoint) return null;
     const json = await compute(endpoint, {
       pipelineTasks: [{ taskType: "asr", config: { language: { sourceLanguage: lang }, serviceId: endpoint.serviceId, audioFormat: "wav", samplingRate: 16000 } }],
       inputData: { audio: [{ audioContent: audio.wav16k.toString("base64") }] },
-    });
+    }, opts.signal);
     const text = (json.pipelineResponse?.[0]?.output?.[0]?.source ?? "").trim();
     return text.replace(/[^\p{L}\p{N}\p{M}]/gu, "").length < 2 ? null : { text, lang };
   },
@@ -107,14 +108,14 @@ export const bhashiniStt: SttProvider = {
 
 export const bhashiniTts: TtsProvider = {
   id: "bhashini",
-  async synthesize(text: string, lang: Lang): Promise<TtsAudio | null> {
+  async synthesize(text: string, lang: Lang, signal?: AbortSignal): Promise<TtsAudio | null> {
     if (!bhashiniConfigured()) return null;
-    const endpoint = await endpointFor("tts", lang);
+    const endpoint = await endpointFor("tts", lang, signal);
     if (!endpoint) return null;
     const json = await compute(endpoint, {
       pipelineTasks: [{ taskType: "tts", config: { language: { sourceLanguage: lang }, serviceId: endpoint.serviceId, gender: config.bhashini.ttsGender } }],
       inputData: { input: [{ source: text.slice(0, 2000) }] },
-    });
+    }, signal);
     const b64 = json.pipelineResponse?.[0]?.audio?.[0]?.audioContent;
     return b64 ? { data: Buffer.from(b64, "base64"), mimeType: "audio/wav" } : null;
   },
