@@ -40,7 +40,7 @@ export function ActionButton({ url, label, variant = "default", body }: { url: s
         onClick={() => run(url, body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined)}
         className={cn(
           "inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:opacity-50",
-          variant === "default" ? "bg-stamp text-white hover:bg-stamp/90" : "border bg-white text-ink hover:bg-muted",
+          variant === "default" ? "bg-stamp text-white hover:bg-stamp/90" : "border bg-card text-ink hover:bg-muted",
         )}
       >
         {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}

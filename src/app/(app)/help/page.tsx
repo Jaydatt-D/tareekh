@@ -38,7 +38,7 @@ const ELIGIBLE = [
 export default function HelpPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 pb-16">
-      <h1 className="text-3xl font-semibold">Free legal help</h1>
+      <h1 className="display text-[2.2rem]">Free legal help</h1>
       <p lang="hi" className="mt-1 text-xl text-ink/75">
         मुफ़्त क़ानूनी मदद
       </p>
@@ -48,18 +48,18 @@ export default function HelpPage() {
 
       <ul className="mt-6 space-y-3">
         {WAYS.map((w) => (
-          <li key={w.title} className="flex gap-4 rounded-xl border bg-white p-5">
+          <li key={w.title} className="flex gap-4 rounded-[1.75rem] bg-card p-5">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-seal-soft text-seal">
               <w.icon className="size-5" aria-hidden />
             </span>
             <div>
-              <h2 className="text-lg font-semibold">{w.title}</h2>
+              <h2 className="display text-lg">{w.title}</h2>
               <p lang="hi" className="text-ink/70">
                 {w.hi}
               </p>
               <p className="mt-1 text-ink/80">{w.body}</p>
               {w.action && (
-                <a href={w.action.href} className="mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-seal px-5 font-semibold text-white">
+                <a href={w.action.href} className="press mt-3 inline-flex h-12 items-center gap-2 rounded-full bg-seal px-5 font-semibold text-white hover:bg-seal/90">
                   <Phone className="size-4" aria-hidden /> {w.action.label}
                 </a>
               )}
@@ -68,12 +68,12 @@ export default function HelpPage() {
         ))}
       </ul>
 
-      <section className="mt-8 rounded-xl border bg-white p-5">
-        <h2 className="text-lg font-semibold">Who can get a free lawyer</h2>
+      <section className="mt-8 rounded-[1.75rem] bg-card p-5">
+        <h2 className="display text-lg">Who can get a free lawyer</h2>
         <p className="mt-1 text-sm text-muted-foreground">Under Section 12 of the Legal Services Authorities Act, 1987. Your DLSA confirms eligibility.</p>
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {ELIGIBLE.map((e) => (
-            <li key={e} className="rounded-lg bg-paper px-3 py-2">
+            <li key={e} className="rounded-xl bg-paper px-3 py-2.5">
               {e}
             </li>
           ))}

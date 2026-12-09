@@ -57,7 +57,7 @@ export default function HowItWorks() {
         </h2>
         <ol className="mt-4 grid gap-3 md:grid-cols-5">
           {PIPELINE.map((p, i) => (
-            <li key={p.name} className="rounded-xl border bg-white p-4">
+            <li key={p.name} className="rounded-xl border bg-card p-4">
               <span className="tnum grid size-7 place-items-center rounded-full bg-stamp text-sm font-semibold text-white">{i + 1}</span>
               <h3 className="mt-3 font-semibold">{p.name}</h3>
               <p className="mt-1 text-sm leading-relaxed text-ink/75">{p.body}</p>
@@ -70,9 +70,9 @@ export default function HowItWorks() {
         <h2 id="moat" className="text-xl font-semibold">
           What is hard to copy
         </h2>
-        <div className="mt-4 grid gap-x-8 gap-y-6 md:grid-cols-2">
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
           {MOAT.map((m) => (
-            <div key={m.name} className="border-l-4 border-docket pl-4">
+            <div key={m.name} className="rounded-2xl bg-card px-4 py-3">
               <h3 className="font-semibold">{m.name}</h3>
               <p className="mt-1 leading-relaxed text-ink/80">{m.body}</p>
             </div>

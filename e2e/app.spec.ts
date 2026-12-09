@@ -5,8 +5,11 @@ import { test, expect } from "./fixtures";
 
 test("home: ten languages, a sample sentence, read-back, answer and case file", async ({ page }) => {
   await page.goto("/");
+  await page.getByTestId("lang-button").click();
   const langs = page.getByRole("radiogroup", { name: "Language" }).getByRole("radio");
   await expect(langs).toHaveCount(11); // Auto + 10 languages
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
 
   await page.getByRole("button", { name: /Ram Prasad versus Shyam Lal/ }).click();
   await expect(page.getByText(/राम प्रसाद/).first()).toBeVisible();
@@ -29,6 +32,7 @@ test("follow-up chip and 'explain this order' button", async ({ page }) => {
 
 test("Telugu: pick the language and finish a conversation in it", async ({ page }) => {
   await page.goto("/");
+  await page.getByTestId("lang-button").click();
   await page.getByRole("radio", { name: "తెలుగు" }).click();
   await page.getByRole("button", { name: /రాము వర్సెస్ సుబ్బయ్య/ }).click();
   await page.getByRole("button", { name: "అవును, సరే" }).first().click();

@@ -1,26 +1,20 @@
-import Link from "next/link";
 import { Brand } from "@/components/app/brand";
-import { cn } from "@/lib/utils";
+import { AppNav } from "@/components/app/app-nav";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-30 border-b bg-paper/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4">
-          <Brand sub="Your court case, in your language" />
-          <nav className="flex items-center gap-0.5 text-[0.82rem] font-medium sm:gap-1 sm:text-sm" aria-label="Main">
-            <NavLink href="/cases">My cases</NavLink>
-            <NavLink href="/help">Legal help</NavLink>
-            <NavLink href="/how-it-works" className="hidden sm:inline-flex">
-              How it works
-            </NavLink>
-            <NavLink href="/console" className="hidden md:inline-flex">
-              Console
-            </NavLink>
-          </nav>
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2.5 focus:font-semibold focus:text-white">
+        Skip to content
+      </a>
+      {/* The station board: name in Devanagari over Latin, on the board colour. */}
+      <header className="sticky top-0 z-30 bg-paper/90 px-2.5 pt-2.5 pb-1 backdrop-blur-md sm:px-4">
+        <div className="board mx-auto flex h-[4.25rem] max-w-6xl items-center justify-between gap-2 rounded-[1.1rem] pr-2.5 pl-5">
+          <Brand onBoard />
+          <AppNav />
         </div>
       </header>
-      <main className="flex-1 pt-6">{children}</main>
+      <main id="main" className="flex-1 pt-4">{children}</main>
       <footer className="hidden border-t py-6 text-sm text-muted-foreground lg:block">
         <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-3 px-4">
           <p>Tareekh explains what has happened in a case. It does not give legal advice.</p>
@@ -33,10 +27,3 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   );
 }
 
-function NavLink({ href, children, className = "" }: { href: string; children: React.ReactNode; className?: string }) {
-  return (
-    <Link href={href} className={cn("inline-flex h-9 items-center rounded-full px-2.5 whitespace-nowrap text-ink/80 hover:bg-ink/5 hover:text-ink sm:px-3", className)}>
-      {children}
-    </Link>
-  );
-}

@@ -65,6 +65,13 @@ export type UiLabels = {
   emptyCases: string;
   forFamily: string;
   orTry: string;
+  photoShort: string;
+  typeShort: string;
+  listen: string;
+  chooseLanguage: string;
+  autoLanguage: string;
+  fileOpensHere: string;
+  close: string;
 };
 
 const BASE: Record<BaseLang, UiLabels> = {
@@ -128,6 +135,13 @@ const BASE: Record<BaseLang, UiLabels> = {
     emptyCases: "अभी कोई केस नहीं। ऊपर माइक दबाकर अपने केस के बारे में बोलिए।",
     forFamily: "परिवार के सदस्य के लिए (जैसे माता-पिता)",
     orTry: "या यह आज़माएँ",
+    photoShort: "फ़ोटो",
+    typeShort: "लिखें",
+    listen: "सुनिए",
+    chooseLanguage: "भाषा चुनें",
+    autoLanguage: "अपने आप",
+    fileOpensHere: "आपका केस यहाँ खुलेगा",
+    close: "बंद करें",
   },
   en: {
     tagline: "Your court case, in your language",
@@ -189,6 +203,13 @@ const BASE: Record<BaseLang, UiLabels> = {
     emptyCases: "No cases yet. Tap the mic above and tell Tareekh about your case.",
     forFamily: "For a family member (e.g. a parent)",
     orTry: "Or try",
+    photoShort: "Photo",
+    typeShort: "Type",
+    listen: "Listen",
+    chooseLanguage: "Choose language",
+    autoLanguage: "Automatic",
+    fileOpensHere: "Your case file opens here",
+    close: "Close",
   },
   mr: {
     tagline: "तुमची केस, तुमच्या भाषेत",
@@ -250,6 +271,13 @@ const BASE: Record<BaseLang, UiLabels> = {
     emptyCases: "अजून केस नाही. वर माइक दाबून तुमच्या केसबद्दल बोला.",
     forFamily: "कुटुंबातील व्यक्तीसाठी (उदा. आई-वडील)",
     orTry: "किंवा हे वापरून पाहा",
+    photoShort: "फोटो",
+    typeShort: "लिहा",
+    listen: "ऐका",
+    chooseLanguage: "भाषा निवडा",
+    autoLanguage: "आपोआप",
+    fileOpensHere: "तुमची केस इथे उघडेल",
+    close: "बंद करा",
   },
   bn: {
     tagline: "আপনার মামলা, আপনার ভাষায়",
@@ -311,6 +339,13 @@ const BASE: Record<BaseLang, UiLabels> = {
     emptyCases: "এখনও কোনো মামলা নেই। উপরে মাইক চেপে আপনার মামলার কথা বলুন।",
     forFamily: "পরিবারের সদস্যের জন্য (যেমন মা-বাবা)",
     orTry: "অথবা এটা চেষ্টা করুন",
+    photoShort: "ছবি",
+    typeShort: "লিখুন",
+    listen: "শুনুন",
+    chooseLanguage: "ভাষা বেছে নিন",
+    autoLanguage: "স্বয়ংক্রিয়",
+    fileOpensHere: "আপনার মামলা এখানে খুলবে",
+    close: "বন্ধ করুন",
   },
   ta: {
     tagline: "உங்கள் வழக்கு, உங்கள் மொழியில்",
@@ -372,6 +407,13 @@ const BASE: Record<BaseLang, UiLabels> = {
     emptyCases: "இன்னும் வழக்கு இல்லை. மேலே மைக்கை அழுத்தி உங்கள் வழக்கைப் பற்றிச் சொல்லுங்கள்.",
     forFamily: "குடும்ப உறுப்பினருக்காக (எ.கா. பெற்றோர்)",
     orTry: "அல்லது இதை முயற்சிக்கவும்",
+    photoShort: "படம்",
+    typeShort: "எழுத",
+    listen: "கேளுங்கள்",
+    chooseLanguage: "மொழியைத் தேர்ந்தெடுக்கவும்",
+    autoLanguage: "தானாக",
+    fileOpensHere: "உங்கள் வழக்கு இங்கே திறக்கும்",
+    close: "மூடு",
   },
 };
 

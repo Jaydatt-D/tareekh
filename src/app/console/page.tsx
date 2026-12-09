@@ -40,7 +40,7 @@ export default async function ConsoleOverview() {
         <Stat label="Median reply time" value={ms(o.turns.p50)} hint={`p95 ${ms(o.turns.p95)}`} />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[3fr_2fr]">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel title="Upcoming hearings" action={<Link href="/console/cases" className="text-sm font-medium text-stamp hover:underline">All cases</Link>}>
           {upcoming.length === 0 ? (
             <Empty>No tracked case has a hearing coming up. Cases are tracked once someone asks for a reminder or confirms their case.</Empty>
@@ -57,7 +57,7 @@ export default async function ConsoleOverview() {
               <tbody>
                 {upcoming.map(({ record: r }) => (
                   <tr key={r.cnr} className="border-b last:border-0">
-                    <td className={`${td} tnum font-semibold text-tareekh whitespace-nowrap`}>{fmtDate(r.nextHearing?.date)}</td>
+                    <td className={`${td} tnum font-semibold text-stamp whitespace-nowrap`}>{fmtDate(r.nextHearing?.date)}</td>
                     <td className={td}>
                       <Link href={`/case/${r.cnr}?lang=en`} className="font-medium hover:text-stamp">
                         {r.petitioners[0]?.name} vs {r.respondents[0]?.name}
@@ -75,7 +75,7 @@ export default async function ConsoleOverview() {
           )}
         </Panel>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Panel title="What is serving each step">
             <dl className="divide-y text-sm">
               {Object.entries(o.activeProvider).map(([cap, label]) => (

@@ -1,6 +1,6 @@
-// The tareekh itself, as a leaf torn from a wall calendar: month band,
-// a big red numeral, the weekday, and how far away it is. This is the one
-// thing a litigant came for, so it is the one bold element on the screen.
+// The tareekh itself, set as a station board: the day in wide, heavy
+// numerals, the month and weekday beside it, and how far away it is.
+// Revealed once when a new answer arrives.
 
 import { cn } from "@/lib/utils";
 
@@ -10,42 +10,33 @@ type Props = {
   weekday: string;
   relative: string;
   daysAway: number;
+  label: string;
   className?: string;
   size?: "md" | "lg";
 };
 
-export function CalendarLeaf({ date, bcp47, weekday, relative, daysAway, className, size = "lg" }: Props) {
+export function CalendarLeaf({ date, bcp47, weekday, relative, daysAway, label, className, size = "lg" }: Props) {
   const d = new Date(`${date}T00:00:00+05:30`);
   const month = new Intl.DateTimeFormat(bcp47, { month: "long", timeZone: "Asia/Kolkata" }).format(d);
   const day = new Intl.DateTimeFormat(bcp47, { day: "numeric", timeZone: "Asia/Kolkata" }).format(d);
-  const year = d.getFullYear();
-  const soon = daysAway >= 0 && daysAway <= 3;
+  const year = new Intl.DateTimeFormat(bcp47, { year: "numeric", timeZone: "Asia/Kolkata" }).format(d);
+  const soon = daysAway >= 0 && daysAway <= 1;
   return (
-    <figure
-      className={cn(
-        "leaf-in relative shrink-0 select-none overflow-hidden rounded-lg bg-white text-center shadow-[0_1px_0_#dde0ea,0_10px_24px_-14px_rgba(22,28,56,0.35)] ring-1 ring-border",
-        size === "lg" ? "w-[9.5rem] sm:w-[11rem]" : "w-[7.5rem]",
-        className,
-      )}
-      aria-label={`${weekday} ${day} ${month} ${year}`}
-    >
-      <div className="relative bg-stamp px-3 pt-3 pb-2 text-white">
-        <span aria-hidden className="absolute top-1.5 left-5 size-2 rounded-full bg-paper/90" />
-        <span aria-hidden className="absolute top-1.5 right-5 size-2 rounded-full bg-paper/90" />
-        <div className={cn("font-semibold leading-tight", size === "lg" ? "text-base sm:text-lg" : "text-sm")}>{month}</div>
-        <div className="tnum text-xs text-white/75">{year}</div>
+    <figure className={cn("board min-w-0 rounded-[1.4rem] px-6 pt-5 pb-6", className)} aria-label={`${label}: ${weekday} ${day} ${month} ${year}`}>
+      <p className="text-[0.95rem] font-semibold" aria-hidden>
+        {label}
+      </p>
+      <div className="reveal mt-2 flex items-end gap-3.5" aria-hidden>
+        <span className={cn("date-numeral tnum", size === "lg" ? "text-[6.75rem] sm:text-[7.5rem]" : "text-[5.25rem]")}>{day}</span>
+        <span className="flex min-w-0 flex-col pb-0.5">
+          <span className={cn("font-bold leading-none [font-stretch:112%]", size === "lg" ? "text-[1.9rem]" : "text-2xl")}>{month}</span>
+          <span className="mt-1.5 text-[1.05rem] font-semibold">
+            {weekday} <span className="tnum">{year}</span>
+          </span>
+        </span>
       </div>
-      <div className={cn("date-numeral tnum text-tareekh", size === "lg" ? "pt-3 text-[5.25rem] sm:text-[6.25rem]" : "pt-2 text-[3.75rem]")}>{day}</div>
-      <figcaption className="px-2 pt-1 pb-3">
-        <div className={cn("font-semibold text-ink", size === "lg" ? "text-base" : "text-sm")}>{weekday}</div>
-        <div
-          className={cn(
-            "mx-auto mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-sm font-medium",
-            soon ? "bg-tareekh/10 text-tareekh" : "bg-seal-soft text-seal",
-          )}
-        >
-          {relative}
-        </div>
+      <figcaption className="mt-4">
+        <span className={cn("inline-flex h-9 items-center rounded-full px-4 text-[0.95rem] font-bold", soon ? "bg-tareekh text-white" : "bg-board-ink text-board")}>{relative}</span>
       </figcaption>
     </figure>
   );

@@ -16,7 +16,7 @@ export function PageTitle({ title, description, actions }: { title: string; desc
 
 export function Panel({ title, children, className, action }: { title?: string; children: React.ReactNode; className?: string; action?: React.ReactNode }) {
   return (
-    <section className={cn("rounded-xl border bg-white", className)}>
+    <section className={cn("min-w-0 overflow-x-auto rounded-xl border bg-card", className)}>
       {title && (
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h2 className="font-semibold">{title}</h2>
@@ -30,7 +30,7 @@ export function Panel({ title, children, className, action }: { title?: string; 
 
 export function Stat({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint?: string; tone?: "warn" | "good" }) {
   return (
-    <div className="rounded-xl border bg-white px-4 py-3">
+    <div className="rounded-xl border bg-card px-4 py-3">
       <div className="text-sm text-muted-foreground">{label}</div>
       <div className={cn("tnum mt-1 text-2xl font-semibold", tone === "warn" && "text-tareekh", tone === "good" && "text-seal")}>{value}</div>
       {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
