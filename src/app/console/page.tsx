@@ -57,7 +57,7 @@ export default async function ConsoleOverview() {
               <tbody>
                 {upcoming.map(({ record: r }) => (
                   <tr key={r.cnr} className="border-b last:border-0">
-                    <td className={`${td} tnum font-semibold text-tareekh whitespace-nowrap`}>{fmtDate(r.nextHearing?.date)}</td>
+                    <td className={`${td} tnum font-semibold text-stamp whitespace-nowrap`}>{fmtDate(r.nextHearing?.date)}</td>
                     <td className={td}>
                       <Link href={`/case/${r.cnr}?lang=en`} className="font-medium hover:text-stamp">
                         {r.petitioners[0]?.name} vs {r.respondents[0]?.name}

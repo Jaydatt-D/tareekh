@@ -37,7 +37,7 @@ export function CaseFile({
   const step = card.journey.index + 1;
 
   return (
-    <article lang={lang} className="overflow-hidden rounded-[1.75rem] bg-card p-1.5 shadow-[0_1px_2px_rgba(13,27,62,0.06),0_18px_40px_-26px_rgba(13,27,62,0.45)]">
+    <article lang={lang} className="overflow-hidden rounded-[1.75rem] bg-card p-1.5 lift">
       {card.next ? (
         <CalendarLeaf date={card.next.date} bcp47={bcp47} weekday={card.next.weekday} relative={card.next.relative} daysAway={card.next.daysAway} label={l.nextDate} size={compact ? "md" : "lg"} />
       ) : card.disposed ? (
@@ -177,7 +177,7 @@ export function CaseFile({
         {onSay && (
           <footer className="flex flex-wrap gap-2 border-t px-3.5 py-4 sm:px-4">
             {card.next && (
-              <button type="button" onClick={() => onSay(l.remind)} className="press inline-flex h-12 items-center gap-2 rounded-full bg-ink px-5 font-semibold text-white hover:bg-ink/90">
+              <button type="button" onClick={() => onSay(l.remind)} className="press inline-flex h-12 items-center gap-2 rounded-full bg-stamp px-5 font-semibold text-white hover:bg-stamp/90">
                 <Bell className="size-4" aria-hidden /> {l.remind}
               </button>
             )}

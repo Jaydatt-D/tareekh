@@ -12,8 +12,8 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   const cookie = (await headers()).get("cookie");
   if (!hasConsoleAccess(cookie)) return <ConsoleLogin />;
   return (
-    <div className="flex min-h-dvh flex-col bg-[#f1f3f8] lg:flex-row" lang="en">
-      <aside className="border-b bg-white lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:shrink-0 lg:border-r lg:border-b-0">
+    <div className="flex min-h-dvh flex-col bg-paper lg:flex-row" lang="en">
+      <aside className="border-b bg-card lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:shrink-0 lg:border-r lg:border-b-0">
         <div className="flex h-16 items-center px-4">
           <Brand href="/console" sub="Operator console" />
         </div>

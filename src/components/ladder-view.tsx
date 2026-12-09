@@ -31,7 +31,7 @@ export function LadderView({ ladder, compact = false }: { ladder: Record<Capabil
         const paid = rungs.findIndex((r) => !r.free && (r.state === "ready" || r.state === "degraded"));
         const activeIndex = paid >= 0 ? paid : cap === "courts" ? rungs.findIndex((r) => r.id === "sample") : rungs.findIndex((r) => r.free);
         return (
-          <section key={cap} className="rounded-xl border bg-white p-4">
+          <section key={cap} className="rounded-xl border bg-card p-4">
             <h3 className="font-semibold">{CAP_LABEL[cap].title}</h3>
             <p className="text-sm text-muted-foreground">{CAP_LABEL[cap].why}</p>
             <ol className="mt-3 space-y-1.5">

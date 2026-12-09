@@ -22,7 +22,7 @@ export function ConsoleLogin() {
 
   return (
     <div className="grid min-h-dvh place-items-center bg-paper px-4">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-xl border bg-white p-6">
+      <form onSubmit={submit} className="w-full max-w-sm rounded-xl border bg-card p-6">
         <Brand href="/" sub="Operator console" />
         <label htmlFor="pw" className="mt-6 block text-sm font-semibold">
           Console password

@@ -27,7 +27,7 @@ export function MyCases() {
         <div className="mt-5 rounded-[1.75rem] bg-card p-5">
           <p className="text-lg text-ink">{l.emptyCases}</p>
           <div className="mt-4">
-            <Link href="/" className="press inline-flex h-12 items-center gap-2 rounded-full bg-ink px-5 font-semibold text-board hover:bg-ink/90">
+            <Link href="/" className="press inline-flex h-12 items-center gap-2 rounded-full bg-stamp px-5 font-semibold text-white hover:bg-stamp/90">
               <Mic className="size-5" aria-hidden /> {l.tapToSpeak}
             </Link>
           </div>
@@ -40,7 +40,7 @@ export function MyCases() {
             const day = d && new Intl.DateTimeFormat(bcp47, { day: "numeric", timeZone: "Asia/Kolkata" }).format(d);
             const month = d && new Intl.DateTimeFormat(bcp47, { month: "short", timeZone: "Asia/Kolkata" }).format(d);
             return (
-              <li key={c.cnr} className="flex min-w-0 items-stretch gap-1 rounded-[1.5rem] bg-card p-1.5 shadow-[0_1px_2px_rgba(13,27,62,0.06)]">
+              <li key={c.cnr} className="flex min-w-0 items-stretch gap-1 rounded-[1.5rem] bg-card p-1.5 lift-sm">
                 <Link href={`/case/${c.cnr}?lang=${c.lang}`} lang={c.lang} className="press flex min-w-0 flex-1 items-center gap-4 rounded-[1.15rem] pr-3 hover:bg-paper/70">
                   <span className={day ? "board grid w-[5.25rem] shrink-0 place-items-center self-stretch rounded-[1.15rem] py-3 text-center" : "grid w-[5.25rem] shrink-0 place-items-center"} aria-hidden={!day}>
                     {day ? (

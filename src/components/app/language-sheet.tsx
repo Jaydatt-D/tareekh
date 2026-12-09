@@ -109,7 +109,7 @@ export function LanguageSheet({
         role="dialog"
         aria-modal="true"
         aria-label={l.chooseLanguage}
-        className="sheet-panel absolute inset-x-0 bottom-0 mx-auto max-h-[88dvh] max-w-xl overflow-y-auto rounded-t-[1.75rem] bg-card pb-[max(env(safe-area-inset-bottom),1rem)] shadow-[0_-12px_40px_-20px_rgba(21,19,43,0.45)]"
+        className="sheet-panel absolute inset-x-0 bottom-0 mx-auto max-h-[88dvh] max-w-xl overflow-y-auto rounded-t-[1.75rem] bg-card pb-[max(env(safe-area-inset-bottom),1rem)] shadow-[0_-12px_40px_-20px_color-mix(in_srgb,var(--ink)_45%,transparent)]"
       >
         <div
           className="sticky top-0 z-10 cursor-grab touch-none bg-card px-5 pt-2.5 pb-3 select-none active:cursor-grabbing"

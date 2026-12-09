@@ -84,7 +84,7 @@ export default async function CasePage({ params, searchParams }: Props) {
           <ol className="mt-3 space-y-3">
             {card.timeline.map((h) => (
               <li key={`${h.date}-${h.purposeRaw}`} className="grid grid-cols-[5.5rem_1fr] gap-3">
-                <span className={`tnum text-sm font-semibold ${h.future ? "text-tareekh" : "text-ink"}`}>{h.label}</span>
+                <span className={`tnum text-sm font-semibold ${h.future ? "text-stamp" : "text-ink"}`}>{h.label}</span>
                 <span>
                   <span className="font-medium">{h.stageName}</span>
                   <span className="ml-1.5 text-sm text-muted-foreground">“{h.purposeRaw}”</span>

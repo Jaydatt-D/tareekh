@@ -1,5 +1,5 @@
 // The case journey, drawn as a route line with stops, the way a metro map
-// shows a line: stops passed are filled in, the current stop is the yellow
+// shows a line: stops passed are filled in, the current stop is the board-coloured
 // station marker, stops ahead are pale. Every kind of case follows a known
 // route, so the person sees where they are and what comes next.
 
@@ -42,7 +42,7 @@ export function Journey({
                 className={cn(
                   "relative z-[1] mt-0.5 size-[1.375rem] shrink-0 rounded-full border-4",
                   state === "done" && "border-route bg-route",
-                  state === "current" && "border-ink bg-board shadow-[0_0_0_4px_color-mix(in_srgb,var(--board)_45%,transparent)]",
+                  state === "current" && "border-board-ink bg-board shadow-[0_0_0_4px_color-mix(in_srgb,var(--board)_45%,transparent)]",
                   state === "todo" && "border-route-todo bg-card",
                 )}
               />

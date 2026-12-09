@@ -7,7 +7,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2.5 focus:font-semibold focus:text-white">
         Skip to content
       </a>
-      {/* The station board: name in Devanagari over Latin, navy on signal yellow. */}
+      {/* The station board: name in Devanagari over Latin, on the board colour. */}
       <header className="sticky top-0 z-30 bg-paper/90 px-2.5 pt-2.5 pb-1 backdrop-blur-md sm:px-4">
         <div className="board mx-auto flex h-[4.25rem] max-w-6xl items-center justify-between gap-2 rounded-[1.1rem] pr-2.5 pl-5">
           <Brand onBoard />

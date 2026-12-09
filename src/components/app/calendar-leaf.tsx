@@ -36,7 +36,7 @@ export function CalendarLeaf({ date, bcp47, weekday, relative, daysAway, label, 
         </span>
       </div>
       <figcaption className="mt-4">
-        <span className={cn("inline-flex h-9 items-center rounded-full px-4 text-[0.95rem] font-bold", soon ? "bg-tareekh text-white" : "bg-ink text-board")}>{relative}</span>
+        <span className={cn("inline-flex h-9 items-center rounded-full px-4 text-[0.95rem] font-bold", soon ? "bg-tareekh text-white" : "bg-board-ink text-board")}>{relative}</span>
       </figcaption>
     </figure>
   );

@@ -368,7 +368,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
                 className="h-12 min-w-0 flex-1 rounded-full bg-card px-5 text-base ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-stamp"
                 maxLength={500}
               />
-              <button type="submit" disabled={!draft.trim() || busy} className="press grid size-12 place-items-center rounded-full bg-ink text-white disabled:opacity-40" aria-label={l.send}>
+              <button type="submit" disabled={!draft.trim() || busy} className="press grid size-12 place-items-center rounded-full bg-stamp text-white disabled:opacity-40" aria-label={l.send}>
                 <Send className="size-5" aria-hidden />
               </button>
             </form>
@@ -465,8 +465,8 @@ function MicButton({ phase, level, onClick, disabled, labels }: { phase: Phase; 
         className={cn(
           "press relative grid size-[5.25rem] place-items-center rounded-full disabled:opacity-50",
           listening
-            ? "bg-tareekh text-white shadow-[0_12px_28px_-10px_rgba(200,37,44,0.75)]"
-            : "bg-ink text-board shadow-[0_0_0_6px_var(--board),0_14px_28px_-10px_rgba(13,27,62,0.7)] hover:bg-ink/92",
+            ? "bg-tareekh text-white shadow-[0_12px_28px_-10px_color-mix(in_srgb,var(--tareekh)_75%,transparent)]"
+            : "bg-ink text-signal shadow-[0_0_0_6px_var(--board),0_14px_28px_-10px_color-mix(in_srgb,var(--ink)_70%,transparent)] hover:bg-ink/92",
         )}
       >
         {listening ? <Square className="size-7 fill-current" aria-hidden /> : <Mic className="size-9" aria-hidden />}
@@ -528,7 +528,7 @@ function Line({
       {t?.confirm && <p className="tnum mt-1.5 text-sm text-muted-foreground">CNR {displayCnr(t.confirm.cnr)}</p>}
       {t?.confirm && isLatest && (
         <div className="mt-4 flex gap-2">
-          <button type="button" onClick={() => onConfirm(true)} className="press h-14 flex-1 rounded-full bg-seal px-5 text-lg font-semibold text-white hover:bg-seal/90">
+          <button type="button" onClick={() => onConfirm(true)} className="press h-14 flex-1 rounded-full bg-stamp px-5 text-lg font-semibold text-white hover:bg-stamp/90">
             {l.yes}
           </button>
           <button type="button" onClick={() => onConfirm(false)} className="press h-14 rounded-full bg-card px-6 text-lg font-semibold text-ink ring-1 ring-border hover:ring-ink/30">
@@ -601,7 +601,7 @@ function EmptyCaseFile({ lang, demo, onTry }: { lang: Lang; demo: { lang: Lang; 
       </div>
 
       {/* The board, blank for now: shows where the hearing date will appear. */}
-      <div className="rounded-[1.75rem] bg-card p-1.5 shadow-[0_1px_2px_rgba(13,27,62,0.06),0_18px_40px_-26px_rgba(13,27,62,0.45)]">
+      <div className="rounded-[1.75rem] bg-card p-1.5 lift">
         <div className="board rounded-[1.4rem] px-6 pt-5 pb-6">
           <p className="text-[0.95rem] font-semibold">{l.nextDate}</p>
           <div className="mt-2 flex items-end gap-4">
