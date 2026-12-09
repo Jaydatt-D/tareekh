@@ -27,7 +27,7 @@ export function ListenButton({ text, lang, audioUrl }: { text: string; lang: Lan
         await speak({ url: audioUrl, text, bcp47: LANGS[lang].bcp47 });
         setPlaying(false);
       }}
-      className="inline-flex h-11 items-center gap-2 rounded-full bg-stamp px-5 font-semibold text-white hover:bg-stamp/90"
+      className="press inline-flex h-12 items-center gap-2 rounded-full bg-stamp px-5 font-semibold text-white hover:bg-stamp/90"
     >
       <Volume2 className="size-5" aria-hidden /> {playing ? l.stop : l.replay}
     </button>
@@ -60,7 +60,7 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
 
   if (state.kind === "ok") {
     return (
-      <p className="flex items-center gap-2 rounded-lg bg-seal-soft px-4 py-3 font-medium text-seal" role="status">
+      <p className="enter flex items-center gap-2 rounded-2xl bg-seal-soft px-4 py-3 font-medium text-seal" role="status">
         <Bell className="size-4" aria-hidden /> {state.message}
       </p>
     );
@@ -68,25 +68,27 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      <label className="block text-sm font-semibold text-muted-foreground" htmlFor="phone">
+      <label className="label block text-sm text-muted-foreground" htmlFor="phone">
         {l.phonePrompt}
       </label>
       <div className="flex flex-wrap gap-2">
-        <div className="flex h-11 min-w-0 flex-1 items-center rounded-full border bg-white pl-4 focus-within:border-stamp">
+        <div className="flex h-12 min-w-0 flex-1 items-center rounded-full bg-paper pl-4 ring-1 ring-border focus-within:ring-2 focus-within:ring-stamp">
           <span className="tnum text-muted-foreground">+91</span>
           <input
             id="phone"
+            name="phone"
+            type="tel"
             inputMode="numeric"
             autoComplete="tel-national"
             value={phone}
             onChange={(e) => setPhone(e.target.value.replace(/[^\d ]/g, "").slice(0, 12))}
             placeholder={l.phonePlaceholder}
-            className="tnum h-full min-w-0 flex-1 bg-transparent px-2 text-base outline-none"
+            className="tnum h-full min-w-0 flex-1 bg-transparent px-2 text-base outline-none focus-visible:outline-none"
             required
             disabled={disabled}
           />
         </div>
-        <button type="submit" disabled={disabled || state.kind === "busy" || phone.replace(/\D/g, "").length < 10} className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 font-semibold text-white disabled:opacity-40">
+        <button type="submit" disabled={disabled || state.kind === "busy" || phone.replace(/\D/g, "").length < 10} className="press inline-flex h-12 items-center gap-2 rounded-full bg-ink px-5 font-semibold text-white disabled:opacity-40">
           {state.kind === "busy" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Bell className="size-4" aria-hidden />}
           {l.remind}
         </button>
@@ -99,14 +101,14 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
             role="radio"
             aria-checked={channel === c}
             onClick={() => setChannel(c)}
-            className={cn("h-8 rounded-full border px-3 font-medium", channel === c ? "border-ink bg-ink text-white" : "bg-white text-ink")}
+            className={cn("press h-11 rounded-full px-4 font-medium ring-1", channel === c ? "bg-ink text-white ring-ink" : "bg-card text-ink ring-border hover:ring-ink/30")}
           >
             {c === "whatsapp" ? "WhatsApp" : "Phone call"}
           </button>
         ))}
       </div>
-      <label className="flex cursor-pointer items-center gap-2 text-sm text-ink" lang={lang}>
-        <input type="checkbox" checked={family} onChange={(e) => setFamily(e.target.checked)} className="size-4 accent-stamp" />
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[0.95rem] text-ink" lang={lang}>
+        <input type="checkbox" checked={family} onChange={(e) => setFamily(e.target.checked)} className="size-5 accent-stamp" />
         {l.forFamily}
       </label>
       {state.kind === "error" && (

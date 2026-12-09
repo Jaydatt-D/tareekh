@@ -50,25 +50,25 @@ export default async function CasePage({ params, searchParams }: Props) {
   const l = ui(lang);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 pb-16" lang={lang}>
-      <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-stamp hover:underline">
+    <div className="mx-auto max-w-3xl px-4 pb-16" lang={lang}>
+      <Link href="/" className="press -ml-2 inline-flex h-11 items-center gap-1.5 rounded-full px-3 font-medium text-stamp hover:bg-stamp-soft">
         <ArrowLeft className="size-4" aria-hidden /> {l.newQuestion}
       </Link>
 
-      <div className="mt-4 rounded-xl border bg-white p-5">
-        <p className="text-[1.12rem] leading-relaxed text-ink">{summary}</p>
+      <div className="mt-3">
+        <p className="text-[1.3rem] leading-[1.55] font-medium text-ink">{summary}</p>
         <div className="mt-4">
           <ListenButton text={summary} lang={lang} audioUrl={audio?.url} />
         </div>
       </div>
 
-      <div className="mt-5">
+      <div className="mt-7">
         <CaseFile card={card} lang={lang} showOpenLink={false} />
       </div>
 
       <div className="mt-5 grid gap-5 md:grid-cols-2">
-        <section className="rounded-xl border bg-white p-5" aria-labelledby="remind">
-          <h2 id="remind" className="text-lg font-semibold">
+        <section className="rounded-[1.75rem] bg-card p-5" aria-labelledby="remind">
+          <h2 id="remind" className="display text-xl">
             {l.remind}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">Two days before each hearing, in {LANGS[lang].native}. Updates when the date changes.</p>
@@ -77,8 +77,8 @@ export default async function CasePage({ params, searchParams }: Props) {
           </div>
         </section>
 
-        <section className="rounded-xl border bg-white p-5" aria-labelledby="timeline">
-          <h2 id="timeline" className="text-lg font-semibold">
+        <section className="rounded-[1.75rem] bg-card p-5" aria-labelledby="timeline">
+          <h2 id="timeline" className="display text-xl">
             {l.hearings}
           </h2>
           <ol className="mt-3 space-y-3">
@@ -96,8 +96,8 @@ export default async function CasePage({ params, searchParams }: Props) {
         </section>
       </div>
 
-      <details className="mt-5 rounded-xl border bg-white p-5">
-        <summary className="cursor-pointer text-lg font-semibold">Why Tareekh says this</summary>
+      <details className="mt-5 rounded-[1.75rem] bg-card p-5">
+        <summary className="display flex min-h-11 cursor-pointer items-center text-lg">Why Tareekh says this</summary>
         <p className="mt-2 text-sm text-muted-foreground">
           Every sentence Tareekh speaks is built from these facts in the court record. A reply that mentions any date or number not on this list is rejected before it is spoken.
         </p>

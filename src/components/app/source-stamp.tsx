@@ -23,14 +23,13 @@ export function SourceStamp({
   return (
     <span
       className={cn(
-        "stamp-mark inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-medium",
+        "stamp-mark inline-flex max-w-full -rotate-2 flex-col items-center bg-white/70 px-3 py-1 text-center leading-tight",
         kind === "sample" ? "text-amber" : outdated ? "text-tareekh" : "text-seal",
         className,
       )}
     >
-      <span>{label}</span>
-      <span aria-hidden className="opacity-50">|</span>
-      <span className="tnum" suppressHydrationWarning>
+      <span className="label text-sm">{label}</span>
+      <span className="tnum text-[0.72rem]" suppressHydrationWarning>
         {labels.checked} {when}
       </span>
     </span>

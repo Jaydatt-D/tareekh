@@ -2,8 +2,9 @@
 
 /*
   Tareekh design tokens.
-  Materials of an Indian district court: foolscap paper, fountain-pen court ink,
-  rubber-stamp blue, the red numerals of a wall calendar, and khaki file dockets.
+  Materials of an Indian district court: the khaki file cover tied with red
+  tape, stamp-pad ink, and the red numerals of a hearing date. The file is the
+  one bold thing on screen; everything around it stays quiet white paper.
 */
 
 @theme inline {
@@ -21,6 +22,11 @@
   --color-seal-soft: var(--seal-soft);
   --color-amber: var(--amber);
   --color-amber-soft: var(--amber-soft);
+  --color-file: var(--file);
+  --color-file-edge: var(--file-edge);
+  --color-file-ink: var(--file-ink);
+  --color-file-muted: var(--file-muted);
+  --color-tape: var(--tape);
 
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -61,17 +67,27 @@
 
 :root {
   color-scheme: light;
-  --paper: #f6f7fa;
-  --ink: #161c38;
-  --stamp: #2d43a3;
-  --stamp-soft: #e8ebf8;
-  --tareekh: #c0292b;
-  --docket: #cdbd92;
-  --docket-soft: #f3eddd;
-  --seal: #1c7a4f;
-  --seal-soft: #e3f1ea;
-  --amber: #84500a;
-  --amber-soft: #fbf0dc;
+  --paper: #f2f2f5;
+  --ink: #15132b;
+  --stamp: #3b2db0;
+  --stamp-soft: #eceafb;
+  --tareekh: #c8252c;
+  --docket: #d9c690;
+  --docket-soft: #f6eed8;
+  --seal: #12744a;
+  --seal-soft: #e2f2ea;
+  --amber: #8a5300;
+  --amber-soft: #fbf0da;
+  --file: #ebddb5;
+  --file-edge: #d9c690;
+  --file-ink: #3f3114;
+  --file-muted: #6b5a33;
+  --tape: #b42318;
+
+  /* Motion: strong ease-out for responses, an iOS-like curve for sheets. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   --background: var(--paper);
   --foreground: var(--ink);
@@ -81,21 +97,21 @@
   --popover-foreground: var(--ink);
   --primary: var(--stamp);
   --primary-foreground: #ffffff;
-  --secondary: #eceef5;
+  --secondary: #ebebf0;
   --secondary-foreground: var(--ink);
-  --muted: #eef0f5;
-  --muted-foreground: #565d7a;
+  --muted: #ececf1;
+  --muted-foreground: #57556d;
   --accent: var(--stamp-soft);
   --accent-foreground: var(--stamp);
   --destructive: var(--tareekh);
-  --border: #dde0ea;
-  --input: #cfd3e0;
-  --ring: #2d43a3;
-  --radius: 0.75rem;
+  --border: #e0dfe8;
+  --input: #cdcbd9;
+  --ring: #3b2db0;
+  --radius: 0.875rem;
 
-  --sidebar: #eef0f6;
+  --sidebar: #ececf1;
   --sidebar-foreground: var(--ink);
-  --sidebar-border: #dde0ea;
+  --sidebar-border: #e0dfe8;
   --sidebar-accent: #ffffff;
   --sidebar-accent-foreground: var(--ink);
   --sidebar-primary: var(--stamp);
@@ -111,6 +127,8 @@
     @apply font-sans;
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
   body {
     @apply bg-background text-foreground antialiased;
@@ -143,16 +161,35 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The calendar leaf numeral: Anek's wide, heavy cut. */
+/*
+  Anek's width axis carries the voice of the type: wide and heavy for the
+  date, a little wide for display lines, narrow for small labels.
+  Negative tracking only for Latin; Indic conjuncts must never be spaced.
+*/
+.display {
+  font-stretch: 110%;
+  font-weight: 620;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.display:lang(en) {
+  letter-spacing: -0.015em;
+}
+.label {
+  font-stretch: 88%;
+  font-weight: 600;
+}
+
+/* The hearing date numeral: Anek at its widest and heaviest. */
 .date-numeral {
   font-stretch: 125%;
   font-weight: 800;
   letter-spacing: -0.04em;
-  line-height: 0.82;
+  line-height: 0.8;
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* Rubber-stamp outline used for provenance ("From eCourts", "Sample data"). */
+/* Provenance, shaped like a rubber stamp ("From eCourts", "Sample data"). */
 .stamp-mark {
   border: 1.5px dashed currentColor;
   border-radius: 999px;
@@ -164,9 +201,54 @@
   border-left: 4px solid var(--docket);
 }
 
-/* Faint ruled lines of a court register behind the case file. */
-.ruled {
-  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, color-mix(in srgb, var(--stamp) 4%, transparent) 31px, color-mix(in srgb, var(--stamp) 4%, transparent) 32px);
+/* Red tape across the file cover. */
+.tape {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--tape) 82%, white) 0, var(--tape) 45%, color-mix(in srgb, var(--tape) 80%, black) 100%);
+}
+
+/* Anything pressable answers the press at once (Emil Kowalski, Apple HIG). */
+.press {
+  transition: transform 160ms var(--ease-out), background-color 160ms ease, color 160ms ease, border-color 160ms ease, opacity 160ms ease;
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Floating dock: a translucent layer; content fades under its top edge. */
+.dock {
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  backdrop-filter: blur(18px) saturate(170%);
+}
+.dock::before {
+  content: "";
+  position: absolute;
+  inset: -1.5rem 0 100% 0;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--paper) 80%, transparent));
+  pointer-events: none;
+}
+
+/* New lines of the conversation settle in; interruptible, no keyframes. */
+.enter {
+  transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* The one orchestrated moment: the date is revealed top to bottom. */
+.reveal {
+  animation: reveal 560ms var(--ease-out) both;
+}
+@keyframes reveal {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(-6px);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: none;
+  }
 }
 
 /* Mic level ring: scaled from the live input level by the recorder. */
@@ -183,20 +265,62 @@
 .think-dot:nth-child(2) { animation-delay: 0.18s; }
 .think-dot:nth-child(3) { animation-delay: 0.36s; }
 
-@keyframes leaf-in {
-  from { transform: translateY(-10px) rotate(-1.5deg); opacity: 0; }
-  to { transform: none; opacity: 1; }
+/* Bottom sheet: slides from the edge it lives on, faster out than in. */
+.sheet-scrim {
+  transition: opacity 240ms ease;
 }
-.leaf-in {
-  animation: leaf-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+.sheet-panel {
+  transition: transform 240ms var(--ease-out);
+  overscroll-behavior: contain;
+}
+.sheet[data-open="true"] .sheet-scrim {
+  transition-duration: 320ms;
+}
+.sheet[data-open="true"] .sheet-panel {
+  transition: transform 420ms var(--ease-drawer);
+}
+/* Once closed, the sheet leaves the page entirely (after its exit). */
+.sheet[data-open="false"] {
+  visibility: hidden;
+  transition: visibility 0s linear 240ms;
+}
+.sheet[data-open="false"] .sheet-scrim {
+  opacity: 0;
+}
+.sheet[data-open="false"] .sheet-panel {
+  transform: translateY(100%);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .think-dot,
-  .leaf-in {
+  .think-dot {
     animation: none;
+  }
+  .reveal {
+    animation: fade 200ms ease both;
+  }
+  .enter,
+  .press,
+  .sheet-panel,
+  .sheet[data-open="true"] .sheet-panel {
+    transition: opacity 200ms ease;
+  }
+  .press:active:not(:disabled),
+  .sheet[data-open="false"] .sheet-panel {
+    transform: none;
+  }
+  .sheet[data-open="false"] .sheet-panel {
+    opacity: 0;
   }
   .mic-level {
     transition: none;
+  }
+}
+@keyframes fade {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .dock {
+    background: var(--paper);
+    backdrop-filter: none;
   }
 }

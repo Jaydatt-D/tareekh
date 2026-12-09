@@ -65,6 +65,10 @@ export type UiLabels = {
   photoShort: string;
   typeShort: string;
   listen: string;
+  chooseLanguage: string;
+  autoLanguage: string;
+  fileOpensHere: string;
+  close: string;
 };
 
 const BASE: Record<BaseLang, UiLabels> = {
@@ -128,6 +132,10 @@ const BASE: Record<BaseLang, UiLabels> = {
     photoShort: "फ़ोटो",
     typeShort: "लिखें",
     listen: "सुनिए",
+    chooseLanguage: "भाषा चुनें",
+    autoLanguage: "अपने आप",
+    fileOpensHere: "आपका केस यहाँ खुलेगा",
+    close: "बंद करें",
   },
   en: {
     tagline: "Your court case, in your language",
@@ -189,6 +197,10 @@ const BASE: Record<BaseLang, UiLabels> = {
     photoShort: "Photo",
     typeShort: "Type",
     listen: "Listen",
+    chooseLanguage: "Choose language",
+    autoLanguage: "Automatic",
+    fileOpensHere: "Your case file opens here",
+    close: "Close",
   },
   mr: {
     tagline: "तुमची केस, तुमच्या भाषेत",
@@ -250,6 +262,10 @@ const BASE: Record<BaseLang, UiLabels> = {
     photoShort: "फोटो",
     typeShort: "लिहा",
     listen: "ऐका",
+    chooseLanguage: "भाषा निवडा",
+    autoLanguage: "आपोआप",
+    fileOpensHere: "तुमची केस इथे उघडेल",
+    close: "बंद करा",
   },
   bn: {
     tagline: "আপনার মামলা, আপনার ভাষায়",
@@ -311,6 +327,10 @@ const BASE: Record<BaseLang, UiLabels> = {
     photoShort: "ছবি",
     typeShort: "লিখুন",
     listen: "শুনুন",
+    chooseLanguage: "ভাষা বেছে নিন",
+    autoLanguage: "স্বয়ংক্রিয়",
+    fileOpensHere: "আপনার মামলা এখানে খুলবে",
+    close: "বন্ধ করুন",
   },
   ta: {
     tagline: "உங்கள் வழக்கு, உங்கள் மொழியில்",
@@ -372,6 +392,10 @@ const BASE: Record<BaseLang, UiLabels> = {
     photoShort: "படம்",
     typeShort: "எழுத",
     listen: "கேளுங்கள்",
+    chooseLanguage: "மொழியைத் தேர்ந்தெடுக்கவும்",
+    autoLanguage: "தானாக",
+    fileOpensHere: "உங்கள் வழக்கு இங்கே திறக்கும்",
+    close: "மூடு",
   },
 };
 

@@ -23,44 +23,46 @@ export function Journey({
   stepOf: string;
 }) {
   const current = steps[index];
+  const progress = done ? 1 : steps.length > 1 ? index / (steps.length - 1) : 0;
   return (
     <section aria-label={label}>
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-sm font-semibold text-muted-foreground">{label}</h3>
-        <span className="tnum text-sm text-muted-foreground">{stepOf}</span>
+        <h3 className="label text-sm text-muted-foreground">{label}</h3>
+        <span className="tnum text-sm font-medium text-ink">{stepOf}</span>
       </div>
-      <ol className="mt-3 flex items-start gap-0 overflow-x-auto pb-1 [scrollbar-width:none]">
-        {steps.map((s, i) => {
-          const state = done || i < index ? "done" : i === index ? "current" : "todo";
-          return (
-            <li key={`${s.stage}-${i}`} className="flex min-w-[2.75rem] flex-1 flex-col items-center" aria-current={state === "current" ? "step" : undefined}>
-              <div className="flex w-full items-center">
-                <span className={cn("h-0.5 flex-1", i === 0 ? "bg-transparent" : state === "todo" ? "bg-border" : "bg-ink")} />
+      <div className="relative mt-3">
+        {/* The thread behind the steps, inked up to where the case stands. */}
+        <div aria-hidden className="absolute top-[0.9rem] right-[1.1rem] left-[1.1rem] h-1 rounded-full bg-border">
+          <div className="h-full rounded-full bg-ink" style={{ width: `${progress * 100}%` }} />
+        </div>
+        <ol className="relative flex items-start justify-between">
+          {steps.map((s, i) => {
+            const state = done || i < index ? "done" : i === index ? "current" : "todo";
+            return (
+              <li key={`${s.stage}-${i}`} className="flex w-0 flex-1 flex-col items-center first:items-start last:items-end" aria-current={state === "current" ? "step" : undefined}>
                 <span
                   className={cn(
-                    "tnum grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold",
-                    state === "done" && "bg-ink text-white",
-                    state === "current" && "bg-stamp text-white ring-4 ring-stamp/20",
-                    state === "todo" && "border-2 border-border bg-white text-muted-foreground",
+                    "tnum grid shrink-0 place-items-center rounded-full font-semibold",
+                    state === "done" && "size-7 bg-ink text-xs text-white",
+                    state === "current" && "size-9 -mt-1 bg-stamp text-sm text-white ring-4 ring-stamp/20",
+                    state === "todo" && "size-7 border-2 border-border bg-card text-xs text-muted-foreground",
                   )}
                   title={s.name}
                 >
-                  {state === "done" ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
+                  {state === "done" ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : i + 1}
+                  <span className="sr-only">{s.name}</span>
                 </span>
-                <span className={cn("h-0.5 flex-1", i === steps.length - 1 ? "bg-transparent" : i < index || done ? "bg-ink" : "bg-border")} />
-              </div>
-              <span className={cn("mt-1.5 hidden px-0.5 text-center text-[0.7rem] leading-tight sm:block", state === "current" ? "font-semibold text-stamp" : "text-muted-foreground")}>
-                {s.name}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
       {current && !done && (
-        <p className="mt-3 text-[0.95rem] leading-relaxed">
-          <span className="font-semibold text-stamp">{current.name}.</span> <span className="text-ink/85">{current.means}</span>
-          {detour && <span className="ml-1 rounded bg-amber-soft px-1.5 py-0.5 text-sm text-amber">{detour}</span>}
-        </p>
+        <div className="mt-4 rounded-xl bg-stamp-soft px-4 py-3">
+          <p className="display text-lg text-stamp">{current.name}</p>
+          <p className="mt-0.5 text-[0.98rem] leading-relaxed text-ink/85">{current.means}</p>
+          {detour && <p className="mt-2 inline-block rounded-md bg-amber-soft px-2 py-0.5 text-sm text-amber">{detour}</p>}
+        </div>
       )}
     </section>
   );

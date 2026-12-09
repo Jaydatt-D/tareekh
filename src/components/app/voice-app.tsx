@@ -20,6 +20,7 @@ import { LANGS } from "@/core/i18n/languages";
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { CaseFile } from "@/components/app/case-file";
+import { LanguageButton, LanguageSheet } from "@/components/app/language-sheet";
 import { browserRecognize, browserSpeechSupported, MicDeniedError, micSupported, recordUtterance, speak, stopSpeaking, type ListenHandle } from "@/components/app/voice-io";
 import { rememberCase } from "@/components/app/recent-cases";
 import { shrinkPhoto } from "@/components/app/shrink-photo";
@@ -54,6 +55,13 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const [online, setOnline] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [canListen, setCanListen] = useState<"server" | "browser" | "none">("none");
+  const [langOpen, setLangOpen] = useState(false);
+  const langButtonWrap = useRef<HTMLSpanElement>(null);
+  const closeLang = useCallback(() => {
+    setLangOpen(false);
+    // Focus goes back to the button that opened the sheet.
+    langButtonWrap.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, []);
 
   const sid = useRef<string>("");
   const listen = useRef<ListenHandle | null>(null);
@@ -70,6 +78,11 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const l = ui(lang);
   const latest = useMemo(() => [...messages].reverse().find((m) => m.turn)?.turn, [messages]);
   const caseTurn = useMemo(() => [...messages].reverse().find((m) => m.turn?.card)?.turn, [messages]);
+  // The newest answer is shown large and keeps its buttons; older ones step back.
+  const latestTareekhId = useMemo(() => {
+    const withTurn = [...messages].reverse().find((m) => m.turn && m.turn === latest);
+    return withTurn?.id ?? [...messages].reverse().find((m) => m.who === "tareekh")?.id;
+  }, [messages, latest]);
 
   const push = useCallback((m: Omit<Msg, "id">) => setMessages((prev) => [...prev, { ...m, id: nextId.current++ }]), []);
 
@@ -279,41 +292,51 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   };
 
   const busy = phase === "thinking";
+  const started = messages.length > 1;
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-6 px-4 pb-44 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:pb-10">
+    <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-6 px-4 pb-48 lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:gap-10 lg:pb-10">
+      <h1 className="sr-only">Tareekh: {l.tagline}</h1>
       {/* Conversation column */}
-      <section className={cn("flex min-w-0 flex-col lg:sticky lg:top-20 lg:h-[calc(100dvh-7rem)] lg:min-h-[38dvh]", messages.length > 1 && "min-h-[38dvh]")} aria-label="Conversation">
-        <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,black_82%,transparent)] [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0 lg:[mask-image:none]" role="radiogroup" aria-label="Language">
-          <LangChip active={!pinned} onClick={() => pickLang(null)}>
-            Auto
-          </LangChip>
-          {CHIP_LANGS.map((code) => (
-            <LangChip key={code} active={pinned === code} onClick={() => pickLang(code)} lang={code}>
-              {LANGS[code].native}
-            </LangChip>
-          ))}
+      <section className={cn("flex min-w-0 flex-col lg:sticky lg:top-20 lg:h-[calc(100dvh-7rem)] lg:min-h-[38dvh]", started && "min-h-[38dvh]")} aria-label="Conversation">
+        <div className="flex items-center justify-between gap-3">
+          <span ref={langButtonWrap}>
+            <LanguageButton lang={lang} pinned={pinned} onOpen={() => setLangOpen(true)} />
+          </span>
         </div>
 
-        <div ref={scroller} className="mt-4 flex-1 space-y-3 overflow-y-auto pr-1" aria-live="polite">
+        <div ref={scroller} className="mt-5 flex-1 space-y-5 overflow-y-auto pr-1 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]" aria-live="polite">
           {messages.map((m) => (
-            <Bubble key={m.id} msg={m} onSay={(text) => send({ text, source: "sample" }, text)} onReplay={() => { const t = m.turn ?? (m.speech && { speech: m.speech, text: m.text, lang: m.lang }); if (t) void say(t); }} replayLabel={m.turn ? ui(m.lang).replay : ui(m.lang).listen} onChoice={(o) => send({ action: "choose", choice: o.cnr }, o.label)} onConfirm={(yes) => send({ action: yes ? "yes" : "no" }, yes ? ui(m.lang).yes : ui(m.lang).no)} isLatest={m.turn === latest} />
+            <Line
+              key={m.id}
+              msg={m}
+              onSay={(text) => send({ text, source: "sample" }, text)}
+              onReplay={() => {
+                const t = m.turn ?? (m.speech && { speech: m.speech, text: m.text, lang: m.lang });
+                if (t) void say(t);
+              }}
+              replayLabel={m.turn ? ui(m.lang).replay : ui(m.lang).listen}
+              onChoice={(o) => send({ action: "choose", choice: o.cnr }, o.label)}
+              onConfirm={(yes) => send({ action: yes ? "yes" : "no" }, yes ? ui(m.lang).yes : ui(m.lang).no)}
+              isLatest={m.id === latestTareekhId}
+              alone={!started}
+            />
           ))}
-          {phase === "listening" && partial && <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-stamp/10 px-4 py-2.5 text-[1.05rem] text-ink/70 italic">{partial}</div>}
+          {phase === "listening" && partial && <p className="display enter ml-auto max-w-[90%] text-right text-[1.4rem] text-ink/60">{partial}</p>}
           {busy && (
-            <div className="flex items-center gap-1 px-2 py-2 text-stamp" aria-label={l.thinking}>
-              <span className="think-dot size-2 rounded-full bg-current" />
-              <span className="think-dot size-2 rounded-full bg-current" />
-              <span className="think-dot size-2 rounded-full bg-current" />
+            <div className="flex items-center gap-1.5 py-1 text-stamp" role="status" aria-label={l.thinking}>
+              <span className="think-dot size-2.5 rounded-full bg-current" />
+              <span className="think-dot size-2.5 rounded-full bg-current" />
+              <span className="think-dot size-2.5 rounded-full bg-current" />
               <span className="ml-2 text-sm text-muted-foreground">{l.thinking}</span>
             </div>
           )}
         </div>
 
         {latest?.followUps && (phase === "idle" || phase === "speaking") && (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             {latest.followUps.slice(0, 3).map((f) => (
-              <button key={f.key} type="button" onClick={() => send({ text: f.say, source: "sample" }, f.label)} className="min-h-11 rounded-full border bg-white px-4 py-2 text-[0.95rem] font-medium text-ink hover:border-stamp/50 hover:text-stamp">
+              <button key={f.key} type="button" onClick={() => send({ text: f.say, source: "sample" }, f.label)} className="press min-h-11 rounded-full bg-card px-4 py-2 text-[0.95rem] font-medium text-ink ring-1 ring-border hover:text-stamp hover:ring-stamp/40">
                 {f.label}
               </button>
             ))}
@@ -321,45 +344,47 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         )}
 
         {notice && (
-          <p className="mt-3 rounded-lg bg-amber-soft px-3 py-2 text-sm text-amber" role="status">
+          <p className="enter mt-4 rounded-2xl bg-amber-soft px-4 py-3 text-[0.95rem] text-amber" role="status">
             {notice}
           </p>
         )}
         {!online && (
-          <p className="mt-3 flex items-center gap-2 rounded-lg bg-tareekh/10 px-3 py-2 text-sm text-tareekh" role="alert">
+          <p className="mt-4 flex items-center gap-2 rounded-2xl bg-tareekh/10 px-4 py-3 text-[0.95rem] text-tareekh" role="alert">
             <WifiOff className="size-4" aria-hidden /> {l.offline}
           </p>
         )}
 
-        {/* Mic dock: fixed to the bottom on phones, inline on desktop. */}
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-paper/95 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur lg:static lg:mt-4 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+        {/* Mic dock: a floating layer on phones, inline on desktop. */}
+        <div className={cn("fixed inset-x-0 bottom-0 z-20 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:static lg:mt-5 lg:bg-transparent lg:p-0 lg:backdrop-blur-none lg:before:hidden", "dock")}>
           {typing && (
-            <form onSubmit={submitTyped} className="mx-auto mb-3 flex max-w-md gap-2">
+            <form onSubmit={submitTyped} className="enter mx-auto mb-3 flex max-w-md gap-2">
               <input
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder={l.typePlaceholder}
+                placeholder={`${l.typePlaceholder}…`}
                 aria-label={l.typeInstead}
-                className="h-12 min-w-0 flex-1 rounded-full border bg-white px-4 text-base outline-none focus:border-stamp"
+                name="question"
+                autoComplete="off"
+                className="h-12 min-w-0 flex-1 rounded-full bg-card px-5 text-base ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-stamp"
                 maxLength={500}
               />
-              <button type="submit" disabled={!draft.trim() || busy} className="grid size-12 place-items-center rounded-full bg-ink text-white disabled:opacity-40" aria-label={l.send}>
+              <button type="submit" disabled={!draft.trim() || busy} className="press grid size-12 place-items-center rounded-full bg-ink text-white disabled:opacity-40" aria-label={l.send}>
                 <Send className="size-5" aria-hidden />
               </button>
             </form>
           )}
           <div className="mx-auto flex max-w-md items-center justify-between gap-3">
             <div className="flex w-28 gap-1">
-              <IconButton label={l.photo} caption={l.photoShort} onClick={() => fileInput.current?.click()} disabled={busy}>
-                <Camera className="size-5" />
-              </IconButton>
-              <IconButton label={l.typeInstead} caption={l.typeShort} onClick={() => setTyping((t) => !t)} pressed={typing}>
-                <Keyboard className="size-5" />
-              </IconButton>
+              <DockButton label={l.photo} caption={l.photoShort} onClick={() => fileInput.current?.click()} disabled={busy}>
+                <Camera className="size-[1.35rem]" aria-hidden />
+              </DockButton>
+              <DockButton label={l.typeInstead} caption={l.typeShort} onClick={() => setTyping((t) => !t)} pressed={typing}>
+                <Keyboard className="size-[1.35rem]" aria-hidden />
+              </DockButton>
             </div>
             <MicButton phase={phase} level={level} onClick={() => startListening()} disabled={busy} labels={l} />
             <div className="flex w-28 justify-end">
-              <IconButton
+              <DockButton
                 label={muted ? l.speakerOff : l.replay}
                 onClick={() => {
                   if (!muted) stopSpeaking();
@@ -367,11 +392,11 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
                 }}
                 pressed={muted}
               >
-                {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
-              </IconButton>
+                {muted ? <VolumeX className="size-[1.35rem]" aria-hidden /> : <Volume2 className="size-[1.35rem]" aria-hidden />}
+              </DockButton>
             </div>
           </div>
-          <p className="mt-2 text-center text-sm font-medium text-muted-foreground" aria-live="polite">
+          <p className={cn("mt-2 text-center text-sm font-semibold transition-colors", phase === "listening" ? "text-tareekh" : "text-muted-foreground")} aria-live="polite">
             {phase === "listening" ? l.listening : phase === "speaking" ? l.speaking : phase === "thinking" ? l.thinking : l.tapToSpeak}
           </p>
           <input ref={fileInput} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPhoto} />
@@ -379,52 +404,34 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       </section>
 
       {/* Case file column */}
-      <section aria-label="Case file" className={cn("min-w-0", caseTurn?.card && "hidden lg:block")}>
+      <section aria-label="Case file" className={cn("min-w-0", (caseTurn?.card || started) && "hidden lg:block")}>
         {caseTurn?.card ? (
-          <CaseFile card={caseTurn.card} lang={caseTurn.lang} onSay={(text) => send({ text, source: "sample" }, text)} />
+          <CaseFile key={caseTurn.card.cnr + caseTurn.card.next?.date} card={caseTurn.card} lang={caseTurn.lang} onSay={(text) => send({ text, source: "sample" }, text)} />
         ) : (
-          <EmptyCaseFile lang={lang} demo={demo} onTry={(d) => {
-            usedVoice.current = false;
-            send({ text: d.text, source: "sample" }, d.text);
-          }} />
+          <EmptyCaseFile
+            lang={lang}
+            demo={demo}
+            onTry={(d) => {
+              usedVoice.current = false;
+              send({ text: d.text, source: "sample" }, d.text);
+            }}
+          />
         )}
       </section>
+
+      <LanguageSheet
+        open={langOpen}
+        onClose={closeLang}
+        lang={lang}
+        pinned={pinned}
+        langs={CHIP_LANGS}
+        onPick={pickLang}
+      />
     </div>
   );
 }
 
-function LangChip({ active, onClick, children, lang }: { active: boolean; onClick: () => void; children: React.ReactNode; lang?: string }) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={active}
-      lang={lang}
-      onClick={onClick}
-      className={cn("h-11 shrink-0 rounded-full border px-4 text-[0.95rem] font-medium transition-colors lg:h-9 lg:px-3.5 lg:text-sm", active ? "border-ink bg-ink text-white" : "bg-white text-ink hover:border-ink/40")}
-    >
-      {children}
-    </button>
-  );
-}
-
-function IconButton({ label, caption, onClick, children, pressed, disabled }: { label: string; caption?: string; onClick: () => void; children: React.ReactNode; pressed?: boolean; disabled?: boolean }) {
-  if (caption) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        disabled={disabled}
-        aria-label={label}
-        title={label}
-        aria-pressed={pressed}
-        className={cn("flex min-h-14 w-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl text-ink transition-colors hover:bg-ink/5 disabled:opacity-40", pressed && "bg-ink/10")}
-      >
-        {children}
-        <span aria-hidden className="max-w-full truncate text-[0.72rem] leading-tight font-medium text-ink/70">{caption}</span>
-      </button>
-    );
-  }
+function DockButton({ label, caption, onClick, children, pressed, disabled }: { label: string; caption?: string; onClick: () => void; children: React.ReactNode; pressed?: boolean; disabled?: boolean }) {
   return (
     <button
       type="button"
@@ -433,9 +440,14 @@ function IconButton({ label, caption, onClick, children, pressed, disabled }: { 
       aria-label={label}
       title={label}
       aria-pressed={pressed}
-      className={cn("grid size-11 place-items-center rounded-full text-ink transition-colors hover:bg-ink/5 disabled:opacity-40", pressed && "bg-ink/10")}
+      className={cn("press flex min-h-14 w-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-2xl text-ink hover:bg-ink/5 disabled:opacity-40", pressed && "bg-ink/10")}
     >
       {children}
+      {caption && (
+        <span aria-hidden className="max-w-full truncate text-[0.72rem] leading-tight font-semibold text-ink/70">
+          {caption}
+        </span>
+      )}
     </button>
   );
 }
@@ -444,25 +456,27 @@ function MicButton({ phase, level, onClick, disabled, labels }: { phase: Phase; 
   const listening = phase === "listening";
   return (
     <div className="relative grid size-24 place-items-center">
-      <span aria-hidden className="mic-level absolute inset-0 rounded-full bg-stamp/15" style={{ transform: `scale(${listening ? 1 + level * 0.55 : 0.85})`, opacity: listening ? 1 : 0 }} />
-      <span aria-hidden className="absolute inset-1 rounded-full border-2 border-dashed border-stamp/35" />
+      <span aria-hidden className="mic-level absolute inset-0 rounded-full bg-tareekh/15" style={{ transform: `scale(${listening ? 1 + level * 0.55 : 0.8})`, opacity: listening ? 1 : 0 }} />
       <button
         type="button"
         onClick={onClick}
         disabled={disabled}
         aria-label={listening ? labels.stop : labels.tapToSpeak}
         className={cn(
-          "relative grid size-[4.75rem] place-items-center rounded-full text-white shadow-[0_8px_20px_-8px_rgba(45,67,163,0.7)] transition-transform active:scale-95 disabled:opacity-50",
-          listening ? "bg-tareekh" : "bg-stamp hover:bg-stamp/90",
+          "press relative grid size-[5.25rem] place-items-center rounded-full text-white shadow-[0_12px_28px_-10px_rgba(59,45,176,0.75)] disabled:opacity-50",
+          listening ? "bg-tareekh shadow-[0_12px_28px_-10px_rgba(200,37,44,0.75)]" : "bg-stamp hover:bg-stamp/92",
         )}
       >
-        {listening ? <Square className="size-7 fill-current" /> : <Mic className="size-9" />}
+        {listening ? <Square className="size-7 fill-current" aria-hidden /> : <Mic className="size-9" aria-hidden />}
       </button>
     </div>
   );
 }
 
-function Bubble({
+// One line of the conversation. Tareekh speaks in large type, without a
+// bubble: it is a voice, written down. The person's words sit to the right,
+// smaller, like a quote. Only the newest answer is full size.
+function Line({
   msg,
   onSay,
   onReplay,
@@ -470,6 +484,7 @@ function Bubble({
   onChoice,
   onConfirm,
   isLatest,
+  alone,
 }: {
   msg: Msg;
   onSay: (text: string) => void;
@@ -478,96 +493,126 @@ function Bubble({
   onChoice: (o: { cnr: string; label: string }) => void;
   onConfirm: (yes: boolean) => void;
   isLatest: boolean;
+  alone: boolean;
 }) {
   if (msg.who === "you") {
     return (
-      <div lang={msg.lang} className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-ink px-4 py-2.5 text-[1.05rem] text-white">
+      <p lang={msg.lang} className="enter ml-auto w-fit max-w-[88%] rounded-[1.25rem] rounded-br-md bg-ink px-4 py-2.5 text-[1.02rem] leading-snug text-white">
         {msg.text}
-      </div>
+      </p>
     );
   }
   const t = msg.turn;
   const l = ui(msg.lang);
   return (
-    <div lang={msg.lang} className={cn(t?.card && isLatest ? "max-w-full lg:max-w-[92%]" : "max-w-[92%]")}>
-      <div className={cn("rounded-2xl rounded-bl-sm border bg-white px-4 py-3", msg.error && "border-tareekh/30 bg-tareekh/5")}>
-        <p className="text-[1.08rem] leading-relaxed text-ink">{msg.text}</p>
-        {msg.error?.requestId && <p className="tnum mt-1 text-xs text-muted-foreground">Ref {msg.error.requestId.slice(0, 8)}</p>}
-        {t?.confirm && (
-          <p className="tnum mt-1.5 text-sm text-muted-foreground">CNR {displayCnr(t.confirm.cnr)}</p>
+    <div lang={msg.lang} className="enter">
+      <p
+        className={cn(
+          "text-ink",
+          alone
+            ? "display text-[1.75rem] sm:text-[2rem]"
+            : isLatest
+              ? // Short questions read as a headline; long answers stay readable.
+                msg.text.length > 110
+                ? "text-[1.28rem] leading-[1.55] font-medium"
+                : "display text-[1.4rem]"
+              : "text-[1.05rem] leading-relaxed text-ink/60",
+          msg.error && "text-tareekh",
         )}
-        {t?.confirm && isLatest && (
-          <div className="mt-3 flex gap-2">
-            <button type="button" onClick={() => onConfirm(true)} className="h-11 flex-1 rounded-full bg-seal px-4 font-semibold text-white hover:bg-seal/90">
-              {l.yes}
+      >
+        {msg.text}
+      </p>
+      {msg.error?.requestId && <p className="tnum mt-1 text-xs text-muted-foreground">Ref {msg.error.requestId.slice(0, 8)}</p>}
+      {t?.confirm && <p className="tnum mt-1.5 text-sm text-muted-foreground">CNR {displayCnr(t.confirm.cnr)}</p>}
+      {t?.confirm && isLatest && (
+        <div className="mt-4 flex gap-2">
+          <button type="button" onClick={() => onConfirm(true)} className="press h-14 flex-1 rounded-full bg-seal px-5 text-lg font-semibold text-white hover:bg-seal/90">
+            {l.yes}
+          </button>
+          <button type="button" onClick={() => onConfirm(false)} className="press h-14 rounded-full bg-card px-6 text-lg font-semibold text-ink ring-1 ring-border hover:ring-ink/30">
+            {l.no}
+          </button>
+        </div>
+      )}
+      {t?.options && isLatest && (
+        <div className="mt-4 grid gap-2">
+          {t.options.map((o, i) => (
+            <button key={o.cnr} type="button" onClick={() => onChoice(o)} className="press flex min-h-14 items-center gap-3 rounded-2xl bg-card px-4 text-left font-semibold text-ink ring-1 ring-border hover:ring-stamp/50">
+              <span className="tnum grid size-8 shrink-0 place-items-center rounded-full bg-stamp-soft text-stamp">{i + 1}</span>
+              {o.label}
             </button>
-            <button type="button" onClick={() => onConfirm(false)} className="h-11 rounded-full border bg-white px-5 font-semibold text-ink hover:bg-muted">
-              {l.no}
-            </button>
-          </div>
-        )}
-        {t?.options && isLatest && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {t.options.map((o, i) => (
-              <button key={o.cnr} type="button" onClick={() => onChoice(o)} className="h-11 rounded-full border-2 border-stamp/30 bg-white px-4 font-semibold text-stamp hover:bg-stamp-soft">
-                <span className="tnum mr-1.5 text-stamp/60">{i + 1}</span>
-                {o.label}
-              </button>
-            ))}
-          </div>
-        )}
-        {t?.kind === "legal_help" && (
-          <a href="tel:15100" className="mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-seal px-4 font-semibold text-white">
-            {l.callNow} <span className="tnum">15100</span>
-          </a>
-        )}
-      </div>
-      {t ? (
-        <button type="button" onClick={onReplay} className="ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm text-muted-foreground hover:text-stamp">
-          <Volume2 className="size-4" aria-hidden /> {replayLabel}
+          ))}
+        </div>
+      )}
+      {t?.kind === "legal_help" && (
+        <a href="tel:15100" className="press mt-4 inline-flex h-14 items-center gap-2 rounded-full bg-seal px-6 text-lg font-semibold text-white">
+          {l.callNow} <span className="tnum">15100</span>
+        </a>
+      )}
+      {(t || msg.speech) && (isLatest || alone) && (
+        <button
+          type="button"
+          onClick={onReplay}
+          className={cn(
+            "press mt-3 inline-flex min-h-11 items-center gap-2 rounded-full font-semibold",
+            t ? "px-1 text-sm text-muted-foreground hover:text-stamp" : "bg-stamp-soft px-5 text-stamp hover:bg-stamp/10",
+          )}
+        >
+          <Volume2 className={t ? "size-4" : "size-5"} aria-hidden /> {replayLabel}
         </button>
-      ) : msg.speech ? (
-        <button type="button" onClick={onReplay} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full border border-stamp/30 bg-stamp-soft px-4 font-semibold text-stamp hover:bg-stamp/10">
-          <Volume2 className="size-5" aria-hidden /> {replayLabel}
-        </button>
-      ) : null}
-      {/* On phones the case file follows the answer; on desktop it sits in the side panel. */}
+      )}
+      {/* On phones the case file follows the answer; on desktop it sits in the side column. */}
       {t?.card && isLatest && (
-        <div className="mt-3 lg:hidden">
-          <CaseFile card={t.card} lang={t.lang} onSay={onSay} compact />
+        <div className="mt-4 lg:hidden">
+          <CaseFile key={t.card.cnr + t.card.next?.date} card={t.card} lang={t.lang} onSay={onSay} compact />
         </div>
       )}
     </div>
   );
 }
 
+// Before any case is found: an empty file cover, waiting, with sentences to try.
 function EmptyCaseFile({ lang, demo, onTry }: { lang: Lang; demo: { lang: Lang; text: string }[]; onTry: (d: { lang: Lang; text: string }) => void }) {
   const l = ui(lang);
-  // The chosen language's examples first; six in all keeps the card short.
+  // The chosen language's examples first; six in all keeps it short.
   const shown = [...demo.filter((d) => d.lang === lang), ...demo.filter((d) => d.lang !== lang)].slice(0, 6);
   return (
-    <div className="ruled flex flex-col rounded-xl border border-dashed bg-white/60 p-5 sm:p-8">
-      <h2 className="text-2xl leading-snug font-semibold text-balance sm:text-3xl">{l.tagline}</h2>
-      <div className="order-last mt-5 sm:order-none sm:mt-2">
-        <p className="max-w-prose text-lg text-ink/75">{phrases(lang).help}</p>
-        <p className="mt-1 text-base text-muted-foreground">{l.voiceOnlyHint}</p>
+    <div className="flex flex-col gap-5">
+      <div>
+        <h2 className="label text-sm text-muted-foreground">{l.tryDemo}</h2>
+        <ul className="mt-2.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          {shown.map((d, i) => (
+            <li key={d.text} className={cn(i >= 4 && "hidden sm:block")}>
+              <button
+                type="button"
+                lang={d.lang}
+                onClick={() => onTry(d)}
+                className="press group flex h-full min-h-14 w-full items-start gap-3 rounded-2xl bg-card px-4 py-3.5 text-left ring-1 ring-border hover:ring-stamp/40"
+              >
+                <Mic className="mt-1 size-4 shrink-0 text-stamp" aria-hidden />
+                <span className="text-[1.02rem] leading-snug text-ink">“{d.text}”</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
-      <h3 className="mt-4 text-sm font-semibold text-muted-foreground sm:mt-6">{l.tryDemo}</h3>
-      <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-        {shown.map((d, i) => (
-          <li key={d.text} className={cn(i >= 4 && "hidden sm:block")}>
-            <button
-              type="button"
-              lang={d.lang}
-              onClick={() => onTry(d)}
-              className="group flex h-full min-h-14 w-full items-start gap-3 rounded-lg border bg-white px-4 py-3 text-left hover:border-stamp/50"
-            >
-              <Mic className="mt-1 size-4 shrink-0 text-stamp/60 group-hover:text-stamp" aria-hidden />
-              <span className="text-[0.98rem] leading-snug text-ink">“{d.text}”</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+
+      {/* The file cover, empty for now: shows where the answer will land. */}
+      <div className="rounded-[1.75rem] bg-file/70 p-1.5 ring-1 ring-file-edge ring-inset">
+        <div className="px-4 pt-4 pb-4 sm:px-5">
+          <p className="display text-[1.3rem] text-file-ink">{l.tagline}</p>
+          <p className="mt-1.5 max-w-prose text-[1rem] leading-relaxed text-file-ink/80">{phrases(lang).help}</p>
+        </div>
+        <div aria-hidden className="tape -mx-1.5 h-2.5 opacity-80" />
+        <div className="flex items-center gap-4 px-4 py-5 sm:px-5">
+          <span aria-hidden className="date-numeral tnum text-[4.5rem] text-tareekh/25">
+            ??
+          </span>
+          <p className="text-[0.98rem] leading-snug text-file-muted">
+            {l.fileOpensHere}. {l.voiceOnlyHint}
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

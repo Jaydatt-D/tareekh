@@ -47,7 +47,7 @@ export function AppNav() {
 
 function NavLink({ href, children, className = "" }: { href: string; children: React.ReactNode; className?: string }) {
   return (
-    <Link href={href} className={cn("inline-flex h-11 items-center rounded-full px-2.5 whitespace-nowrap text-ink/80 hover:bg-ink/5 hover:text-ink sm:px-3", className)}>
+    <Link href={href} className={cn("press inline-flex h-11 items-center rounded-full px-2.5 whitespace-nowrap text-ink/80 hover:bg-ink/5 hover:text-ink sm:px-3", className)}>
       {children}
     </Link>
   );

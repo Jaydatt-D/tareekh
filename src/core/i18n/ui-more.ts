@@ -65,6 +65,10 @@ export const MORE_UI: Record<"te" | "gu" | "kn" | "ml" | "pa", UiLabels> = {
     photoShort: "ఫోటో",
     typeShort: "రాయండి",
     listen: "వినండి",
+    chooseLanguage: "భాషను ఎంచుకోండి",
+    autoLanguage: "ఆటోమేటిక్",
+    fileOpensHere: "మీ కేసు ఇక్కడ తెరుచుకుంటుంది",
+    close: "మూసివేయండి",
   },
   gu: {
     tagline: "તમારો કોર્ટ કેસ, તમારી ભાષામાં",
@@ -126,6 +130,10 @@ export const MORE_UI: Record<"te" | "gu" | "kn" | "ml" | "pa", UiLabels> = {
     photoShort: "ફોટો",
     typeShort: "લખો",
     listen: "સાંભળો",
+    chooseLanguage: "ભાષા પસંદ કરો",
+    autoLanguage: "આપમેળે",
+    fileOpensHere: "તમારો કેસ અહીં ખુલશે",
+    close: "બંધ કરો",
   },
   kn: {
     tagline: "ನಿಮ್ಮ ಕೋರ್ಟ್ ಕೇಸ್, ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ",
@@ -187,6 +195,10 @@ export const MORE_UI: Record<"te" | "gu" | "kn" | "ml" | "pa", UiLabels> = {
     photoShort: "ಫೋಟೋ",
     typeShort: "ಬರೆಯಿರಿ",
     listen: "ಕೇಳಿ",
+    chooseLanguage: "ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ",
+    autoLanguage: "ಸ್ವಯಂ",
+    fileOpensHere: "ನಿಮ್ಮ ಪ್ರಕರಣ ಇಲ್ಲಿ ತೆರೆಯುತ್ತದೆ",
+    close: "ಮುಚ್ಚಿ",
   },
   ml: {
     tagline: "നിങ്ങളുടെ കോടതി കേസ്, നിങ്ങളുടെ ഭാഷയിൽ",
@@ -248,6 +260,10 @@ export const MORE_UI: Record<"te" | "gu" | "kn" | "ml" | "pa", UiLabels> = {
     photoShort: "ഫോട്ടോ",
     typeShort: "എഴുതുക",
     listen: "കേൾക്കൂ",
+    chooseLanguage: "ഭാഷ തിരഞ്ഞെടുക്കുക",
+    autoLanguage: "സ്വയമേവ",
+    fileOpensHere: "നിങ്ങളുടെ കേസ് ഇവിടെ തുറക്കും",
+    close: "അടയ്ക്കുക",
   },
   pa: {
     tagline: "ਤੁਹਾਡਾ ਕੋਰਟ ਕੇਸ, ਤੁਹਾਡੀ ਭਾਸ਼ਾ ਵਿੱਚ",
@@ -309,5 +325,9 @@ export const MORE_UI: Record<"te" | "gu" | "kn" | "ml" | "pa", UiLabels> = {
     photoShort: "ਫ਼ੋਟੋ",
     typeShort: "ਲਿਖੋ",
     listen: "ਸੁਣੋ",
+    chooseLanguage: "ਭਾਸ਼ਾ ਚੁਣੋ",
+    autoLanguage: "ਆਪਣੇ ਆਪ",
+    fileOpensHere: "ਤੁਹਾਡਾ ਕੇਸ ਇੱਥੇ ਖੁੱਲ੍ਹੇਗਾ",
+    close: "ਬੰਦ ਕਰੋ",
   },
 };
