@@ -355,7 +355,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         )}
 
         {/* Mic dock: a floating layer on phones, inline on desktop. */}
-        <div className={cn("fixed inset-x-0 bottom-0 z-20 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:static lg:mt-5 lg:bg-transparent lg:p-0 lg:backdrop-blur-none lg:before:hidden", "dock")}>
+        <div className={cn("fixed inset-x-0 bottom-0 z-20 px-3 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:static lg:mt-5 lg:bg-transparent lg:p-0 lg:backdrop-blur-none lg:before:hidden", "dock")}>
           {typing && (
             <form onSubmit={submitTyped} className="enter mx-auto mb-3 flex max-w-md gap-2">
               <input
@@ -374,7 +374,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
             </form>
           )}
           <div className="mx-auto flex max-w-md items-center justify-between gap-3">
-            <div className="flex w-28 gap-1">
+            <div className="flex flex-1 gap-1">
               <DockButton label={l.photo} caption={l.photoShort} onClick={() => fileInput.current?.click()} disabled={busy}>
                 <Camera className="size-[1.35rem]" aria-hidden />
               </DockButton>
@@ -383,7 +383,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
               </DockButton>
             </div>
             <MicButton phase={phase} level={level} onClick={() => startListening()} disabled={busy} labels={l} />
-            <div className="flex w-28 justify-end">
+            <div className="flex flex-1 justify-end">
               <DockButton
                 label={muted ? l.speakerOff : l.replay}
                 onClick={() => {
@@ -440,7 +440,7 @@ function DockButton({ label, caption, onClick, children, pressed, disabled }: { 
       aria-label={label}
       title={label}
       aria-pressed={pressed}
-      className={cn("press flex min-h-14 w-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-2xl text-ink hover:bg-ink/5 disabled:opacity-40", pressed && "bg-ink/10")}
+      className={cn("press flex min-h-[56px] w-[52px] flex-col items-center justify-center gap-0.5 rounded-2xl text-ink hover:bg-ink/5 disabled:opacity-40", pressed && "bg-ink/10")}
     >
       {children}
       {caption && (
@@ -455,7 +455,7 @@ function DockButton({ label, caption, onClick, children, pressed, disabled }: { 
 function MicButton({ phase, level, onClick, disabled, labels }: { phase: Phase; level: number; onClick: () => void; disabled: boolean; labels: ReturnType<typeof ui> }) {
   const listening = phase === "listening";
   return (
-    <div className="relative grid size-24 place-items-center">
+    <div className="relative grid size-[96px] shrink-0 place-items-center">
       <span aria-hidden className="mic-level absolute inset-0 rounded-full bg-tareekh/15" style={{ transform: `scale(${listening ? 1 + level * 0.55 : 0.8})`, opacity: listening ? 1 : 0 }} />
       <button
         type="button"
@@ -463,7 +463,7 @@ function MicButton({ phase, level, onClick, disabled, labels }: { phase: Phase; 
         disabled={disabled}
         aria-label={listening ? labels.stop : labels.tapToSpeak}
         className={cn(
-          "press relative grid size-[5.25rem] place-items-center rounded-full disabled:opacity-50",
+          "press relative grid size-[84px] place-items-center rounded-full disabled:opacity-50",
           listening
             ? "bg-tareekh text-white shadow-[0_12px_28px_-10px_color-mix(in_srgb,var(--tareekh)_75%,transparent)]"
             : "bg-ink text-signal shadow-[0_0_0_6px_var(--board),0_14px_28px_-10px_color-mix(in_srgb,var(--ink)_70%,transparent)] hover:bg-ink/92",

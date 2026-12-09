@@ -22,7 +22,7 @@ const STATE: Record<ProviderStatus["state"], { label: string; cls: string }> = {
 
 export function LadderView({ ladder, compact = false }: { ladder: Record<Capability, ProviderStatus[]>; compact?: boolean }) {
   return (
-    <div className={cn("grid gap-4", compact ? "md:grid-cols-2 xl:grid-cols-3" : "md:grid-cols-2")}>
+    <div className={cn("grid grid-cols-1 gap-4", compact ? "md:grid-cols-2 xl:grid-cols-3" : "md:grid-cols-2")}>
       {(Object.keys(CAP_LABEL) as Capability[]).map((cap) => {
         const rungs = ladder[cap] ?? [];
         // In use: the first paid provider that is up; otherwise the free floor
@@ -31,7 +31,7 @@ export function LadderView({ ladder, compact = false }: { ladder: Record<Capabil
         const paid = rungs.findIndex((r) => !r.free && (r.state === "ready" || r.state === "degraded"));
         const activeIndex = paid >= 0 ? paid : cap === "courts" ? rungs.findIndex((r) => r.id === "sample") : rungs.findIndex((r) => r.free);
         return (
-          <section key={cap} className="rounded-xl border bg-card p-4">
+          <section key={cap} className="min-w-0 rounded-xl border bg-card p-4">
             <h3 className="font-semibold">{CAP_LABEL[cap].title}</h3>
             <p className="text-sm text-muted-foreground">{CAP_LABEL[cap].why}</p>
             <ol className="mt-3 space-y-1.5">

@@ -16,7 +16,7 @@ export function PageTitle({ title, description, actions }: { title: string; desc
 
 export function Panel({ title, children, className, action }: { title?: string; children: React.ReactNode; className?: string; action?: React.ReactNode }) {
   return (
-    <section className={cn("rounded-xl border bg-card", className)}>
+    <section className={cn("min-w-0 overflow-x-auto rounded-xl border bg-card", className)}>
       {title && (
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h2 className="font-semibold">{title}</h2>

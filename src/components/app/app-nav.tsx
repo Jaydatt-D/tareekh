@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { FolderOpen, LifeBuoy } from "lucide-react";
 import type { Lang } from "@/core/domain/types";
 import { isLang } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
@@ -33,8 +34,12 @@ export function AppNav() {
   const l = ui(lang);
   return (
     <nav className="flex items-center gap-0.5 text-[0.92rem] sm:gap-1 sm:text-sm" aria-label="Main" lang={lang}>
-      <NavLink href="/cases">{l.myCases}</NavLink>
-      <NavLink href="/help">{l.legalHelp}</NavLink>
+      <NavLink href="/cases" icon={<FolderOpen className="size-5" aria-hidden />}>
+        {l.myCases}
+      </NavLink>
+      <NavLink href="/help" icon={<LifeBuoy className="size-5" aria-hidden />}>
+        {l.legalHelp}
+      </NavLink>
       <NavLink href="/how-it-works" className="hidden sm:inline-flex">
         {l.howItWorks}
       </NavLink>
@@ -45,10 +50,13 @@ export function AppNav() {
   );
 }
 
-function NavLink({ href, children, className = "" }: { href: string; children: React.ReactNode; className?: string }) {
+// On very narrow screens (or with large system text on a small phone) the
+// two main links show as icons; the label stays as their accessible name.
+function NavLink({ href, children, icon, className = "" }: { href: string; children: React.ReactNode; icon?: React.ReactNode; className?: string }) {
   return (
-    <Link href={href} className={cn("press inline-flex h-11 items-center rounded-full px-3 font-semibold whitespace-nowrap text-board-ink hover:bg-board-ink/10 sm:px-3.5", className)}>
-      {children}
+    <Link href={href} className={cn("press inline-flex h-11 min-w-11 items-center justify-center rounded-full px-3 font-semibold whitespace-nowrap text-board-ink hover:bg-board-ink/10 sm:px-3.5", className)}>
+      {icon && <span className="min-[380px]:hidden">{icon}</span>}
+      <span className={icon ? "max-[379px]:sr-only" : undefined}>{children}</span>
     </Link>
   );
 }

@@ -66,7 +66,7 @@ export default async function CasePage({ params, searchParams }: Props) {
         <CaseFile card={card} lang={lang} showOpenLink={false} />
       </div>
 
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
         <section className="rounded-[1.75rem] bg-card p-5" aria-labelledby="remind">
           <h2 id="remind" className="display text-xl">
             {l.remind}
@@ -83,7 +83,7 @@ export default async function CasePage({ params, searchParams }: Props) {
           </h2>
           <ol className="mt-3 space-y-3">
             {card.timeline.map((h) => (
-              <li key={`${h.date}-${h.purposeRaw}`} className="grid grid-cols-[5.5rem_1fr] gap-3">
+              <li key={`${h.date}-${h.purposeRaw}`} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 [overflow-wrap:anywhere]">
                 <span className={`tnum text-sm font-semibold ${h.future ? "text-stamp" : "text-ink"}`}>{h.label}</span>
                 <span>
                   <span className="font-medium">{h.stageName}</span>
@@ -101,7 +101,8 @@ export default async function CasePage({ params, searchParams }: Props) {
         <p className="mt-2 text-sm text-muted-foreground">
           Every sentence Tareekh speaks is built from these facts in the court record. A reply that mentions any date or number not on this list is rejected before it is spoken.
         </p>
-        <table className="mt-3 w-full text-sm">
+        <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-sm [overflow-wrap:anywhere]">
           <tbody>
             {card.facts
               .filter((f) => f.key !== "latest_order")
@@ -115,6 +116,7 @@ export default async function CasePage({ params, searchParams }: Props) {
               ))}
           </tbody>
         </table>
+        </div>
       </details>
     </div>
   );

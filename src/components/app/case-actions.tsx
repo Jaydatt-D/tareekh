@@ -72,7 +72,7 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
         {l.phonePrompt}
       </label>
       <div className="flex flex-wrap gap-2">
-        <div className="flex h-12 min-w-0 flex-1 items-center rounded-full bg-paper pl-4 ring-1 ring-border focus-within:ring-2 focus-within:ring-stamp">
+        <div className="flex h-12 min-w-[12rem] flex-1 items-center rounded-full bg-paper pl-4 ring-1 ring-border focus-within:ring-2 focus-within:ring-stamp">
           <span className="tnum text-muted-foreground">+91</span>
           <input
             id="phone"
@@ -88,12 +88,12 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
             disabled={disabled}
           />
         </div>
-        <button type="submit" disabled={disabled || state.kind === "busy" || phone.replace(/\D/g, "").length < 10} className="press inline-flex h-12 items-center gap-2 rounded-full bg-ink px-5 font-semibold text-white disabled:opacity-40">
+        <button type="submit" disabled={disabled || state.kind === "busy" || phone.replace(/\D/g, "").length < 10} className="press inline-flex h-12 items-center gap-2 rounded-full bg-stamp px-5 font-semibold text-white disabled:opacity-40">
           {state.kind === "busy" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Bell className="size-4" aria-hidden />}
           {l.remind}
         </button>
       </div>
-      <div className="flex gap-2 text-sm" role="radiogroup" aria-label="Reminder channel">
+      <div className="flex flex-wrap gap-2 text-sm" role="radiogroup" aria-label="Reminder channel">
         {(["whatsapp", "call"] as const).map((c) => (
           <button
             key={c}
