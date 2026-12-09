@@ -83,8 +83,12 @@ describe("WhatsApp webhook", () => {
     );
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("<Response>");
-    await new Promise((r) => setTimeout(r, 50));
-    const log = (await turns.list({ limit: 1 }))[0];
+    // The turn runs after the reply; on a real Postgres it can take a moment.
+    const log = await vi.waitFor(async () => {
+      const [first] = await turns.list({ limit: 1 });
+      if (!first) throw new Error("not logged yet");
+      return first;
+    }, { timeout: 5_000, interval: 50 });
     expect(log.channel).toBe("whatsapp");
     expect(log.replyKind).toBe("confirm");
   });
