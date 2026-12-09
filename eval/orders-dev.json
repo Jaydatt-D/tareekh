@@ -1,0 +1,646 @@
+[
+ {
+  "id": 1,
+  "text": "Pr: Ld. counsel for plff. Sh. R. K. Bhadana, proxy counsel for deft. WS not filed. Time sought for the same on the ground that main counsel is unwell. Heard. Allowed. Now to come up on 14.03.2025 for filing of WS.",
+  "true": [
+   "time_reply",
+   "time_more"
+  ],
+  "other": false
+ },
+ {
+  "id": 2,
+  "text": "File taken up. Deft. no.1 was served on 02.08.2024 and more than 120 days have gone by. No WS is on record even today and the request for a further date is found to be without merit. Right of D-1 to file WS stands closed. List for framing of issues on 21.01.2025.",
+  "true": [
+   "reply_closed"
+  ],
+  "other": false
+ },
+ {
+  "id": 3,
+  "text": "This order shall dispose of the application of the deft. seeking recall of order dt. 11.09.2023 vide which his right to file WS was closed. For the reasons stated therein, the application is allowed and the said order is recalled, subject to cost of Rs. 2,000/- to be paid to the plaintiff. WS filed alongwith the application is taken on record. Copy supplied.",
+  "true": [
+   "cost:2,000:filer"
+  ],
+  "other": true
+ },
+ {
+  "id": 4,
+  "text": "No PW is present. Matter is at the stage of PE since 2021. One last and final opportunity is granted to the plaintiff to conclude his entire evidence, failing which PE shall be deemed to be closed by order of the court. Adjourned to 06.05.2024.",
+  "true": [
+   "last_chance",
+   "evidence_filer"
+  ],
+  "other": true
+ },
+ {
+  "id": 5,
+  "text": "Accused Dinesh Malwani not present. EA moved on his behalf on medical grounds. Ld. counsel for complainant opposes and prays that NBWs be issued. Heard. Personal exemption of accused is allowed for today only. Put up for further proceedings on 19.02.2025.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 6,
+  "text": "Case called thrice. Accused absent, no exemption application moved. Bail bonds of the accused are forfeited. Issue NBWs against accused and notice to his surety u/s 446 Cr.P.C. to show cause why the bond amount be not recovered from him, returnable for 12.12.2023.",
+  "true": [
+   "warrant",
+   "notice"
+  ],
+  "other": true
+ },
+ {
+  "id": 7,
+  "text": "At this stage accused has appeared with counsel and moved application for cancellation of NBWs. It is stated that the date was wrongly noted. Heard. In the interest of justice NBWs issued vide order dt. 04.10.2024 stand cancelled, subject to cost of Rs. 500/- payable to the complainant. Put up on date already fixed.",
+  "true": [
+   "warrant_recalled",
+   "cost:500:filer"
+  ],
+  "other": false
+ },
+ {
+  "id": 8,
+  "text": "Bail application u/s 483 BNSS of applicant/accused Farid Lakhera taken up. Reply filed by IO. Arguments of Ld. counsel and Ld. APP heard. Considering the gravity of allegations, the fact that recovery is yet to be effected and that a co-accused who was earlier enlarged on bail is absconding, no ground is made out. Application stands dismissed.",
+  "true": [
+   "bail_refused"
+  ],
+  "other": false
+ },
+ {
+  "id": 9,
+  "text": "Heard on bail application. Accused is in JC since 18.06.2024 and charge sheet already stands filed. Accused is admitted to bail on furnishing PB in the sum of Rs. 25,000/- with one surety in the like amount. He shall not contact the witnesses and shall not leave the district without permission of the court.",
+  "true": [
+   "bail"
+  ],
+  "other": true
+ },
+ {
+  "id": 10,
+  "text": "Vide separate detailed order of even date, application for interim maintenance is disposed of. Respondent-husband shall pay a sum of Rs. 8,000/- per month to the petitioner from the date of filing of the application till disposal of the main petition. Arrears be cleared in three equal instalments. Petitioner had claimed Rs. 30,000/- p.m.",
+  "true": [
+   "maintenance:8,000"
+  ],
+  "other": true
+ },
+ {
+  "id": 11,
+  "text": "Petition u/s 127 Cr.P.C. Petitioner is presently getting Rs. 6,000/- p.m. as maintenance and prays for enhancement to Rs. 15,000/- p.m. Respondent has not filed reply. He requests for a date. One more opportunity is given to him for the purpose. To come up on 08.04.2024.",
+  "true": [
+   "time_reply",
+   "time_more"
+  ],
+  "other": false
+ },
+ {
+  "id": 12,
+  "text": "Fresh suit received by way of assignment. It be checked and registered. Issue notice of the suit and of the stay application to the defts. for 17.07.2024. Till then both parties shall maintain status quo qua the suit property.",
+  "true": [
+   "status_quo",
+   "notice"
+  ],
+  "other": false
+ },
+ {
+  "id": 13,
+  "text": "Ld. counsel for plff. heard on application u/O 39 R 1 & 2 CPC. Prima facie case is made out and delay would defeat the purpose. Defendants, their agents and assigns are restrained from selling or creating third party interest in plot no. 118-B till the next date. Provisions of O.39 R.3 CPC be complied with within 24 hours. Notice be issued to defts. for 30.08.2023.",
+  "true": [
+   "stay",
+   "notice"
+  ],
+  "other": true
+ },
+ {
+  "id": 14,
+  "text": "Arguments on injunction application were heard on LDOH. Vide separate order announced today, application u/O 39 R 1 & 2 CPC is dismissed as plaintiff has concealed the earlier sale deed. Ad interim injunction granted on 05.01.2023 stands vacated. Nothing herein shall be an expression on merits.",
+  "true": [
+   "application_rejected"
+  ],
+  "other": true
+ },
+ {
+  "id": 15,
+  "text": "Application u/O VII R 11 CPC moved by deft. is found devoid of merit, the question of limitation being a mixed question of law & fact. Same is dismissed with cost of Rs. 3,000/- to be paid to plaintiff. Ld. counsel for deft. submits that WS is yet to be filed. Last opportunity is granted for filing of WS by the NDOH i.e. 22.11.2024.",
+  "true": [
+   "application_rejected",
+   "cost:3,000:filer",
+   "time_reply",
+   "time_more",
+   "last_chance"
+  ],
+  "other": false
+ },
+ {
+  "id": 16,
+  "text": "PW-1 not present today though ld. counsel for deft. is ready for cross. Adjournment sought on behalf of plff. Same is allowed subject to cost of Rs. 1,000/- to be paid to the defendant. Be listed for PE on 03.03.2025.",
+  "true": [
+   "cost:1,000:other",
+   "evidence_filer"
+  ],
+  "other": false
+ },
+ {
+  "id": 17,
+  "text": "Vide separate award announced in open court, claim petition is allowed. Petitioners are held entitled to compensation of Rs. 7,45,000/- alongwith interest @ 7.5% per annum from the date of filing of the petition. R-3 insurance company shall deposit the award amount with the Tribunal within 30 days. File be consigned to record room.",
+  "true": [
+   "decree_money:7,45,000",
+   "interest:7.5"
+  ],
+  "other": true
+ },
+ {
+  "id": 18,
+  "text": "Vide separate judgment, the suit is decreed in favour of plaintiff and against the deft. for a sum of Rs. 3,20,000/- with simple interest @ 9% p.a. from the date of institution till realisation. The claim of interest @ 24% p.a. is found exorbitant. Plaintiff shall also be entitled to costs of the suit. Decree sheet be prepared.",
+  "true": [
+   "decree_money:3,20,000",
+   "interest:9"
+  ],
+  "other": true
+ },
+ {
+  "id": 19,
+  "text": "Judgment pronounced in open court. Plaintiff has failed to prove issue nos. 1 and 2. Suit of the plaintiff is accordingly dismissed. Decree sheet be drawn. File be consigned to RR after due compliance.",
+  "true": [
+   "dismissed"
+  ],
+  "other": false
+ },
+ {
+  "id": 20,
+  "text": "CC No. 4471/2021 u/s 138 NI Act. It is 3:40 pm. None has appeared for the complainant since morning nor on the last three dates. It appears that complainant is not interested in pursuing the matter. Complaint is dismissed for non-prosecution and the accused stands acquitted u/s 256 Cr.P.C.",
+  "true": [
+   "dismissed"
+  ],
+  "other": true
+ },
+ {
+  "id": 21,
+  "text": "None for the plaintiff despite several calls. Deft. in person. In the interest of justice no adverse order is being passed today. It is made clear that if none appears for plaintiff on the next date, the suit shall be dismissed in default. Re-list on 11.09.2024.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 22,
+  "text": "M. No. 63/23. Application u/O 9 R 9 CPC. Non-applicant has no objection. Application is allowed, order dt. 14.12.2022 whereby the suit was dismissed in default is set aside and the suit is restored to its original number and stage.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 23,
+  "text": "Notice u/s 251 Cr.P.C. had been framed on LDOH but plea could not be recorded. Today the substance has been explained to the accused in vernacular, to which he pleads not guilty and claims trial. Complainant is directed to lead his evidence by way of affidavit. Put up for CE on 27.05.2024.",
+  "true": [
+   "not_guilty",
+   "evidence_affidavit",
+   "evidence_filer"
+  ],
+  "other": false
+ },
+ {
+  "id": 24,
+  "text": "Accused submits that he does not want to contest and pleads guilty voluntarily, though on 03.02.2022 he had claimed trial. Consequences explained. He is convicted u/s 279 IPC and sentenced to fine of Rs. 1,000/-, in default SI for 5 days. Fine paid, receipt issued.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 25,
+  "text": "Rebuttal arguments on behalf of plff. also concluded. Written synopsis on record. Reserved for judgment. Put up on 28.02.2025 at 4 PM.",
+  "true": [
+   "reserved"
+  ],
+  "other": false
+ },
+ {
+  "id": 26,
+  "text": "Matter was reserved for judgment for today. While going through the record it is noticed that Ex. PW1/7 has not been addressed upon by either side. The matter is de-reserved. Re-list for clarifications/further arguments on 16.10.2024.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 27,
+  "text": "Summons of D-2 received back duly served upon him personally. Called repeatedly, none has appeared on behalf of D-2 till 2.30 pm. He is proceeded against ex parte. Plaintiff to file ex parte evidence by way of affidavit. List on 09.07.2025.",
+  "true": [
+   "ex_parte",
+   "evidence_affidavit",
+   "evidence_filer"
+  ],
+  "other": false
+ },
+ {
+  "id": 28,
+  "text": "Application u/O IX R 7 CPC on behalf of deft. no.1. Reply not filed, however ld. counsel for plaintiff leaves it to the court. Heard. Ex parte order dt. 20.03.2024 is set aside on payment of Rs. 1,500/- as cost to the plaintiff. Deft. is granted 30 days time from today to file his WS.",
+  "true": [
+   "cost:1,500:filer",
+   "time_reply",
+   "time_more"
+  ],
+  "other": true
+ },
+ {
+  "id": 29,
+  "text": "During the course of arguments both sides expressed willingness to explore settlement. Matter is referred to mediation. Parties shall appear in person before the Mediation Centre, Room No. 12, Annexe Building on 12.02.2025 at 2.00 PM. Report be awaited for 20.03.2025.",
+  "true": [
+   "mediation",
+   "appear"
+  ],
+  "other": true
+ },
+ {
+  "id": 30,
+  "text": "Report received from Mediation Centre. Matter could not be settled. Be now listed for evidence of plaintiff on 04.06.2024.",
+  "true": [
+   "evidence_filer"
+  ],
+  "other": true
+ },
+ {
+  "id": 31,
+  "text": "HMA petition. Parties have one minor daughter aged 5 yrs. In order to explore reconciliation the parties are sent to Counsellor Smt. Rewa Tandle, 3rd floor, Family Court Complex. Both of them shall remain personally present before her on 18.01.2025 at 11 am. Counsels need not accompany.",
+  "true": [
+   "counselling",
+   "appear"
+  ],
+  "other": true
+ },
+ {
+  "id": 32,
+  "text": "PE stands closed since 13.02.2023. DW-1 Harphool Sahu examined, cross-examined and discharged. Deft. makes statement that he does not wish to examine any other witness. DE is closed. Now to come up for final arguments on 25.11.2024.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 33,
+  "text": "State v. Bunty Rathi & Anr. Both accused on bail with counsel. No PW present today as summons were not issued by the Ahlmad. PW Ct. Manoj and PW Sarla be summoned afresh for 19.08.2024. To come up for PE.",
+  "true": [
+   "notice",
+   "evidence_filer"
+  ],
+  "other": false
+ },
+ {
+  "id": 34,
+  "text": "Statement of accused u/s 313 Cr.P.C. recorded separately wherein he denied the incriminating evidence. He wishes to lead evidence in defence. Adjourned for DE to 02.12.2023.",
+  "true": [
+   "evidence_other"
+  ],
+  "other": false
+ },
+ {
+  "id": 35,
+  "text": "Execution Petition. Sufficient time was given to JD but decretal amount not paid. Bank account of the JD mentioned in the affidavit of assets, maintained with Sahyadri Gramin Bank, be attached to the extent of Rs. 2,18,500/-. Prayer for arrest of JD is left open at this stage. Report be called for 10.10.2024.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 36,
+  "text": "DH in person with counsel. Objections u/s 47 CPC are stated to be on behalf of DH's brother and are not before this court. JD seeks an opportunity to reply to the execution application. Granted. Put up on 05.03.2024 for reply of JD.",
+  "true": [
+   "time_reply",
+   "time_more"
+  ],
+  "other": false
+ },
+ {
+  "id": 37,
+  "text": "Arguments heard on application u/s 143A NI Act. Accused has pleaded not guilty on 12.07.2023 and the defence raised is a matter of trial. Application is allowed. Accused shall pay interim compensation of 20% of the cheque amount i.e. Rs. 60,000/- to the complainant within 60 days from today.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 38,
+  "text": "Application u/s 311 Cr.P.C. for recalling PW-2 and PW-5 perused. Accused was afforded full opportunity to cross-examine and change of counsel is no ground. Application is declined. Put up for final arguments on 15.05.2024.",
+  "true": [
+   "application_rejected"
+  ],
+  "other": false
+ },
+ {
+  "id": 39,
+  "text": "Application u/O 6 R 17 CPC of the plaintiff is allowed subject to cost of Rs. 5,000/- to be paid to deft. no.1, as the trial is yet to commence. Amended plaint be filed within two weeks with advance copy to opposite side.",
+  "true": [
+   "cost:5,000:other"
+  ],
+  "other": true
+ },
+ {
+  "id": 40,
+  "text": "PW-1 is present but ld. counsel for deft. is not ready with cross-examination and seeks adjournment. The same is strongly opposed. Allowed subject to cost of Rs. 2,500/- to be deposited by deft. with DLSA. PW-1 is discharged unexamined for today. List for PE on 07.08.2025.",
+  "true": [
+   "cost:2,500:unstated",
+   "evidence_filer"
+  ],
+  "other": true
+ },
+ {
+  "id": 41,
+  "text": "Ld. counsel for deft. tenders apology and submits that deft. is a daily wager. WS is already on record. Cost of Rs. 1,000/- imposed on last date is waived off. Issues to be framed on 30.09.2024.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 42,
+  "text": "Cost of Rs. 500/- imposed vide order dt. 08.01.2024 has still not been paid by deft. Last opportunity is given to pay the same on or before NDOH, failing which the defence of deft. shall be struck off.",
+  "true": [
+   "last_chance"
+  ],
+  "other": true
+ },
+ {
+  "id": 43,
+  "text": "WS of both defts. already on record. Replication not filed. Plaintiff prays for some time. Request allowed. To come up for replication on 13.06.2024.",
+  "true": [
+   "time_more"
+  ],
+  "other": false
+ },
+ {
+  "id": 44,
+  "text": "IA No. 4 moved by deft. for appointment of handwriting expert. Copy given. Ld. counsel for plff. seeks time to file reply to the IA. Two weeks time is granted, with advance copy to be supplied to the other side. Arguments on IA on 26.04.2025.",
+  "true": [
+   "time_more"
+  ],
+  "other": true
+ },
+ {
+  "id": 45,
+  "text": "Anticipatory bail application of Ketan Ahirrao. Ld. APP seeks to verify the antecedents. No coercive action be taken against the applicant till the next date, subject to his joining investigation as and when called. IO shall remain present in person with the case diary on 03.07.2024. Application shall be decided on that date.",
+  "true": [
+   "appear"
+  ],
+  "other": true
+ },
+ {
+  "id": 46,
+  "text": "Application of State for cancellation of bail. It has come on record that accused threatened PW Kusum Devi after his release. Concession of bail granted on 17.04.2023 is withdrawn and his bonds are cancelled and forfeited to State. Let NBW of arrest be issued against the accused through SHO PS Nandpura.",
+  "true": [
+   "bail_refused",
+   "warrant"
+  ],
+  "other": true
+ },
+ {
+  "id": 47,
+  "text": "Appeal is admitted. Issue notice to respondent for 21.10.2024. Heard on application u/O 41 R 5 CPC for stay of the decree. No sufficient cause is shown and appellant is not willing to furnish security. The application is rejected. TCR be requisitioned.",
+  "true": [
+   "notice",
+   "application_rejected"
+  ],
+  "other": true
+ },
+ {
+  "id": 48,
+  "text": "Part arguments heard on injunction application. Court time is over. Interim injunction order dt. 12.03.2024 to continue till the next date of hearing. Put up for remaining arguments on 29.04.2024.",
+  "true": [
+   "stay"
+  ],
+  "other": false
+ },
+ {
+  "id": 49,
+  "text": "Despite three dates plaintiff has not addressed arguments on the interim application and is enjoying the ex parte stay. Request to extend the interim order is declined. Interim order dt. 06.06.2023 shall not operate from today. Application to be argued on 14.12.2023.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 50,
+  "text": "Ex. Petn. for recovery of maintenance. JD has paid Rs. 10,000/- in cash today, accepted by DH. Remaining arrears of Rs. 48,000/- be paid by the next date, otherwise warrants of arrest shall be issued against JD. Adjourned to 18.11.2024.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 51,
+  "text": "Joint statement of the parties recorded in the first motion petition u/s 13B(1) HMA. Court is satisfied that the consent is free. First motion is allowed. Parties are at liberty to move second motion after expiry of the statutory period. Petitioner no.2 to pay Rs. 4,00,000/- at the time of second motion as settled.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 52,
+  "text": "DV Act matter. Income affidavits of both sides perused. Aggrieved person is a govt. school teacher and her prayer for interim maintenance for herself is declined. Respondent shall however pay Rs. 4,000/- p.m. towards maintenance of the minor son with effect from today.",
+  "true": [
+   "maintenance:4,000"
+  ],
+  "other": true
+ },
+ {
+  "id": 53,
+  "text": "Ld. Presiding Officer is on leave today. Interim order, if any, to continue till NDOH. Put up before the concerned court for purpose fixed on 23.01.2025.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 54,
+  "text": "Lawyers are abstaining from work today on the call of Bar Association. No witness is present. Matter is adjourned for the same purpose to 05.09.2024.",
+  "true": [],
+  "other": false
+ },
+ {
+  "id": 55,
+  "text": "Pre-summoning evidence by way of affidavit Ex. CW1/A tendered. Heard on the point of summoning. There are sufficient grounds to proceed u/s 138 NI Act. Accused be summoned on filing of PF and RC within 7 days, returnable for 24.06.2024.",
+  "true": [
+   "notice"
+  ],
+  "other": true
+ },
+ {
+  "id": 56,
+  "text": "Matter taken up on joint request. Accused has handed over DD of Rs. 1,10,000/- to complainant in full and final settlement. Complainant has no objection to compounding. Statement recorded. Complaint is dismissed as compounded and accused is acquitted. Surety discharged.",
+  "true": [
+   "dismissed"
+  ],
+  "other": true
+ },
+ {
+  "id": 57,
+  "text": "Application for exemption of accused Lokesh Tikariha filed without any supporting document. This is the fourth consecutive application. Exemption application is dismissed. BWs in the sum of Rs. 10,000/- be issued against him with one surety of like amount for 07.02.2024.",
+  "true": [
+   "application_rejected",
+   "warrant"
+  ],
+  "other": true
+ },
+ {
+  "id": 58,
+  "text": "Heard on application u/O 15-A CPC. Relationship of landlord and tenant is admitted. Deft. is directed to deposit Rs. 5,500/- per month towards use and occupation charges in court by the 10th of each month during pendency of suit. If not complied, his defence is liable to be struck off.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 59,
+  "text": "Dispute is of demarcation. With consent of both sides Ms. Pallavi Dongre, Advocate is appointed as Local Commissioner to visit the spot and measure the land of khasra no. 219. Her fee is fixed at Rs. 10,000/- to be borne by plaintiff. Report in four weeks.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 60,
+  "text": "Deft. makes a statement that he does not press his counter claim. Counter claim is dismissed as withdrawn. The suit shall proceed. Affidavit of PW-1 was already tendered on 16.02.2024. List for remaining PE on 22.07.2024.",
+  "true": [
+   "evidence_filer"
+  ],
+  "other": true
+ },
+ {
+  "id": 61,
+  "text": "पुकार पर वादी मय अधिवक्ता उपस्थित। प्रतिवादी की ओर से जवाबदावा दाखिल करने हेतु समय चाहा गया। न्यायहित में समय प्रदान किया जाता है। पत्रावली वास्ते जवाबदावा दिनांक 12.02.2025 को पेश हो।",
+  "true": [
+   "time_reply",
+   "time_more"
+  ],
+  "other": false
+ },
+ {
+  "id": 62,
+  "text": "प्रतिवादी को जवाबदावा प्रस्तुत करने हेतु पूर्व में चार अवसर एवं एक अन्तिम अवसर दिया जा चुका है। आज भी जवाबदावा पेश नहीं किया गया। अतः प्रतिवादी का जवाबदावा पेश करने का अवसर बन्द किया जाता है। पत्रावली वास्ते तनकीयात दिनांक 19.09.2024 को पेश हो।",
+  "true": [
+   "reply_closed"
+  ],
+  "other": false
+ },
+ {
+  "id": 63,
+  "text": "वादी अधिवक्ता द्वारा प्रतिवादी का जवाब का अवसर समाप्त किये जाने का निवेदन किया गया। सुना गया। प्रतिवादी को मु0 300/- रुपये हर्जे पर, जो वादी को देय होगा, जवाब हेतु अंतिम अवसर दिया जाता है। वास्ते जवाब दिनांक 04.07.2024 नियत।",
+  "true": [
+   "time_reply",
+   "time_more",
+   "last_chance",
+   "cost:300:filer"
+  ],
+  "other": false
+ },
+ {
+  "id": 64,
+  "text": "प्रार्थी/अभियुक्त रामसजीवन की ओर से प्रस्तुत जमानत प्रार्थना पत्र पर उभय पक्ष को सुना। केस डायरी का अवलोकन किया। सह-अभियुक्त की जमानत स्वीकार हो चुकी है किन्तु प्रार्थी की भूमिका उससे भिन्न है। अपराध की गम्भीरता को देखते हुए जमानत का आधार पर्याप्त नहीं है। जमानत प्रार्थना पत्र निरस्त किया जाता है।",
+  "true": [
+   "bail_refused"
+  ],
+  "other": false
+ },
+ {
+  "id": 65,
+  "text": "अभियुक्त जेल से तलब होकर उपस्थित आया। जमानत प्रार्थना पत्र स्वीकार किया जाता है। अभियुक्त द्वारा 50,000/- रुपये का व्यक्तिगत बन्धपत्र एवं समान धनराशि की दो प्रतिभू दाखिल करने पर उसे रिहा किया जावे। अभियुक्त साक्षियों को प्रभावित नहीं करेगा।",
+  "true": [
+   "bail"
+  ],
+  "other": true
+ },
+ {
+  "id": 66,
+  "text": "अभियुक्त मय अधिवक्ता उपस्थित आया तथा वारण्ट निरस्त करने का प्रार्थना पत्र दिया। गैरहाजिरी का कारण बीमारी बताया गया। प्रार्थना पत्र स्वीकार। गैर जमानती वारण्ट निरस्त किया जाता है। अभियुक्त आइन्दा प्रत्येक तारीख पेशी पर स्वयं उपस्थित रहे।",
+  "true": [
+   "warrant_recalled",
+   "appear"
+  ],
+  "other": false
+ },
+ {
+  "id": 67,
+  "text": "अभियुक्त बाद पुकार अनुपस्थित। हाजिरी माफी का कोई प्रार्थना पत्र भी प्रस्तुत नहीं है। अभियुक्त के विरुद्ध गैर जमानती वारण्ट जारी हो। पत्रावली दिनांक 08.01.2024 को पेश हो।",
+  "true": [
+   "warrant"
+  ],
+  "other": false
+ },
+ {
+  "id": 68,
+  "text": "अन्तरिम भरण-पोषण प्रार्थना पत्र आंशिक रूप से स्वीकार किया जाता है। विपक्षी पति को आदेशित किया जाता है कि वह प्रार्थिनी को 5,000/- रुपये प्रतिमाह अन्तरिम भरण-पोषण के रूप में प्रत्येक माह की 10 तारीख तक अदा करे। प्रार्थिनी द्वारा 20,000/- रुपये प्रतिमाह की मांग की गयी थी।",
+  "true": [
+   "maintenance:5,000"
+  ],
+  "other": true
+ },
+ {
+  "id": 69,
+  "text": "अस्थायी निषेधाज्ञा प्रार्थना पत्र पर आंशिक बहस सुनी गयी। समयाभाव के कारण बहस पूर्ण न हो सकी। आगामी तिथि तक उभय पक्ष विवादित भूमि पर यथास्थिति बनाये रखें। शेष बहस हेतु दिनांक 27.08.2024 नियत।",
+  "true": [
+   "status_quo"
+  ],
+  "other": false
+ },
+ {
+  "id": 70,
+  "text": "प्रार्थना पत्र 6ग अन्तर्गत आदेश 39 नियम 1 व 2 व्य0प्र0सं0 पर आदेश सुनाया गया। वादी का प्रथम दृष्टया मामला नहीं पाया जाता। प्रार्थना पत्र 6ग निरस्त किया जाता है। पूर्व में पारित यथास्थिति का आदेश दिनांकित 15.03.2023 समाप्त किया जाता है।",
+  "true": [
+   "application_rejected"
+  ],
+  "other": true
+ },
+ {
+  "id": 71,
+  "text": "प्रतिवादी की ओर से स्थगन आदेश निरस्त किये जाने की मौखिक प्रार्थना की गयी, जिस पर अगली तिथि पर विचार होगा। पूर्व पारित स्थगन आदेश अगली तिथि तक बढ़ाया जाता है। पत्रावली दिनांक 11.11.2024 को पेश हो।",
+  "true": [
+   "stay"
+  ],
+  "other": false
+ },
+ {
+  "id": 72,
+  "text": "वाद पुकारा गया। प्रतिवादी उपस्थित। वादी अथवा उसकी ओर से कोई उपस्थित नहीं। समय 3:30 बजे हो चुके हैं। वाद वादी की अदम पैरवी में खारिज किया जाता है। पत्रावली दाखिल दफ्तर हो।",
+  "true": [
+   "dismissed"
+  ],
+  "other": false
+ },
+ {
+  "id": 73,
+  "text": "पुनर्स्थापन प्रार्थना पत्र पर सुना गया। वादी की अनुपस्थिति का कारण पर्याप्त है। प्रार्थना पत्र 200/- रुपये हर्जे पर स्वीकार किया जाता है, हर्जा प्रतिवादी को अदा हो। वाद खारिज किये जाने का आदेश दिनांक 02.05.2023 अपास्त किया जाता है तथा मूल वाद अपने पुराने नम्बर पर कायम हो।",
+  "true": [
+   "cost:200:other"
+  ],
+  "other": true
+ },
+ {
+  "id": 74,
+  "text": "प्रतिवादी सं0 2 पर तामीला पर्याप्त है। बार-बार पुकार के बाद भी वह उपस्थित नहीं आया। प्रतिवादी सं0 2 के विरुद्ध एकपक्षीय कार्यवाही अग्रसारित की जाती है। वादी अपना एकपक्षीय साक्ष्य शपथ पत्र पर प्रस्तुत करे। दिनांक 16.04.2025 नियत।",
+  "true": [
+   "ex_parte",
+   "evidence_affidavit",
+   "evidence_filer"
+  ],
+  "other": false
+ },
+ {
+  "id": 75,
+  "text": "अभियुक्तगण मय अधिवक्ता उपस्थित। अभियुक्तगण के विरुद्ध धारा 323, 504 भा0दं0सं0 का आरोप विरचित कर पढ़कर सुनाया व समझाया गया। अभियुक्तगण ने आरोप से इन्कार किया व विचारण की मांग की। साक्षी सं0 1 व 2 जरिये समन तलब हों। वास्ते अभियोजन साक्ष्य दिनांक 20.05.2024।",
+  "true": [
+   "not_guilty",
+   "notice",
+   "evidence_filer"
+  ],
+  "other": true
+ },
+ {
+  "id": 76,
+  "text": "उभय पक्ष उपस्थित। पक्षकारों के मध्य सुलह की सम्भावना प्रतीत होती है। प्रकरण मध्यस्थता हेतु मध्यस्थता केन्द्र भेजा जाता है। पत्रावली वास्ते प्राप्ति रिपोर्ट दिनांक 30.07.2024 को पेश हो।",
+  "true": [
+   "mediation"
+  ],
+  "other": false
+ },
+ {
+  "id": 77,
+  "text": "उभय पक्ष की अन्तिम बहस सुनी गयी। निर्णय सुरक्षित किया जाता है। पत्रावली वास्ते निर्णय दिनांक 24.12.2024 को पेश हो।",
+  "true": [
+   "reserved"
+  ],
+  "other": false
+ },
+ {
+  "id": 78,
+  "text": "वादी का वाद प्रतिवादी के विरुद्ध 1,75,000/- रुपये की वसूली हेतु डिक्री किया जाता है। वादी उक्त धनराशि पर वाद दायर करने की तिथि से वसूली तक 6 प्रतिशत वार्षिक साधारण ब्याज भी पाने का अधिकारी होगा। प्रतिवादी उक्त धनराशि दो माह के अन्दर अदा करे।",
+  "true": [
+   "decree_money:1,75,000",
+   "interest:6"
+  ],
+  "other": true
+ },
+ {
+  "id": 79,
+  "text": "आज अधिवक्तागण न्यायिक कार्य से विरत हैं। पत्रावली पूर्व नियत कार्यवाही हेतु दिनांक 03.10.2024 को पेश हो।",
+  "true": [],
+  "other": false
+ },
+ {
+  "id": 80,
+  "text": "वादी अधिवक्ता ने कथन किया कि उन्हें अन्य कोई साक्ष्य प्रस्तुत नहीं करना है। वादी साक्ष्य समाप्त किया जाता है। प्रतिवादी अपना साक्ष्य प्रस्तुत करे। पत्रावली वास्ते साक्ष्य प्रतिवादी दिनांक 09.01.2025 को पेश हो।",
+  "true": [
+   "evidence_other"
+  ],
+  "other": true
+ }
+]

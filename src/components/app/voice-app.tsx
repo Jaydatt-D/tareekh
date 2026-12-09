@@ -12,20 +12,25 @@
 // and the person was speaking, the mic re-opens by itself: no reading needed.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Keyboard, Mic, Send, Square, Volume2, VolumeX, WifiOff } from "lucide-react";
+import { Camera, FileText, Keyboard, Mic, Send, Square, Volume2, VolumeX, WifiOff } from "lucide-react";
 import type { TurnResult } from "@/services/turn-service";
+import type { OfflinePack } from "@/services/offline-pack";
+import { offlineKey } from "@/core/offline-key";
 import type { Lang, PhraseLang } from "@/core/domain/types";
 import { displayCnr } from "@/core/cnr/cnr";
 import { LANGS } from "@/core/i18n/languages";
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { CaseFile } from "@/components/app/case-file";
-import { browserRecognize, browserSpeechSupported, MicDeniedError, micSupported, recordUtterance, speak, stopSpeaking, type ListenHandle } from "@/components/app/voice-io";
+import { browserRecognize, browserSpeechSupported, MicDeniedError, micSupported, readTurn, recordUtterance, speak, stopSpeaking, type ListenHandle } from "@/components/app/voice-io";
 import { rememberCase } from "@/components/app/recent-cases";
 import { shrinkPhoto } from "@/components/app/shrink-photo";
 import { cn } from "@/lib/utils";
 
 type Msg = { id: number; who: "tareekh" | "you"; text: string; lang: Lang; turn?: TurnResult; error?: { code: string; requestId?: string } };
+/** Where the second part of each reply can be played from, once it is ready. */
+const restUrls = new WeakMap<TurnResult, Promise<string | null>>();
+
 type Phase = "idle" | "listening" | "thinking" | "speaking";
 type Capabilities = { serverStt: boolean; serverTts: boolean };
 
@@ -61,6 +66,10 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const usedVoice = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Today's answers for the sample conversations, for when the network fails.
+  const pack = useRef<OfflinePack | null>(null);
+  // The case the last answer asked "is this your case?" about.
+  const confirming = useRef<string | undefined>(undefined);
   const greeted = useRef(false);
   // Set when a tap (button, chip) answers while the mic is open: the open
   // recording is then dropped instead of being sent as an extra turn.
@@ -108,23 +117,62 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [messages, partial]);
 
+  // On phones the page itself scrolls: bring the newest message up into view,
+  // from its first line, so a long answer is read from the start.
+  useEffect(() => {
+    if (messages.length < 2 || window.matchMedia("(min-width: 1024px)").matches) return;
+    const bubbles = scroller.current?.querySelectorAll("[data-message]");
+    bubbles?.[bubbles.length - 1]?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [messages]);
+
   useEffect(() => {
     document.documentElement.lang = lang;
+  }, [lang]);
+
+  useEffect(() => {
+    if (pack.current?.lang === lang) return;
+    const timer = setTimeout(() => {
+      fetch(`/api/v1/offline-pack?lang=${lang}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((p: OfflinePack | null) => {
+          if (p?.answers) pack.current = p;
+        })
+        .catch(() => {});
+    }, 3000);
+    return () => clearTimeout(timer);
   }, [lang]);
 
   const say = useCallback(
     async (turn: TurnResult) => {
       if (muted) return;
       setPhase("speaking");
-      await speak({ url: turn.speech.url, text: turn.text, bcp47: LANGS[turn.lang].bcp47 });
+      const restUrl = restUrls.get(turn);
+      const restText = turn.speech.restText;
+      await speak({ url: turn.speech.url, text: turn.text, bcp47: LANGS[turn.lang].bcp47, rest: restText && restUrl ? { text: restText, url: restUrl } : undefined });
       setPhase((p) => (p === "speaking" ? "idle" : p));
     },
     [muted],
   );
 
+  const answerOffline = useCallback(
+    (input: { text?: string; action?: string; choice?: string }, shown?: string): boolean => {
+      const turn = pack.current?.answers[offlineKey(input, confirming.current) ?? ""];
+      if (!turn) return false;
+      if (shown) push({ who: "you", text: shown, lang });
+      confirming.current = turn.confirm?.cnr;
+      setLang(turn.lang);
+      push({ who: "tareekh", text: turn.text, lang: turn.lang, turn });
+      setNotice(ui(turn.lang).savedAnswer);
+      void say(turn).then(() => setPhase((p) => (p === "thinking" ? "idle" : p)));
+      return true;
+    },
+    [lang, push, say],
+  );
+
   const send = useCallback(
     async (input: { text?: string; audio?: Blob; image?: File; action?: string; choice?: string; source?: string }, shown?: string) => {
       if (!navigator.onLine) {
+        if (answerOffline(input, shown)) return;
         setNotice(l.offline);
         return;
       }
@@ -149,18 +197,20 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         const res = await fetch("/api/v1/turn", {
           method: "POST",
           body: form,
+          headers: { Accept: "application/x-ndjson, application/json" },
           // Never leave someone on "thinking": reading a photo takes longest.
           signal: AbortSignal.timeout(input.image ? 45_000 : 25_000),
         });
-        const body = await res.json();
         if (!res.ok) {
+          const body = await res.json();
           const code = body?.error?.code ?? "INTERNAL";
           const text = code === "RATE_LIMITED" ? phrases(lang).rateLimited : code === "PAYLOAD_TOO_LARGE" ? body.error.message : phrases(lang).error;
           push({ who: "tareekh", text, lang, error: { code, requestId: body?.error?.requestId } });
           setPhase("idle");
           return;
         }
-        const turn = body as TurnResult;
+        const { first: turn, restUrl } = await readTurn<TurnResult>(res);
+        restUrls.set(turn, restUrl);
         if (turn.transcript && input.audio) {
           setMessages((prev) => {
             const copy = [...prev];
@@ -173,6 +223,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
             return copy;
           });
         }
+        confirming.current = turn.confirm?.cnr;
         setLang(turn.lang);
         push({ who: "tareekh", text: turn.text, lang: turn.lang, turn });
         if (turn.card) rememberCase(turn.card, turn.lang);
@@ -183,13 +234,15 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         }
         setPhase((p) => (p === "thinking" ? "idle" : p));
       } catch {
+        // The network failed (or never answered): a saved answer, if there is one.
+        if (answerOffline(input)) return;
         push({ who: "tareekh", text: phrases(lang).error, lang, error: { code: "NETWORK" } });
         setPhase("idle");
       }
     },
     // startListening is defined below and stable enough for this use.
      
-    [l.offline, lang, pinned, push, say, canListen],
+    [l.offline, lang, pinned, push, say, canListen, answerOffline],
   );
 
   const startListening = useCallback(async (auto = false) => {
@@ -297,7 +350,9 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
 
         <div ref={scroller} className="mt-4 flex-1 space-y-3 overflow-y-auto pr-1" aria-live="polite">
           {messages.map((m) => (
-            <Bubble key={m.id} msg={m} onSay={(text) => send({ text, source: "sample" }, text)} onReplay={() => m.turn && say(m.turn)} replayLabel={ui(m.lang).replay} onChoice={(o) => send({ action: "choose", choice: o.cnr }, o.label)} onConfirm={(yes) => send({ action: yes ? "yes" : "no" }, yes ? ui(m.lang).yes : ui(m.lang).no)} isLatest={m.turn === latest} />
+            <div key={m.id} data-message className="scroll-mt-20">
+              <Bubble msg={m} onSay={(text) => send({ text, source: "sample" }, text)} onReplay={() => m.turn && say(m.turn)} replayLabel={ui(m.lang).replay} onChoice={(o) => send({ action: "choose", choice: o.cnr }, o.label)} onConfirm={(yes) => send({ action: yes ? "yes" : "no" }, yes ? ui(m.lang).yes : ui(m.lang).no)} isLatest={m.turn === latest} />
+            </div>
           ))}
           {phase === "listening" && partial && <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-stamp/10 px-4 py-2.5 text-[1.05rem] text-ink/70 italic">{partial}</div>}
           {busy && (
@@ -383,10 +438,18 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         {caseTurn?.card ? (
           <CaseFile card={caseTurn.card} lang={caseTurn.lang} onSay={(text) => send({ text, source: "sample" }, text)} />
         ) : (
-          <EmptyCaseFile lang={lang} demo={demo} onTry={(d) => {
-            usedVoice.current = false;
-            send({ text: d.text, source: "sample" }, d.text);
-          }} />
+          <EmptyCaseFile
+            lang={lang}
+            demo={demo}
+            onTry={(d) => {
+              usedVoice.current = false;
+              send({ text: d.text, source: "sample" }, d.text);
+            }}
+            onSampleOrder={() => {
+              usedVoice.current = false;
+              send({ action: "sample_order" }, `📄 ${l.sampleOrder}`);
+            }}
+          />
         )}
       </section>
     </div>
@@ -477,6 +540,12 @@ function Bubble({
       <div className={cn("rounded-2xl rounded-bl-sm border bg-white px-4 py-3", msg.error && "border-tareekh/30 bg-tareekh/5")}>
         <p className="text-[1.08rem] leading-relaxed text-ink">{msg.text}</p>
         {msg.error?.requestId && <p className="tnum mt-1 text-xs text-muted-foreground">Ref {msg.error.requestId.slice(0, 8)}</p>}
+        {t?.orderText && (
+          <details className="mt-2 text-sm text-muted-foreground">
+            <summary className="cursor-pointer py-1 font-medium text-stamp">{l.photoWords}</summary>
+            <p className="mt-1 whitespace-pre-line">{t.orderText}</p>
+          </details>
+        )}
         {t?.confirm && (
           <p className="tnum mt-1.5 text-sm text-muted-foreground">CNR {displayCnr(t.confirm.cnr)}</p>
         )}
@@ -521,7 +590,7 @@ function Bubble({
   );
 }
 
-function EmptyCaseFile({ lang, demo, onTry }: { lang: Lang; demo: { lang: Lang; text: string }[]; onTry: (d: { lang: Lang; text: string }) => void }) {
+function EmptyCaseFile({ lang, demo, onTry, onSampleOrder }: { lang: Lang; demo: { lang: Lang; text: string }[]; onTry: (d: { lang: Lang; text: string }) => void; onSampleOrder: () => void }) {
   const l = ui(lang);
   // The chosen language's examples first; six in all keeps the card short.
   const shown = [...demo.filter((d) => d.lang === lang), ...demo.filter((d) => d.lang !== lang)].slice(0, 6);
@@ -545,6 +614,16 @@ function EmptyCaseFile({ lang, demo, onTry }: { lang: Lang; demo: { lang: Lang; 
             </button>
           </li>
         ))}
+        <li>
+          <button
+            type="button"
+            onClick={onSampleOrder}
+            className="group flex h-full w-full items-start gap-3 rounded-lg border bg-white px-4 py-3 text-left hover:border-stamp/50"
+          >
+            <FileText className="mt-1 size-4 shrink-0 text-stamp/60 group-hover:text-stamp" aria-hidden />
+            <span className="text-[0.98rem] leading-snug text-ink">{l.sampleOrder}</span>
+          </button>
+        </li>
       </ul>
     </div>
   );

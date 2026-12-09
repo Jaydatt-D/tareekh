@@ -15,6 +15,10 @@ export const LIMITS = {
   turnPerIp: { capacity: 120, perMinute: 120 },
   consolePerIp: { capacity: 240, perMinute: 240 },
   webhookPerIp: { capacity: 300, perMinute: 300 },
+  // New photos cost a model call from a small daily allowance.
+  photoPerSession: { capacity: 5, perMinute: 5 / 60 },
+  photoPerClient: { capacity: 20, perMinute: 20 / 60 },
+  offlinePackPerIp: { capacity: 20, perMinute: 20 },
 } satisfies Record<string, Limit>;
 
 /** Returns true when the request may go ahead. */

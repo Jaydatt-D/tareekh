@@ -20,7 +20,7 @@ function hearingDay(record: CaseRecord, lang: Lang): CaseCard["hearingDay"] {
 
 /** The order in plain words, when the Order Reader recognises it. */
 function plainOrder(text: string, lang: Lang): string | undefined {
-  const out = composeOrderText(text, lang);
+  const out = composeOrderText(text, lang, undefined, { dateKnown: true });
   return out.recognised ? out.text : undefined;
 }
 import { daysBetween, relativeDay, shortDate, todayIst, weekday } from "@/core/speech/format";

@@ -52,3 +52,24 @@ test("console overview and reminders load", async ({ page }) => {
   await page.goto("/console/outbox");
   await expect(page.locator("body")).toContainText(/WhatsApp|simulated|pending/i);
 });
+
+test("sample court order: explained with no keys, then its case", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "नमूना कोर्ट आदेश आज़माइए" }).click();
+  await expect(page.getByText(/₹500/).first()).toBeVisible();
+  await expect(page.getByText(/क्या यह आपका केस है/).first()).toBeVisible();
+  await page.getByRole("button", { name: "हाँ, सही है" }).last().click();
+  await expect(page.getByRole("article")).toContainText("पटना");
+});
+
+test("no network: the sample conversation is answered from today's saved answers", async ({ page, context }) => {
+  await page.goto("/");
+  await page.waitForResponse((r) => r.url().includes("/api/v1/offline-pack") && r.ok(), { timeout: 20_000 });
+  await context.setOffline(true);
+  await page.getByRole("button", { name: /Ram Prasad versus Shyam Lal/ }).click();
+  await expect(page.getByText(/राम प्रसाद/).first()).toBeVisible();
+  await expect(page.getByText("इंटरनेट नहीं है: यह आज का सहेजा हुआ जवाब है।")).toBeVisible();
+  await page.getByRole("button", { name: "हाँ, सही है" }).first().click();
+  await expect(page.getByRole("article")).toContainText("पटना");
+  await context.setOffline(false);
+});

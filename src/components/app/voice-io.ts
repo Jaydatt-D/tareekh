@@ -227,8 +227,11 @@ export function browserRecognize(lang: string, opts: { onPartial?: (text: string
 // Speaking
 
 let current: HTMLAudioElement | null = null;
+/** Goes up whenever speech starts or is stopped, so a later part knows it is no longer wanted. */
+let speaking = 0;
 
 export function stopSpeaking(): void {
+  speaking += 1;
   if (current) {
     current.pause();
     current = null;
@@ -242,22 +245,47 @@ export function browserVoiceFor(bcp47: string): boolean {
   return window.speechSynthesis.getVoices().some((v) => v.lang.replace("_", "-").toLowerCase().startsWith(short));
 }
 
+export type Speakable = {
+  /** Server audio for the reply, or for its first part when `rest` is set. */
+  url?: string;
+  text: string;
+  bcp47: string;
+  rest?: { text: string; url: Promise<string | null> };
+};
+
 /** Speak a reply. Resolves when speech ends (or immediately if nothing can speak). */
-export function speak(opts: { url?: string; text: string; bcp47: string }): Promise<void> {
+export async function speak(opts: Speakable): Promise<void> {
   stopSpeaking();
+  const mine = speaking;
+  if (!opts.url) return speakWithBrowser(opts.text, opts.bcp47);
+  const audio = new Audio();
+  current = audio;
+  const first = opts.rest && opts.text.endsWith(opts.rest.text) ? opts.text.slice(0, -opts.rest.text.length) : opts.text;
+  if (!(await play(audio, opts.url)) && mine === speaking) await speakWithBrowser(first, opts.bcp47);
+  if (!opts.rest || mine !== speaking) return;
+  const url = await opts.rest.url;
+  if (mine !== speaking) return;
+  // The same element: phones may refuse to start a second one by itself.
+  if (!(url && (await play(audio, url))) && mine === speaking) await speakWithBrowser(opts.rest.text, opts.bcp47);
+}
+
+/** false when the audio could not be played. */
+function play(audio: HTMLAudioElement, url: string): Promise<boolean> {
   return new Promise((resolve) => {
-    if (opts.url) {
-      const audio = new Audio(opts.url);
-      current = audio;
-      audio.onended = () => resolve();
-      audio.onerror = () => resolve();
-      audio.play().catch(() => resolve());
-      return;
-    }
+    audio.onended = () => resolve(true);
+    audio.onerror = () => resolve(false);
+    audio.src = url;
+    // Not allowed to play by itself: the browser's voice would not be either.
+    audio.play().catch((err: Error) => resolve(err.name === "NotAllowedError" || err.name === "AbortError"));
+  });
+}
+
+function speakWithBrowser(text: string, bcp47: string): Promise<void> {
+  return new Promise((resolve) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return resolve();
-    const u = new SpeechSynthesisUtterance(opts.text);
-    u.lang = opts.bcp47;
-    const short = opts.bcp47.slice(0, 2).toLowerCase();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = bcp47;
+    const short = bcp47.slice(0, 2).toLowerCase();
     const voice = window.speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-").toLowerCase().startsWith(short));
     if (voice) u.voice = voice;
     u.rate = 0.95;
@@ -265,4 +293,33 @@ export function speak(opts: { url?: string; text: string; bcp47: string }): Prom
     u.onerror = () => resolve();
     window.speechSynthesis.speak(u);
   });
+}
+
+/** Read a turn reply: the first line at once, the address of the rest when it comes. */
+export async function readTurn<T>(res: Response): Promise<{ first: T; restUrl: Promise<string | null> }> {
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  const nextLine = async (): Promise<string | null> => {
+    for (;;) {
+      const at = buffer.indexOf("\n");
+      if (at >= 0) {
+        const line = buffer.slice(0, at);
+        buffer = buffer.slice(at + 1);
+        return line;
+      }
+      const { value, done } = await reader.read();
+      if (done) return null;
+      buffer += value;
+    }
+  };
+  const line = await nextLine();
+  if (line === null) throw new Error("empty reply");
+  const restUrl = nextLine()
+    .then((l) => {
+      const url = l ? ((JSON.parse(l) as { restUrl: string | null }).restUrl ?? null) : null;
+      if (url && !url.startsWith("data:")) void fetch(url).catch(() => {}); // warm the cache, so there is no gap
+      return url;
+    })
+    .catch(() => null);
+  return { first: JSON.parse(line) as T, restUrl };
 }

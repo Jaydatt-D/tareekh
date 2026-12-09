@@ -1,12 +1,18 @@
 // POST /api/v1/turn — one conversation turn from the web app.
 // multipart/form-data: sessionId, and one of text | audio | image | action,
 // plus optional lang (picked by the person), choice, source.
+//
+// With "Accept: application/x-ndjson" a long reply is voiced in two parts: the
+// first line is the turn with its first sentence ready to play, the second is
+// {"restUrl"} once the rest is ready (null: use the browser's voice).
 
 import { z } from "zod";
 import { AppError } from "@/platform/errors";
 import { route } from "@/platform/http";
 import { clientIp, enforce, LIMITS } from "@/platform/rate-limit";
 import { LANG_CODES } from "@/core/domain/types";
+import { speech } from "@/adapters";
+import { inlineAudio } from "@/services/inline-audio";
 import { runTurn } from "@/services/turn-service";
 
 export const runtime = "nodejs";
@@ -16,7 +22,7 @@ const Fields = z.object({
   sessionId: z.string().regex(/^[A-Za-z0-9-]{8,64}$/, "Invalid sessionId"),
   text: z.string().max(1000).optional(),
   lang: z.enum(LANG_CODES).optional(),
-  action: z.enum(["yes", "no", "remind", "legal_help", "choose", "reset", "assist"]).optional(),
+  action: z.enum(["yes", "no", "remind", "legal_help", "choose", "reset", "assist", "sample_order"]).optional(),
   choice: z.string().regex(/^[A-Z]{4}\d{12}$/).optional(),
   source: z.enum(["browser", "typed", "sample"]).optional(),
 });
@@ -65,7 +71,10 @@ export const POST = route("turn", async (req, _ctx, { requestId }) => {
     throw new AppError("INVALID_INPUT", "Send text, audio, a photo or an action.");
   }
 
+  const streamed = req.headers.get("accept")?.includes("application/x-ndjson") ?? false;
   const result = await runTurn({
+    speakInParts: streamed,
+    clientKey: clientIp(req),
     sessionId: parsed.data.sessionId,
     channel: "web",
     text: parsed.data.text,
@@ -77,5 +86,24 @@ export const POST = route("turn", async (req, _ctx, { requestId }) => {
     source: parsed.data.source,
     requestId,
   });
-  return Response.json(result);
+  // The browser gets its speech inside the reply; see inline-audio.ts.
+  if (result.speech.url) result.speech.url = await inlineAudio(result.speech.url);
+  const rest = result.speech.restText;
+  if (!streamed) return Response.json(result);
+  const line = (value: unknown) => new TextEncoder().encode(`${JSON.stringify(value)}\n`);
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      controller.enqueue(line(result));
+      try {
+        if (rest) {
+          const audio = await speech.synthesize(rest, result.lang).catch(() => null);
+          controller.enqueue(line({ restUrl: (await inlineAudio(audio?.url)) ?? null }));
+        }
+        controller.close();
+      } catch {
+        // The person moved on and the connection is closed.
+      }
+    },
+  });
+  return new Response(body, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" } });
 });
