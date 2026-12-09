@@ -62,6 +62,9 @@ export const MORE_UI: Record<"te" | "gu" | "kn" | "ml" | "pa", UiLabels> = {
     emptyCases: "ఇంకా కేసులు లేవు. పైన మైక్ నొక్కి మీ కేసు గురించి చెప్పండి.",
     forFamily: "కుటుంబ సభ్యుని కోసం (ఉదా. తల్లిదండ్రులు)",
     orTry: "లేదా ఇది ప్రయత్నించండి",
+    photoShort: "ఫోటో",
+    typeShort: "రాయండి",
+    listen: "వినండి",
   },
   gu: {
     tagline: "તમારો કોર્ટ કેસ, તમારી ભાષામાં",
@@ -120,6 +123,9 @@ export const MORE_UI: Record<"te" | "gu" | "kn" | "ml" | "pa", UiLabels> = {
     emptyCases: "હજી કોઈ કેસ નથી. ઉપર માઇક દબાવી તમારા કેસ વિશે કહો.",
     forFamily: "પરિવારજન માટે (દા.ત. માતા-પિતા)",
     orTry: "અથવા આ અજમાવો",
+    photoShort: "ફોટો",
+    typeShort: "લખો",
+    listen: "સાંભળો",
   },
   kn: {
     tagline: "ನಿಮ್ಮ ಕೋರ್ಟ್ ಕೇಸ್, ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ",
@@ -178,6 +184,9 @@ export const MORE_UI: Record<"te" | "gu" | "kn" | "ml" | "pa", UiLabels> = {
     emptyCases: "ಇನ್ನೂ ಕೇಸ್‌ಗಳಿಲ್ಲ. ಮೇಲಿನ ಮೈಕ್ ಒತ್ತಿ ನಿಮ್ಮ ಕೇಸಿನ ಬಗ್ಗೆ ಹೇಳಿ.",
     forFamily: "ಕುಟುಂಬದ ಸದಸ್ಯರಿಗಾಗಿ (ಉದಾ. ತಂದೆ-ತಾಯಿ)",
     orTry: "ಅಥವಾ ಇದನ್ನು ಪ್ರಯತ್ನಿಸಿ",
+    photoShort: "ಫೋಟೋ",
+    typeShort: "ಬರೆಯಿರಿ",
+    listen: "ಕೇಳಿ",
   },
   ml: {
     tagline: "നിങ്ങളുടെ കോടതി കേസ്, നിങ്ങളുടെ ഭാഷയിൽ",
@@ -236,6 +245,9 @@ export const MORE_UI: Record<"te" | "gu" | "kn" | "ml" | "pa", UiLabels> = {
     emptyCases: "ഇതുവരെ കേസുകളില്ല. മുകളിലെ മൈക്ക് അമർത്തി നിങ്ങളുടെ കേസിനെക്കുറിച്ച് പറയൂ.",
     forFamily: "കുടുംബാംഗത്തിനായി (ഉദാ. അച്ഛനമ്മമാർ)",
     orTry: "അല്ലെങ്കിൽ ഇത് ശ്രമിക്കൂ",
+    photoShort: "ഫോട്ടോ",
+    typeShort: "എഴുതുക",
+    listen: "കേൾക്കൂ",
   },
   pa: {
     tagline: "ਤੁਹਾਡਾ ਕੋਰਟ ਕੇਸ, ਤੁਹਾਡੀ ਭਾਸ਼ਾ ਵਿੱਚ",
@@ -294,5 +306,8 @@ export const MORE_UI: Record<"te" | "gu" | "kn" | "ml" | "pa", UiLabels> = {
     emptyCases: "ਹਾਲੇ ਕੋਈ ਕੇਸ ਨਹੀਂ। ਉੱਪਰ ਮਾਈਕ ਦਬਾ ਕੇ ਆਪਣੇ ਕੇਸ ਬਾਰੇ ਦੱਸੋ।",
     forFamily: "ਪਰਿਵਾਰ ਦੇ ਜੀਅ ਲਈ (ਜਿਵੇਂ ਮਾਪੇ)",
     orTry: "ਜਾਂ ਇਹ ਅਜ਼ਮਾਓ",
+    photoShort: "ਫ਼ੋਟੋ",
+    typeShort: "ਲਿਖੋ",
+    listen: "ਸੁਣੋ",
   },
 };

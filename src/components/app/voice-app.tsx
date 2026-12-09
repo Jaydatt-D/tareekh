@@ -25,7 +25,7 @@ import { rememberCase } from "@/components/app/recent-cases";
 import { shrinkPhoto } from "@/components/app/shrink-photo";
 import { cn } from "@/lib/utils";
 
-type Msg = { id: number; who: "tareekh" | "you"; text: string; lang: Lang; turn?: TurnResult; error?: { code: string; requestId?: string } };
+type Msg = { id: number; who: "tareekh" | "you"; text: string; lang: Lang; turn?: TurnResult; speech?: TurnResult["speech"]; error?: { code: string; requestId?: string } };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
 type Capabilities = { serverStt: boolean; serverTts: boolean };
 
@@ -95,8 +95,8 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       greeted.current = true;
       fetch(`/api/v1/greet?lang=${start}`)
         .then((r) => r.json())
-        .then((g: { text: string; lang: Lang }) => push({ who: "tareekh", text: g.text, lang: g.lang }))
-        .catch(() => push({ who: "tareekh", text: phrases(start).greet, lang: start }));
+        .then((g: { text: string; lang: Lang; speech?: TurnResult["speech"] }) => push({ who: "tareekh", text: g.text, lang: g.lang, speech: g.speech ?? { engine: "browser" } }))
+        .catch(() => push({ who: "tareekh", text: phrases(start).greet, lang: start, speech: { engine: "browser" } }));
     }
     return () => {
       window.removeEventListener("online", on);
@@ -113,7 +113,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   }, [lang]);
 
   const say = useCallback(
-    async (turn: TurnResult) => {
+    async (turn: Pick<TurnResult, "speech" | "text" | "lang">) => {
       if (muted) return;
       setPhase("speaking");
       await speak({ url: turn.speech.url, text: turn.text, bcp47: LANGS[turn.lang].bcp47 });
@@ -283,8 +283,8 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   return (
     <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-6 px-4 pb-44 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:pb-10">
       {/* Conversation column */}
-      <section className="flex min-h-[38dvh] min-w-0 flex-col lg:sticky lg:top-20 lg:h-[calc(100dvh-7rem)]" aria-label="Conversation">
-        <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0" role="radiogroup" aria-label="Language">
+      <section className={cn("flex min-w-0 flex-col lg:sticky lg:top-20 lg:h-[calc(100dvh-7rem)] lg:min-h-[38dvh]", messages.length > 1 && "min-h-[38dvh]")} aria-label="Conversation">
+        <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,black_82%,transparent)] [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0 lg:[mask-image:none]" role="radiogroup" aria-label="Language">
           <LangChip active={!pinned} onClick={() => pickLang(null)}>
             Auto
           </LangChip>
@@ -297,7 +297,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
 
         <div ref={scroller} className="mt-4 flex-1 space-y-3 overflow-y-auto pr-1" aria-live="polite">
           {messages.map((m) => (
-            <Bubble key={m.id} msg={m} onSay={(text) => send({ text, source: "sample" }, text)} onReplay={() => m.turn && say(m.turn)} replayLabel={ui(m.lang).replay} onChoice={(o) => send({ action: "choose", choice: o.cnr }, o.label)} onConfirm={(yes) => send({ action: yes ? "yes" : "no" }, yes ? ui(m.lang).yes : ui(m.lang).no)} isLatest={m.turn === latest} />
+            <Bubble key={m.id} msg={m} onSay={(text) => send({ text, source: "sample" }, text)} onReplay={() => { const t = m.turn ?? (m.speech && { speech: m.speech, text: m.text, lang: m.lang }); if (t) void say(t); }} replayLabel={m.turn ? ui(m.lang).replay : ui(m.lang).listen} onChoice={(o) => send({ action: "choose", choice: o.cnr }, o.label)} onConfirm={(yes) => send({ action: yes ? "yes" : "no" }, yes ? ui(m.lang).yes : ui(m.lang).no)} isLatest={m.turn === latest} />
           ))}
           {phase === "listening" && partial && <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-stamp/10 px-4 py-2.5 text-[1.05rem] text-ink/70 italic">{partial}</div>}
           {busy && (
@@ -313,7 +313,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         {latest?.followUps && (phase === "idle" || phase === "speaking") && (
           <div className="mt-3 flex flex-wrap gap-2">
             {latest.followUps.slice(0, 3).map((f) => (
-              <button key={f.key} type="button" onClick={() => send({ text: f.say, source: "sample" }, f.label)} className="rounded-full border bg-white px-3.5 py-1.5 text-sm font-medium text-ink hover:border-stamp/50 hover:text-stamp">
+              <button key={f.key} type="button" onClick={() => send({ text: f.say, source: "sample" }, f.label)} className="min-h-11 rounded-full border bg-white px-4 py-2 text-[0.95rem] font-medium text-ink hover:border-stamp/50 hover:text-stamp">
                 {f.label}
               </button>
             ))}
@@ -349,16 +349,16 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
             </form>
           )}
           <div className="mx-auto flex max-w-md items-center justify-between gap-3">
-            <div className="flex w-24 gap-1">
-              <IconButton label={l.photo} onClick={() => fileInput.current?.click()} disabled={busy}>
+            <div className="flex w-28 gap-1">
+              <IconButton label={l.photo} caption={l.photoShort} onClick={() => fileInput.current?.click()} disabled={busy}>
                 <Camera className="size-5" />
               </IconButton>
-              <IconButton label={l.typeInstead} onClick={() => setTyping((t) => !t)} pressed={typing}>
+              <IconButton label={l.typeInstead} caption={l.typeShort} onClick={() => setTyping((t) => !t)} pressed={typing}>
                 <Keyboard className="size-5" />
               </IconButton>
             </div>
             <MicButton phase={phase} level={level} onClick={() => startListening()} disabled={busy} labels={l} />
-            <div className="flex w-24 justify-end">
+            <div className="flex w-28 justify-end">
               <IconButton
                 label={muted ? l.speakerOff : l.replay}
                 onClick={() => {
@@ -401,14 +401,30 @@ function LangChip({ active, onClick, children, lang }: { active: boolean; onClic
       aria-checked={active}
       lang={lang}
       onClick={onClick}
-      className={cn("h-9 rounded-full border px-3.5 text-sm font-medium transition-colors", active ? "border-ink bg-ink text-white" : "bg-white text-ink hover:border-ink/40")}
+      className={cn("h-11 shrink-0 rounded-full border px-4 text-[0.95rem] font-medium transition-colors lg:h-9 lg:px-3.5 lg:text-sm", active ? "border-ink bg-ink text-white" : "bg-white text-ink hover:border-ink/40")}
     >
       {children}
     </button>
   );
 }
 
-function IconButton({ label, onClick, children, pressed, disabled }: { label: string; onClick: () => void; children: React.ReactNode; pressed?: boolean; disabled?: boolean }) {
+function IconButton({ label, caption, onClick, children, pressed, disabled }: { label: string; caption?: string; onClick: () => void; children: React.ReactNode; pressed?: boolean; disabled?: boolean }) {
+  if (caption) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={label}
+        title={label}
+        aria-pressed={pressed}
+        className={cn("flex min-h-14 w-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl text-ink transition-colors hover:bg-ink/5 disabled:opacity-40", pressed && "bg-ink/10")}
+      >
+        {children}
+        <span aria-hidden className="max-w-full truncate text-[0.72rem] leading-tight font-medium text-ink/70">{caption}</span>
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -506,11 +522,15 @@ function Bubble({
           </a>
         )}
       </div>
-      {t && (
-        <button type="button" onClick={onReplay} className="mt-1 ml-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-stamp">
-          <Volume2 className="size-3.5" aria-hidden /> {replayLabel}
+      {t ? (
+        <button type="button" onClick={onReplay} className="ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm text-muted-foreground hover:text-stamp">
+          <Volume2 className="size-4" aria-hidden /> {replayLabel}
         </button>
-      )}
+      ) : msg.speech ? (
+        <button type="button" onClick={onReplay} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full border border-stamp/30 bg-stamp-soft px-4 font-semibold text-stamp hover:bg-stamp/10">
+          <Volume2 className="size-5" aria-hidden /> {replayLabel}
+        </button>
+      ) : null}
       {/* On phones the case file follows the answer; on desktop it sits in the side panel. */}
       {t?.card && isLatest && (
         <div className="mt-3 lg:hidden">
@@ -526,19 +546,21 @@ function EmptyCaseFile({ lang, demo, onTry }: { lang: Lang; demo: { lang: Lang; 
   // The chosen language's examples first; six in all keeps the card short.
   const shown = [...demo.filter((d) => d.lang === lang), ...demo.filter((d) => d.lang !== lang)].slice(0, 6);
   return (
-    <div className="ruled rounded-xl border border-dashed bg-white/60 p-6 sm:p-8">
+    <div className="ruled flex flex-col rounded-xl border border-dashed bg-white/60 p-5 sm:p-8">
       <h2 className="text-2xl leading-snug font-semibold text-balance sm:text-3xl">{l.tagline}</h2>
-      <p className="mt-2 max-w-prose text-lg text-ink/75">{phrases(lang).help}</p>
-      <p className="mt-1 text-base text-muted-foreground">{l.voiceOnlyHint}</p>
-      <h3 className="mt-6 text-sm font-semibold text-muted-foreground">{l.tryDemo}</h3>
+      <div className="order-last mt-5 sm:order-none sm:mt-2">
+        <p className="max-w-prose text-lg text-ink/75">{phrases(lang).help}</p>
+        <p className="mt-1 text-base text-muted-foreground">{l.voiceOnlyHint}</p>
+      </div>
+      <h3 className="mt-4 text-sm font-semibold text-muted-foreground sm:mt-6">{l.tryDemo}</h3>
       <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-        {shown.map((d) => (
-          <li key={d.text}>
+        {shown.map((d, i) => (
+          <li key={d.text} className={cn(i >= 4 && "hidden sm:block")}>
             <button
               type="button"
               lang={d.lang}
               onClick={() => onTry(d)}
-              className="group flex h-full w-full items-start gap-3 rounded-lg border bg-white px-4 py-3 text-left hover:border-stamp/50"
+              className="group flex h-full min-h-14 w-full items-start gap-3 rounded-lg border bg-white px-4 py-3 text-left hover:border-stamp/50"
             >
               <Mic className="mt-1 size-4 shrink-0 text-stamp/60 group-hover:text-stamp" aria-hidden />
               <span className="text-[0.98rem] leading-snug text-ink">“{d.text}”</span>

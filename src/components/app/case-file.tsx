@@ -128,7 +128,7 @@ export function CaseFile({
             ))}
           </ul>
           {onSay && (
-            <button type="button" onClick={() => onSay(card.hearingDay!.ask)} className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full border bg-white px-3.5 text-sm font-semibold text-stamp hover:border-stamp/50">
+            <button type="button" onClick={() => onSay(card.hearingDay!.ask)} className="mt-3 inline-flex h-11 items-center gap-1.5 rounded-full border bg-white px-3.5 text-sm font-semibold text-stamp hover:border-stamp/50">
               <Volume2 className="size-4" aria-hidden /> {card.hearingDay.title}
             </button>
           )}
@@ -140,7 +140,7 @@ export function CaseFile({
           <button
             type="button"
             onClick={() => setOrderOpen((o) => !o)}
-            className="flex w-full items-center justify-between gap-2 py-1 text-left text-sm font-semibold text-muted-foreground hover:text-ink"
+            className="flex w-full min-h-11 items-center justify-between gap-2 py-1 text-left text-sm font-semibold text-muted-foreground hover:text-ink"
             aria-expanded={orderOpen}
           >
             <span className="flex items-center gap-1.5">
@@ -158,7 +158,7 @@ export function CaseFile({
             <button
               type="button"
               onClick={() => onSay(ORDER_PHRASES[lang].say)}
-              className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-full border border-docket bg-docket-soft px-3.5 text-sm font-semibold text-ink hover:border-ink/40"
+              className="mt-2 inline-flex h-11 items-center gap-1.5 rounded-full border border-docket bg-docket-soft px-3.5 text-sm font-semibold text-ink hover:border-ink/40"
             >
               <Volume2 className="size-4" aria-hidden /> {ORDER_PHRASES[lang].label}
             </button>
@@ -177,15 +177,15 @@ export function CaseFile({
       {onSay && (
         <footer className="flex flex-wrap gap-2 border-t bg-paper/60 px-5 py-3">
           {card.next && (
-            <button type="button" onClick={() => onSay(l.remind)} className="inline-flex h-10 items-center gap-2 rounded-full bg-stamp px-4 text-sm font-semibold text-white hover:bg-stamp/90">
+            <button type="button" onClick={() => onSay(l.remind)} className="inline-flex h-11 items-center gap-2 rounded-full bg-stamp px-4 text-sm font-semibold text-white hover:bg-stamp/90">
               <Bell className="size-4" aria-hidden /> {l.remind}
             </button>
           )}
-          <button type="button" onClick={() => onSay(l.legalHelp)} className="inline-flex h-10 items-center gap-2 rounded-full border border-seal/40 bg-white px-4 text-sm font-semibold text-seal hover:bg-seal-soft">
+          <button type="button" onClick={() => onSay(l.legalHelp)} className="inline-flex h-11 items-center gap-2 rounded-full border border-seal/40 bg-white px-4 text-sm font-semibold text-seal hover:bg-seal-soft">
             <Phone className="size-4" aria-hidden /> {l.legalHelp}
           </button>
           {showOpenLink && (
-            <Link href={`/case/${card.cnr}?lang=${lang}`} className="inline-flex h-10 items-center rounded-full px-3 text-sm font-medium text-stamp hover:underline">
+            <Link href={`/case/${card.cnr}?lang=${lang}`} className="inline-flex h-11 items-center rounded-full px-3 text-sm font-medium text-stamp hover:underline">
               {l.openCase}
             </Link>
           )}

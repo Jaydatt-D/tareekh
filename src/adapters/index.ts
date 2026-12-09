@@ -65,7 +65,8 @@ export const speech = {
     return STT_PROVIDERS.some((p) => config.ladders.stt.includes(p.id) && registryConfigured("stt", p.id));
   },
   serverTtsAvailable(): boolean {
-    return TTS_PROVIDERS.some((p) => registryConfigured("tts", p.id));
+    // TTS_ORDER=browser turns paid voices off even when their keys are set.
+    return TTS_PROVIDERS.some((p) => config.ladders.tts.includes(p.id) && registryConfigured("tts", p.id));
   },
 
   async transcribe(audio: { data: Buffer; mimeType: string }, opts: { lang?: Lang; keywords: string[] }): Promise<LadderResult<SttResult> | null> {
