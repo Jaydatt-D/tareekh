@@ -41,6 +41,9 @@ export type UiLabels = {
   noMic: string;
   micDenied: string;
   latestOrder: string;
+  photoWords: string;
+  sampleOrder: string;
+  savedAnswer: string;
   courtOrderNote: string;
   days: (n: number) => string;
   pending: string;
@@ -104,6 +107,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     noMic: "इस ब्राउज़र में आवाज़ से बोलना नहीं चलता। नीचे दिए वाक्य दबाएँ या लिखकर पूछें।",
     micDenied: "माइक की अनुमति नहीं मिली। ब्राउज़र में माइक चालू कीजिए, या लिखकर पूछें।",
     latestOrder: "आख़िरी आदेश (कोर्ट के शब्दों में)",
+    photoWords: "फ़ोटो में लिखा आदेश",
+    sampleOrder: "नमूना कोर्ट आदेश आज़माइए",
+    savedAnswer: "इंटरनेट नहीं है: यह आज का सहेजा हुआ जवाब है।",
     courtOrderNote: "यह कोर्ट की मूल भाषा है। ऊपर आसान शब्दों में समझाया गया है।",
     days: (n) => `${n} दिन`,
     pending: "केस चलते हुए",
@@ -169,6 +175,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     noMic: "Voice input isn't available in this browser. Tap a sentence below or type your question.",
     micDenied: "Microphone permission was denied. Allow the mic in your browser, or type instead.",
     latestOrder: "Latest order (in the court's words)",
+    photoWords: "The order, as read from the photo",
+    sampleOrder: "Try a sample court order",
+    savedAnswer: "No internet: this is a saved answer from today.",
     courtOrderNote: "This is the court's original wording. The plain explanation is above.",
     days: (n) => `${n} days`,
     pending: "Pending for",
@@ -234,6 +243,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     noMic: "या ब्राउझरमध्ये आवाजाने बोलता येत नाही. खालील वाक्य दाबा किंवा लिहून विचारा.",
     micDenied: "माइकची परवानगी मिळाली नाही. ब्राउझरमध्ये माइक सुरू करा, किंवा लिहून विचारा.",
     latestOrder: "शेवटचा आदेश (कोर्टाच्या शब्दांत)",
+    photoWords: "फोटोतील आदेश",
+    sampleOrder: "नमुना कोर्ट आदेश वापरून पाहा",
+    savedAnswer: "इंटरनेट नाही: हे आजचे जतन केलेले उत्तर आहे.",
     courtOrderNote: "हे कोर्टाचे मूळ शब्द आहेत. वर सोप्या भाषेत समजावले आहे.",
     days: (n) => `${n} दिवस`,
     pending: "केस चालू",
@@ -299,6 +311,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     noMic: "এই ব্রাউজারে কথা বলে লেখা যায় না। নিচের বাক্য চাপুন বা লিখে জিজ্ঞেস করুন।",
     micDenied: "মাইকের অনুমতি পাওয়া যায়নি। ব্রাউজারে মাইক চালু করুন, বা লিখে জিজ্ঞেস করুন।",
     latestOrder: "শেষ আদেশ (কোর্টের ভাষায়)",
+    photoWords: "ছবিতে লেখা আদেশ",
+    sampleOrder: "একটি নমুনা আদালতের আদেশ দেখুন",
+    savedAnswer: "ইন্টারনেট নেই: এটি আজকের সংরক্ষিত উত্তর।",
     courtOrderNote: "এটি কোর্টের মূল ভাষা। উপরে সহজ করে বোঝানো হয়েছে।",
     days: (n) => `${n} দিন`,
     pending: "মামলা চলছে",
@@ -364,6 +379,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     noMic: "இந்த உலாவியில் குரல் உள்ளீடு இல்லை. கீழே உள்ள வாக்கியத்தை அழுத்தவும் அல்லது எழுதிக் கேளுங்கள்.",
     micDenied: "மைக் அனுமதி கிடைக்கவில்லை. உலாவியில் மைக்கை இயக்கவும், அல்லது எழுதிக் கேளுங்கள்.",
     latestOrder: "கடைசி உத்தரவு (நீதிமன்றத்தின் வார்த்தைகளில்)",
+    photoWords: "புகைப்படத்தில் உள்ள உத்தரவு",
+    sampleOrder: "மாதிரி நீதிமன்ற உத்தரவை முயலுங்கள்",
+    savedAnswer: "இணையம் இல்லை: இது இன்று சேமித்த பதில்.",
     courtOrderNote: "இது நீதிமன்றத்தின் மூல வார்த்தைகள். மேலே எளிமையாக விளக்கப்பட்டுள்ளது.",
     days: (n) => `${n} நாட்கள்`,
     pending: "நிலுவையில்",

@@ -17,27 +17,31 @@ import { turns, type TurnProviders, type TurnTimings } from "@/platform/reposito
 import { enforce, LIMITS } from "@/platform/rate-limit";
 import type { CaseRecord, Channel, Lang, Session, StageCode, Understanding } from "@/core/domain/types";
 import { decide, type Decision } from "@/core/dialogue/policy";
-import { spokenCnr } from "@/core/cnr/cnr";
+import { isValidCnr, normalizeCnr, spokenCnr } from "@/core/cnr/cnr";
 import { establishmentFor } from "@/core/gazetteer/courts";
 import { checkAgainstLedger } from "@/core/grounding/guard";
 import { courtName, partyName } from "@/core/grounding/ledger";
 import { composeAnswer, composeJourney, composeLast, composeMeaning, composeNextDate, composeNextStep, composeHearingDay, composeOrder, composeOrderText, type Composed } from "@/core/grounding/templates";
 import type { Ledger } from "@/core/grounding/ledger";
 import { readOrder } from "@/core/orders/reader";
+import { ORDER_PHRASES } from "@/core/orders/phrases";
+import type { NoticeReading } from "@/ports";
 import { detectLang, isLang, isPhraseLang, phraseLang } from "@/core/i18n/languages";
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { mergeUnderstanding, understandByRules } from "@/core/nlu/rules";
 import { matchCases, resolve } from "@/core/resolve/matcher";
 import { shortDate } from "@/core/speech/format";
+import { splitForSpeech } from "@/core/speech/parts";
 import { caseCard, type CaseCard } from "@/services/case-card";
 import { caseService } from "@/services/case-service";
 import { outboxService } from "@/services/outbox-service";
 import { insights } from "@/services/insights-service";
+import { readPhoto } from "@/services/photo-service";
 
 const logger = log.child("turn");
 
-export type TurnAction = "yes" | "no" | "remind" | "legal_help" | "choose" | "reset" | "assist";
+export type TurnAction = "yes" | "no" | "remind" | "legal_help" | "choose" | "reset" | "assist" | "sample_order";
 
 export type TurnInput = {
   sessionId: string;
@@ -50,8 +54,14 @@ export type TurnInput = {
   /** A language the person picked; detection then stops switching it. */
   lang?: Lang;
   phone?: string;
+  /** The network (or phone) the turn came from, for per-network limits. */
+  clientKey?: string;
+  /** Build the answer only: no speech, no entry in the turn log (saved answers for offline use). */
+  silent?: boolean;
   /** Where a text came from: the browser's speech recognition, a typed message, a sample chip. */
   source?: "browser" | "typed" | "sample" | "whatsapp" | "phone";
+  /** Voice a long reply in two parts; the caller then asks for speech.restText. */
+  speakInParts?: boolean;
   requestId?: string;
 };
 
@@ -84,12 +94,15 @@ export type TurnResult = {
   lang: Lang;
   text: string;
   transcript?: string;
-  speech: { engine: "server" | "browser"; url?: string; provider?: string };
+  /** restText: the part of the reply that `url` does not say, voiced separately. */
+  speech: { engine: "server" | "browser"; url?: string; provider?: string; restText?: string };
   card?: CaseCard;
   confirm?: { cnr: string; petitioner: string; respondent: string; court: string; spokenCnr: string };
   options?: { cnr: string; label: string }[];
   followUps?: { key: string; label: string; say: string }[];
   reminder?: { hearingDate: string; label: string; sendAt: string; channel: string };
+  /** The words read off a photographed order, shown so the person can check them. */
+  orderText?: string;
   expectsReply: boolean;
   meta: { requestId?: string; understoodBy: string; groundedBy?: string; guardReasons?: string[]; providers: TurnProviders; timings: TurnTimings };
 };
@@ -184,6 +197,27 @@ async function explainPhotographedOrder(orderText: string, lang: Lang, timings: 
   }
   providers.compose = "templates";
   return say("order_explained", template.text, false, { groundedBy: "template" });
+}
+
+/**
+ * The case a photographed paper belongs to: by its CNR, or by both parties'
+ * names when no CNR could be read. A readable CNR that is not found stays not
+ * found: the same two people can have another case, with another date.
+ */
+async function caseOnPaper(reading: NoticeReading): Promise<CaseRecord | null> {
+  try {
+    const cnr = normalizeCnr(reading.cnr ?? "");
+    if (isValidCnr(cnr)) return (await caseService.get(cnr))?.record ?? null;
+    if (!reading.petitioner || !reading.respondent) return null;
+    const query = [reading.petitioner, "versus", reading.respondent, reading.district].filter(Boolean).join(" ");
+    const matches = matchCases(query, await caseService.known());
+    const r = resolve(matches, query);
+    const both = matches[0]?.fields.includes("petitioner") && matches[0].fields.includes("respondent");
+    return r.kind === "match" && both ? r.record : null;
+  } catch (err) {
+    logger.warn("could not look up the case on the paper", { err });
+    return null;
+  }
 }
 
 function followUps(lang: Lang) {
@@ -404,7 +438,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
   }
 }
 
-function actionUnderstanding(action: TurnAction, choiceIndex: number | undefined): Understanding {
+function actionUnderstanding(action: Exclude<TurnAction, "sample_order">, choiceIndex: number | undefined): Understanding {
   const intent = action === "choose" ? "choose" : action === "remind" ? "remind" : action === "legal_help" ? "legal_help" : action === "reset" ? "greet" : action === "assist" ? "yes" : action;
   return { intent, slots: choiceIndex !== undefined ? { choiceIndex } : {}, confidence: 1, by: "rules" };
 }
@@ -426,7 +460,8 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
 
   let text = (input.text ?? "").trim().slice(0, 1000);
   let understanding: Understanding | null = null;
-  const inputKind: "text" | "audio" | "image" | "action" = input.action ? "action" : input.image ? "image" : input.audio ? "audio" : "text";
+  const photo = Boolean(input.image) || input.action === "sample_order";
+  const inputKind: "text" | "audio" | "image" | "action" = photo ? "image" : input.action ? "action" : input.audio ? "audio" : "text";
   let draft: Draft | null = null;
 
   // 1. Turn the input into words.
@@ -437,21 +472,33 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     session.failures = 0;
     session.misses = 0;
   }
-  if (input.action) {
+  if (input.action && !photo) {
     const idx = input.action === "choose" && input.choice ? session.candidates?.indexOf(input.choice) : undefined;
-    understanding = actionUnderstanding(input.action, idx !== undefined && idx >= 0 ? idx : undefined);
+    understanding = actionUnderstanding(input.action as Exclude<TurnAction, "sample_order">, idx !== undefined && idx >= 0 ? idx : undefined);
     if (input.action === "assist" && session.stage !== "assist_offer") session.stage = "assist_offer";
-  } else if (input.image) {
+  } else if (photo) {
     const t0 = Date.now();
-    const reading = await llm.readNotice(input.image);
+    const got = await readPhoto(input.image, { session: input.sessionId, client: input.clientKey });
+    const reading = got && "reading" in got ? got.reading : null;
     timings.understand = Date.now() - t0;
-    if (!reading) draft = say("photo_unavailable", llm.available("photo") ? phrases(session.lang).photoFailed : phrases(session.lang).photoKeyNotSet, true);
+    if (got && "limited" in got) draft = say("photo_unavailable", phrases(session.lang).photoLimit, true);
+    else if (!reading) draft = say("photo_unavailable", llm.available("photo") ? phrases(session.lang).photoFailed : phrases(session.lang).photoKeyNotSet, true);
     else if (!reading.legible) draft = say("blurry", phrases(session.lang).blurry, true);
     else if (reading.kind === "order" && reading.orderText) {
       // A photographed order: explain it in the person's language. The paper's
       // language (often English) does not change the conversation language.
       providers.understand = `${reading.provider ?? "llm"} (vision)`;
-      draft = await explainPhotographedOrder(reading.orderText, session.lang, timings, providers);
+      draft = { ...(await explainPhotographedOrder(reading.orderText, session.lang, timings, providers)), orderText: reading.orderText };
+      const record = await caseOnPaper(reading);
+      if (record) {
+        // One photo leads to the whole case: "yes" gives the next date.
+        const c = confirmDraft(session, record).confirm!;
+        draft = { ...draft, text: `${draft.text} ${ORDER_PHRASES[phraseLang(session.lang)].yours(c.petitioner, c.respondent, c.court)}`, confirm: c, expectsReply: true };
+      } else {
+        // Whatever was being asked before the photo is no longer the question.
+        session.stage = "idle";
+        session.pendingCnr = undefined;
+      }
     } else {
       providers.understand = `${reading.provider ?? "llm"} (vision)`;
       if (reading.lang && !session.langPinned) session.lang = reading.lang;
@@ -515,10 +562,13 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   const t0 = Date.now();
   // On a call, the phone service speaks the reply itself (with its own closing
   // line); synthesizing it here too would double the wait.
+  const parts = input.speakInParts && !input.silent && speech.serverTtsAvailable() ? splitForSpeech(final.text) : null;
+  // Started now, not awaited: the caller picks it up with the same words.
+  if (parts) void speech.synthesize(parts[1], session.lang).catch(() => null);
   const audio =
-    input.channel === "voice"
+    input.channel === "voice" || input.silent
       ? null
-      : await speech.synthesize(final.text, session.lang).catch((err) => {
+      : await speech.synthesize(parts?.[0] ?? final.text, session.lang).catch((err) => {
           logger.warn("tts failed", { err });
           return null;
         });
@@ -535,7 +585,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     ...final,
     lang: session.lang,
     transcript: inputKind === "audio" || inputKind === "image" ? text || undefined : undefined,
-    speech: audio ? { engine: "server", url: audio.url, provider: audio.provider } : { engine: "browser" },
+    speech: audio ? { engine: "server", url: audio.url, provider: audio.provider, ...(parts ? { restText: parts[1] } : {}) } : { engine: "browser" },
     meta: {
       requestId: input.requestId,
       understoodBy: understanding?.by ?? "none",
@@ -548,7 +598,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   delete (result as Partial<Draft>).groundedBy;
   delete (result as Partial<Draft>).guardReasons;
 
-  try {
+  if (!input.silent) try {
     await turns.add({
       sessionId: hashSession(session.id),
       channel: input.channel,

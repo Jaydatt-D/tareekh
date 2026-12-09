@@ -12,8 +12,10 @@
 // and the person was speaking, the mic re-opens by itself: no reading needed.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Keyboard, Mic, Send, Square, Volume2, VolumeX, WifiOff } from "lucide-react";
+import { Camera, FileText, Keyboard, Mic, Send, Square, Volume2, VolumeX, WifiOff } from "lucide-react";
 import type { TurnResult } from "@/services/turn-service";
+import type { OfflinePack } from "@/services/offline-pack";
+import { offlineKey } from "@/core/offline-key";
 import type { Lang, PhraseLang } from "@/core/domain/types";
 import { displayCnr } from "@/core/cnr/cnr";
 import { LANGS } from "@/core/i18n/languages";
@@ -21,12 +23,15 @@ import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { CaseFile } from "@/components/app/case-file";
 import { LanguageButton, LanguageSheet } from "@/components/app/language-sheet";
-import { browserRecognize, browserSpeechSupported, MicDeniedError, micSupported, recordUtterance, speak, stopSpeaking, type ListenHandle } from "@/components/app/voice-io";
+import { browserRecognize, browserSpeechSupported, MicDeniedError, micSupported, readTurn, recordUtterance, speak, stopSpeaking, type ListenHandle } from "@/components/app/voice-io";
 import { rememberCase } from "@/components/app/recent-cases";
 import { shrinkPhoto } from "@/components/app/shrink-photo";
 import { cn } from "@/lib/utils";
 
 type Msg = { id: number; who: "tareekh" | "you"; text: string; lang: Lang; turn?: TurnResult; speech?: TurnResult["speech"]; error?: { code: string; requestId?: string } };
+/** Where the second part of each reply can be played from, once it is ready. */
+const restUrls = new WeakMap<object, Promise<string | null>>();
+
 type Phase = "idle" | "listening" | "thinking" | "speaking";
 type Capabilities = { serverStt: boolean; serverTts: boolean };
 
@@ -69,6 +74,10 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const usedVoice = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Today's answers for the sample conversations, for when the network fails.
+  const pack = useRef<OfflinePack | null>(null);
+  // The case the last answer asked "is this your case?" about.
+  const confirming = useRef<string | undefined>(undefined);
   const greeted = useRef(false);
   // Set when a tap (button, chip) answers while the mic is open: the open
   // recording is then dropped instead of being sent as an extra turn.
@@ -121,23 +130,62 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [messages, partial]);
 
+  // On phones the page itself scrolls: bring the newest message up into view,
+  // from its first line, so a long answer is read from the start.
+  useEffect(() => {
+    if (messages.length < 2 || window.matchMedia("(min-width: 1024px)").matches) return;
+    const bubbles = scroller.current?.querySelectorAll("[data-message]");
+    bubbles?.[bubbles.length - 1]?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [messages]);
+
   useEffect(() => {
     document.documentElement.lang = lang;
+  }, [lang]);
+
+  useEffect(() => {
+    if (pack.current?.lang === lang) return;
+    const timer = setTimeout(() => {
+      fetch(`/api/v1/offline-pack?lang=${lang}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((p: OfflinePack | null) => {
+          if (p?.answers) pack.current = p;
+        })
+        .catch(() => {});
+    }, 3000);
+    return () => clearTimeout(timer);
   }, [lang]);
 
   const say = useCallback(
     async (turn: Pick<TurnResult, "speech" | "text" | "lang">) => {
       if (muted) return;
       setPhase("speaking");
-      await speak({ url: turn.speech.url, text: turn.text, bcp47: LANGS[turn.lang].bcp47 });
+      const restUrl = restUrls.get(turn);
+      const restText = turn.speech.restText;
+      await speak({ url: turn.speech.url, text: turn.text, bcp47: LANGS[turn.lang].bcp47, rest: restText && restUrl ? { text: restText, url: restUrl } : undefined });
       setPhase((p) => (p === "speaking" ? "idle" : p));
     },
     [muted],
   );
 
+  const answerOffline = useCallback(
+    (input: { text?: string; action?: string; choice?: string }, shown?: string): boolean => {
+      const turn = pack.current?.answers[offlineKey(input, confirming.current) ?? ""];
+      if (!turn) return false;
+      if (shown) push({ who: "you", text: shown, lang });
+      confirming.current = turn.confirm?.cnr;
+      setLang(turn.lang);
+      push({ who: "tareekh", text: turn.text, lang: turn.lang, turn });
+      setNotice(ui(turn.lang).savedAnswer);
+      void say(turn).then(() => setPhase((p) => (p === "thinking" ? "idle" : p)));
+      return true;
+    },
+    [lang, push, say],
+  );
+
   const send = useCallback(
     async (input: { text?: string; audio?: Blob; image?: File; action?: string; choice?: string; source?: string }, shown?: string) => {
       if (!navigator.onLine) {
+        if (answerOffline(input, shown)) return;
         setNotice(l.offline);
         return;
       }
@@ -162,18 +210,20 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         const res = await fetch("/api/v1/turn", {
           method: "POST",
           body: form,
+          headers: { Accept: "application/x-ndjson, application/json" },
           // Never leave someone on "thinking": reading a photo takes longest.
           signal: AbortSignal.timeout(input.image ? 45_000 : 25_000),
         });
-        const body = await res.json();
         if (!res.ok) {
+          const body = await res.json();
           const code = body?.error?.code ?? "INTERNAL";
           const text = code === "RATE_LIMITED" ? phrases(lang).rateLimited : code === "PAYLOAD_TOO_LARGE" ? body.error.message : phrases(lang).error;
           push({ who: "tareekh", text, lang, error: { code, requestId: body?.error?.requestId } });
           setPhase("idle");
           return;
         }
-        const turn = body as TurnResult;
+        const { first: turn, restUrl } = await readTurn<TurnResult>(res);
+        restUrls.set(turn, restUrl);
         if (turn.transcript && input.audio) {
           setMessages((prev) => {
             const copy = [...prev];
@@ -186,6 +236,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
             return copy;
           });
         }
+        confirming.current = turn.confirm?.cnr;
         setLang(turn.lang);
         push({ who: "tareekh", text: turn.text, lang: turn.lang, turn });
         if (turn.card) rememberCase(turn.card, turn.lang);
@@ -196,13 +247,15 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         }
         setPhase((p) => (p === "thinking" ? "idle" : p));
       } catch {
+        // The network failed (or never answered): a saved answer, if there is one.
+        if (answerOffline(input)) return;
         push({ who: "tareekh", text: phrases(lang).error, lang, error: { code: "NETWORK" } });
         setPhase("idle");
       }
     },
     // startListening is defined below and stable enough for this use.
      
-    [l.offline, lang, pinned, push, say, canListen],
+    [l.offline, lang, pinned, push, say, canListen, answerOffline],
   );
 
   const startListening = useCallback(async (auto = false) => {
@@ -307,8 +360,8 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
 
         <div ref={scroller} className="mt-5 flex-1 space-y-5 overflow-y-auto pr-1 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]" aria-live="polite">
           {messages.map((m) => (
+            <div key={m.id} data-message className="scroll-mt-24">
             <Line
-              key={m.id}
               msg={m}
               onSay={(text) => send({ text, source: "sample" }, text)}
               onReplay={() => {
@@ -321,6 +374,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
               isLatest={m.id === latestTareekhId}
               alone={!started}
             />
+            </div>
           ))}
           {phase === "listening" && partial && <p className="display enter ml-auto max-w-[90%] text-right text-[1.4rem] text-ink/60">{partial}</p>}
           {busy && (
@@ -414,6 +468,10 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
             onTry={(d) => {
               usedVoice.current = false;
               send({ text: d.text, source: "sample" }, d.text);
+            }}
+            onSampleOrder={() => {
+              usedVoice.current = false;
+              send({ action: "sample_order" }, `📄 ${l.sampleOrder}`);
             }}
           />
         )}
@@ -525,6 +583,12 @@ function Line({
         {msg.text}
       </p>
       {msg.error?.requestId && <p className="tnum mt-1 text-xs text-muted-foreground">Ref {msg.error.requestId.slice(0, 8)}</p>}
+      {t?.orderText && (
+        <details className="mt-2 rounded-xl bg-paper px-3 py-2 text-sm text-muted-foreground">
+          <summary className="cursor-pointer py-1 font-semibold text-stamp">{l.photoWords}</summary>
+          <p className="mt-1 whitespace-pre-line">{t.orderText}</p>
+        </details>
+      )}
       {t?.confirm && <p className="tnum mt-1.5 text-sm text-muted-foreground">CNR {displayCnr(t.confirm.cnr)}</p>}
       {t?.confirm && isLatest && (
         <div className="mt-4 flex gap-2">
@@ -573,9 +637,9 @@ function Line({
   );
 }
 
-// Before any case is found: sentences to try, and a blank board showing
-// where the hearing date will appear.
-function EmptyCaseFile({ lang, demo, onTry }: { lang: Lang; demo: { lang: Lang; text: string }[]; onTry: (d: { lang: Lang; text: string }) => void }) {
+// Before any case is found: sentences to try, a sample court order to read,
+// and a blank board showing where the hearing date will appear.
+function EmptyCaseFile({ lang, demo, onTry, onSampleOrder }: { lang: Lang; demo: { lang: Lang; text: string }[]; onTry: (d: { lang: Lang; text: string }) => void; onSampleOrder: () => void }) {
   const l = ui(lang);
   // The chosen language's examples first; six in all keeps it short.
   const shown = [...demo.filter((d) => d.lang === lang), ...demo.filter((d) => d.lang !== lang)].slice(0, 6);
@@ -597,6 +661,16 @@ function EmptyCaseFile({ lang, demo, onTry }: { lang: Lang; demo: { lang: Lang; 
               </button>
             </li>
           ))}
+          <li>
+            <button
+              type="button"
+              onClick={onSampleOrder}
+              className="press group flex h-full min-h-14 w-full items-start gap-3 rounded-2xl bg-card px-4 py-3.5 text-left ring-1 ring-border hover:ring-stamp/40"
+            >
+              <FileText className="mt-1 size-4 shrink-0 text-stamp" aria-hidden />
+              <span className="text-[1.02rem] leading-snug text-ink">{l.sampleOrder}</span>
+            </button>
+          </li>
         </ul>
       </div>
 

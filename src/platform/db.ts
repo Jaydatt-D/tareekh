@@ -169,6 +169,17 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       );
     `,
   },
+  {
+    version: 4,
+    name: "saved photo readings",
+    sql: `
+      CREATE TABLE photo_readings (
+        hash TEXT PRIMARY KEY,
+        reading_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 /** SQLite DDL → Postgres DDL. The rest of the schema is portable as written. */
@@ -407,7 +418,7 @@ export function store(): Promise<Store> {
   return g.__tareekhStore;
 }
 
-const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases"];
+const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings"];
 const gt = globalThis as unknown as { __tareekhTestPg?: Promise<Store> };
 
 /**

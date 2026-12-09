@@ -60,6 +60,10 @@ export const LADDER_ORDER = {
 // ---------------------------------------------------------------------------
 // Speech
 
+/** Speech being made right now, so asking twice for the same words makes it once. */
+const making = new Map<string, Promise<Spoken | null>>();
+type Spoken = { id: string; url: string; provider: string; cached: boolean; ms: number };
+
 export const speech = {
   serverSttAvailable(): boolean {
     return STT_PROVIDERS.some((p) => config.ladders.stt.includes(p.id) && registryConfigured("stt", p.id));
@@ -79,7 +83,7 @@ export const speech = {
   },
 
   /** Synthesize (or reuse) speech; returns a URL under /api/audio. */
-  async synthesize(text: string, lang: Lang): Promise<{ id: string; url: string; provider: string; cached: boolean; ms: number } | null> {
+  async synthesize(text: string, lang: Lang): Promise<Spoken | null> {
     const clean = text.trim();
     if (!clean || !speech.serverTtsAvailable()) return null;
     const id = crypto
@@ -87,12 +91,19 @@ export const speech = {
       .update(`tts-v1|${lang}|${config.ladders.tts.join(",")}|${config.sarvam.ttsModel}|${config.sarvam.ttsSpeaker}|${config.bhashini.ttsGender}|${config.elevenlabs.voiceId}|${clean}`)
       .digest("hex");
     if (await audioStore.has(id)) return { id, url: `/api/audio/${id}`, provider: "cache", cached: true, ms: 0 };
-    const order = LADDER_ORDER.tts.filter((p) => p !== "browser");
-    const res = await runHedged("tts", order, (pid, signal) => TTS_PROVIDERS.find((p) => p.id === pid)!.synthesize(clean, lang, signal), config.patience.tts);
-    if (!res) return null;
-    // In the database, not on local disk: any web server can then serve it.
-    await audioStore.put(id, res.value.data, res.value.mimeType);
-    return { id, url: `/api/audio/${id}`, provider: res.provider, cached: false, ms: res.ms };
+    const started = making.get(id);
+    if (started) return started;
+    const make = async (): Promise<Spoken | null> => {
+      const order = LADDER_ORDER.tts.filter((p) => p !== "browser");
+      const res = await runHedged("tts", order, (pid, signal) => TTS_PROVIDERS.find((p) => p.id === pid)!.synthesize(clean, lang, signal), config.patience.tts);
+      if (!res) return null;
+      // In the database, not on local disk: any web server can then serve it.
+      await audioStore.put(id, res.value.data, res.value.mimeType);
+      return { id, url: `/api/audio/${id}`, provider: res.provider, cached: false, ms: res.ms };
+    };
+    const job = make().finally(() => making.delete(id));
+    making.set(id, job);
+    return job;
   },
 };
 
