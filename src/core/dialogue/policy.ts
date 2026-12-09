@@ -23,6 +23,7 @@ export type Decision =
   | { do: "hearing_day"; cnr: string }
   | { do: "ask_rest_of_cnr"; partial: string }
   | { do: "say_no" }
+  | { do: "remind_declined" }
   | { do: "advice_offer" }
   | { do: "legal_help" }
   | { do: "ask_phone"; family?: boolean }
@@ -45,6 +46,16 @@ const FOLLOW_UPS: Partial<Record<Understanding["intent"], FollowUp>> = {
 function carriesDetails(u: Understanding, text: string): boolean {
   const s = u.slots;
   return Boolean(s.cnr || s.petitioner || s.respondent || s.district) || text.trim().split(/\s+/).length > 3;
+}
+
+function remind(session: Session, u: Understanding): Decision {
+  if (!session.lastCnr) return { do: "no_case_yet" };
+  // For a family member: their number, said now or asked for next. Never
+  // fall back to the person's own saved number.
+  if (u.slots.forFamily) return u.slots.phone ? { do: "subscribe", cnr: session.lastCnr, phone: u.slots.phone, family: true } : { do: "ask_phone", family: true };
+  if (u.slots.phone) return { do: "subscribe", cnr: session.lastCnr, phone: u.slots.phone };
+  if (session.phone) return { do: "subscribe", cnr: session.lastCnr, phone: session.phone };
+  return { do: "ask_phone" };
 }
 
 export function decide(session: Session, u: Understanding, text: string): Decision {
@@ -83,6 +94,11 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
     if (u.intent === "no") return { do: "say_no" };
   }
 
+  if (stage === "remind_offer" && session.lastCnr) {
+    if (u.intent === "yes") return remind(session, u);
+    if (u.intent === "no") return { do: "remind_declined" };
+  }
+
   if (stage === "assist_offer") {
     if (u.intent === "yes") return { do: "assist_create" };
     if (u.intent === "no") return { do: "say_no" };
@@ -99,13 +115,7 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
       if (u.slots.partialCnr) return { do: "ask_rest_of_cnr", partial: u.slots.partialCnr };
       break;
     case "remind":
-      if (!session.lastCnr) return { do: "no_case_yet" };
-      // For a family member: their number, said now or asked for next. Never
-      // fall back to the person's own saved number.
-      if (u.slots.forFamily) return u.slots.phone ? { do: "subscribe", cnr: session.lastCnr, phone: u.slots.phone, family: true } : { do: "ask_phone", family: true };
-      if (u.slots.phone) return { do: "subscribe", cnr: session.lastCnr, phone: u.slots.phone };
-      if (session.phone) return { do: "subscribe", cnr: session.lastCnr, phone: session.phone };
-      return { do: "ask_phone" };
+      return remind(session, u);
     case "phone_number":
       if (session.lastCnr && u.slots.phone) return { do: "subscribe", cnr: session.lastCnr, phone: u.slots.phone };
       break;

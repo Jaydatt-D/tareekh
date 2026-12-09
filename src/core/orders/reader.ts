@@ -36,11 +36,18 @@ export type OrderPointKind =
   | "reserved"
   | "ex_parte"
   | "mediation"
-  | "counselling";
+  | "counselling"
+  | "convicted"
+  | "acquitted"
+  | "compensation"
+  | "custody_extended"
+  | "issues_framed"
+  | "reply_filed";
 
 export type Payee = "filer" | "other";
 export type OrderPoint = { kind: OrderPointKind; amount?: string; percent?: string; payee?: Payee };
-export type OrderReading = { points: OrderPoint[]; more: boolean };
+/** left: the sentences (or parts) not fully explained, with why; `more` when there are any. */
+export type OrderReading = { points: OrderPoint[]; more: boolean; left: { sentence: string; why: string }[] };
 
 /** A whole Hindi word: JavaScript's \b does not know Devanagari, and "प्रतिवादी" contains "वादी". */
 const hi = (words: string) => /(?<![\p{L}\p{M}])/u.source + "(?:" + words + ")" + /(?![\p{L}\p{M}])/u.source;
@@ -61,7 +68,7 @@ const ASKED = /\b(prays?|prayed|seeks?|seeking|sought|requests?|requested|submit
 /** Something that happened before this order, or to someone else. */
 const PAST = /\b(was|were|had|earlier|previously|already|vide\s+(which|order|judgment)|last\s+date|LDOH|co-accused|not\s+issued|could\s+not|served)\b|\sथ[ाीे](?=[\s।,]|$)|पूर्व में|पूर्व पारित|चुक[ाीे]|सह[- ]?अभियुक्त/i;
 /** What follows is only a threat: "failing which …", "otherwise warrants shall be issued". */
-const THREAT = /\b(failing\s+which|otherwise|or\s+else|in\s+default(\s+of\s+which)?|if\s+(not|he|she|they|the|any)\b|in\s+case\s+(of|the))|अन्यथा|(?:यदि|अगर)\s/i;
+const THREAT = /\b(failing\s+which|otherwise|or\s+else|(?<!dismissed\s)in\s+default(\s+of\s+which)?|if\s+(not|he|she|they|the|any)\b|in\s+case\s+(of|the))|अन्यथा|(?:यदि|अगर)\s/i;
 /** Any of these patterns. */
 const any = (...res: RegExp[]) => new RegExp(res.map((re) => re.source).join("|"), "iu");
 
@@ -102,6 +109,11 @@ const RULES: Rule[] = [
   { kind: "warrant", re: /\b(issue|issued)\b.*\b(warrants?|NBWs?|BWs?)\b|\b(warrants?|NBWs?|BWs?)\b.*\b(be\s+issued|issued|issue)\b|(?:वारंट|वारण्ट|वारन्ट)[^।]*जारी/i, unless: UNDONE },
   { kind: "notice", re: /\b(issue|issued)\s+(fresh\s+|suit\s+)?(notice|summons)\b|\b(notice|summons)\b.*\b(be\s+issued|issued)\b|\bbe\s+summoned\b|(नोटिस|समन|सम्मन)[^।]*(जारी|तलब)/i, unless: UNDONE },
   { kind: "ex_parte", re: /\bplaced\s+ex[- ]?parte\b|\b(proceed(ed|ings?)?|heard|hearing)\b.*\bex[- ]?parte\b|\bex[- ]?parte\s+(proceedings?|hearing|evidence)\b|एकपक्षीय (कार्यवाही|सुनवाई)/i, unless: any(REFUSED, UNDONE, /\b(injunction|stay|decree)\b/) },
+  { kind: "convicted", re: /\b(is|are|stands?)\s+(hereby\s+)?convicted\b|\bheld\s+guilty\b|\bconvicted\s+(of|for|u\/s|under)\b|दोषसिद्ध\s+(किया|ठहराया)|दोषी\s+(पाया|ठहराया|करार)/i, unless: /\bnot\s+(be\s+)?convicted\b|\bacquitted\b/i },
+  { kind: "acquitted", re: /\b(is|are|stands?)\s+(hereby\s+)?acquitted\b|\bacquitted\s+(of|u\/s|under|from)\b|\baccused\s+(is\s+|are\s+)?acquitted\b|दोषमुक्त\s+(किया|किये|किए|घोषित)|(?<![\p{L}\p{M}])बरी\s+(किया|किये|किए)/iu },
+  { kind: "custody_extended", re: /\b(JC|judicial\s+custody|police\s+custody|PC|remand)\b.*\b(extended|extension)\b|\bremanded\s+to\s+(judicial\s+custody|JC)\b|(न्यायिक|पुलिस)\s+(अभिरक्षा|हिरासत)[^।]*(बढ़ा|बढा|विस्तारित)|रिमांड[^।]*(बढ़ा|बढा)/i },
+  { kind: "issues_framed", re: /\bissues?\s+(are\s+|is\s+|have\s+been\s+)?(framed|settled)\b|\bframed\s+(the\s+)?(following\s+)?issues\b|वाद\s*(बिन्दु|बिंदु|प्रश्न)[^।]*(विरचित|निर्मित|तय)\s+(किये|किए|किया|कर)/i, unless: /\b(to\s+be|be)\s+framed\b|\bfor\s+framing\b/i },
+  { kind: "reply_filed", re: /\b(WS|written\s+statement|reply|counter|objections?|replication|rejoinder)\b[^.]*\b(filed|taken\s+on\s+record|placed\s+on\s+record|received)\b|\bfiles?\s+(the\s+|his\s+|her\s+|its\s+|their\s+)?(WS|written\s+statement|reply|counter|objections?|replication|rejoinder)\b|(जवाब|जवाबदावा|आपत्ति|प्रतिउत्तर)[^।]*(प्रस्तुत|पेश|दाखिल)\s+(किया|की|किए|किये|हुआ|हुई)/i, unless: /^no\b|\bno\s+(WS|written|reply|objections?)\b|\bnot\s+(been\s+)?(filed|received)\b|\byet\s+to\s+be\b|\b(to\s+be|be)\s+filed\b|\bto\s+file\b|\bwithout\b|नहीं/i },
   { kind: "mediation", re: /\b(referred|sent|refer)\b.*\bmediation\b|मध्यस्थता[^।]*(भेजा|भेजे|संदर्भित)/i, unless: /\b(failed|failure|unsuccessful)\b|विफल|असफल/i },
   { kind: "counselling", re: /\b(referred|sent|refer|directed|appear)\b.*\bcounsell?(ing|ors?)\b|परामर्श[^।]*(भेजा|भेजे)/i, unless: /\b(failed|failure|unsuccessful)\b|विफल|असफल/i },
 ];
@@ -112,11 +124,45 @@ const ROUTINE = new RegExp(
   `^(?:heard(?: ${PARTY})?|perused(?: the)?(?: case)? (?:record|file)s?|(?:${PARTY}(?: and |, )?)+ (?:is |are )?present|decree sheet be (?:drawn|prepared)(?: up| accordingly)?|ordered accordingly|file be consigned to (?:the )?record(?: room)?|पुकारा गया|सुना गया)[.।]?$`,
   "i",
 );
+/** Said before an order is made, or recorded as a fact: nothing a litigant has to act on. */
+const ROUTINE_MORE = new RegExp(
+  [
+    /^(pr|present|none|both|all|counsel|ld|advs?|accused|plff|pltf|deft|petitioner|respondent|complainant|applicant|parties|DH|JD|PW|DW|IO|APP|PP|state)\b[^.]*\b(present|absent|appeared|appearance|not\s+present|in\s+person|with\s+counsel|on\s+bail|from\s+(JC|jail|custody)|produced|through\s+VC)\b[^.]*[.।]?$/i.source,
+    /^(called|case\s+called|called\s+out|called\s+repeatedly)\b/i.source,
+    /\b(arguments?|submissions?)\b[^.]*\b(heard|concluded|advanced|addressed|in\s+part|part\s+heard)\b/i.source,
+    /^(part\s+)?arguments?\b/i.source,
+    /\b(court|courts?)\s+time\s+is\s+over\b|\bpaucity\s+of\s+time\b|\bit\s+is\s+(already\s+)?\d{1,2}[:.]\d{2}\b/i.source,
+    /\b(lawyers|advocates|counsel)\b[^.]*\b(abstain|strike|not\s+working)/i.source,
+    /\b(presiding\s+officer|PO)\b[^.]*\b(leave|training|away|vacant)\b/i.source,
+    /^(file|record|case\s+file|fresh\s+(suit|case|petition|complaint))\s+(taken\s+up|received|perused|put\s+up|checked)/i.source,
+    /^(it\s+)?be\s+(checked\s+and\s+)?registered\b|^(copy|copies)\s+(supplied|given|furnished)\b|^(judgment|order)s?\s+(pronounced|dictated|announced)\b|\bconsigned\s+to\b|\bdecree\s+sheet\b|^written\s+synopsis\b|^(perused|seen)\b/i.source,
+    /^(summons|notice)\b[^.]*\b(received\s+back|served|returned)\b|\bserved\s+(personally|through|by)\b/i.source,
+    /^(no|none\s+of\s+the)\s+(PW|DW|witness|witnesses|prosecution\s+witness)\b[^.]*[.।]?$/i.source,
+    /^(WS|written\s+statement|reply|replication|rejoinder|counter|objections?)\b[^.]*\bnot\s+(yet\s+)?filed\b[^.]*[.।]?$/i.source,
+    /^(state|[A-Z]\w*)\s+vs?\.?\s.{0,60}$|^[\w .&/()-]{0,40}\b(no|case|suit|petition|appeal|complaint)\s*(no)?\s*\d+\s*\/\s*\d{2,4}[.]?$|^[\w .()/-]{0,30}\bu\/s\s*[\w ()./-]+[.]?$/i.source,
+    // The case's own caption: names, numbers, sections, police station, and no decision.
+    /^(?![^.]*\b(allowed|rejected|dismissed|granted|directed|ordered|shall|issued|extended|closed|convicted|acquitted)\b)[^.]*(\b(v\.?|vs\.?|versus)\s|\bFIR\s+no\b|\b(PS|P\.S\.)\s+[A-Z])[^.]*[.।]?$/i.source,
+    /^(present|pr)\s*:|^heard\b|\bexamined\b[^.]*\bdischarged\b|^(PE|DE|CE)\s+closed\s+by\s+(separate\s+)?statement/i.source,
+    "^[^।.]{0,30}संख्या\\s*[\\w-]*\\s*\\d+\\s*/\\s*\\d{2,4}[।.]?$",
+    "^(?![^।]*(स्वीकार|निरस्त|खारिज|आदेश|जारी|किया\\s+जाता))[^।]*\\sबनाम\\s[^।]*[।.]?$",
+    "(उपस्थित|अनुपस्थित|हाजिर|हाज़िर)[^।]*$",
+    "^(वाद|पत्रावली|प्रकरण|मुकदमा)?\\s*(पुकारा|पुकार)",
+    "(बहस|तर्क)[^।]*(सुनी|सुना|सुने|समाप्त|पूर्ण|अपूर्ण)",
+    "(अधिवक्तागण|अधिवक्ता)[^।]*(विरत|हड़ताल|कार्य\\s+से\\s+विरत)",
+    "समयाभाव|समय\\s+[\\d:.]+\\s*बजे|केस\\s+डायरी[^।]*अवलोकन|पत्रावली\\s+का\\s+अवलोकन|अवलोकन\\s+किया|तामील[^।]*(पर्याप्त|हो\\s+चुकी)|दाखिल\\s+दफ्तर",
+  ].join("|"),
+  "iu",
+);
+/** Words that order or decide something. */
+const ACTS = /\b(shall|must|directed|directs?|ordered|issued?|granted|allowed|rejected|dismissed|refused|summon(ed|s)?|warrants?|attach(ed|ment)?|deposit|pay|paid|appear|produce|stay(ed)?|injunction|decree[ds]?|sentenced?|convicted|acquitted|struck|closed|forfeit(ed)?|recalled|cancell?ed|costs?|fine|proceeded|ex\s+parte|say\s+by|be\s+[a-z]+|let|declined|admitted|disposed|withdrawn|discharged|furnish|within|need\s+not|no\s+coercive)\b|जारी|आदेश|स्वीकार|निरस्त|खारिज|विरचित|बन्धपत्र|बंधपत्र|मुचलका|(करें|करे|करेगा|करेगी|रखे|रखें)(?![\u0900-\u097F])|दिया\s+जाता|किया\s+जाता|जाता\s+है|जाती\s+है|जमा|अदा|तलब|कुर्की|एकपक्षीय|हर्जा|उपस्थित\s+हों/i;
+/** The court's reasons for a decision it then states: covered by the decision. */
+const REASONS = /\b(considering|in\s+view\s+of|keeping\s+in\s+view|no\s+(sufficient\s+)?ground|devoid\s+of\s+merit|not\s+satisfied|prima\s+facie|gravity|seriousness|nature\s+of\s+(the\s+)?(offence|allegations))\b|(देखते\s+हुए|पर्याप्त\s+नहीं|गंभीर|गम्भीर|प्रथम\s+दृष्टया|आधार\s+नहीं)/i;
+
 /** "Put up for W.S. on 12.01.2027": only the date matters, and the case record has that. */
-const LISTING = /^(put up|list(ed)?|fix(ed)?|post(ed)?|adjourned|(the )?(case|matter) (is |be )?(put up|adjourned|listed|fixed|posted)|next date|to come up)\b(?!.*\b(deposit|pay|paid|produce|bring|appear|failing)\b)/i;
+const LISTING = /^(now\s+)?(to\s+)?(be\s+)?(put up|list(ed)?|re-?list(ed)?|fix(ed)?|post(ed)?|adjourned|call(ed)?\s+on|for\s+[\w /&.-]+\s+(on|by)|(the )?(case|matter|file) (is |be |stands? )?(put up|adjourned|listed|fixed|posted)|next date|to come up|ndoh|as per office order)\b(?!.*\b(deposit|pay|paid|produce|bring|appear|failing)\b)|(पत्रावली|प्रकरण|अभिलेख|मिसल)?[^।]*(दिनांक|तिथि|तारीख)[^।]*(को\s+)?(पेश|प्रस्तुत|नियत)\s*(हो|हों|करें|किया)?[।.]?$|^(वास्ते|दिनांक)\b/i;
 const DATE = /\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b|\b\d{1,2}(st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|\b(mon|tues|wednes|thurs|fri|satur|sun)day\b|(सोम|मंगल|बुध|गुरु|शुक्र|शनि|रवि)वार/i;
 /** A deadline or a threat inside a sentence that was otherwise understood. */
-const CONDITION = /\b(within|on or before|failing which|in default|provided that|on the condition)\b|\bby\s+\d|के भीतर|अन्यथा/i;
+const CONDITION = /\b(within|on or before|failing which|(?<!dismissed\s)in default|provided that|on the condition|liberty|show\s+cause|on\s+filing\s+of)\b|\bsubject\s+to\s+(?!(the\s+)?(payment\s+of\s+)?costs?\b)|\bby\s+\d|के भीतर|अन्यथा/i;
 const DIRECTIVE = /\b(shall|must|(is|are)\s+directed)\b/gi;
 
 function sentencesOf(text: string): string[] {
@@ -137,7 +183,29 @@ function sentencesOf(text: string): string[] {
         .split(/(?<=[.।;?!])\s+/),
     )
     .map((s) => s.trim())
-    .filter((s) => /[\p{L}\p{N}]/u.test(s));
+    .filter((s) => /[\p{L}\p{N}]/u.test(s))
+    .reduce<string[]>((out, s) => {
+      const prev = out.at(-1);
+      if (prev !== undefined && joinsNext(prev, s)) out[out.length - 1] = `${prev} ${s}`;
+      else out.push(s);
+      return out;
+    }, []);
+}
+
+const ABBREVIATION = /^(v|vs|sri|sh|smt|shri|advs?|exh|ld|plff|pltf|defts?|nos?|ie|viz|cr|crpc|ipc|cpc|sc|st|mvc|hmop|ia|rcs|rca|ors|anr|[A-Z]{1,5})$/;
+/** Never the end of a sentence, however long it is: "Harish Malhotra v.", "Bail Appln.", "Civil Judge Sr." */
+const ALWAYS_SHORT = /^(v|vs|appln|applns|petn|sr|jr|dn|div|exh|cr|crl|misc|no|nos|hon'?ble|ld|sh|smt|shri|sri|dt|dtd|ex)$/i;
+function joinsNext(prev: string, next: string): boolean {
+  if (/[।?!]$/.test(prev)) return false;
+  if (/^[a-z]/.test(next)) return true;
+  // "1." "2." numbering a list: belongs to what follows.
+  if (/^\(?\d{1,2}\)?\.$/.test(prev.trim())) return true;
+  const words = prev.replace(/\.$/, "").split(/\s+/);
+  const last = words.at(-1) ?? "";
+  if (ALWAYS_SHORT.test(last)) return true;
+  // Hindi dotted short forms: "भा.दं.सं.", "मु.अ.सं.", "द.प्र.सं."
+  if (/^[\u0900-\u097F]{1,4}(\.[\u0900-\u097F]{1,4})+$/u.test(last)) return true;
+  return words.length <= 3 && ABBREVIATION.test(last);
 }
 
 /**
@@ -147,7 +215,8 @@ function sentencesOf(text: string): string[] {
 export function readOrderFully(text: string, opts: { dateKnown?: boolean } = {}): OrderReading {
   const sentences = sentencesOf(text);
   const points: OrderPoint[] = [];
-  let more = false;
+  const left: OrderReading["left"] = [];
+  const leave = (sentence: string, why: string) => left.push({ sentence, why });
 
   // Time is often asked for in one sentence and given in the next.
   const asksTime = (s: string) => TIME.test(s) && REPLY.test(s) && !CLOSED.test(s) && !PAST.test(s);
@@ -219,6 +288,13 @@ export function readOrderFully(text: string, opts: { dateKnown?: boolean } = {})
       if (amount && !asked && !old) found.push({ kind: "cost", amount, payee: payeeIn(s.slice(cost.index)) });
     }
 
+    // "Accused shall pay compensation of Rs. 4,50,000/- to the complainant"
+    const compensation = /\bcompensation\b|प्रतिकर|मुआवज़?ा/i.exec(s);
+    if (now && compensation && /\b(accused|complainant|victim|NI\s+Act|u\/s\s*138|357)\b|अभियुक्त|परिवादी/i.test(s) && /\b(pay|paid|deposit)\b|अदा|भुगतान|देगा|देय/i.test(s) && !/\binterim\b|अंतरिम/i.test(s)) {
+      const amount = amountsIn(s.slice(compensation.index))[0] ?? amountsIn(s)[0];
+      if (amount && amountsIn(s).length <= 2) found.push({ kind: "compensation", amount });
+    }
+
     const monthly = /\bper month\b|\bPM\b|\bmonthly\b|प्रति ?माह|मासिक/i.test(s);
     const aboutMaintenance = /\bmaintenance\b|भरण[- ]?पोषण/i;
     const toPay = /\b(shall|directed\s+to)\s+pay\b/i.test(s) && before.some((b) => aboutMaintenance.test(b));
@@ -226,20 +302,32 @@ export function readOrderFully(text: string, opts: { dateKnown?: boolean } = {})
       found.push({ kind: "maintenance", amount: amounts[0] });
     }
 
-    if (threat) more = true;
+    if (threat) leave(whole, "threat");
     const grantOnly = timeGiven && givesTime(s) && sentences.some(asksTime);
     const said = new Set(found.map((p) => p.amount));
+    // The case's own amount in "suit for recovery of Rs. … is dismissed" is not owed by anyone.
+    const outcomeOnly = found.every((p) => p.kind === "dismissed" || p.kind === "application_rejected" || p.kind === "bail_refused" || p.kind === "acquitted");
+    // Dates of earlier orders, and the next date (told from the case record), are not deadlines.
+    const dated = whole
+      .replace(new RegExp(`\\b(dt|dated|of|vide\\s+order|granted\\s+on|passed\\s+on|order\\s+dt|since)\\s+(${DATE.source})`, "gi"), "")
+      .replace(opts.dateKnown ? new RegExp(`\\b(NDOH|next\\s+date)\\s*(i\\.?e\\.?)?\\s*(${DATE.source})|\\b(adjourned\\s+to|for)\\s+(${DATE.source})`, "gi") : /$^/, "");
     if (found.length || grantOnly) {
-      if (amounts.some((a) => !said.has(a)) || CONDITION.test(whole) || DATE.test(whole) || (whole.match(DIRECTIVE)?.length ?? 0) > Math.max(1, found.length)) more = true;
+      // "the said order is recalled, subject to cost …": the recall is news too.
+      const undoes = found.some((p) => p.kind === "warrant_recalled" || p.kind === "application_rejected" || p.kind === "bail_refused" || p.kind === "dismissed");
+      if (UNDONE.test(s) && !undoes && !found.some((p) => p.kind === "stay" || p.kind === "status_quo")) leave(whole, "undone");
+      else if (amounts.some((a) => !said.has(a)) && !outcomeOnly) leave(whole, "amount");
+      else if (CONDITION.test(whole)) leave(whole, "condition");
+      else if (DATE.test(dated)) leave(whole, "date");
+      else if ((whole.match(DIRECTIVE)?.length ?? 0) > Math.max(1, found.length)) leave(whole, "directions");
     } else if (LISTING.test(whole)) {
-      if (DATE.test(whole) && !opts.dateKnown) more = true;
-    } else if (!ROUTINE.test(whole)) {
-      more = true;
+      if (DATE.test(whole) && !opts.dateKnown) leave(whole, "listing date");
+    } else if (!ROUTINE.test(whole) && !ROUTINE_MORE.test(whole)) {
+      leave(whole, "unknown");
     }
     for (const p of found) {
       const same = points.find((q) => q.kind === p.kind);
       if (!same) points.push(p);
-      else if (same.amount !== p.amount) more = true;
+      else if (same.amount !== p.amount) leave(whole, "second amount");
     }
   }
 
@@ -248,10 +336,17 @@ export function readOrderFully(text: string, opts: { dateKnown?: boolean } = {})
   const ORDER: OrderPointKind[] = [
     "dismissed", "decree_money", "interest", "reserved", "not_guilty", "bail", "bail_refused", "warrant", "warrant_recalled", "ex_parte",
     "application_rejected", "time_reply", "time_more", "reply_closed", "last_chance", "cost", "maintenance", "status_quo", "stay", "notice",
+    "convicted", "acquitted", "compensation", "custody_extended", "issues_framed", "reply_filed",
     "mediation", "counselling", "evidence_affidavit", "evidence_filer", "evidence_other", "appear",
   ];
   points.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
-  return { points, more };
+  const decided = points.length > 0;
+  const covered = (l: { sentence: string; why: string }) => decided && l.why === "unknown" && (ASKED.test(l.sentence) || REASONS.test(l.sentence)) && !REFUSED.test(l.sentence) && !GRANTED.test(l.sentence) && !/स्वीकार|योग्य\s+नहीं/.test(l.sentence);
+  // Once something was decided, an unexplained sentence matters only if it tells
+  // someone to do something or decides something. Facts, history and requests do not.
+  const inert = (l: { sentence: string; why: string }) => decided && l.why === "unknown" && !ACTS.test(l.sentence);
+  const still = left.filter((l) => !covered(l) && !inert(l));
+  return { points, more: still.length > 0, left: still };
 }
 
 export function readOrder(text: string): OrderPoint[] {

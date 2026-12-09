@@ -58,7 +58,8 @@ describe("GET routes", () => {
     const body = await (await status(new Request("http://x/api/v1/status"), {})).json();
     expect(Object.values(body.keys).every((v) => v === false)).toBe(true);
     expect(JSON.stringify(body)).not.toMatch(/sk-ant|Bearer/);
-  });
+    // The first call in this file loads the route and opens the database: slow on a busy laptop.
+  }, 30_000);
 
   it("returns a case card and 404s an unknown CNR", async () => {
     const ok = await caseGet(new Request("http://x/api/v1/cases/BRPT010012342023?lang=en"), { params: Promise.resolve({ cnr: "BRPT010012342023" }) });

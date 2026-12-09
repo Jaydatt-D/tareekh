@@ -94,7 +94,7 @@ describe("what the Order Reader leaves out", () => {
     ["Process fee not filed, hence summons could not be issued to the defendants.", "did not happen"],
     ["आवेदिका द्वारा 12,000/- रुपये प्रतिमाह भरण-पोषण दिलाए जाने का आवेदन प्रस्तुत किया गया था।", "a request"],
   ])("does not speak as decided: %s (%s)", (text) => {
-    expect(readOrderFully(text)).toEqual({ points: [], more: true });
+    expect(readOrderFully(text)).toMatchObject({ points: [], more: true });
   });
 
   it("knows वादी from प्रतिवादी", () => {

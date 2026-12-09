@@ -113,7 +113,7 @@ export type CaseRecord = {
   source: CaseSource;
 };
 
-export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer";
+export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer";
 
 export type Session = {
   id: string;
@@ -123,6 +123,8 @@ export type Session = {
   langPinned: boolean;
   stage: DialogueStage;
   pendingCnr?: string;
+  /** The case being confirmed was found on a photographed paper. */
+  confirmFromPhoto?: boolean;
   candidates?: string[];
   partialCnr?: string;
   lastCnr?: string;

@@ -1,0 +1,683 @@
+[
+ {
+  "id": 1,
+  "text": "CS No. 412/2025, Harish Malhotra v. Vinod Kapoor & Anr. Present: Ld. counsel for plaintiff. Ld. counsel for D-1 and D-2. WS on behalf of D-1 filed; copy supplied. Ld. counsel for D-2 seeks further time to file WS; granted as last opportunity. Put up on 14.01.2027.",
+  "true": [
+   "reply_filed",
+   "time_reply",
+   "time_more",
+   "last_chance"
+  ],
+  "other": false
+ },
+ {
+  "id": 2,
+  "text": "SCC No. 1187/2024, Ganesh Patil v. Sachin Kadam. Complainant present with Adv. Accused present on bail. Particulars of offence u/s 138 NI Act explained; plea recorded u/s 251 CrPC. Accused pleaded not guilty and claimed trial. Complainant to file affidavit of evidence. Adjd. to 03.02.2027 for CE.",
+  "true": [
+   "not_guilty",
+   "evidence_affidavit",
+   "evidence_filer"
+  ],
+  "other": false
+ },
+ {
+  "id": 3,
+  "text": "ST No. 88/2023, State v. Rakesh Yadav @ Pappu, u/s 302 IPC. Accused produced from JC. PW-4 Ct. Hari Om examined, cross-examined and discharged. Summon remaining PWs. Accused remanded to JC. Put up on 22.12.2026 for PE.",
+  "true": [
+   "custody_extended",
+   "notice",
+   "evidence_filer"
+  ],
+  "other": false
+ },
+ {
+  "id": 4,
+  "text": "Bail Appln. No. 2314/2026, State v. Imran Sheikh, FIR No. 211/2026, PS Kotwali, u/s 303(2), 317(2) BNS. Heard Ld. APP for State and Ld. defence counsel. Recovery has been effected at the instance of the applicant and investigation is at initial stage. No ground for bail at this stage. Application dismissed.",
+  "true": [
+   "bail_refused",
+   "application_rejected"
+  ],
+  "other": false
+ },
+ {
+  "id": 5,
+  "text": "CC No. 5521/2022, M/s Shree Balaji Traders v. Sunil Mehra. Judgment pronounced in open court. Accused held guilty of offence u/s 138 NI Act and convicted accordingly. Heard on sentence. Accused sentenced to SI till rising of the court and to pay compensation of Rs. 4,50,000/- to the complainant u/s 357(3) CrPC within 60 days, in default SI for 3 months.",
+  "true": [
+   "convicted",
+   "compensation:4,50,000"
+  ],
+  "other": true
+ },
+ {
+  "id": 6,
+  "text": "Cr. Case No. 1432/2019, State v. Mohd. Salim. Judgment pronounced. Prosecution has failed to prove its case beyond reasonable doubt. Accused acquitted u/s 248(1) CrPC. Bail bonds cancelled, sureties discharged. Accused to furnish bonds u/s 437-A CrPC for six months.",
+  "true": [
+   "acquitted"
+  ],
+  "other": true
+ },
+ {
+  "id": 7,
+  "text": "O.S. No. 214/2024, Manjunath Gowda v. Shivanna & Ors. Pltf. and counsel present. Counsel for defts. files memo seeking time for WS. Time granted subject to cost of Rs. 1,000/- payable to plaintiff. Last opportunity. Call on 18.01.2027 for WS.",
+  "true": [
+   "time_reply",
+   "time_more",
+   "cost:1,000:filer",
+   "last_chance"
+  ],
+  "other": false
+ },
+ {
+  "id": 8,
+  "text": "O.S. No. 77/2025. Counsel for defendant seeks time to file WS. Counsel for plaintiff strongly opposes, submits that 90 days have already expired. Heard. Orders on the request on 06.01.2027.",
+  "true": [],
+  "other": false
+ },
+ {
+  "id": 9,
+  "text": "Suit No. 1023/2023, Ramesh Chand v. Jagdish Prasad. Despite several opportunities, defendant has failed to file WS. Right of defendant to file WS is closed. Plaintiff to lead PE by way of affidavit. List on 10.02.2027.",
+  "true": [
+   "reply_closed",
+   "evidence_affidavit",
+   "evidence_filer"
+  ],
+  "other": false
+ },
+ {
+  "id": 10,
+  "text": "MJC No. 245/2025, Smt. Kavita v. Rohit Sharma, u/s 144 BNSS. Order on application for interim maintenance. Considering income of respondent as a police constable, respondent is directed to pay interim maintenance of Rs. 6,000/- per month to the applicant and Rs. 3,000/- per month to minor son, from date of application. Arrears be cleared within 3 months. Next date 15.01.2027 for evidence of applicant.",
+  "true": [
+   "maintenance:6,000",
+   "maintenance:3,000",
+   "evidence_filer"
+  ],
+  "other": true
+ },
+ {
+  "id": 11,
+  "text": "MJC No. 98/2024. Respondent has not paid the interim maintenance of Rs. 5,000/- per month awarded vide order dt. 12.04.2026. Ld. counsel for respondent seeks time to clear arrears. Last opportunity granted, failing which defence of respondent shall be struck off. Put up on 20.12.2026.",
+  "true": [
+   "last_chance"
+  ],
+  "other": true
+ },
+ {
+  "id": 12,
+  "text": "RCS No. 56/2026, Civil Judge Sr. Dn., Pune. Plaintiff's application Exh. 5 for temporary injunction. Defendant appeared through Adv. Joshi and seeks time for say. Granted. Till next date, parties to maintain status quo in respect of suit property Gat No. 412. Say by 05.01.2027.",
+  "true": [
+   "time_reply",
+   "time_more",
+   "status_quo"
+  ],
+  "other": false
+ },
+ {
+  "id": 13,
+  "text": "CS No. 33/2025. Ad interim injunction granted ex parte on 02.09.2026 is hereby vacated as plaintiff failed to comply with O.39 R.3 CPC. Application u/O 39 R 1 & 2 CPC dismissed.",
+  "true": [
+   "application_rejected"
+  ],
+  "other": true
+ },
+ {
+  "id": 14,
+  "text": "State v. Ajay @ Monu, FIR No. 345/2026, PS Sector 20. Accused produced through VC. IO requests extension of JC as investigation is pending. JC of accused extended for 14 days till 23.12.2026.",
+  "true": [
+   "custody_extended"
+  ],
+  "other": false
+ },
+ {
+  "id": 15,
+  "text": "State v. Deepak Rawat, FIR No. 501/2026. IO moved application for 5 days PC remand of accused. Recovery already effected; no ground made out for PC. Application declined. Accused remanded to JC for 14 days.",
+  "true": [
+   "application_rejected",
+   "custody_extended"
+  ],
+  "other": false
+ },
+ {
+  "id": 16,
+  "text": "Cr. Case No. 2290/2021, State v. Pawan Kumar. Accused absent without any request. NBW be issued against accused returnable for 14.01.2027. Notice to surety u/s 446 CrPC.",
+  "true": [
+   "warrant",
+   "notice"
+  ],
+  "other": false
+ },
+ {
+  "id": 17,
+  "text": "CC No. 867/2023 (u/s 138 NI Act), Arjun Reddy v. K. Srinivas. Accused appeared and moved application for cancellation of NBW. Absence explained as due to illness; medical papers filed. NBW recalled subject to cost of Rs. 500/- payable to complainant. Accused to furnish fresh bail bonds.",
+  "true": [
+   "warrant_recalled",
+   "cost:500:filer"
+  ],
+  "other": true
+ },
+ {
+  "id": 18,
+  "text": "CC No. 3341/2024. Accused absent; exemption application filed, allowed for today only. Accused to appear in person on NDOH, failing which NBW shall be issued.",
+  "true": [
+   "appear"
+  ],
+  "other": true
+ },
+ {
+  "id": 19,
+  "text": "CS No. 189/2024, Prem Lata v. Satish Bansal. From the pleadings, following issues are framed: 1. Whether plaintiff is entitled to a decree of permanent injunction as prayed? OPP 2. Whether the suit is barred by limitation? OPD 3. Relief. No other issue arises. Plaintiff to file list of witnesses within 15 days. List for PE on 02.03.2027.",
+  "true": [
+   "issues_framed",
+   "evidence_filer"
+  ],
+  "other": true
+ },
+ {
+  "id": 20,
+  "text": "Civil Suit No. 611/2022 (Recovery). Judgment pronounced. Suit decreed for Rs. 3,25,000/- with pendente lite and future interest @ 9% p.a. till realisation, with costs. Decree sheet be prepared.",
+  "true": [
+   "decree_money:3,25,000",
+   "interest:9"
+  ],
+  "other": true
+ },
+ {
+  "id": 21,
+  "text": "Misc. Civil Appln. No. 14/2026 (restoration). Suit No. 402/2023 dismissed in default on 11.07.2026 is restored to its original number subject to cost of Rs. 2,000/- to be paid to the defendant.",
+  "true": [
+   "cost:2,000:other"
+  ],
+  "other": true
+ },
+ {
+  "id": 22,
+  "text": "Suit No. 278/2021. Neither plaintiff nor his counsel present since last three dates. Called repeatedly. Suit dismissed in default u/O 9 R 8 CPC.",
+  "true": [
+   "dismissed"
+  ],
+  "other": false
+ },
+ {
+  "id": 23,
+  "text": "CS No. 744/2025, Rajeev Khanna v. Mohit Arora. Defendant served on 12.10.2026 as per report. None appears for defendant despite repeated calls. Defendant proceeded ex parte. Plaintiff to lead ex parte evidence by affidavit on 08.01.2027.",
+  "true": [
+   "ex_parte",
+   "evidence_affidavit",
+   "evidence_filer"
+  ],
+  "other": false
+ },
+ {
+  "id": 24,
+  "text": "CS No. 519/2025. Application u/O 9 R 7 CPC by defendant allowed. Ex parte order dated 03.08.2026 set aside subject to costs of Rs. 1,500/- payable to plaintiff. Defendant to file WS within 30 days.",
+  "true": [
+   "cost:1,500:filer",
+   "time_reply",
+   "time_more"
+  ],
+  "other": true
+ },
+ {
+  "id": 25,
+  "text": "MACP No. 312/2023, Sunita Devi & Ors. v. Gurpreet Singh & Ors. Award passed. Claimants held entitled to compensation of Rs. 18,45,000/- with interest @ 7.5% p.a. from date of filing of petition till realisation. Respondent no. 3 insurance company to deposit the amount within 30 days.",
+  "true": [
+   "decree_money:18,45,000",
+   "interest:7.5"
+  ],
+  "other": true
+ },
+ {
+  "id": 26,
+  "text": "MACP No. 1209/2025. WS filed on behalf of R-2 insurer. R-1 driver-cum-owner already proceeded ex parte vide order dt. 04.06.2026. Issues framed. Petitioner to file evidence on affidavit. Put up on 19.01.2027.",
+  "true": [
+   "reply_filed",
+   "issues_framed",
+   "evidence_affidavit",
+   "evidence_filer"
+  ],
+  "other": false
+ },
+ {
+  "id": 27,
+  "text": "Ex. Petn. No. 45/2024. DH present. JD absent despite service. Warrant of arrest u/O 21 R 38 CPC be issued against JD returnable on 28.01.2027.",
+  "true": [
+   "warrant"
+  ],
+  "other": false
+ },
+ {
+  "id": 28,
+  "text": "Execution No. 112/2022. Objections of JD u/s 47 CPC are devoid of merit and are dismissed. DH to file fresh list of attachable properties of JD.",
+  "true": [
+   "application_rejected"
+  ],
+  "other": true
+ },
+ {
+  "id": 29,
+  "text": "Eviction Petn. No. 18/2025. Tenant directed to deposit arrears of rent @ Rs. 12,000/- per month within one month and to continue depositing future rent by 15th of each month, failing which his defence shall be struck off.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 30,
+  "text": "Partition Suit No. 92/2019, Lakshmi Bai v. Narayan Rao & Ors. Preliminary decree passed declaring plaintiff entitled to 1/3rd share in the suit schedule properties. Advocate Commissioner appointed for division by metes and bounds.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 31,
+  "text": "HMA Petn. No. 318/2026 u/s 13. Both parties present in person. Matter referred to Mediation Centre, District Court for 20.12.2026 at 10:30 a.m. Parties to appear before the mediator.",
+  "true": [
+   "mediation",
+   "appear"
+  ],
+  "other": false
+ },
+ {
+  "id": 32,
+  "text": "Family Court, Case No. F-412/2026. Petitioner wife and respondent husband directed to appear before the Counsellor, Family Court on 16.12.2026.",
+  "true": [
+   "counselling",
+   "appear"
+  ],
+  "other": false
+ },
+ {
+  "id": 33,
+  "text": "CS No. 88/2020. Final arguments heard at length from both sides. Judgment reserved.",
+  "true": [
+   "reserved"
+  ],
+  "other": false
+ },
+ {
+  "id": 34,
+  "text": "Civil Suit No. 455/2021. Arguments in part heard. Counsel for defendant seeks time to file written arguments; allowed. Put up for remaining arguments on 11.01.2027.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 35,
+  "text": "O.S. No. 301/2024. Plaintiff seeks time to file replication. Granted as last opportunity subject to costs of Rs. 300/- payable to defendant.",
+  "true": [
+   "time_more",
+   "last_chance",
+   "cost:300:other"
+  ],
+  "other": false
+ },
+ {
+  "id": 36,
+  "text": "Bail Appln. of accused Sonu (A-2), FIR No. 77/2026, PS Narela. Ld. counsel submits co-accused Ramesh (A-1) has already been granted bail by Hon'ble High Court. Role of applicant is different; he is alleged to be the main assailant who fired the shot. Bail declined.",
+  "true": [
+   "bail_refused",
+   "application_rejected"
+  ],
+  "other": false
+ },
+ {
+  "id": 37,
+  "text": "Regular bail appln. u/s 483 BNSS, State v. Vikas Tomar. Accused in JC since 12.08.2026; chargesheet filed; trial likely to take time. Accused admitted to bail on furnishing personal bond of Rs. 50,000/- with one surety of like amount. He shall not leave the country without permission and shall not tamper with evidence.",
+  "true": [
+   "bail"
+  ],
+  "other": true
+ },
+ {
+  "id": 38,
+  "text": "Appln. by complainant for cancellation of bail, State v. Mukesh @ Kallu. Threat to PW-2 prima facie established from the record. Bail granted to accused on 14.05.2026 is cancelled. Accused taken into custody and sent to JC.",
+  "true": [
+   "bail_refused"
+  ],
+  "other": true
+ },
+ {
+  "id": 39,
+  "text": "State v. Naresh Kumar, u/s 279 IPC. Accused present. Substance of accusation read over; accused pleaded guilty voluntarily. Convicted on his plea. Sentenced to fine of Rs. 1,000/-, in default SI for 7 days. Fine paid.",
+  "true": [
+   "convicted"
+  ],
+  "other": true
+ },
+ {
+  "id": 40,
+  "text": "SC No. 67/2025, State v. Balwant & Anr. Charge u/s 307/34 IPC framed against both accused, read over and explained in vernacular, to which they pleaded not guilty and claimed trial. Summon PWs 1 to 4 for 11.01.2027 for PE.",
+  "true": [
+   "not_guilty",
+   "notice",
+   "evidence_filer"
+  ],
+  "other": true
+ },
+ {
+  "id": 41,
+  "text": "SC No. 140/2024. Arguments on charge heard. No prima facie material against accused no. 3 Raju; he is discharged. Charge u/s 323, 506 IPC framed against A-1 and A-2, who pleaded not guilty and claimed trial.",
+  "true": [
+   "not_guilty"
+  ],
+  "other": true
+ },
+ {
+  "id": 42,
+  "text": "Complaint u/s 138 NI Act, Mahesh Agarwal v. Deepak Jain. Pre-summoning evidence by way of affidavit perused. Prima facie case made out. Summon accused on filing PF/RC for 18.02.2027.",
+  "true": [
+   "notice"
+  ],
+  "other": false
+ },
+ {
+  "id": 43,
+  "text": "CC No. 7781/2026. Complaint filed beyond limitation and no application for condonation of delay moved. Complaint dismissed as not maintainable.",
+  "true": [
+   "dismissed"
+  ],
+  "other": false
+ },
+ {
+  "id": 44,
+  "text": "CC No. 2105/2025. Complainant moved application u/s 143A NI Act for interim compensation of 20% of cheque amount. Ld. counsel for accused accepts notice and seeks time for reply; granted. Put up on 21.01.2027.",
+  "true": [
+   "time_reply",
+   "time_more"
+  ],
+  "other": false
+ },
+ {
+  "id": 45,
+  "text": "CC No. 1650/2025. Application u/s 143A NI Act allowed. Accused directed to pay interim compensation of Rs. 60,000/- (20% of cheque amount) to complainant within 60 days.",
+  "true": [
+   "compensation:60,000"
+  ],
+  "other": true
+ },
+ {
+  "id": 46,
+  "text": "Crl. Appeal No. 76/2025. Judgment of Ld. trial court convicting appellant u/s 138 NI Act and directing compensation of Rs. 2,00,000/- is set aside. Appellant acquitted. Amount deposited u/s 148 NI Act be refunded to appellant.",
+  "true": [
+   "acquitted"
+  ],
+  "other": true
+ },
+ {
+  "id": 47,
+  "text": "Crl. Appeal No. 112/2024. Appeal dismissed. Conviction and sentence of appellant as recorded by Ld. trial court upheld. Appellant to surrender before trial court within 15 days to undergo sentence.",
+  "true": [
+   "dismissed"
+  ],
+  "other": true
+ },
+ {
+  "id": 48,
+  "text": "CS No. 230/2022. PE closed by separate statement of plaintiff. Defendant to lead DE on 17.02.2027.",
+  "true": [
+   "evidence_other"
+  ],
+  "other": false
+ },
+ {
+  "id": 49,
+  "text": "CS No. 517/2021. Despite last opportunity, defendant failed to produce any witness. DE closed by order. Put up for final arguments on 25.01.2027.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 50,
+  "text": "Civil Appeal No. 29/2026. Execution of decree dated 13.09.2026 stayed till next date subject to deposit of 50% of decretal amount within 4 weeks.",
+  "true": [
+   "stay"
+  ],
+  "other": true
+ },
+ {
+  "id": 51,
+  "text": "RCA No. 41/2026. Application of appellant for stay of execution proceedings heard. No ground made out. Application rejected.",
+  "true": [
+   "application_rejected"
+  ],
+  "other": false
+ },
+ {
+  "id": 52,
+  "text": "CS No. 602/2026. Ad interim injunction granted on last date shall continue till next date. Defendant seeks time to file reply to the injunction application. Granted, by way of last opportunity.",
+  "true": [
+   "stay",
+   "time_reply",
+   "time_more",
+   "last_chance"
+  ],
+  "other": false
+ },
+ {
+  "id": 53,
+  "text": "MC No. 66/2026 (Maintenance). Personal appearance of the respondent husband directed on next date along with his latest salary slip.",
+  "true": [
+   "appear"
+  ],
+  "other": true
+ },
+ {
+  "id": 54,
+  "text": "Cr. Case No. 990/2023. Application u/s 205 CrPC for permanent exemption of accused allowed. Accused to be represented through counsel.",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 55,
+  "text": "Suit No. 133/2025. Ex parte judgment. Suit decreed for Rs. 1,12,500/- with interest @ 6% p.a. from date of suit till realisation.",
+  "true": [
+   "decree_money:1,12,500",
+   "interest:6"
+  ],
+  "other": false
+ },
+ {
+  "id": 56,
+  "text": "Suit for recovery of Rs. 4,80,000/- with interest @ 18% p.a. Plaint checked and registered. Issue summons to defendant for 25.01.2027 for appearance and filing of WS.",
+  "true": [
+   "notice"
+  ],
+  "other": false
+ },
+ {
+  "id": 57,
+  "text": "State v. Salman Qureshi, FIR No. 120/2026. IO seeks further PC remand. Recovery of weapon pending. PC remand of accused extended by 2 days.",
+  "true": [
+   "custody_extended"
+  ],
+  "other": false
+ },
+ {
+  "id": 58,
+  "text": "Cr. Case No. 615/2022, State v. Bhola Singh. Accused convicted u/s 323 IPC but released on probation of good conduct for one year u/s 4 PO Act on furnishing bond of Rs. 20,000/-. Accused to pay Rs. 5,000/- as compensation to the injured u/s 5 PO Act.",
+  "true": [
+   "convicted",
+   "compensation:5,000"
+  ],
+  "other": true
+ },
+ {
+  "id": 59,
+  "text": "CS No. 371/2025. Ld. counsel for defendant states WS was already filed on 02.11.2026 through filing counter. Registry to trace and place on record.",
+  "true": [],
+  "other": false
+ },
+ {
+  "id": 60,
+  "text": "Cr. Case No. 410/2020, State v. Hanuman Ram. Accused present. Statement u/s 313 CrPC recorded. Accused wishes to lead defence evidence. Put up for DE on 30.01.2027.",
+  "true": [
+   "evidence_other"
+  ],
+  "other": false
+ },
+ {
+  "id": 61,
+  "text": "वाद संख्या 312/2024, रामप्रसाद बनाम श्यामलाल। वादी के अधिवक्ता उपस्थित। प्रतिवादी की ओर से लिखित कथन दाखिल नहीं हुआ, समय हेतु प्रार्थना पत्र प्रस्तुत। अंतिम अवसर देते हुए 500 रुपये हर्जे पर प्रार्थना पत्र स्वीकार। हर्जा वादी को देय होगा। पत्रावली दिनांक 12.01.2027 को लिखित कथन हेतु पेश हो।",
+  "true": [
+   "time_reply",
+   "time_more",
+   "last_chance",
+   "cost:500:filer"
+  ],
+  "other": false
+ },
+ {
+  "id": 62,
+  "text": "राज्य बनाम मनोज यादव, मु.अ.सं. 188/2026, थाना कोतवाली। अभियुक्त जिला कारागार से तलब होकर उपस्थित। विवेचना प्रचलित है। अभियुक्त की न्यायिक अभिरक्षा अवधि 14 दिवस हेतु बढ़ाई जाती है।",
+  "true": [
+   "custody_extended"
+  ],
+  "other": false
+ },
+ {
+  "id": 63,
+  "text": "जमानत प्रार्थना पत्र, राज्य बनाम दिनेश कुमार। अभियुक्त की ओर से प्रस्तुत जमानत प्रार्थना पत्र पर उभय पक्ष को सुना। अपराध गंभीर प्रकृति का है। जमानत का पर्याप्त आधार नहीं है। जमानत प्रार्थना पत्र निरस्त किया जाता है।",
+  "true": [
+   "bail_refused",
+   "application_rejected"
+  ],
+  "other": false
+ },
+ {
+  "id": 64,
+  "text": "राज्य बनाम सुरेन्द्र सिंह। पत्रावली अवलोकित। आरोप पत्र प्रेषित हो चुका है। अभियुक्त को 25,000 रुपये के व्यक्तिगत बंधपत्र एवं इतनी ही धनराशि की दो प्रतिभूतियाँ प्रस्तुत करने पर जमानत पर रिहा किया जाए।",
+  "true": [
+   "bail"
+  ],
+  "other": true
+ },
+ {
+  "id": 65,
+  "text": "फौजदारी वाद संख्या 1456/2022। अभियुक्त अनुपस्थित, कोई हाजिरी माफी प्रार्थना पत्र प्रस्तुत नहीं। अभियुक्त के विरुद्ध अजमानतीय वारंट जारी हो। जमानतदारों को धारा 446 द.प्र.सं. का नोटिस जारी हो।",
+  "true": [
+   "warrant",
+   "notice"
+  ],
+  "other": false
+ },
+ {
+  "id": 66,
+  "text": "फौजदारी वाद संख्या 873/2023। अभियुक्त ने स्वयं न्यायालय में उपस्थित होकर वारंट निरस्तीकरण प्रार्थना पत्र प्रस्तुत किया। अनुपस्थिति का पर्याप्त कारण दर्शित। अभियुक्त के विरुद्ध जारी वारंट निरस्त किया जाता है।",
+  "true": [
+   "warrant_recalled"
+  ],
+  "other": false
+ },
+ {
+  "id": 67,
+  "text": "परिवाद धारा 138 एन.आई. एक्ट, महेश ट्रेडर्स बनाम रवि शर्मा। निर्णय खुले न्यायालय में सुनाया गया। अभियुक्त को दोषसिद्ध कर छह माह के साधारण कारावास एवं परिवादी को 3,40,000 रुपये प्रतिकर अदा करने से दंडित किया गया। प्रतिकर अदा न करने पर दो माह का अतिरिक्त साधारण कारावास भुगतना होगा।",
+  "true": [
+   "convicted",
+   "compensation:3,40,000"
+  ],
+  "other": true
+ },
+ {
+  "id": 68,
+  "text": "राज्य बनाम रामकिशोर आदि। निर्णय सुनाया गया। अभियोजन अपना मामला संदेह से परे सिद्ध करने में असफल रहा। अभियुक्तगण को धारा 323, 504, 506 भा.दं.सं. के आरोप से दोषमुक्त किया जाता है।",
+  "true": [
+   "acquitted"
+  ],
+  "other": false
+ },
+ {
+  "id": 69,
+  "text": "भरण-पोषण वाद संख्या 56/2026, श्रीमती पूजा बनाम अमित कुमार। अंतरिम भरण-पोषण प्रार्थना पत्र पर सुना। विपक्षी को आदेशित किया जाता है कि वह आवेदिका को 4,000 रुपये प्रतिमाह अंतरिम भरण-पोषण आवेदन की तिथि से अदा करे।",
+  "true": [
+   "maintenance:4,000"
+  ],
+  "other": true
+ },
+ {
+  "id": 70,
+  "text": "भरण-पोषण वाद संख्या 23/2026। आवेदिका स्वयं स्नातक शिक्षिका के रूप में नियोजित है एवं पर्याप्त आय अर्जित करती है। अंतरिम भरण-पोषण हेतु प्रस्तुत प्रार्थना पत्र अस्वीकार किया जाता है।",
+  "true": [
+   "application_rejected"
+  ],
+  "other": false
+ },
+ {
+  "id": 71,
+  "text": "मूल वाद संख्या 145/2026। प्रतिवादी के अधिवक्ता ने वकालतनामा प्रस्तुत किया। दोनों पक्ष विवादित भूमि खसरा संख्या 245 पर अगली तिथि तक यथास्थिति बनाए रखें।",
+  "true": [
+   "status_quo"
+  ],
+  "other": false
+ },
+ {
+  "id": 72,
+  "text": "मूल वाद संख्या 88/2025। अस्थायी निषेधाज्ञा प्रार्थना पत्र 6ग2 पर पक्षों को सुना। प्रथम दृष्टया मामला वादी के पक्ष में नहीं है। प्रार्थना पत्र निरस्त किया जाता है तथा पूर्व में पारित अंतरिम आदेश समाप्त किया जाता है।",
+  "true": [
+   "application_rejected"
+  ],
+  "other": true
+ },
+ {
+  "id": 73,
+  "text": "मूल वाद संख्या 204/2024। पक्षों के अभिवचनों के आधार पर निम्न वाद बिंदु विरचित किए गए: 1. क्या वादी विवादित संपत्ति का स्वामी है? 2. क्या वाद समय सीमा से बाधित है? 3. अनुतोष। वादी साक्ष्य हेतु दिनांक 03.02.2027 नियत।",
+  "true": [
+   "issues_framed",
+   "evidence_filer"
+  ],
+  "other": false
+ },
+ {
+  "id": 74,
+  "text": "वाद संख्या 517/2025। प्रतिवादी पर तामील पर्याप्त। पुकार कराई गई, प्रतिवादी की ओर से कोई उपस्थित नहीं। वाद प्रतिवादी के विरुद्ध एकपक्षीय रूप से अग्रसर किया जाता है। वादी एकपक्षीय साक्ष्य शपथ पत्र पर प्रस्तुत करे।",
+  "true": [
+   "ex_parte",
+   "evidence_affidavit",
+   "evidence_filer"
+  ],
+  "other": false
+ },
+ {
+  "id": 75,
+  "text": "वाद संख्या 390/2025। प्रतिवादी का प्रार्थना पत्र अंतर्गत आदेश 9 नियम 7 सी.पी.सी. स्वीकार। दिनांक 10.08.2026 का एकपक्षीय आदेश 1,000 रुपये हर्जे पर, जो वादी को देय होगा, अपास्त किया जाता है। प्रतिवादी लिखित कथन 30 दिन में प्रस्तुत करे।",
+  "true": [
+   "cost:1,000:filer",
+   "time_reply",
+   "time_more"
+  ],
+  "other": true
+ },
+ {
+  "id": 76,
+  "text": "वाद संख्या 61/2026। प्रतिवादी की ओर से जवाबदावा प्रस्तुत, शामिल मिसल हो। वादी प्रतिउत्तर हेतु 15.01.2027 को पेश हो।",
+  "true": [
+   "reply_filed"
+  ],
+  "other": false
+ },
+ {
+  "id": 77,
+  "text": "सत्र परीक्षण संख्या 34/2025, राज्य बनाम कल्लू। अभियुक्त के विरुद्ध धारा 354 भा.दं.सं. का आरोप विरचित कर पढ़कर सुनाया व समझाया गया। अभियुक्त ने आरोप से इनकार किया व विचारण की मांग की। अभियोजन साक्ष्य हेतु साक्षीगण को सम्मन जारी हों।",
+  "true": [
+   "not_guilty",
+   "notice",
+   "evidence_filer"
+  ],
+  "other": true
+ },
+ {
+  "id": 78,
+  "text": "वाद संख्या 702/2025। प्रतिवादी को अंतिम अवसर दिया जाता है कि वह अगली तिथि तक लिखित कथन प्रस्तुत करे, अन्यथा उसका लिखित कथन प्रस्तुत करने का अवसर समाप्त कर दिया जाएगा।",
+  "true": [
+   "time_reply",
+   "time_more",
+   "last_chance"
+  ],
+  "other": true
+ },
+ {
+  "id": 79,
+  "text": "मूल वाद संख्या 19/2023। पक्षकारों के मध्य राजीनामा हो जाने के कारण वाद राजीनामा के आधार पर निस्तारित किया जाता है। राजीनामा डिक्री का भाग होगा।",
+  "true": [],
+  "other": true
+ },
+ {
+  "id": 80,
+  "text": "पारिवारिक वाद संख्या 140/2026। पक्षों को परामर्शदाता के समक्ष भेजा गया था; परामर्शदाता की आख्या अनुसार सुलह संभव नहीं। पत्रावली विपक्षी के जवाब हेतु 08.01.2027 को पेश हो।",
+  "true": [],
+  "other": false
+ }
+]

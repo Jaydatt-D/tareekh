@@ -233,6 +233,7 @@ function confirmDraft(session: Session, record: CaseRecord): Draft {
   const court = courtName(record, pl);
   session.stage = "confirm";
   session.pendingCnr = record.cnr;
+  session.confirmFromPhoto = undefined;
   session.candidates = undefined;
   session.failures = 0;
   session.misses = 0;
@@ -312,7 +313,10 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
         const { reminder: r } = await outboxService.subscribe(res.record, session.phone, deliveryChannelFor(session.channel), session.lang);
         if (r) reminder = { hearingDate: res.record.nextHearing.date, label: shortDate(res.record.nextHearing.date, phraseLang(session.lang)), sendAt: r.scheduledFor, channel: r.channel };
       }
-      return say("answer", text, false, {
+      // On the web the number is not known: offer the reminder out loud.
+      const offer = !session.phone && res.record.nextHearing && !res.record.status.disposed;
+      if (offer) session.stage = "remind_offer";
+      return say("answer", offer ? `${text} ${p.remindOffer}` : text, Boolean(offer), {
         card: await caseCard(res.record, session.lang, { outdated: res.outdated }),
         followUps: followUps(session.lang),
         reminder,
@@ -376,10 +380,18 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       session.partialCnr = decision.partial;
       return say("partial_cnr", p.partialCnr, true);
 
-    case "say_no":
+    case "say_no": {
+      const fromPhoto = session.confirmFromPhoto;
       session.stage = "idle";
       session.pendingCnr = undefined;
-      return say("no", p.no, true);
+      session.confirmFromPhoto = undefined;
+      // Not their case, though it was on their paper: the CNR printed on it settles it.
+      return say("no", fromPhoto ? p.noPhoto : p.no, true);
+    }
+
+    case "remind_declined":
+      session.stage = "idle";
+      return say("no", p.remindDeclined, true);
 
     case "advice_offer":
       session.stage = "advice_offer";
@@ -493,6 +505,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
       if (record) {
         // One photo leads to the whole case: "yes" gives the next date.
         const c = confirmDraft(session, record).confirm!;
+        session.confirmFromPhoto = true;
         draft = { ...draft, text: `${draft.text} ${ORDER_PHRASES[phraseLang(session.lang)].yours(c.petitioner, c.respondent, c.court)}`, confirm: c, expectsReply: true };
       } else {
         // Whatever was being asked before the photo is no longer the question.
@@ -555,6 +568,8 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   if (!draft && understanding) {
     const decision = decide(session, understanding, text);
     draft = await execute(decision, session, understanding, text, timings, providers);
+    // The reminder offer stands for one reply only: "yes" later means something else.
+    if (draft.kind !== "answer" && session.stage === "remind_offer") session.stage = "idle";
   }
   const final = draft ?? say("retry", phrases(session.lang).retry, true);
 

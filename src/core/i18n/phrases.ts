@@ -34,6 +34,11 @@ export type Phrases = {
   photoFailed: string;
   /** Too many new photos from one person or network this hour. */
   photoLimit: string;
+  /** After an answer on the web: offer the reminder out loud. */
+  remindOffer: string;
+  remindDeclined: string;
+  /** "No" to the case found on a photographed paper: ask for its CNR. */
+  noPhoto: string;
   needsCheck: string;
   next: (date: string, court: string) => string;
   last: (date: string, what: string) => string;
@@ -86,6 +91,9 @@ const BASE: Record<BaseLang, Phrases> = {
     photoKeyNotSet: "फ़ोटो पढ़ने की सुविधा अभी चालू नहीं है (key not set)। कृपया केस के बारे में बोलिए।",
     photoFailed: "अभी फ़ोटो पढ़ी नहीं जा सकी। थोड़ी देर में फिर कोशिश कीजिए, या केस के बारे में बोलिए।",
     photoLimit: "थोड़े समय में बहुत सारी फ़ोटो आ गईं। एक घंटे बाद फिर भेजिए, या केस के बारे में बोलिए।",
+    remindOffer: "क्या तारीख़ से दो दिन पहले याद दिला दूँ? हाँ बोलिए, या कुछ और पूछिए।",
+    remindDeclined: "ठीक है। केस के बारे में कुछ और पूछना हो तो पूछिए।",
+    noPhoto: "ठीक है। कागज़ पर छपा CNR नंबर पढ़कर बताइए। इसमें 16 अक्षर और अंक होते हैं।",
     needsCheck: "कोई बात अलग लगे तो अपने कोर्ट नोटिस या कोर्ट ऑफ़िस से मिला लें।",
     next: (d, c) => `आपकी अगली तारीख़ ${d} है, ${c} में।`,
     last: (d, w) => `पिछली बार ${d} को ${w}।`,
@@ -134,6 +142,9 @@ const BASE: Record<BaseLang, Phrases> = {
     photoKeyNotSet: "Photo reading is not switched on yet (key not set). Please tell me about your case.",
     photoFailed: "I couldn't read the photo just now. Please try again in a moment, or tell me about your case.",
     photoLimit: "Too many photos in a short time. Please send it again in an hour, or tell me about your case.",
+    remindOffer: "Shall I remind you two days before the date? Say yes, or ask something else.",
+    remindDeclined: "Okay. Ask me anything else about your case.",
+    noPhoto: "Okay. Please read out the CNR number printed on the paper. It has 16 letters and numbers.",
     needsCheck: "If anything looks different, check your court notice or the court office.",
     next: (d, c) => `Your next date is ${d}, at ${c}.`,
     last: (d, w) => `Last time, on ${d}, ${w}.`,
@@ -182,6 +193,9 @@ const BASE: Record<BaseLang, Phrases> = {
     photoKeyNotSet: "फोटो वाचण्याची सुविधा अजून चालू नाही (key not set). कृपया केसबद्दल बोला.",
     photoFailed: "आत्ता फोटो वाचता आला नाही. थोड्या वेळाने पुन्हा प्रयत्न करा, किंवा केसबद्दल बोला.",
     photoLimit: "थोड्या वेळात खूप फोटो आले. एका तासाने पुन्हा पाठवा, किंवा केसबद्दल बोला.",
+    remindOffer: "तारखेच्या दोन दिवस आधी आठवण करून देऊ का? हो म्हणा, किंवा दुसरे काही विचारा.",
+    remindDeclined: "ठीक आहे. केसबद्दल आणखी काही विचारायचे असेल तर विचारा.",
+    noPhoto: "ठीक आहे. कागदावर छापलेला CNR नंबर वाचून सांगा. त्यात 16 अक्षरे आणि अंक असतात.",
     needsCheck: "काही वेगळं वाटलं तर कोर्ट नोटीस किंवा कोर्ट ऑफिसमध्ये खात्री करा.",
     next: (d, c) => `तुमची पुढची तारीख ${d} आहे, ${c} मध्ये.`,
     last: (d, w) => `मागच्या वेळी ${d} रोजी ${w}.`,
@@ -230,6 +244,9 @@ const BASE: Record<BaseLang, Phrases> = {
     photoKeyNotSet: "ছবি পড়ার সুবিধা এখনও চালু নেই (key not set)। দয়া করে মামলার কথা বলুন।",
     photoFailed: "এখন ছবিটি পড়া গেল না। একটু পরে আবার চেষ্টা করুন, অথবা মামলার কথা বলুন।",
     photoLimit: "অল্প সময়ে অনেক ছবি এসেছে। এক ঘণ্টা পরে আবার পাঠান, অথবা মামলার কথা বলুন।",
+    remindOffer: "তারিখের দুদিন আগে মনে করিয়ে দেব? হ্যাঁ বলুন, অথবা অন্য কিছু জিজ্ঞেস করুন।",
+    remindDeclined: "ঠিক আছে। মামলা নিয়ে আর কিছু জানতে চাইলে জিজ্ঞেস করুন।",
+    noPhoto: "ঠিক আছে। কাগজে ছাপা CNR নম্বরটি পড়ে বলুন। এতে 16টি অক্ষর ও সংখ্যা থাকে।",
     needsCheck: "কিছু আলাদা মনে হলে কোর্টের নোটিস বা কোর্ট অফিসে মিলিয়ে নিন।",
     next: (d, c) => `আপনার পরের তারিখ ${d}, ${c}-এ।`,
     last: (d, w) => `গতবার ${d} তারিখে ${w}।`,
@@ -278,6 +295,9 @@ const BASE: Record<BaseLang, Phrases> = {
     photoKeyNotSet: "புகைப்படம் படிக்கும் வசதி இன்னும் இயக்கப்படவில்லை (key not set). வழக்கைப் பற்றிச் சொல்லுங்கள்.",
     photoFailed: "இப்போது புகைப்படத்தைப் படிக்க முடியவில்லை. சிறிது நேரத்தில் மீண்டும் முயலுங்கள், அல்லது வழக்கைப் பற்றிச் சொல்லுங்கள்.",
     photoLimit: "குறுகிய நேரத்தில் நிறைய புகைப்படங்கள் வந்துவிட்டன. ஒரு மணி நேரம் கழித்து மீண்டும் அனுப்புங்கள், அல்லது வழக்கைப் பற்றிச் சொல்லுங்கள்.",
+    remindOffer: "தேதிக்கு இரண்டு நாள் முன்பு நினைவூட்டட்டுமா? ஆம் என்று சொல்லுங்கள், அல்லது வேறு ஏதாவது கேளுங்கள்.",
+    remindDeclined: "சரி. வழக்கைப் பற்றி வேறு ஏதாவது கேட்கலாம்.",
+    noPhoto: "சரி. காகிதத்தில் அச்சிடப்பட்ட CNR எண்ணைப் படித்துச் சொல்லுங்கள். அதில் 16 எழுத்துகளும் எண்களும் இருக்கும்.",
     needsCheck: "ஏதாவது வேறுபாடு தெரிந்தால் நீதிமன்ற அறிவிப்பு அல்லது நீதிமன்ற அலுவலகத்தில் சரிபார்க்கவும்.",
     next: (d, c) => `உங்கள் அடுத்த விசாரணை தேதி ${d}, ${c}-இல்.`,
     last: (d, w) => `கடந்த முறை ${d} அன்று ${w}.`,
