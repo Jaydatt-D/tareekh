@@ -1,9 +1,9 @@
 "use client";
 
-// The case file, drawn as the khaki file cover a litigant has seen in every
-// court: court and parties on the cover, red tape across it, the hearing date
-// in big red numerals. Inside, on white paper: next time / last time, the
-// journey, hearing-day help and the court's own words on a docket strip.
+// The case card. The hearing date leads as a station board (the one bold
+// thing on screen); below it the case, what happens next and last time, the
+// route of the case with its current stop, hearing-day help and the court's
+// own words.
 
 import { useState } from "react";
 import Link from "next/link";
@@ -37,48 +37,41 @@ export function CaseFile({
   const step = card.journey.index + 1;
 
   return (
-    <article lang={lang} className="overflow-hidden rounded-[1.75rem] bg-file p-1.5 shadow-[0_1px_0_var(--file-edge),0_18px_40px_-24px_rgba(63,49,20,0.55)]">
-      {/* The cover */}
-      <header className="px-4 pt-4 pb-5 sm:px-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-sm font-medium text-file-muted">
-              <Landmark className="size-4 shrink-0" aria-hidden />
-              <span className="truncate">{card.court}</span>
-            </p>
-            <h2 className="display mt-1.5 text-[1.45rem] text-file-ink sm:text-[1.65rem]">{card.title}</h2>
-            <p className="tnum mt-1 text-sm text-file-muted">
-              {card.caseType}
-              {card.caseNumber ? ` ${card.caseNumber}` : ""}
-              <span className="ml-2 whitespace-nowrap">CNR {card.displayCnr}</span>
-            </p>
+    <article lang={lang} className="overflow-hidden rounded-[1.75rem] bg-card p-1.5 shadow-[0_1px_2px_rgba(13,27,62,0.06),0_18px_40px_-26px_rgba(13,27,62,0.45)]">
+      {card.next ? (
+        <CalendarLeaf date={card.next.date} bcp47={bcp47} weekday={card.next.weekday} relative={card.next.relative} daysAway={card.next.daysAway} label={l.nextDate} size={compact ? "md" : "lg"} />
+      ) : card.disposed ? (
+        <div className="flex items-center gap-3.5 rounded-[1.4rem] bg-seal-soft px-5 py-5 text-seal">
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-seal text-white">
+            <Scale className="size-6" aria-hidden />
+          </span>
+          <div>
+            <p className="display text-2xl">{l.disposedOn}</p>
+            {card.disposed.label && <p className="tnum text-lg font-semibold text-ink">{card.disposed.label}</p>}
+            {card.disposed.nature && <p className="text-sm text-muted-foreground">{card.disposed.nature}</p>}
           </div>
-          <SourceStamp kind={card.source.kind} observedAt={card.source.observedAt} bcp47={bcp47} outdated={card.outdated} labels={l} className="mt-1 shrink-0" />
         </div>
+      ) : null}
+
+      {/* Which case this is, and where the information came from */}
+      <header className="flex items-start justify-between gap-3 px-3.5 pt-4 pb-1 sm:px-4">
+        <div className="min-w-0">
+          <h2 className="display text-[1.4rem] text-ink sm:text-[1.55rem]">{card.title}</h2>
+          <p className="mt-1 flex items-center gap-1.5 text-[0.95rem] text-muted-foreground">
+            <Landmark className="size-4 shrink-0" aria-hidden />
+            <span className="truncate">{card.court}</span>
+          </p>
+          <p className="tnum mt-0.5 text-sm text-muted-foreground">
+            {card.caseType}
+            {card.caseNumber ? ` ${card.caseNumber}` : ""}
+            <span className="ml-2 whitespace-nowrap">CNR {card.displayCnr}</span>
+          </p>
+        </div>
+        <SourceStamp kind={card.source.kind} observedAt={card.source.observedAt} bcp47={bcp47} outdated={card.outdated} labels={l} className="mt-1 shrink-0" />
       </header>
 
-      <div aria-hidden className="tape -mx-1.5 h-2.5" />
-
-      <div className="px-4 pt-5 pb-6 sm:px-5">
-        {card.next ? (
-          <CalendarLeaf date={card.next.date} bcp47={bcp47} weekday={card.next.weekday} relative={card.next.relative} daysAway={card.next.daysAway} label={l.nextDate} size={compact ? "md" : "lg"} />
-        ) : card.disposed ? (
-          <div className="flex items-center gap-3 text-seal">
-            <span className="grid size-12 place-items-center rounded-full bg-seal text-white">
-              <Scale className="size-6" aria-hidden />
-            </span>
-            <div>
-              <p className="display text-2xl">{l.disposedOn}</p>
-              {card.disposed.label && <p className="tnum text-lg font-semibold text-file-ink">{card.disposed.label}</p>}
-              {card.disposed.nature && <p className="text-sm text-file-muted">{card.disposed.nature}</p>}
-            </div>
-          </div>
-        ) : null}
-      </div>
-
-      {/* The papers inside */}
-      <div className="rounded-[1.35rem] bg-card">
-        <div className="grid gap-5 px-4 py-5 sm:px-5">
+      <div>
+        <div className="grid gap-5 px-3.5 py-4 sm:px-4">
           {card.next && (
             <div>
               <h3 className="label text-sm text-muted-foreground">{l.nextTime}</h3>
@@ -108,7 +101,7 @@ export function CaseFile({
           </dl>
         </div>
 
-        <div className="border-t px-4 py-5 sm:px-5">
+        <div className="border-t px-3.5 py-5 sm:px-4">
           <Journey
             steps={card.journey.steps}
             index={card.journey.index}
@@ -126,14 +119,14 @@ export function CaseFile({
         </div>
 
         {card.hearingDay && !compact && (
-          <div className="border-t px-4 py-5 sm:px-5">
+          <div className="border-t px-3.5 py-5 sm:px-4">
             <h3 className="label flex items-center gap-1.5 text-sm text-muted-foreground">
               <Briefcase className="size-4" aria-hidden /> {card.hearingDay.title}
             </h3>
             <ul className="mt-2.5 space-y-2">
               {card.hearingDay.lines.map((line) => (
                 <li key={line} className="flex gap-2.5 text-[1rem] leading-snug text-ink">
-                  <span className="mt-2 size-1.5 shrink-0 rounded-full bg-tape" aria-hidden />
+                  <span className="mt-2 size-1.5 shrink-0 rounded-full bg-route" aria-hidden />
                   {line}
                 </li>
               ))}
@@ -147,7 +140,7 @@ export function CaseFile({
         )}
 
         {card.latestOrder && (
-          <div className="border-t px-4 py-4 sm:px-5">
+          <div className="border-t px-3.5 py-4 sm:px-4">
             <button
               type="button"
               onClick={() => setOrderOpen((o) => !o)}
@@ -165,13 +158,13 @@ export function CaseFile({
               <button
                 type="button"
                 onClick={() => onSay(ORDER_PHRASES[lang].say)}
-                className="press mt-3 inline-flex h-11 items-center gap-1.5 rounded-full bg-docket-soft px-4 text-sm font-semibold text-file-ink ring-1 ring-docket hover:ring-file-muted"
+                className="press mt-3 inline-flex h-11 items-center gap-1.5 rounded-full border bg-card px-4 text-sm font-semibold text-stamp hover:border-stamp/50"
               >
                 <Volume2 className="size-4" aria-hidden /> {ORDER_PHRASES[lang].label}
               </button>
             )}
             {orderOpen && (
-              <div className="docket enter mt-3 rounded-r-lg px-4 py-3">
+              <div className="enter mt-3 rounded-xl bg-paper px-4 py-3">
                 <p lang="en" className="text-[0.95rem] leading-relaxed text-ink/90">
                   {card.latestOrder.text}
                 </p>
@@ -182,9 +175,9 @@ export function CaseFile({
         )}
 
         {onSay && (
-          <footer className="flex flex-wrap gap-2 border-t px-4 py-4 sm:px-5">
+          <footer className="flex flex-wrap gap-2 border-t px-3.5 py-4 sm:px-4">
             {card.next && (
-              <button type="button" onClick={() => onSay(l.remind)} className="press inline-flex h-12 items-center gap-2 rounded-full bg-stamp px-5 font-semibold text-white hover:bg-stamp/90">
+              <button type="button" onClick={() => onSay(l.remind)} className="press inline-flex h-12 items-center gap-2 rounded-full bg-ink px-5 font-semibold text-white hover:bg-ink/90">
                 <Bell className="size-4" aria-hidden /> {l.remind}
               </button>
             )}

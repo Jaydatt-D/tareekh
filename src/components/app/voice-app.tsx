@@ -3,7 +3,7 @@
 // The litigant app. One big mic; everything else is optional.
 //
 //   tap mic → speak → Tareekh reads back what it understood → "haan" →
-//   the answer is spoken and shown as a case file (calendar leaf, journey,
+//   the answer is spoken and shown as a case card (date board, route,
 //   last/next) → follow-up questions by voice or by tapping a chip.
 //
 // Listening uses the server's speech-to-text when a key is set (recorded
@@ -463,8 +463,10 @@ function MicButton({ phase, level, onClick, disabled, labels }: { phase: Phase; 
         disabled={disabled}
         aria-label={listening ? labels.stop : labels.tapToSpeak}
         className={cn(
-          "press relative grid size-[5.25rem] place-items-center rounded-full text-white shadow-[0_12px_28px_-10px_rgba(59,45,176,0.75)] disabled:opacity-50",
-          listening ? "bg-tareekh shadow-[0_12px_28px_-10px_rgba(200,37,44,0.75)]" : "bg-stamp hover:bg-stamp/92",
+          "press relative grid size-[5.25rem] place-items-center rounded-full disabled:opacity-50",
+          listening
+            ? "bg-tareekh text-white shadow-[0_12px_28px_-10px_rgba(200,37,44,0.75)]"
+            : "bg-ink text-board shadow-[0_0_0_6px_var(--board),0_14px_28px_-10px_rgba(13,27,62,0.7)] hover:bg-ink/92",
         )}
       >
         {listening ? <Square className="size-7 fill-current" aria-hidden /> : <Mic className="size-9" aria-hidden />}
@@ -571,7 +573,8 @@ function Line({
   );
 }
 
-// Before any case is found: an empty file cover, waiting, with sentences to try.
+// Before any case is found: sentences to try, and a blank board showing
+// where the hearing date will appear.
 function EmptyCaseFile({ lang, demo, onTry }: { lang: Lang; demo: { lang: Lang; text: string }[]; onTry: (d: { lang: Lang; text: string }) => void }) {
   const l = ui(lang);
   // The chosen language's examples first; six in all keeps it short.
@@ -597,19 +600,21 @@ function EmptyCaseFile({ lang, demo, onTry }: { lang: Lang; demo: { lang: Lang; 
         </ul>
       </div>
 
-      {/* The file cover, empty for now: shows where the answer will land. */}
-      <div className="rounded-[1.75rem] bg-file/70 p-1.5 ring-1 ring-file-edge ring-inset">
-        <div className="px-4 pt-4 pb-4 sm:px-5">
-          <p className="display text-[1.3rem] text-file-ink">{l.tagline}</p>
-          <p className="mt-1.5 max-w-prose text-[1rem] leading-relaxed text-file-ink/80">{phrases(lang).help}</p>
+      {/* The board, blank for now: shows where the hearing date will appear. */}
+      <div className="rounded-[1.75rem] bg-card p-1.5 shadow-[0_1px_2px_rgba(13,27,62,0.06),0_18px_40px_-26px_rgba(13,27,62,0.45)]">
+        <div className="board rounded-[1.4rem] px-6 pt-5 pb-6">
+          <p className="text-[0.95rem] font-semibold">{l.nextDate}</p>
+          <div className="mt-2 flex items-end gap-4">
+            <span aria-hidden className="date-numeral tnum text-[5.25rem] text-ink/20">
+              --
+            </span>
+            <p className="pb-1 text-[1.02rem] leading-snug font-semibold">{l.fileOpensHere}</p>
+          </div>
         </div>
-        <div aria-hidden className="tape -mx-1.5 h-2.5 opacity-80" />
-        <div className="flex items-center gap-4 px-4 py-5 sm:px-5">
-          <span aria-hidden className="date-numeral tnum text-[4.5rem] text-tareekh/25">
-            ??
-          </span>
-          <p className="text-[0.98rem] leading-snug text-file-muted">
-            {l.fileOpensHere}. {l.voiceOnlyHint}
+        <div className="px-4 pt-4 pb-4">
+          <p className="display text-[1.25rem] text-ink">{l.tagline}</p>
+          <p className="mt-1.5 max-w-prose text-[1rem] leading-relaxed text-muted-foreground">
+            {phrases(lang).help} {l.voiceOnlyHint}
           </p>
         </div>
       </div>

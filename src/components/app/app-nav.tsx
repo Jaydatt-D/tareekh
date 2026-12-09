@@ -32,7 +32,7 @@ export function AppNav() {
 
   const l = ui(lang);
   return (
-    <nav className="flex items-center gap-0.5 text-[0.9rem] font-medium sm:gap-1 sm:text-sm" aria-label="Main" lang={lang}>
+    <nav className="flex items-center gap-0.5 text-[0.92rem] sm:gap-1 sm:text-sm" aria-label="Main" lang={lang}>
       <NavLink href="/cases">{l.myCases}</NavLink>
       <NavLink href="/help">{l.legalHelp}</NavLink>
       <NavLink href="/how-it-works" className="hidden sm:inline-flex">
@@ -47,7 +47,7 @@ export function AppNav() {
 
 function NavLink({ href, children, className = "" }: { href: string; children: React.ReactNode; className?: string }) {
   return (
-    <Link href={href} className={cn("press inline-flex h-11 items-center rounded-full px-2.5 whitespace-nowrap text-ink/80 hover:bg-ink/5 hover:text-ink sm:px-3", className)}>
+    <Link href={href} className={cn("press inline-flex h-11 items-center rounded-full px-3 font-semibold whitespace-nowrap text-ink hover:bg-ink/10 sm:px-3.5", className)}>
       {children}
     </Link>
   );

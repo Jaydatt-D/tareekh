@@ -1,4 +1,4 @@
-// Provenance, shaped like a rubber stamp: where this information came from
+// Provenance, as a small outlined tag: where this information came from
 // and when it was checked. Sample data is never mistaken for a real case.
 
 import { cn } from "@/lib/utils";
@@ -23,13 +23,13 @@ export function SourceStamp({
   return (
     <span
       className={cn(
-        "stamp-mark inline-flex max-w-full -rotate-2 flex-col items-center bg-white/70 px-3 py-1 text-center leading-tight",
+        "inline-flex max-w-full flex-col items-end rounded-lg border-[1.5px] border-current px-2 py-1 text-right leading-tight",
         kind === "sample" ? "text-amber" : outdated ? "text-tareekh" : "text-seal",
         className,
       )}
     >
-      <span className="label text-sm">{label}</span>
-      <span className="tnum text-[0.72rem]" suppressHydrationWarning>
+      <span className="text-[0.82rem] font-bold">{label}</span>
+      <span className="tnum text-[0.72rem] font-medium" suppressHydrationWarning>
         {labels.checked} {when}
       </span>
     </span>

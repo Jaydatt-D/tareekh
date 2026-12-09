@@ -1,10 +1,11 @@
 @import "tailwindcss";
 
 /*
-  Tareekh design tokens.
-  Materials of an Indian district court: the khaki file cover tied with red
-  tape, stamp-pad ink, and the red numerals of a hearing date. The file is the
-  one bold thing on screen; everything around it stays quiet white paper.
+  Tareekh design tokens: the Indian railway station board.
+  Every litigant can read a station board: a signal-yellow plate with a navy
+  border and the name in big letters. Here the hearing date is the station,
+  the case's stages are the stops on a route line, and the app around it is
+  navy ink on cool grey paper with route-blue actions.
 */
 
 @theme inline {
@@ -16,17 +17,13 @@
   --color-stamp: var(--stamp);
   --color-stamp-soft: var(--stamp-soft);
   --color-tareekh: var(--tareekh);
-  --color-docket: var(--docket);
-  --color-docket-soft: var(--docket-soft);
+  --color-board: var(--board);
+  --color-route: var(--route);
+  --color-route-todo: var(--route-todo);
   --color-seal: var(--seal);
   --color-seal-soft: var(--seal-soft);
   --color-amber: var(--amber);
   --color-amber-soft: var(--amber-soft);
-  --color-file: var(--file);
-  --color-file-edge: var(--file-edge);
-  --color-file-ink: var(--file-ink);
-  --color-file-muted: var(--file-muted);
-  --color-tape: var(--tape);
 
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -67,22 +64,18 @@
 
 :root {
   color-scheme: light;
-  --paper: #f2f2f5;
-  --ink: #15132b;
-  --stamp: #3b2db0;
-  --stamp-soft: #eceafb;
+  --paper: #eef0f4;
+  --ink: #0d1b3e;
+  --stamp: #1f4fc8;
+  --stamp-soft: #e4ebfb;
   --tareekh: #c8252c;
-  --docket: #d9c690;
-  --docket-soft: #f6eed8;
+  --board: #ffcf1a;
+  --route: #1f4fc8;
+  --route-todo: #c9d2e6;
   --seal: #12744a;
   --seal-soft: #e2f2ea;
   --amber: #8a5300;
   --amber-soft: #fbf0da;
-  --file: #ebddb5;
-  --file-edge: #d9c690;
-  --file-ink: #3f3114;
-  --file-muted: #6b5a33;
-  --tape: #b42318;
 
   /* Motion: strong ease-out for responses, an iOS-like curve for sheets. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -97,21 +90,21 @@
   --popover-foreground: var(--ink);
   --primary: var(--stamp);
   --primary-foreground: #ffffff;
-  --secondary: #ebebf0;
+  --secondary: #e6e9f0;
   --secondary-foreground: var(--ink);
-  --muted: #ececf1;
-  --muted-foreground: #57556d;
+  --muted: #e6e9f0;
+  --muted-foreground: #4a5573;
   --accent: var(--stamp-soft);
   --accent-foreground: var(--stamp);
   --destructive: var(--tareekh);
-  --border: #e0dfe8;
-  --input: #cdcbd9;
-  --ring: #3b2db0;
+  --border: #dde2ec;
+  --input: #c5cddd;
+  --ring: #1f4fc8;
   --radius: 0.875rem;
 
-  --sidebar: #ececf1;
+  --sidebar: #e6e9f0;
   --sidebar-foreground: var(--ink);
-  --sidebar-border: #e0dfe8;
+  --sidebar-border: #dde2ec;
   --sidebar-accent: #ffffff;
   --sidebar-accent-foreground: var(--ink);
   --sidebar-primary: var(--stamp);
@@ -189,21 +182,26 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* Provenance, shaped like a rubber stamp ("From eCourts", "Sample data"). */
-.stamp-mark {
-  border: 1.5px dashed currentColor;
-  border-radius: 999px;
+/*
+  The station board: a signal-yellow plate with a navy border set a few
+  pixels inside its edge. Used for the hearing date and the header, and
+  nowhere else, so it always means "this is the tareekh".
+*/
+.board {
+  background: var(--board);
+  color: var(--ink);
+  outline: 2.5px solid var(--ink);
+  outline-offset: -7px;
 }
 
-/* The court's own words sit on a khaki docket strip. */
-.docket {
-  background: var(--docket-soft);
-  border-left: 4px solid var(--docket);
+/* Selected text and the caret carry the palette too. */
+::selection {
+  background: var(--board);
+  color: var(--ink);
 }
-
-/* Red tape across the file cover. */
-.tape {
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--tape) 82%, white) 0, var(--tape) 45%, color-mix(in srgb, var(--tape) 80%, black) 100%);
+input,
+textarea {
+  caret-color: var(--stamp);
 }
 
 /* Anything pressable answers the press at once (Emil Kowalski, Apple HIG). */

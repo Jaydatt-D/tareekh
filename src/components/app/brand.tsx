@@ -1,32 +1,32 @@
-// The Tareekh mark: a khaki court file tied with red tape, a red date on its
-// cover. Wordmark in Latin and Devanagari.
+// The Tareekh mark and wordmark, set like an Indian railway station board:
+// the name in Devanagari over the name in Latin capitals, navy on yellow.
 
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 
 export function BrandMark({ className = "size-9" }: { className?: string }) {
   return (
     <svg viewBox="0 0 36 36" className={className} aria-hidden>
-      <rect x="3" y="2.5" width="30" height="31" rx="7" fill="#ebddb5" />
-      <rect x="3" y="2.5" width="30" height="31" rx="7" fill="none" stroke="#d9c690" />
-      <rect x="3" y="20.5" width="30" height="3.5" fill="#b42318" />
-      <rect x="9" y="8" width="11" height="3" rx="1.5" fill="#3f3114" opacity="0.35" />
-      <text x="9" y="18.2" fontFamily="inherit" fontSize="9.5" fontWeight="800" fill="#c8252c">
+      <rect x="1" y="1" width="34" height="34" rx="9" fill="#ffcf1a" />
+      <rect x="4.5" y="4.5" width="27" height="27" rx="5.5" fill="none" stroke="#0d1b3e" strokeWidth="2" />
+      <text x="18" y="24" textAnchor="middle" fontFamily="inherit" fontSize="14" fontWeight="800" fontStretch="125%" fill="#0d1b3e">
         11
       </text>
-      <rect x="9" y="27.5" width="14" height="2.5" rx="1.25" fill="#3f3114" opacity="0.25" />
     </svg>
   );
 }
 
-export function Brand({ href = "/", sub }: { href?: string; sub?: string }) {
+// `onBoard`: the wordmark sits on the yellow header board (no separate mark).
+export function Brand({ href = "/", sub, onBoard = false }: { href?: string; sub?: string; onBoard?: boolean }) {
   return (
-    <Link href={href} className="flex items-center gap-2.5 rounded-xl outline-offset-4">
-      <BrandMark />
+    <Link href={href} aria-label="Tareekh, home" className="flex min-h-11 items-center gap-2.5 rounded-lg outline-offset-4">
+      {!onBoard && <BrandMark />}
       <span className="leading-none">
-        <span className="display block text-[1.2rem] whitespace-nowrap text-ink">
-          Tareekh <span lang="hi" className="hidden font-semibold text-ink/60 sm:inline">तारीख़</span>
+        <span lang="hi" className={cn("block font-bold whitespace-nowrap text-ink [font-stretch:115%]", onBoard ? "text-[1.55rem] leading-[1.05]" : "text-[1.2rem]")}>
+          तारीख़
         </span>
-        {sub && <span className="mt-0.5 hidden text-xs text-muted-foreground sm:block">{sub}</span>}
+        <span className="block text-[0.7rem] font-semibold tracking-[0.08em] text-ink [font-stretch:125%]">TAREEKH</span>
+        {sub && <span className="mt-1 block text-xs text-muted-foreground">{sub}</span>}
       </span>
     </Link>
   );
