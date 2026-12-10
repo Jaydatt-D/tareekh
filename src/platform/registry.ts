@@ -61,6 +61,23 @@ function stats(cap: Capability, id: string): Stats {
   return s;
 }
 
+/** Where each paid call is counted (the console's API usage page). */
+type UsageSink = (e: { provider: string; capability: Capability; ok: boolean; error?: string }) => void;
+let usageSink: UsageSink | undefined;
+export function setUsageSink(fn: UsageSink | undefined): void {
+  usageSink = fn;
+}
+function counted(cap: Capability, id: string, ok: boolean, error?: string): void {
+  const info = state.providers.get(keyOf(cap, id));
+  // Local fallbacks with no key (browser, rules, saved copies) cost nothing.
+  if (!usageSink || !info || info.keys.length === 0) return;
+  try {
+    usageSink({ provider: id, capability: cap, ok, ...(error ? { error } : {}) });
+  } catch {
+    // Counting never breaks a call.
+  }
+}
+
 export function registerProvider(info: ProviderInfo): void {
   state.providers.set(keyOf(info.capability, info.id), info);
 }
@@ -76,6 +93,7 @@ export function recordSuccess(cap: Capability, id: string, ms: number): void {
   s.openUntil = 0;
   s.lastLatencyMs = ms;
   s.lastSuccessAt = new Date().toISOString();
+  counted(cap, id, true);
 }
 
 export function recordFailure(cap: Capability, id: string, err: unknown, ms?: number): void {
@@ -86,6 +104,7 @@ export function recordFailure(cap: Capability, id: string, err: unknown, ms?: nu
   s.lastError = redact(err instanceof Error ? err.message : String(err)).slice(0, 300);
   s.lastErrorAt = new Date().toISOString();
   if (ms !== undefined) s.lastLatencyMs = ms;
+  counted(cap, id, false, s.lastError);
   if (s.consecutiveFailures >= FAILURE_THRESHOLD) {
     s.openUntil = Date.now() + OPEN_MS;
     log.warn("circuit opened", { component: "registry", capability: cap, provider: id, error: s.lastError });

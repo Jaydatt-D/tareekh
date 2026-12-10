@@ -6,7 +6,7 @@
 import crypto from "node:crypto";
 import { config } from "@/platform/config";
 import { log } from "@/platform/logger";
-import { registerProvider, runHedged, runLadder, type LadderResult } from "@/platform/registry";
+import { registerProvider, runHedged, runLadder, setUsageSink, type LadderResult } from "@/platform/registry";
 import type { CaseRecord, Lang, Understanding } from "@/core/domain/types";
 import type { AudioInput, ExplainOutput, LlmProvider, NoticeReading, SendResult, SttResult } from "@/ports";
 import { toWav16k, wavHasAudio } from "@/adapters/audio/ffmpeg";
@@ -18,11 +18,15 @@ import { COURT_PROVIDERS } from "@/adapters/courts/providers";
 import { twilioMessaging } from "@/adapters/messaging/twilio";
 import { chatIdOf, telegram, type TelegramButton } from "@/adapters/messaging/telegram";
 import { audioStore } from "@/platform/repositories/audio";
+import { usage } from "@/platform/repositories/usage";
 import { bhashiniConfigured } from "@/adapters/speech/bhashini";
 import { clipExpiry } from "@/core/speech/fixed-phrases";
 
 
 const twilioReady = () => Boolean(config.twilio.accountSid && config.twilio.authToken);
+
+// Every paid call is counted per day for the console's API usage page.
+setUsageSink((e) => void usage.count(e).catch((err) => log.debug("usage not counted", { err })));
 
 registerProvider({ id: "wispr", label: "Wispr Flow", capability: "stt", keys: ["WISPR_API_KEY"], configured: () => Boolean(config.wispr.apiKey), docs: "https://api-docs.wisprflow.ai" });
 registerProvider({ id: "sarvam", label: "Sarvam Saaras", capability: "stt", keys: ["SARVAM_API_KEY"], configured: () => Boolean(config.sarvam.apiKey), docs: "https://docs.sarvam.ai" });
@@ -109,6 +113,7 @@ export const speech = {
       // In the database, not on local disk: any web server can then serve it.
       // Fixed phrases are kept for reuse; one-off replies are deleted after a day.
       await audioStore.put(id, res.value.data, res.value.mimeType, clipExpiry(clean, lang));
+      void usage.addUnits(res.provider, "tts", clean.length).catch((err) => log.debug("usage not counted", { err }));
       return { id, url: `/api/audio/${id}`, provider: res.provider, cached: false, ms: res.ms };
     };
     const job = make().finally(() => making.delete(id));

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, BellRing, FolderOpen, Gauge, HandHelping, MessagesSquare, Mic } from "lucide-react";
+import { Activity, BellRing, FolderOpen, Gauge, HandHelping, KeyRound, MessagesSquare, Mic } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/console/conversations", label: "Conversations", icon: MessagesSquare },
   { href: "/console/assist", label: "Volunteer queue", icon: HandHelping },
   { href: "/console/system", label: "System", icon: Activity },
+  { href: "/console/usage", label: "API usage", icon: KeyRound },
 ];
 
 export function ConsoleNav() {

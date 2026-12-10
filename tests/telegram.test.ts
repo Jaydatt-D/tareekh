@@ -2,12 +2,13 @@
 // automatic reminders to the same chat, and delivery from the outbox.
 // The Bot API is faked: every call is recorded instead of sent.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 const pending: Promise<unknown>[] = [];
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => void pending.push(Promise.resolve().then(fn)) }));
 
 import { reloadConfig, config } from "@/platform/config";
+import { todayIst } from "@/core/speech/format";
 import { useMemoryDbForTests } from "@/platform/db";
 import { deliveryChannelFor, outbox, subscriptions } from "@/platform/repositories/outbox";
 import { turns } from "@/platform/repositories/turns";
@@ -280,6 +281,12 @@ describe("Telegram fixes from the first real chat", () => {
   });
 
   it("sends a reminder that is already due right after the reply", async () => {
+    // Noon in India today: the sample hearing is two days off, so its
+    // reminder (8 am today) is due. Without a fixed hour this only passed
+    // between 8 am and midnight IST. (Today, not a fixed date: the sample
+    // cases are dated from the real day.)
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${todayIst()}T12:00:00+05:30`) });
+    onTestFinished(() => void vi.useRealTimers());
     await send(text("Ram Prasad vs Shyam Lal Patna"));
     await send(tap("yes", 42, 5));
     const items = await outbox.list({ cnr: "BRPT010012342023" });

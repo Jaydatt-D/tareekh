@@ -1,0 +1,111 @@
+// The console's API usage page: for each paid service, what it says is left
+// (asked live, kept for a minute) beside the calls we counted today and this
+// week. Nothing in the report ever carries a key: every configured secret is
+// scrubbed from it before it leaves.
+
+import {
+  DASHBOARDS,
+  dashboardOnly,
+  databaseCheck,
+  elevenlabsCheck,
+  firecrawlCheck,
+  openrouterCheck,
+  telegramCheck,
+  twilioCheck,
+  type LiveCheck,
+} from "@/adapters/usage-checks";
+import { bhashiniConfigured } from "@/adapters/speech/bhashini";
+import { config } from "@/platform/config";
+import { usage, type UsageRow } from "@/platform/repositories/usage";
+
+export type Totals = { calls: number; failures: number; units: number };
+export type ServiceUsage = { id: string; name: string; what: string; live: LiveCheck; today: Totals; week: Totals; quota: boolean; lastError?: string };
+export type UsageReport = { checkedAt: string; services: ServiceUsage[] };
+
+type Service = { id: string; name: string; what: string; providers: string[]; check: () => Promise<LiveCheck> };
+
+/** In page order: the voice services first, then messaging and storage. */
+const SERVICES: Service[] = [
+  { id: "sarvam", name: "Sarvam", what: "Hears and speaks Indian languages", providers: ["sarvam"], check: () => dashboardOnly("SARVAM_API_KEY", Boolean(config.sarvam.apiKey), DASHBOARDS.sarvam) },
+  { id: "elevenlabs", name: "ElevenLabs", what: "Backup voice and hearing", providers: ["elevenlabs"], check: elevenlabsCheck },
+  { id: "openrouter", name: "OpenRouter", what: "Understands messages and explains orders", providers: ["openrouter"], check: openrouterCheck },
+  { id: "twilio", name: "Twilio", what: "WhatsApp messages and phone calls", providers: ["twilio-whatsapp", "twilio-voice"], check: twilioCheck },
+  { id: "telegram", name: "Telegram", what: "The Telegram bot", providers: ["telegram"], check: telegramCheck },
+  { id: "database", name: "Supabase", what: "Database: cases, reminders, conversations", providers: [], check: databaseCheck },
+  { id: "firecrawl", name: "Firecrawl", what: "Looks up cases on eCourts by CNR", providers: ["firecrawl"], check: firecrawlCheck },
+  { id: "anthropic", name: "Anthropic", what: "Backup understanding", providers: ["anthropic"], check: () => dashboardOnly("ANTHROPIC_API_KEY", Boolean(config.anthropic.apiKey), DASHBOARDS.anthropic) },
+  { id: "wispr", name: "Wispr Flow", what: "Backup hearing", providers: ["wispr"], check: () => dashboardOnly("WISPR_API_KEY", Boolean(config.wispr.apiKey), DASHBOARDS.wispr) },
+  { id: "bhashini", name: "Bhashini", what: "Government voice service (backup)", providers: ["bhashini"], check: () => dashboardOnly("BHASHINI_API_KEY", bhashiniConfigured(), DASHBOARDS.bhashini) },
+];
+
+const QUOTA = /402|insufficient|quota|credit|exceeded/i;
+const LIVE_MS = 60_000;
+let cached: { at: number; checks: LiveCheck[] } | undefined;
+
+function totals(rows: UsageRow[], providers: string[]): Totals & { lastError?: string; lastErrorAt?: string } {
+  const out: Totals & { lastError?: string; lastErrorAt?: string } = { calls: 0, failures: 0, units: 0 };
+  for (const r of rows) {
+    if (!providers.includes(r.provider)) continue;
+    out.calls += r.calls;
+    out.failures += r.failures;
+    out.units += r.units;
+    if (r.lastError && (!out.lastErrorAt || (r.lastErrorAt ?? "") > out.lastErrorAt)) {
+      out.lastError = r.lastError;
+      out.lastErrorAt = r.lastErrorAt;
+    }
+  }
+  return out;
+}
+
+function secrets(): string[] {
+  const values = [
+    config.sarvam.apiKey,
+    config.elevenlabs.apiKey,
+    config.openrouter.apiKey,
+    config.anthropic.apiKey,
+    config.wispr.apiKey,
+    config.bhashini.apiKey,
+    config.bhashini.userId,
+    config.twilio.accountSid,
+    config.twilio.authToken,
+    config.telegram.botToken,
+    config.telegram.webhookSecret,
+    config.courts.firecrawlApiKey,
+    config.courts.ecourtsApiKey,
+    config.cron.secret,
+    config.consolePassword,
+    config.db.url,
+  ];
+  return values.filter((v): v is string => typeof v === "string" && v.length >= 6);
+}
+
+/** Every configured secret value taken out of the report. */
+function scrub<T>(report: T): T {
+  let text = JSON.stringify(report);
+  for (const value of secrets()) text = text.split(JSON.stringify(value).slice(1, -1)).join("[key]");
+  return JSON.parse(text) as T;
+}
+
+export async function usageReport({ fresh = false }: { fresh?: boolean } = {}): Promise<UsageReport> {
+  const now = Date.now();
+  if (fresh || !cached || now - cached.at > LIVE_MS) {
+    cached = { at: now, checks: await Promise.all(SERVICES.map((s) => s.check())) };
+  }
+  const checks = cached.checks;
+  const [today, week] = await Promise.all([usage.summary(1), usage.summary(7)]);
+  const services = SERVICES.map((s, i): ServiceUsage => {
+    const t = totals(today, s.providers);
+    const w = totals(week, s.providers);
+    return {
+      id: s.id,
+      name: s.name,
+      what: s.what,
+      live: checks[i],
+      today: { calls: t.calls, failures: t.failures, units: t.units },
+      week: { calls: w.calls, failures: w.failures, units: w.units },
+      quota: Boolean(w.lastError && QUOTA.test(w.lastError)),
+      ...(w.lastError ? { lastError: w.lastError } : {}),
+    };
+  });
+  return scrub({ checkedAt: new Date(cached.at).toISOString(), services });
+}
