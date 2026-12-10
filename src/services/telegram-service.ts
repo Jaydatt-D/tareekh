@@ -10,7 +10,7 @@ import { sessions } from "@/platform/repositories/sessions";
 import { LANGS } from "@/core/i18n/languages";
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
-import type { Lang } from "@/core/domain/types";
+import { LANG_CODES, type Lang } from "@/core/domain/types";
 import { runTurn, type TurnInput, type TurnResult } from "@/services/turn-service";
 
 const logger = log.child("telegram");
@@ -50,6 +50,17 @@ function firstTime(updateId: number): boolean {
   return true;
 }
 
+/** All ten languages, each written in its own script, two to a row. */
+function languageButtons(): TelegramButton[][] {
+  const all = LANG_CODES.map((code) => ({ text: LANGS[code].native, data: `l:${code}` }));
+  const rows: TelegramButton[][] = [];
+  for (let i = 0; i < all.length; i += 2) rows.push(all.slice(i, i + 2));
+  return rows;
+}
+
+/** Shown with /language, before anyone has picked: every language at once. */
+export const CHOOSE_LANGUAGE = "भाषा चुनें · Choose your language · ভাষা বেছে নিন · மொழியைத் தேர்ந்தெடுக்கவும் · भाषा निवडा · భాషను ఎంచుకోండి · ભાષા પસંદ કરો · ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ · ഭാഷ തിരഞ്ഞെടുക്കുക · ਭਾਸ਼ਾ ਚੁਣੋ";
+
 /** Stages where the next thing Tareekh expects is a yes or a no. */
 const YES_NO_STAGES = new Set(["confirm", "remind_offer", "advice_offer", "assist_offer"]);
 
@@ -75,9 +86,9 @@ export function telegramBody(result: TurnResult): string {
   return body;
 }
 
-async function reply(chatId: number, sessionId: string, result: TurnResult): Promise<void> {
+async function reply(chatId: number, sessionId: string, result: TurnResult, buttons?: TelegramButton[][]): Promise<void> {
   const audio = result.speech.url ? { url: result.speech.url } : await speech.synthesize(result.text, result.lang).catch(() => null);
-  await messaging.sendTelegram(toTelegramContact(chatId), telegramBody(result), audio?.url, await buttonsFor(result, sessionId));
+  await messaging.sendTelegram(toTelegramContact(chatId), telegramBody(result), audio?.url, buttons ?? (await buttonsFor(result, sessionId)));
 }
 
 /** Handles one update from Telegram. Never throws: failures are logged. */
@@ -91,22 +102,26 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
   const sessionId = sessionOf(chatId);
   const contact = toTelegramContact(chatId);
   const existing = await sessions.get(sessionId);
-  const lang = existing ? undefined : langOf(tapped?.from.language_code ?? message?.from?.language_code);
-  const base: Pick<TurnInput, "sessionId" | "channel" | "phone" | "source" | "clientKey" | "lang"> = {
+  // The phone's language is only a first guess: writing or speaking in
+  // another language still switches, until the person picks one.
+  const base: Pick<TurnInput, "sessionId" | "channel" | "phone" | "source" | "clientKey" | "defaultLang"> = {
     sessionId,
     channel: "telegram",
     phone: contact,
     source: "telegram",
     clientKey: contact,
-    lang,
+    defaultLang: existing ? undefined : langOf(tapped?.from.language_code ?? message?.from?.language_code),
   };
 
   try {
     let input: TurnInput | null = null;
+    let extraButtons: TelegramButton[][] | undefined;
     if (tapped) {
       await telegram.answerCallback(tapped.id);
       const data = tapped.data ?? "";
       if (data === "yes" || data === "no") input = { ...base, action: data };
+      // A picked language: start again in it, and stop switching.
+      else if (data.startsWith("l:") && (LANG_CODES as readonly string[]).includes(data.slice(2))) input = { ...base, action: "reset", lang: data.slice(2) as Lang };
       else if (data.startsWith("c:")) {
         const choice = existing?.candidates?.[Number(data.slice(2))];
         input = choice ? { ...base, action: "choose", choice } : { ...base, text: "" };
@@ -116,8 +131,13 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
       const text = (message.text ?? "").trim();
       const voice = message.voice ?? message.audio;
       const picture = message.photo?.length ? message.photo[message.photo.length - 1] : message.document?.mime_type?.startsWith("image/") ? message.document : undefined;
-      if (/^\/(start|help)\b/.test(text)) {
+      if (/^\/(language|lang|bhasha)\b/i.test(text)) {
+        await telegram.sendText(String(chatId), CHOOSE_LANGUAGE, languageButtons());
+        return;
+      } else if (/^\/(start|help)\b/.test(text)) {
+        // The greeting comes with the language buttons, so anyone can switch at once.
         input = { ...base, action: "reset" };
+        extraButtons = languageButtons();
       } else if (voice) {
         const data = await telegram.download(voice.file_id);
         input = data ? { ...base, audio: { data, mimeType: voice.mime_type ?? "audio/ogg" } } : { ...base, text: "" };
@@ -132,7 +152,7 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
     }
     if (!input) return;
     const result = await runTurn(input);
-    await reply(chatId, sessionId, result);
+    await reply(chatId, sessionId, result, extraButtons);
     logger.info("telegram turn", { contact: maskContact(contact), kind: result.kind });
   } catch (err) {
     logger.error("telegram turn failed", { contact: maskContact(contact), err });

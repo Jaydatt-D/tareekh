@@ -11,6 +11,7 @@ import { reloadConfig, config } from "@/platform/config";
 import { useMemoryDbForTests } from "@/platform/db";
 import { deliveryChannelFor, outbox, subscriptions } from "@/platform/repositories/outbox";
 import { turns } from "@/platform/repositories/turns";
+import { sessions } from "@/platform/repositories/sessions";
 import { phrases } from "@/core/i18n/phrases";
 import { POST as webhook } from "@/app/api/telegram/route";
 import { outboxService } from "@/services/outbox-service";
@@ -97,6 +98,39 @@ describe("Telegram webhook", () => {
   it("ignores group chats", async () => {
     await send({ message: { message_id: 1, chat: { id: -5, type: "group" }, from: { id: 9 }, text: "hi" } });
     expect(sent()).toEqual([]);
+  });
+});
+
+describe("Telegram languages", () => {
+  const buttonData = (c: Call) => (c.body.reply_markup as { inline_keyboard: { callback_data: string }[][] } | undefined)?.inline_keyboard.flat().map((b) => b.callback_data) ?? [];
+
+  it("greets on /start with all ten languages to pick from", async () => {
+    await send(text("/start"));
+    expect(buttonData(sent()[0])).toEqual(["l:hi", "l:en", "l:bn", "l:ta", "l:mr", "l:te", "l:gu", "l:kn", "l:ml", "l:pa"]);
+  });
+
+  it("/language shows the picker without starting a conversation", async () => {
+    await send(text("/language"));
+    expect(sent()).toHaveLength(1);
+    expect(buttonData(sent()[0])).toHaveLength(10);
+    expect(await turns.list({ limit: 1 })).toEqual([]);
+  });
+
+  it("a tapped language is kept, and the bot greets in it", async () => {
+    await send(tap("l:ta"));
+    const s = await sessions.get("tg-42");
+    expect(s).toMatchObject({ lang: "ta", langPinned: true });
+    expect(String(sent()[0].body.text)).toMatch(/[\u0B80-\u0BFF]/); // Tamil script
+    // Typing in English afterwards does not switch away.
+    await send(text("Ram Prasad vs Shyam Lal Patna"));
+    expect((await sessions.get("tg-42"))?.lang).toBe("ta");
+  });
+
+  it("the phone's language is only a first guess: writing in Hindi switches", async () => {
+    await send(text("राम प्रसाद बनाम श्याम लाल पटना")); // from an English-language phone
+    const s = await sessions.get("tg-42");
+    expect(s?.lang).toBe("hi");
+    expect(s?.langPinned).toBeFalsy();
   });
 });
 

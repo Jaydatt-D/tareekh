@@ -53,6 +53,8 @@ export type TurnInput = {
   choice?: string;
   /** A language the person picked; detection then stops switching it. */
   lang?: Lang;
+  /** A first guess for a new conversation (e.g. the phone's language); detection may still switch it. */
+  defaultLang?: Lang;
   phone?: string;
   /** The network (or phone) the turn came from, for per-network limits. */
   clientKey?: string;
@@ -463,7 +465,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   setSessionInContext(hashSession(input.sessionId));
   enforce(`turn:${input.sessionId}`, LIMITS.turnPerSession);
 
-  const session = await sessions.getOrCreate(input.sessionId, input.channel, input.lang ?? "hi", input.phone);
+  const session = await sessions.getOrCreate(input.sessionId, input.channel, input.lang ?? input.defaultLang ?? "hi", input.phone);
   session.turnCount += 1;
   if (input.lang && isLang(input.lang)) {
     session.lang = input.lang;

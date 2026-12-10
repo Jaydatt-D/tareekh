@@ -33,7 +33,26 @@ if (!process.argv.includes("--info")) {
     process.exit(1);
   }
   await call("setWebhook", { url: `${base}/api/telegram`, secret_token: secret, allowed_updates: ["message", "callback_query"], drop_pending_updates: true });
-  await call("setMyCommands", { commands: [{ command: "start", description: "Start again / फिर से शुरू करें" }] });
+  // The menu and the description, in English and (for Hindi phones) Hindi.
+  const menus = {
+    "": [
+      { command: "start", description: "Start again" },
+      { command: "language", description: "Choose your language (10 Indian languages)" },
+    ],
+    hi: [
+      { command: "start", description: "फिर से शुरू करें" },
+      { command: "language", description: "भाषा चुनें (10 भारतीय भाषाएँ)" },
+    ],
+  };
+  const about = {
+    "": "Tareekh explains your court case in your language: the next date, what happened, and what to do. Say or type the party names, or send the CNR or a photo of a court paper. Speaks 10 Indian languages.",
+    hi: "तारीख़ आपके कोर्ट केस को आपकी भाषा में समझाता है: अगली तारीख़, क्या हुआ और क्या करना है। पक्षों के नाम बोलिए या लिखिए, या CNR या कोर्ट के कागज़ की फ़ोटो भेजिए। 10 भारतीय भाषाएँ बोलता है।",
+  };
+  for (const [language_code, commands] of Object.entries(menus)) {
+    await call("setMyCommands", { commands, ...(language_code ? { language_code } : {}) });
+    await call("setMyDescription", { description: about[language_code], ...(language_code ? { language_code } : {}) });
+  }
+  await call("setMyShortDescription", { short_description: "Your court date, explained in your language · आपकी तारीख़, आपकी भाषा में" });
 }
 const info = await call("getWebhookInfo");
 console.log(`Webhook: ${info.url || "(none)"}; pending: ${info.pending_update_count}${info.last_error_message ? `; last error: ${info.last_error_message}` : ""}`);
