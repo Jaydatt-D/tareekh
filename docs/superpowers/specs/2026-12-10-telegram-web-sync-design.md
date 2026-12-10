@@ -160,20 +160,19 @@ that stays.
 
 ### Data (migration 6)
 
-- `people (id TEXT PK, prefers_voice INTEGER NOT NULL DEFAULT 0, created_at, updated_at)`.
-- `person_links (session_id TEXT PK, person_id TEXT NOT NULL, channel TEXT NOT NULL, created_at)`.
-  - Every web session (`tareekh.session` id) and every Telegram session
-    (`tg-<chatId>`) belongs to one person. A person gets created on their
-    first turn.
-  - The **conversation** of a person is one sessions row: `conv-<personId>`.
-    A session id resolves to it through `person_links`. Unlinked people work
-    exactly as now, just through this indirection.
-- `link_codes (code_hash TEXT PK, kind TEXT NOT NULL /* token|digits */, person_id TEXT NOT NULL, expires_at TEXT NOT NULL)`.
+- A person is identified by their **conversation id**: the session id of
+  their first channel (`tg-<chatId>`, or the browser's `tareekh.session`
+  id). *(Plan-time simplification: an unlinked session is its own
+  conversation and behaves exactly as today.)*
+  - `people (id TEXT PK /* conversation id */, prefers_voice INTEGER NOT NULL DEFAULT 0, updated_at)`.
+  - `session_links (session_id TEXT PK, conversation_id TEXT NOT NULL, channel TEXT NOT NULL, linked_at)`
+    points a linked browser at the Telegram conversation.
+- `link_codes (code_hash TEXT PK, kind TEXT NOT NULL /* token|digits */, owner_id TEXT NOT NULL, cnr TEXT, expires_at TEXT NOT NULL)`.
   - Tokens are 24 random bytes, base64url; digits are 6 random digits.
   - Only a SHA-256 hash is stored.
   - Each code lasts 10 minutes and works once.
   - Digit attempts are rate-limited per chat (5 per 10 minutes).
-- `case_file (person_id TEXT, cnr TEXT, title TEXT, court TEXT, next_date TEXT, last_explanation TEXT, looked_up_at TEXT, PRIMARY KEY (person_id, cnr))`.
+- `case_file (owner_id TEXT, cnr TEXT, title TEXT, court TEXT, next_date TEXT, last_explanation TEXT, looked_up_at TEXT, PRIMARY KEY (owner_id, cnr))`.
   - Written whenever a turn answers about a case.
 - RLS stays on for the new tables, applied as for every table.
 
