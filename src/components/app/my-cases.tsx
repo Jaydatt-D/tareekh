@@ -106,6 +106,11 @@ export function MyCases() {
                   aria-label={`Remove ${c.title}`}
                   onClick={() => {
                     forgetCase(c.cnr);
+                    void fetch("/api/v1/cases/mine", {
+                      method: "DELETE",
+                      headers: { "Content-Type": "application/json", "X-Session-Id": sessionId() },
+                      body: JSON.stringify({ cnr: c.cnr }),
+                    }).catch(() => undefined);
                     setList(merge(recentCases(), server).filter((x) => x.cnr !== c.cnr));
                   }}
                   className="press grid w-12 shrink-0 place-items-center rounded-[1.15rem] text-muted-foreground hover:bg-tareekh/10 hover:text-tareekh"

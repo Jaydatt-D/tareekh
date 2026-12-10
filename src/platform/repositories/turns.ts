@@ -102,6 +102,14 @@ export const turns = {
     return rows.map(toLog).reverse();
   },
 
+  /** The conversation's own turns, and each linked session's turns since it was linked. */
+  async forConversation(conversationId: string, linked: { sessionId: string; linkedAt: string }[], limit: number): Promise<TurnLog[]> {
+    const where = ["session_id = ?", ...linked.map(() => "(session_id = ? AND created_at >= ?)")].join(" OR ");
+    const args = [sessionHash(conversationId), ...linked.flatMap((l) => [sessionHash(l.sessionId), l.linkedAt])];
+    const rows = await (await store()).all<Row>(`SELECT * FROM turns WHERE ${where} ORDER BY id DESC LIMIT ?`, ...args, limit);
+    return rows.map(toLog).reverse();
+  },
+
   async add(t: Omit<TurnLog, "id" | "createdAt">): Promise<void> {
     await (await store()).run(
         `INSERT INTO turns (session_id, channel, input_kind, transcript, lang, intent, understood_by, reply_kind, reply_text, cnr,

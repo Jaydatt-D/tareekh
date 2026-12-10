@@ -370,6 +370,18 @@ describe("linking from the bot", () => {
     expect(await links.conversationFor("web-browser-0043")).toBe("tg-42");
   });
 
+  it("six digits that match no code go on as an ordinary message even while someone's code is waiting; /link 000000 still says the code didn't work", async () => {
+    const { linkCodes } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("digits", "web-browser-0046");
+    const other = code === "123456" ? "654321" : "123456";
+    await send(text(other));
+    expect(String(sent()[0].body.text)).not.toBe(phrases("en").codeBad);
+    expect((await turns.list({ limit: 5 })).length).toBe(1);
+    calls = [];
+    await send(text(`/link ${other}`));
+    expect(String(sent()[0].body.text)).toBe(phrases("en").codeBad);
+  });
+
   it("six digits with no code waiting are an ordinary message", async () => {
     await send(text("123456"));
     expect(String(sent()[0].body.text)).not.toBe(phrases("en").codeBad);

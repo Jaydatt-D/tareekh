@@ -26,6 +26,10 @@ export const caseFile = {
     );
   },
 
+  async remove(ownerId: string, cnr: string): Promise<void> {
+    await (await store()).run("DELETE FROM case_file WHERE owner_id = ? AND cnr = ?", ownerId, cnr);
+  },
+
   async get(ownerId: string, cnr: string): Promise<CaseFileEntry | undefined> {
     const row = await (await store()).get<Row>("SELECT * FROM case_file WHERE owner_id = ? AND cnr = ?", ownerId, cnr);
     return row ? toEntry(row) : undefined;

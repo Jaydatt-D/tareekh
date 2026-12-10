@@ -8,12 +8,19 @@ const FILLER = /^(my|mera|meri|mere|मेरा|मेरी|मेरे|case|
 
 const words = (s: string) => s.replace(/[^\p{L}\p{N}\p{M}\s.'-]/gu, " ").trim().split(/\s+/).filter(Boolean);
 
+// A question about the law ("What happens in State vs accused…?") isn't a case.
+const QUESTION = /[?？]|^\s*(what|how|why|when|which|who|is|are|can|could|should|does|do|will|would|kya|kaise|kyon|kyu|kab|क्या|कैसे|क्यों|कब|कौन|काय|कसे|কী|কেন|কিভাবে|என்ன|எப்படி|ఏమి|ఎలా|શું|કેમ|ಏನು|ಹೇಗೆ|എന്ത്|എങ്ങനെ|ਕੀ|ਕਿਵੇਂ)\b/iu;
+
 export function partiesFrom(text: string): { petitioner: string; respondent: string; court?: string } | null {
+  if (QUESTION.test(text)) return null;
   const [left, ...rest] = text.split(VERSUS);
   if (!rest.length) return null;
   const right = rest.join(" ");
   // The petitioner: the last few words before "vs", without "my case is".
-  const before = words(left).filter((w) => !FILLER.test(w)).slice(-4);
+  const leftWords = words(left).filter((w) => !FILLER.test(w));
+  // A name is a few words; a long run before "vs" is a sentence, not a party.
+  if (leftWords.length > 4) return null;
+  const before = leftWords;
   // The respondent: up to the first comma (or "in"/"at"), a few words.
   const [head, ...tail] = right.split(/[,;।]|\s+(?:in|at|mein|में)\s+/i);
   const after = words(head).filter((w) => !FILLER.test(w)).slice(0, 4);

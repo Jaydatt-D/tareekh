@@ -26,7 +26,8 @@ const Fields = z.object({
   text: z.string().max(1000).optional(),
   lang: z.enum(LANG_CODES).optional(),
   action: z.enum(["yes", "no", "remind", "legal_help", "choose", "reset", "assist", "sample_order"]).optional(),
-  choice: z.string().regex(/^[A-Z]{4}\d{12}$/).optional(),
+  // A CNR, or a case kept from a paper or a description (PAPER-…).
+  choice: z.string().regex(/^(?:[A-Z]{4}\d{12}|PAPER-[A-F0-9]{10})$/).optional(),
   source: z.enum(["browser", "typed", "sample"]).optional(),
 });
 

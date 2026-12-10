@@ -119,6 +119,25 @@ async function reply(chatId: number, sessionId: string, result: TurnResult, butt
  */
 const DIGIT_TRIES = { capacity: 5, perMinute: 0.5 };
 const DIGIT_FAILURES_ALL = 30;
+const lastDigitCode = new Map<number, { ownerId: string; cnr?: string }>();
+
+/**
+ * Six digits while a code is waiting: link if they match. A bare number
+ * that matches nothing goes on as an ordinary message (it may be part of a
+ * case number); only "/link 123456" is answered with "that code didn't
+ * work". Every try counts toward the limits either way.
+ */
+async function tryDigits(chatId: number, digits: string, asked: boolean): Promise<boolean> {
+  let code: { ownerId: string; cnr?: string } | null = null;
+  if (take(`tg-digits:${chatId}`, DIGIT_TRIES)) {
+    // Counted first, then checked: guesses arriving together see each other.
+    const mark = await linkCodes.noteDigitGuess();
+    if ((await linkCodes.recentDigitFailures()) <= DIGIT_FAILURES_ALL) code = await linkCodes.consume(digits, "digits");
+    if (code) await linkCodes.forgetDigitGuess(mark);
+  }
+  if (code) lastDigitCode.set(chatId, code);
+  return Boolean(code) || asked;
+}
 
 /**
  * /start <token> from the app's "Continue on Telegram": the link may have
@@ -223,16 +242,9 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
       } else if (startToken) {
         await askToLink(chatId, lang, await linkCodes.consume(startToken, "token"));
         return;
-      } else if (digits && (text.startsWith("/") || (await linkCodes.digitsLive()))) {
-        // Six digits alone are a link code only while one is waiting; otherwise
-        // they go on as an ordinary message.
-        let code: { ownerId: string; cnr?: string } | null = null;
-        if (take(`tg-digits:${chatId}`, DIGIT_TRIES)) {
-          // Counted first, then checked: guesses arriving together see each other.
-          const mark = await linkCodes.noteDigitGuess();
-          if ((await linkCodes.recentDigitFailures()) <= DIGIT_FAILURES_ALL) code = await linkCodes.consume(digits, "digits");
-          if (code) await linkCodes.forgetDigitGuess(mark);
-        }
+      } else if (digits && (text.startsWith("/") || (await linkCodes.digitsLive())) && (await tryDigits(chatId, digits, text.startsWith("/")))) {
+        const code = lastDigitCode.get(chatId) ?? null;
+        lastDigitCode.delete(chatId);
         await linkFromApp(chatId, sessionId, base, lang, code);
         return;
       } else if (/^\/link\b/i.test(text)) {

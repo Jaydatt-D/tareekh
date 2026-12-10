@@ -351,7 +351,8 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
 
     case "lookup_confirm":
     case "confirm_known": {
-      const res = await lookup(decision.cnr);
+      // A kept PAPER-… id isn't a case number: never sent to the court sources.
+      const res = isValidCnr(decision.cnr) ? await lookup(decision.cnr) : null;
       if (res) return confirmDraft(session, res.record);
       // One the person added from a paper or a description: what is known.
       const kept = await caseFile.get(session.id, decision.cnr).catch(() => undefined);

@@ -20,7 +20,9 @@ export const GET = route("history", async (req) => {
   const conv = await links.conversationFor(sessionId);
   // An unlinked browser keeps its own history on the device.
   if (conv === sessionId) return Response.json({ messages: [] });
-  const logged = await turns.forSessions(await links.sessionsOf(conv), 30);
+  // A browser's questions from before it was linked stay its own: a link
+  // from the chat's side may come from someone else.
+  const logged = await turns.forConversation(conv, await links.linkedSince(conv), 30);
   const messages: HistoryMessage[] = [];
   for (const t of logged) {
     if (t.transcript && !/^\[.*\]$/.test(t.transcript)) messages.push({ at: t.createdAt, channel: t.channel, who: "you", text: t.transcript });

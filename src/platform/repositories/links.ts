@@ -17,6 +17,12 @@ export const links = {
   },
 
   /** The conversation id and every session linked to it. */
+  /** The sessions pointing at a conversation, with when each was linked. */
+  async linkedSince(conversationId: string): Promise<{ sessionId: string; linkedAt: string }[]> {
+    const rows = await (await store()).all<{ session_id: string; linked_at: string }>("SELECT session_id, linked_at FROM session_links WHERE conversation_id = ?", conversationId);
+    return rows.filter((r) => r.session_id !== conversationId).map((r) => ({ sessionId: r.session_id, linkedAt: r.linked_at }));
+  },
+
   async sessionsOf(conversationId: string): Promise<string[]> {
     const rows = await (await store()).all<{ session_id: string }>("SELECT session_id FROM session_links WHERE conversation_id = ? ORDER BY session_id", conversationId);
     return [conversationId, ...rows.map((r) => r.session_id).filter((id) => id !== conversationId)];

@@ -9,20 +9,27 @@ import { test, expect } from "./fixtures";
 const CASE = "/case/BRPT010012342023?lang=en";
 const BOT = "TareekhTestBot";
 
-async function linkApi(page: Page, state: { linked: boolean }) {
+async function linkApi(page: Page, state: { linked: boolean; made?: number }) {
   await page.route("**/api/v1/link", (r) => {
     if (r.request().method() === "GET") return r.fulfill({ json: { linked: state.linked, bot: BOT } });
     if (r.request().method() === "DELETE") {
       state.linked = false;
       return r.fulfill({ json: { linked: false } });
     }
+    state.made = (state.made ?? 0) + 1;
     return r.fulfill({ json: { token: "tok", digits: "123456", bot: BOT, botUrl: `https://t.me/${BOT}?start=tok`, expiresAt: new Date(Date.now() + 600_000).toISOString() } });
   });
 }
 
 test("case page shows Continue on Telegram with a 6-digit code", async ({ page }) => {
-  await linkApi(page, { linked: false });
+  const state = { linked: false, made: 0 };
+  await linkApi(page, state);
   await page.goto(CASE);
+  // No code exists until the person asks: a screenshot of the page carries none.
+  await expect(page.getByRole("button", { name: "Continue on Telegram" })).toBeVisible();
+  await expect(page.getByText("123 456")).toBeHidden();
+  expect(state.made).toBe(0);
+  await page.getByRole("button", { name: "Continue on Telegram" }).click();
   const go = page.getByRole("link", { name: "Continue on Telegram" });
   await expect(go).toHaveAttribute("href", `https://t.me/${BOT}?start=tok`);
   await expect(go).toHaveAttribute("target", "_blank");
@@ -38,7 +45,7 @@ test("linked state shows Disconnect and it unlinks", async ({ page }) => {
   await expect(page.getByText("Linked to Telegram ✓")).toBeVisible();
   await expect(page.getByRole("button", { name: "Remind me on Telegram" })).toBeVisible();
   await page.getByRole("button", { name: "Disconnect" }).click();
-  await expect(page.getByRole("link", { name: "Continue on Telegram" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue on Telegram" })).toBeVisible();
   expect(state.linked).toBe(false);
 });
 

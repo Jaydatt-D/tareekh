@@ -86,13 +86,31 @@ function scrub<T>(report: T): T {
   return JSON.parse(text) as T;
 }
 
+const CHECK_MS = 5_000;
+
+/** Each check gets 5 seconds; one that hangs (a paused database) says so instead of holding the page. */
+function withinTime<T>(p: Promise<T>, id: string | null): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      if (id === null) return reject(new Error("timeout"));
+      const dashboardUrl = (DASHBOARDS as Record<string, string>)[id] ?? "";
+      resolve({ status: "error", headline: "Didn't answer within 5 seconds: can't reach it right now", lines: [], dashboardUrl } as T);
+    }, CHECK_MS);
+    p.then(
+      (v) => (clearTimeout(timer), resolve(v)),
+      (e: unknown) => (clearTimeout(timer), reject(e)),
+    );
+  });
+}
+
 export async function usageReport({ fresh = false }: { fresh?: boolean } = {}): Promise<UsageReport> {
   const now = Date.now();
   if (fresh || !cached || now - cached.at > LIVE_MS) {
-    cached = { at: now, checks: await Promise.all(SERVICES.map((s) => s.check())) };
+    cached = { at: now, checks: await Promise.all(SERVICES.map((s) => withinTime(s.check(), s.id))) };
   }
   const checks = cached.checks;
-  const [today, week] = await Promise.all([usage.summary(1), usage.summary(7)]);
+  // The counts live in the database too: if it doesn't answer, show zeros.
+  const [today, week] = await Promise.all([1, 7].map((days) => withinTime(usage.summary(days), null).catch(() => null))).then((r) => r.map((x) => x ?? []));
   const services = SERVICES.map((s, i): ServiceUsage => {
     const t = totals(today, s.providers);
     const w = totals(week, s.providers);

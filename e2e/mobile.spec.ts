@@ -47,7 +47,8 @@ test("small phone: the Telegram control fits, linked and unlinked", async ({ pag
       r.request().method() === "GET" ? r.fulfill({ json: { linked, bot: "TareekhTestBot" } }) : r.fulfill({ json: { token: "tok", digits: "123456", bot: "TareekhTestBot", botUrl: "https://t.me/TareekhTestBot?start=tok", expiresAt: new Date(Date.now() + 600_000).toISOString() } }),
     );
     await page.goto("/case/BRPT010012342023?lang=hi");
-    await expect(page.getByText(linked ? "Telegram से जुड़ा ✓" : "Telegram पर जारी रखें").first()).toBeVisible();
+    if (!linked) await page.getByRole("button", { name: "Telegram पर जारी रखें" }).click();
+    await expect(page.getByText(linked ? "Telegram से जुड़ा ✓" : "10 मिनट तक चलेगा").first()).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, linked ? "linked" : "unlinked").toBeLessThanOrEqual(1);
   }

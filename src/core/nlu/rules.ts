@@ -146,9 +146,13 @@ const HISTORY_ANY = [/what did you (tell|say to) me (last time|before|earlier)/i
 const HISTORY_SHORT =
   /(\bmy (old |previous |earlier )cases?\b|\bmy cases\b|\b(old|previous|earlier) cases\b|\b(pichh?l[ae]|puran[ae]|mere) (case|cases|kes)\b|मेरे (केस|मामले)|(पुराने|पिछले|पिछला) (केस|मामले)|(आधीचे|माझे|जुने) केस|(என்|எனது|பழைய) வழக்குகள்|(నా|పాత) కేసులు|(મારા|જૂના) કેસ|(ನನ್ನ|ಹಳೆಯ) (ಪ್ರಕರಣಗಳು|ಕೇಸುಗಳು)|(എന്റെ|പഴയ) കേസുകൾ|(ਮੇਰੇ|ਪੁਰਾਣੇ) ਕੇਸ|(আমার|পুরনো) (মামলা|কেস))/i;
 
+const DATE_ASKED = /(tareekh|tarikh|tareek|तारीख़?|date|kab\b|कब|hearing|sunwai|सुनवाई|peshi|पेशी|তারিখ|தேதி|తేదీ|તારીખ|ದಿನಾಂಕ|തീയതി|ਤਾਰੀਖ਼?|तारखे?)/i;
+
 function isHistory(text: string): boolean {
   if (HISTORY_ANY.some((re) => re.test(text))) return true;
   const words = text.replace(/[^\p{L}\p{N}\p{M}\s]/gu, " ").trim().split(/\s+/).filter(Boolean);
+  // "मेरे केस की तारीख" asks for the date of the case at hand, not the list.
+  if (DATE_ASKED.test(text)) return false;
   return words.length <= 4 && HISTORY_SHORT.test(text);
 }
 
