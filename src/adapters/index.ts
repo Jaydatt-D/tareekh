@@ -16,6 +16,7 @@ import { anthropicLlm } from "@/adapters/llm/anthropic";
 import { openrouterLlm } from "@/adapters/llm/openrouter";
 import { COURT_PROVIDERS } from "@/adapters/courts/providers";
 import { twilioMessaging } from "@/adapters/messaging/twilio";
+import { chatIdOf, telegram, type TelegramButton } from "@/adapters/messaging/telegram";
 import { audioStore } from "@/platform/repositories/audio";
 import { bhashiniConfigured } from "@/adapters/speech/bhashini";
 
@@ -43,6 +44,7 @@ registerProvider({ id: "sample", label: "Sample cases (fictional)", capability: 
 
 registerProvider({ id: "twilio-whatsapp", label: "Twilio WhatsApp", capability: "messaging", keys: ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_WHATSAPP_FROM"], configured: () => twilioReady() && Boolean(config.twilio.whatsappFrom), docs: "https://www.twilio.com/docs/whatsapp" });
 registerProvider({ id: "twilio-voice", label: "Twilio voice calls", capability: "messaging", keys: ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_VOICE_FROM"], configured: () => twilioReady() && Boolean(config.twilio.voiceFrom), docs: "https://www.twilio.com/docs/voice" });
+registerProvider({ id: "telegram", label: "Telegram bot", capability: "messaging", keys: ["TELEGRAM_BOT_TOKEN"], free: true, configured: () => Boolean(config.telegram.botToken), docs: "https://core.telegram.org/bots/api" });
 registerProvider({ id: "outbox", label: "Outbox (simulated delivery)", capability: "messaging", keys: [], free: true, configured: () => true });
 
 export const LADDER_ORDER = {
@@ -54,7 +56,7 @@ export const LADDER_ORDER = {
   },
   llm: ["openrouter", "anthropic", "rules"],
   courts: ["ecourts-http", "firecrawl", "cache", "sample"],
-  messaging: ["twilio-whatsapp", "twilio-voice", "outbox"],
+  messaging: ["telegram", "twilio-whatsapp", "twilio-voice", "outbox"],
 };
 
 // ---------------------------------------------------------------------------
@@ -195,6 +197,26 @@ export const messaging = {
     if (!messaging.whatsappConfigured()) return { provider: "simulated", ids: [] };
     const r = await runLadder("messaging", ["twilio-whatsapp"], () => twilioMessaging.sendWhatsApp(to, text, audioUrl));
     if (!r) throw new Error("WhatsApp delivery failed");
+    return r.value;
+  },
+  telegramConfigured(): boolean {
+    return Boolean(config.telegram.botToken);
+  },
+  /**
+   * Text (with optional tap buttons), then the spoken reply as a voice note.
+   * The audio is uploaded from our own store, so Telegram never has to fetch it.
+   */
+  async sendTelegram(contact: string, text: string, audioPath?: string, buttons?: TelegramButton[][]): Promise<SendResult> {
+    if (!messaging.telegramConfigured()) return { provider: "simulated", ids: [] };
+    const chatId = chatIdOf(contact);
+    const r = await runLadder("messaging", ["telegram"], async () => {
+      const ids = [String(await telegram.sendText(chatId, text, buttons))];
+      const id = audioPath?.split("/").pop()?.replace(/\.(mp3|wav)$/, "");
+      const audio = id ? await audioStore.get(id) : undefined;
+      if (audio) ids.push(String(await telegram.sendAudio(chatId, audio)));
+      return { provider: "telegram", ids };
+    });
+    if (!r) throw new Error("Telegram delivery failed");
     return r.value;
   },
   async call(to: string, opts: { audioUrl?: string; text: string; lang: Lang }): Promise<SendResult> {

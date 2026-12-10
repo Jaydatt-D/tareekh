@@ -8,7 +8,7 @@
 import { nowIso, num, store, type Row } from "@/platform/db";
 import type { Channel, Lang } from "@/core/domain/types";
 
-export type DeliveryChannel = "whatsapp" | "call";
+export type DeliveryChannel = "whatsapp" | "call" | "telegram";
 /** Whose reminder it is: the person's own, or a family member's (a son for his father's case). */
 export type Relation = "self" | "family";
 
@@ -77,7 +77,9 @@ function mapSub(r: Row): Subscription {
   };
 }
 
-export function deliveryChannelFor(channel: Channel): DeliveryChannel {
+/** How to reach `contact`. A family member's phone number given in a Telegram chat goes to WhatsApp. */
+export function deliveryChannelFor(channel: Channel, contact?: string): DeliveryChannel {
+  if (contact?.startsWith("tg:")) return "telegram";
   return channel === "voice" ? "call" : "whatsapp";
 }
 

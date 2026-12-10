@@ -5,6 +5,7 @@
 //
 // Values copied unchanged from .env.example (placeholders) count as "not set".
 
+import crypto from "node:crypto";
 import { z } from "zod";
 
 const PLACEHOLDER = /^(your-|ACx{8,}|\+10000000000$|changeme$|xxx)/i;
@@ -71,6 +72,11 @@ const Schema = z.object({
   TWILIO_WHATSAPP_FROM: optional,
   TWILIO_VOICE_FROM: optional,
   TWILIO_VALIDATE_SIGNATURE: z.string().optional().default("true"),
+
+  /** From @BotFather. Turns on the Telegram bot. */
+  TELEGRAM_BOT_TOKEN: optional,
+  /** Checked on every webhook call. Derived from the bot token when not set. */
+  TELEGRAM_WEBHOOK_SECRET: optional,
 
   ECOURTS_API_URL: optional,
   ECOURTS_API_KEY: optional,
@@ -240,6 +246,18 @@ export const config = {
       return load().TWILIO_VALIDATE_SIGNATURE !== "false";
     },
   },
+  telegram: {
+    get botToken() {
+      return load().TELEGRAM_BOT_TOKEN;
+    },
+    /** Telegram sends it back in a header on every webhook call: 1-256 of A-Z a-z 0-9 _ -. */
+    get webhookSecret(): string | undefined {
+      const set = load().TELEGRAM_WEBHOOK_SECRET;
+      if (set) return set;
+      const token = load().TELEGRAM_BOT_TOKEN;
+      return token ? crypto.createHash("sha256").update(`tareekh-webhook:${token}`).digest("hex").slice(0, 48) : undefined;
+    },
+  },
   courts: {
     get ecourtsApiUrl() {
       return load().ECOURTS_API_URL?.replace(/\/+$/, "");
@@ -306,6 +324,7 @@ export function keyStatus() {
     anthropic: Boolean(config.anthropic.apiKey),
     twilioWhatsapp: twilio && Boolean(config.twilio.whatsappFrom),
     twilioVoice: twilio && Boolean(config.twilio.voiceFrom),
+    telegram: Boolean(config.telegram.botToken),
     ecourts: Boolean(config.courts.ecourtsApiUrl),
     firecrawl: Boolean(config.courts.firecrawlApiKey),
     consolePassword: Boolean(config.consolePassword),

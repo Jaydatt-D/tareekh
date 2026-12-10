@@ -59,7 +59,7 @@ export type TurnInput = {
   /** Build the answer only: no speech, no entry in the turn log (saved answers for offline use). */
   silent?: boolean;
   /** Where a text came from: the browser's speech recognition, a typed message, a sample chip. */
-  source?: "browser" | "typed" | "sample" | "whatsapp" | "phone";
+  source?: "browser" | "typed" | "sample" | "whatsapp" | "phone" | "telegram";
   /** Voice a long reply in two parts; the caller then asks for speech.restText. */
   speakInParts?: boolean;
   requestId?: string;
@@ -307,10 +307,10 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       const template = composeAnswer(res.record, session.lang, { outdated: res.outdated });
       const out = await explain(res.record, session.lang, "answer", template, timings, providers);
       const text = res.outdated && out.by === "llm" ? `${out.text} ${p.outdated}` : out.text;
-      // On WhatsApp and phone calls the number is known: remind automatically.
+      // On WhatsApp, Telegram and phone calls the contact is known: remind automatically.
       let reminder: Draft["reminder"];
       if (session.phone && res.record.nextHearing && !res.record.status.disposed) {
-        const { reminder: r } = await outboxService.subscribe(res.record, session.phone, deliveryChannelFor(session.channel), session.lang);
+        const { reminder: r } = await outboxService.subscribe(res.record, session.phone, deliveryChannelFor(session.channel, session.phone), session.lang);
         if (r) reminder = { hearingDate: res.record.nextHearing.date, label: shortDate(res.record.nextHearing.date, phraseLang(session.lang)), sendAt: r.scheduledFor, channel: r.channel };
       }
       // On the web the number is not known: offer the reminder out loud.
@@ -418,7 +418,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       if (!decision.family) session.phone = decision.phone;
       if (!res?.record.nextHearing || res.record.status.disposed) return say("reminder_set", p.remindNoDate, false);
       const relation = decision.family ? "family" : "self";
-      const { reminder } = await outboxService.subscribe(res.record, decision.phone, deliveryChannelFor(session.channel), session.lang, relation);
+      const { reminder } = await outboxService.subscribe(res.record, decision.phone, deliveryChannelFor(session.channel, decision.phone), session.lang, relation);
       const label = shortDate(res.record.nextHearing.date, phraseLang(session.lang));
       return say("reminder_set", decision.family ? p.familySet(label) : p.remindSet(label), false, {
         reminder: reminder ? { hearingDate: res.record.nextHearing.date, label, sendAt: reminder.scheduledFor, channel: reminder.channel } : undefined,
