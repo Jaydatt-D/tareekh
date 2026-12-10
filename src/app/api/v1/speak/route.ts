@@ -7,6 +7,7 @@ import { z } from "zod";
 import { speech } from "@/adapters";
 import { route } from "@/platform/http";
 import { clientIp, enforce, LIMITS } from "@/platform/rate-limit";
+import { links } from "@/platform/repositories/links";
 import { turns } from "@/platform/repositories/turns";
 
 export const runtime = "nodejs";
@@ -22,7 +23,8 @@ export const POST = route("speak", async (req) => {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "sessionId and requestId are needed" }, { status: 400 });
   const { sessionId, requestId } = parsed.data;
-  const turn = await turns.byRequest(requestId, [sessionId]);
+  // A browser linked to Telegram writes into the chat's conversation.
+  const turn = await turns.byRequest(requestId, await links.sessionsOf(await links.conversationFor(sessionId)));
   if (!turn) return Response.json({ error: "No such reply" }, { status: 404 });
   // No paid voice configured: the browser speaks it itself.
   const clip = await speech.synthesize(turn.replyText, turn.lang).catch(() => null);

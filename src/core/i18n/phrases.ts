@@ -36,6 +36,8 @@ export type Phrases = {
   photoLimit: string;
   /** After an answer on the web: offer the reminder out loud. */
   remindOffer: string;
+  /** On the web, linked to Telegram: reminders would go to the chat. */
+  remindOfferTelegram: string;
   remindDeclined: string;
   /** "No" to the case found on a photographed paper: ask for its CNR. */
   noPhoto: string;
@@ -92,6 +94,7 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "अभी फ़ोटो पढ़ी नहीं जा सकी। थोड़ी देर में फिर कोशिश कीजिए, या केस के बारे में बोलिए।",
     photoLimit: "थोड़े समय में बहुत सारी फ़ोटो आ गईं। एक घंटे बाद फिर भेजिए, या केस के बारे में बोलिए।",
     remindOffer: "क्या तारीख़ से दो दिन पहले याद दिला दूँ? हाँ बोलिए, या कुछ और पूछिए।",
+    remindOfferTelegram: "क्या तारीख़ से दो दिन पहले आपके Telegram पर याद दिला दूँ? हाँ बोलिए, या कुछ और पूछिए।",
     remindDeclined: "ठीक है। केस के बारे में कुछ और पूछना हो तो पूछिए।",
     noPhoto: "ठीक है। कागज़ पर छपा CNR नंबर पढ़कर बताइए। इसमें 16 अक्षर और अंक होते हैं।",
     needsCheck: "कोई बात अलग लगे तो अपने कोर्ट नोटिस या कोर्ट ऑफ़िस से मिला लें।",
@@ -143,6 +146,7 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "I couldn't read the photo just now. Please try again in a moment, or tell me about your case.",
     photoLimit: "Too many photos in a short time. Please send it again in an hour, or tell me about your case.",
     remindOffer: "Shall I remind you two days before the date? Say yes, or ask something else.",
+    remindOfferTelegram: "Shall I remind you on Telegram two days before the date? Say yes, or ask something else.",
     remindDeclined: "Okay. Ask me anything else about your case.",
     noPhoto: "Okay. Please read out the CNR number printed on the paper. It has 16 letters and numbers.",
     needsCheck: "If anything looks different, check your court notice or the court office.",
@@ -194,6 +198,7 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "आत्ता फोटो वाचता आला नाही. थोड्या वेळाने पुन्हा प्रयत्न करा, किंवा केसबद्दल बोला.",
     photoLimit: "थोड्या वेळात खूप फोटो आले. एका तासाने पुन्हा पाठवा, किंवा केसबद्दल बोला.",
     remindOffer: "तारखेच्या दोन दिवस आधी आठवण करून देऊ का? हो म्हणा, किंवा दुसरे काही विचारा.",
+    remindOfferTelegram: "तारखेच्या दोन दिवस आधी तुमच्या Telegram वर आठवण करून देऊ का? हो म्हणा, किंवा दुसरे काही विचारा.",
     remindDeclined: "ठीक आहे. केसबद्दल आणखी काही विचारायचे असेल तर विचारा.",
     noPhoto: "ठीक आहे. कागदावर छापलेला CNR नंबर वाचून सांगा. त्यात 16 अक्षरे आणि अंक असतात.",
     needsCheck: "काही वेगळं वाटलं तर कोर्ट नोटीस किंवा कोर्ट ऑफिसमध्ये खात्री करा.",
@@ -245,6 +250,7 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "এখন ছবিটি পড়া গেল না। একটু পরে আবার চেষ্টা করুন, অথবা মামলার কথা বলুন।",
     photoLimit: "অল্প সময়ে অনেক ছবি এসেছে। এক ঘণ্টা পরে আবার পাঠান, অথবা মামলার কথা বলুন।",
     remindOffer: "তারিখের দুদিন আগে মনে করিয়ে দেব? হ্যাঁ বলুন, অথবা অন্য কিছু জিজ্ঞেস করুন।",
+    remindOfferTelegram: "তারিখের দুদিন আগে আপনার Telegram-এ মনে করিয়ে দেব? হ্যাঁ বলুন, অথবা অন্য কিছু জিজ্ঞেস করুন।",
     remindDeclined: "ঠিক আছে। মামলা নিয়ে আর কিছু জানতে চাইলে জিজ্ঞেস করুন।",
     noPhoto: "ঠিক আছে। কাগজে ছাপা CNR নম্বরটি পড়ে বলুন। এতে 16টি অক্ষর ও সংখ্যা থাকে।",
     needsCheck: "কিছু আলাদা মনে হলে কোর্টের নোটিস বা কোর্ট অফিসে মিলিয়ে নিন।",
@@ -296,6 +302,7 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "இப்போது புகைப்படத்தைப் படிக்க முடியவில்லை. சிறிது நேரத்தில் மீண்டும் முயலுங்கள், அல்லது வழக்கைப் பற்றிச் சொல்லுங்கள்.",
     photoLimit: "குறுகிய நேரத்தில் நிறைய புகைப்படங்கள் வந்துவிட்டன. ஒரு மணி நேரம் கழித்து மீண்டும் அனுப்புங்கள், அல்லது வழக்கைப் பற்றிச் சொல்லுங்கள்.",
     remindOffer: "தேதிக்கு இரண்டு நாள் முன்பு நினைவூட்டட்டுமா? ஆம் என்று சொல்லுங்கள், அல்லது வேறு ஏதாவது கேளுங்கள்.",
+    remindOfferTelegram: "தேதிக்கு இரண்டு நாள் முன்பு உங்கள் Telegram-இல் நினைவூட்டட்டுமா? ஆம் என்று சொல்லுங்கள், அல்லது வேறு ஏதாவது கேளுங்கள்.",
     remindDeclined: "சரி. வழக்கைப் பற்றி வேறு ஏதாவது கேட்கலாம்.",
     noPhoto: "சரி. காகிதத்தில் அச்சிடப்பட்ட CNR எண்ணைப் படித்துச் சொல்லுங்கள். அதில் 16 எழுத்துகளும் எண்களும் இருக்கும்.",
     needsCheck: "ஏதாவது வேறுபாடு தெரிந்தால் நீதிமன்ற அறிவிப்பு அல்லது நீதிமன்ற அலுவலகத்தில் சரிபார்க்கவும்.",

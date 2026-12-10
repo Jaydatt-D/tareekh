@@ -13,6 +13,8 @@ import { log, setSessionInContext } from "@/platform/logger";
 import { assist } from "@/platform/repositories/assist";
 import { deliveryChannelFor } from "@/platform/repositories/outbox";
 import { sessions } from "@/platform/repositories/sessions";
+import { caseFile } from "@/platform/repositories/case-file";
+import { links } from "@/platform/repositories/links";
 import { sessionHash, turns, type TurnProviders, type TurnTimings } from "@/platform/repositories/turns";
 import { enforce, LIMITS } from "@/platform/rate-limit";
 import type { CaseRecord, Channel, Lang, Session, StageCode, Understanding } from "@/core/domain/types";
@@ -257,7 +259,7 @@ function notFound(session: Session, text: string): Draft {
   return session.misses >= 2 ? say("assist_offer", `${text} ${p.assistOffer}`, true) : say("not_found", text, true);
 }
 
-async function execute(decision: Decision, session: Session, u: Understanding, text: string, timings: TurnTimings, providers: TurnProviders): Promise<Draft> {
+async function execute(decision: Decision, session: Session, u: Understanding, text: string, timings: TurnTimings, providers: TurnProviders, channel: Channel): Promise<Draft> {
   const p = phrases(session.lang);
   const lookup = async (cnr: string, track = false) => {
     const started = Date.now();
@@ -315,16 +317,29 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       const template = composeAnswer(res.record, session.lang, { outdated: res.outdated });
       const out = await explain(res.record, session.lang, "answer", template, timings, providers);
       const text = res.outdated && out.by === "llm" ? `${out.text} ${p.outdated}` : out.text;
+      const pl = phraseLang(session.lang);
+      await caseFile
+        .record(session.id, {
+          cnr: res.record.cnr,
+          title: `${partyName(res.record.petitioners[0], pl)} vs ${partyName(res.record.respondents[0], pl)}`,
+          court: courtName(res.record, pl),
+          nextDate: res.record.nextHearing?.date,
+          explanation: text,
+        })
+        .catch((err) => logger.warn("case file not saved", { err }));
+      const remindable = Boolean(res.record.nextHearing && !res.record.status.disposed);
+      // A browser linked to Telegram: ask before sending reminders to the chat.
+      const askTelegram = remindable && channel === "web" && Boolean(session.phone?.startsWith("tg:"));
       // On WhatsApp, Telegram and phone calls the contact is known: remind automatically.
       let reminder: Draft["reminder"];
-      if (session.phone && res.record.nextHearing && !res.record.status.disposed) {
+      if (session.phone && res.record.nextHearing && remindable && !askTelegram) {
         const { reminder: r } = await outboxService.subscribe(res.record, session.phone, deliveryChannelFor(session.channel, session.phone), session.lang);
         if (r) reminder = { hearingDate: res.record.nextHearing.date, label: shortDate(res.record.nextHearing.date, phraseLang(session.lang)), sendAt: r.scheduledFor, channel: r.channel };
       }
       // On the web the number is not known: offer the reminder out loud.
-      const offer = !session.phone && res.record.nextHearing && !res.record.status.disposed;
+      const offer = askTelegram || (!session.phone && remindable);
       if (offer) session.stage = "remind_offer";
-      return say("answer", offer ? `${text} ${p.remindOffer}` : text, Boolean(offer), {
+      return say("answer", offer ? `${text} ${askTelegram ? p.remindOfferTelegram : p.remindOffer}` : text, offer, {
         card: await caseCard(res.record, session.lang, { outdated: res.outdated }),
         followUps: followUps(session.lang),
         reminder,
@@ -471,7 +486,12 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   setSessionInContext(hashSession(input.sessionId));
   enforce(`turn:${input.sessionId}`, LIMITS.turnPerSession);
 
-  const session = await sessions.getOrCreate(input.sessionId, input.channel, input.lang ?? input.defaultLang ?? "hi", input.phone);
+  // A browser linked to a Telegram chat shares the chat's conversation.
+  const convId = await links.conversationFor(input.sessionId);
+  const session = await sessions.getOrCreate(convId, input.channel, input.lang ?? input.defaultLang ?? "hi", input.phone);
+  // A Telegram conversation always keeps the chat as its contact, even when
+  // cleanup removed its memory and a linked browser starts it again.
+  if (!session.phone && convId.startsWith("tg-")) session.phone = `tg:${convId.slice(3)}`;
   session.turnCount += 1;
   if (input.lang && isLang(input.lang)) {
     session.lang = input.lang;
@@ -589,7 +609,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   // 3. Decide and act.
   if (!draft && understanding) {
     const decision = decide(session, understanding, text);
-    draft = await execute(decision, session, understanding, text, timings, providers);
+    draft = await execute(decision, session, understanding, text, timings, providers, input.channel);
     // The reminder offer stands for one reply only: "yes" later means something else.
     if (draft.kind !== "answer" && session.stage === "remind_offer") session.stage = "idle";
   }

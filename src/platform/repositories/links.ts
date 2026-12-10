@@ -1,0 +1,64 @@
+// Linking a browser to a Telegram chat. A linked browser's session points at
+// the chat's conversation id (tg-<chat>), so both read and write one chat
+// memory and one case file. Link codes are one-time, last 10 minutes, and
+// only their SHA-256 hash is stored.
+
+import crypto from "node:crypto";
+import { nowIso, store } from "@/platform/db";
+
+const CODE_MS = 10 * 60_000;
+const hash = (code: string) => crypto.createHash("sha256").update(`tareekh-link:${code}`).digest("hex");
+
+export const links = {
+  /** The conversation this session belongs to: the linked one, or itself. */
+  async conversationFor(sessionId: string): Promise<string> {
+    const row = await (await store()).get<{ conversation_id: string }>("SELECT conversation_id FROM session_links WHERE session_id = ?", sessionId);
+    return row?.conversation_id ?? sessionId;
+  },
+
+  /** The conversation id and every session linked to it. */
+  async sessionsOf(conversationId: string): Promise<string[]> {
+    const rows = await (await store()).all<{ session_id: string }>("SELECT session_id FROM session_links WHERE conversation_id = ? ORDER BY session_id", conversationId);
+    return [conversationId, ...rows.map((r) => r.session_id).filter((id) => id !== conversationId)];
+  },
+};
+
+export type LinkKind = "token" | "digits";
+
+export const linkCodes = {
+  async create(kind: LinkKind, ownerId: string, cnr?: string): Promise<{ code: string; expiresAt: string }> {
+    const code = kind === "token" ? crypto.randomBytes(24).toString("base64url") : String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
+    const expiresAt = new Date(Date.now() + CODE_MS).toISOString();
+    await (await store()).run(
+      `INSERT INTO link_codes (code_hash, kind, owner_id, cnr, expires_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(code_hash) DO UPDATE SET kind = excluded.kind, owner_id = excluded.owner_id, cnr = excluded.cnr, expires_at = excluded.expires_at`,
+      hash(code),
+      kind,
+      ownerId,
+      cnr ?? null,
+      expiresAt,
+    );
+    return { code, expiresAt };
+  },
+
+  /** Single use: the code is deleted as it is read. Expired or unknown: null. */
+  async consume(code: string, kind: LinkKind): Promise<{ ownerId: string; cnr?: string } | null> {
+    const db = await store();
+    return db.tx(async (t) => {
+      const row = await t.get<{ owner_id: string; cnr: string | null; expires_at: string }>(
+        "SELECT owner_id, cnr, expires_at FROM link_codes WHERE code_hash = ? AND kind = ?",
+        hash(code.trim()),
+        kind,
+      );
+      if (!row) return null;
+      const removed = await t.run("DELETE FROM link_codes WHERE code_hash = ?", hash(code.trim()));
+      if (!removed || row.expires_at < nowIso()) return null;
+      return { ownerId: row.owner_id, ...(row.cnr ? { cnr: row.cnr } : {}) };
+    });
+  },
+
+  /** Whether any 6-digit code is waiting: only then is a bare "123456" a link code. */
+  async digitsLive(): Promise<boolean> {
+    return Boolean(await (await store()).get("SELECT 1 AS x FROM link_codes WHERE kind = 'digits' AND expires_at > ? LIMIT 1", nowIso()));
+  },
+};
