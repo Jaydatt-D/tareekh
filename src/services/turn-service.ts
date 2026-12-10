@@ -27,6 +27,7 @@ import { readOrder } from "@/core/orders/reader";
 import { ORDER_PHRASES } from "@/core/orders/phrases";
 import type { NoticeReading } from "@/ports";
 import { detectLang, isLang, isPhraseLang, phraseLang } from "@/core/i18n/languages";
+import { languageCommand, startOverCommand } from "@/core/nlu/commands";
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { mergeUnderstanding, understandByRules } from "@/core/nlu/rules";
@@ -546,6 +547,20 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     if (text.replace(/[^\p{L}\p{N}\p{M}]/gu, "").length < 2) {
       session.failures += 1;
       draft = say("retry", session.failures >= 2 ? phrases(session.lang).retryPhoto : phrases(session.lang).retry, true);
+    } else if (languageCommand(text) || startOverCommand(text)) {
+      // Spoken commands: "Tamil mein bolo" switches (and keeps) the language;
+      // "नया केस" starts over. Either way, greet afresh.
+      const switchTo = languageCommand(text);
+      if (switchTo) {
+        session.lang = switchTo;
+        session.langPinned = true;
+      }
+      session.failures = 0;
+      session.stage = "idle";
+      session.pendingCnr = undefined;
+      session.candidates = undefined;
+      understanding = actionUnderstanding("reset", undefined);
+      providers.understand = "rules";
     } else {
       session.failures = 0;
       if (!session.langPinned) {

@@ -14,6 +14,7 @@ import { turns } from "@/platform/repositories/turns";
 import { sessions } from "@/platform/repositories/sessions";
 import { phrases } from "@/core/i18n/phrases";
 import { POST as webhook } from "@/app/api/telegram/route";
+import { speech } from "@/adapters";
 import { outboxService } from "@/services/outbox-service";
 
 type Call = { method: string; body: Record<string, unknown> };
@@ -28,7 +29,8 @@ function fakeTelegram() {
       const method = String(url).split("/").pop()!;
       const body = init?.body instanceof FormData ? Object.fromEntries(init.body.entries()) : JSON.parse(String(init?.body ?? "{}"));
       calls.push({ method, body });
-      return new Response(JSON.stringify({ ok: true, result: { message_id: calls.length } }), { headers: { "Content-Type": "application/json" } });
+      const result = method === "getFile" ? { file_path: "voice/file_1.oga", file_size: 3 } : { message_id: calls.length };
+      return new Response(JSON.stringify({ ok: true, result }), { headers: { "Content-Type": "application/json" } });
     }),
   );
 }
@@ -131,6 +133,26 @@ describe("Telegram languages", () => {
     const s = await sessions.get("tg-42");
     expect(s?.lang).toBe("hi");
     expect(s?.langPinned).toBeFalsy();
+  });
+});
+
+describe("Telegram voice notes", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("downloads the voice note, understands it, and answers", async () => {
+    const heard = vi.spyOn(speech, "transcribe").mockResolvedValue({ value: { text: "राम प्रसाद बनाम श्याम लाल पटना", lang: "hi" }, provider: "sarvam" } as never);
+    await send({ message: { message_id: 2, chat: { id: 42, type: "private" }, from: { id: 42 }, voice: { file_id: "v1", mime_type: "audio/ogg" } } });
+    expect(calls.some((c) => c.method === "getFile")).toBe(true);
+    expect(heard.mock.calls[0][0]).toMatchObject({ mimeType: "audio/ogg" });
+    const [ask] = sent();
+    expect(String(ask.body.text)).toContain("राम प्रसाद");
+    expect((await turns.list({ limit: 1 }))[0].channel).toBe("telegram");
+  });
+
+  it("a spoken language request switches the chat's language", async () => {
+    vi.spyOn(speech, "transcribe").mockResolvedValue({ value: { text: "Marathi mein bolo", lang: "hi" }, provider: "sarvam" } as never);
+    await send({ message: { message_id: 3, chat: { id: 42, type: "private" }, from: { id: 42 }, voice: { file_id: "v2" } } });
+    expect(await sessions.get("tg-42")).toMatchObject({ lang: "mr", langPinned: true });
   });
 });
 
