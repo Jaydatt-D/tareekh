@@ -19,7 +19,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { config } from "@/platform/config";
 import { log } from "@/platform/logger";
-import { pgConnectOptions } from "@/platform/db-ssl";
+import { isSupabaseHost, pgConnectOptions } from "@/platform/db-ssl";
 
 export type Param = string | number | null | Uint8Array;
 export type Row = Record<string, unknown>;
@@ -480,6 +480,9 @@ const gt = globalThis as unknown as { __tareekhTestPg?: Promise<Store> };
  */
 export async function useMemoryDbForTests(): Promise<Store> {
   const mode = process.env.TAREEKH_TEST_DB;
+  if (mode === "postgres" && isSupabaseHost(process.env.DATABASE_URL ?? "")) {
+    throw new Error("TAREEKH_TEST_DB=postgres empties every table before each test: refusing to run it against Supabase. Use TAREEKH_TEST_DB=pglite, or a throwaway local Postgres.");
+  }
   if (mode === "pglite" || mode === "postgres") {
     gt.__tareekhTestPg ??= (async () => {
       let s: Store;
