@@ -22,8 +22,8 @@ export const leases = {
   },
 
   /** Removes expired leases whose names start with a prefix. */
-  async sweep(prefix: string, now: Date = new Date()): Promise<void> {
-    await (await store()).run("DELETE FROM leases WHERE name LIKE ? AND expires_at < ?", `${prefix}%`, now.toISOString());
+  async sweep(prefix: string, now: Date = new Date()): Promise<number> {
+    return (await store()).run("DELETE FROM leases WHERE name LIKE ? AND expires_at < ?", `${prefix}%`, now.toISOString());
   },
 
   async release(name: string, holder: string): Promise<void> {
