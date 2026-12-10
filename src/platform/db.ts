@@ -181,6 +181,17 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       );
     `,
   },
+  {
+    version: 5,
+    name: "voice clips expire",
+    // NULL: a fixed phrase, kept and reused. Otherwise deleted after this time.
+    // Clips made before this cannot be told apart, so they expire now and any
+    // fixed phrase among them is made again once, on next use.
+    sql: `
+      ALTER TABLE audio_cache ADD COLUMN expires_at TEXT;
+      UPDATE audio_cache SET expires_at = created_at;
+    `,
+  },
 ];
 
 /** SQLite DDL → Postgres DDL. The rest of the schema is portable as written. */

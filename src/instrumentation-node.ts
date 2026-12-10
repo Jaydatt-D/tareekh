@@ -4,6 +4,7 @@
 //     several workers: due rows are claimed atomically.
 //   - Case Watch: refreshes tracked cases and detects changes. Runs on one
 //     worker at a time, whichever holds the "case-watch" lease.
+//   - voice clip cleanup: hourly, deletes one-off replies after a day.
 
 import { store } from "@/platform/db";
 import { config } from "@/platform/config";
@@ -12,6 +13,7 @@ import { log } from "@/platform/logger";
 import { leases } from "@/platform/repositories/leases";
 import { outboxService } from "@/services/outbox-service";
 import { runCaseWatch } from "@/services/watch-service";
+import { purgeAudio } from "@/services/audio-cleanup";
 import "@/adapters";
 
 export async function boot(): Promise<void> {
@@ -50,6 +52,10 @@ export async function boot(): Promise<void> {
   };
   setTimeout(tick, 5_000);
   setInterval(tick, outboxMs).unref();
+  // Voice clips: one-off replies go a day after they were made.
+  const sweep = () => purgeAudio().catch((err) => log.error("voice clip cleanup failed", { component: "boot", err }));
+  setTimeout(sweep, 10_000);
+  setInterval(sweep, 60 * 60_000).unref();
   const holder = `${os.hostname()}:${process.pid}`;
   setInterval(async () => {
     try {

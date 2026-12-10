@@ -18,6 +18,8 @@ import { COURT_PROVIDERS } from "@/adapters/courts/providers";
 import { twilioMessaging } from "@/adapters/messaging/twilio";
 import { audioStore } from "@/platform/repositories/audio";
 import { bhashiniConfigured } from "@/adapters/speech/bhashini";
+import { clipExpiry } from "@/core/speech/fixed-phrases";
+
 
 const twilioReady = () => Boolean(config.twilio.accountSid && config.twilio.authToken);
 
@@ -86,10 +88,7 @@ export const speech = {
   async synthesize(text: string, lang: Lang): Promise<Spoken | null> {
     const clean = text.trim();
     if (!clean || !speech.serverTtsAvailable()) return null;
-    const id = crypto
-      .createHash("sha1")
-      .update(`tts-v1|${lang}|${config.ladders.tts.join(",")}|${config.sarvam.ttsModel}|${config.sarvam.ttsSpeaker}|${config.bhashini.ttsGender}|${config.elevenlabs.voiceId}|${clean}`)
-      .digest("hex");
+    const id = audioIdFor(clean, lang);
     if (await audioStore.has(id)) return { id, url: `/api/audio/${id}`, provider: "cache", cached: true, ms: 0 };
     const started = making.get(id);
     if (started) return started;
@@ -98,7 +97,8 @@ export const speech = {
       const res = await runHedged("tts", order, (pid, signal) => TTS_PROVIDERS.find((p) => p.id === pid)!.synthesize(clean, lang, signal), config.patience.tts);
       if (!res) return null;
       // In the database, not on local disk: any web server can then serve it.
-      await audioStore.put(id, res.value.data, res.value.mimeType);
+      // Fixed phrases are kept for reuse; one-off replies are deleted after a day.
+      await audioStore.put(id, res.value.data, res.value.mimeType, clipExpiry(clean, lang));
       return { id, url: `/api/audio/${id}`, provider: res.provider, cached: false, ms: res.ms };
     };
     const job = make().finally(() => making.delete(id));
@@ -106,6 +106,14 @@ export const speech = {
     return job;
   },
 };
+
+/** A clip's id: the text, language and voice settings it was made with. */
+export function audioIdFor(text: string, lang: Lang): string {
+  return crypto
+    .createHash("sha1")
+    .update(`tts-v1|${lang}|${config.ladders.tts.join(",")}|${config.sarvam.ttsModel}|${config.sarvam.ttsSpeaker}|${config.bhashini.ttsGender}|${config.elevenlabs.voiceId}|${text.trim()}`)
+    .digest("hex");
+}
 
 /** Cached speech ids are 40-character content hashes. */
 export function isAudioId(id: string): boolean {

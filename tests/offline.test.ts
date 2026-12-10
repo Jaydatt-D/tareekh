@@ -89,7 +89,7 @@ describe("speech inside the reply", () => {
     vi.spyOn(speech, "serverTtsAvailable").mockReturnValue(true);
     vi.spyOn(speech, "synthesize").mockImplementation(async (text) => {
       const id = `a${String(text.length).padStart(39, "0")}`;
-      await audioStore.put(id, Buffer.from("ID3-fake-mp3"), "audio/mpeg");
+      await audioStore.put(id, Buffer.from("ID3-fake-mp3"), "audio/mpeg", null);
       return { id, url: `/api/audio/${id}`, provider: "x", cached: false, ms: 1 };
     });
     const form = new FormData();
