@@ -255,7 +255,13 @@ class SqliteStore implements Store {
   }
 }
 
-function openSqlite(file: string): SqliteStore {
+export function openSqlite(file: string, opts: { readOnly?: boolean } = {}): SqliteStore {
+  if (opts.readOnly) {
+    // For reading another copy (npm run db:copy): never changes the file.
+    const db = new DatabaseSync(file, { readOnly: true });
+    db.exec("PRAGMA busy_timeout = 3000;");
+    return new SqliteStore(db);
+  }
   if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
@@ -427,6 +433,14 @@ async function openConfigured(): Promise<Store> {
   return store;
 }
 
+/** A Postgres store at this URL, migrated and with row-level security on. */
+export async function openPostgresStore(url: string): Promise<Store> {
+  const s = await openPostgres(url);
+  await migrate(s);
+  await enableRowLevelSecurity(s);
+  return s;
+}
+
 /** The host of a database URL, for logs: never the user name or password. */
 function safeHost(url: string): string {
   try {
@@ -445,7 +459,7 @@ export function store(): Promise<Store> {
   return g.__tareekhStore;
 }
 
-const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings"];
+export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings"];
 const gt = globalThis as unknown as { __tareekhTestPg?: Promise<Store> };
 
 /**
