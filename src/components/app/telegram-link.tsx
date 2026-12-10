@@ -1,0 +1,132 @@
+"use client";
+
+// Continue on Telegram: one tap on a phone (a t.me link), a QR code to scan
+// from a computer, or a 6-digit code to send the bot. Once linked, both
+// share one conversation and one case file, and this shows Disconnect.
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import qrcode from "qrcode-generator";
+import { Send } from "lucide-react";
+import type { Lang } from "@/core/domain/types";
+import { ui } from "@/core/i18n/ui";
+import { announceLink, LINK_EVENT, sessionId, type LinkEventDetail } from "@/components/app/session";
+
+type Code = { digits: string; bot: string; botUrl: string };
+type State = { kind: "loading" } | { kind: "off" } | { kind: "linked" } | { kind: "unlinked"; code?: Code };
+
+/** framed: in its own card with a heading, shown only when the bot is set up. */
+export function TelegramLink({ cnr, lang, framed }: { cnr?: string; lang: Lang; framed?: boolean }) {
+  const body = <LinkBody cnr={cnr} lang={lang} />;
+  return framed ? <Frame>{body}</Frame> : body;
+}
+
+function Frame({ children }: { children: React.ReactNode }) {
+  // The card disappears with its contents when Telegram isn't set up.
+  return (
+    <section className="mt-5 rounded-[1.75rem] bg-card p-5 empty:hidden has-[>div:empty]:hidden" aria-label="Telegram">
+      <div>{children}</div>
+    </section>
+  );
+}
+
+function LinkBody({ cnr, lang }: { cnr?: string; lang: Lang }) {
+  const l = ui(lang);
+  const [state, setState] = useState<State>({ kind: "loading" });
+
+  const newCode = useCallback(async () => {
+    const res = await fetch("/api/v1/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: sessionId(), cnr }) });
+    if (!res.ok) return setState({ kind: res.status === 404 ? "off" : "unlinked" });
+    const code = (await res.json()) as Code;
+    setState({ kind: "unlinked", code });
+  }, [cnr]);
+
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/v1/link?sessionId=${encodeURIComponent(sessionId())}`)
+      .then((r) => (r.ok ? r.json() : { linked: false }))
+      .then((s: { linked: boolean; bot?: string }) => {
+        if (!live) return;
+        if (s.linked) setState({ kind: "linked" });
+        else if (!s.bot) setState({ kind: "off" });
+        else void newCode();
+      })
+      .catch(() => live && setState({ kind: "off" }));
+    const onLink = (e: Event) => {
+      const linked = (e as CustomEvent<LinkEventDetail>).detail.linked;
+      if (linked) setState({ kind: "linked" });
+    };
+    window.addEventListener(LINK_EVENT, onLink);
+    return () => {
+      live = false;
+      window.removeEventListener(LINK_EVENT, onLink);
+    };
+  }, [newCode]);
+
+  if (state.kind === "loading" || state.kind === "off") return null;
+
+  if (state.kind === "linked") {
+    return (
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-seal" role="status">
+        <span>{l.tgLinked}</span>
+        <button
+          type="button"
+          onClick={async () => {
+            await fetch("/api/v1/link", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: sessionId() }) });
+            announceLink(false);
+            setState({ kind: "unlinked" });
+            void newCode();
+          }}
+          className="press inline-flex min-h-11 items-center rounded-full px-2 text-sm font-semibold text-muted-foreground underline underline-offset-4 hover:text-tareekh"
+        >
+          {l.tgDisconnect}
+        </button>
+      </p>
+    );
+  }
+
+  const code = state.code;
+  return (
+    <div className="flex items-start gap-5">
+      <div className="min-w-0 flex-1 space-y-3">
+        <a
+          href={code?.botUrl ?? "#"}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-disabled={!code}
+          className="press inline-flex h-12 items-center gap-2 rounded-full bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87]"
+        >
+          <Send className="size-5" aria-hidden /> {l.tgContinue}
+        </a>
+        {code && (
+          <p className="text-sm text-muted-foreground">
+            {l.tgCode.replace("{bot}", code.bot)}{" "}
+            <span className="tnum font-semibold whitespace-nowrap text-ink">
+              {code.digits.slice(0, 3)} {code.digits.slice(3)}
+            </span>
+            <span className="block">{l.tgCodeHint}</span>
+          </p>
+        )}
+      </div>
+      {code && <Qr text={code.botUrl} />}
+    </div>
+  );
+}
+
+/** A QR code drawn here, from the link itself: nothing is sent anywhere. Shown on wider screens. */
+function Qr({ text }: { text: string }) {
+  const { size, path } = useMemo(() => {
+    const qr = qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    const n = qr.getModuleCount();
+    let d = "";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + 2} ${r + 2}h1v1h-1z`;
+    return { size: n + 4, path: d };
+  }, [text]);
+  return (
+    <svg data-testid="tg-qr" viewBox={`0 0 ${size} ${size}`} className="hidden size-28 shrink-0 rounded-xl bg-white sm:block" role="img" aria-label="QR code for Telegram" shapeRendering="crispEdges">
+      <path d={path} fill="#1a1a1a" />
+    </svg>
+  );
+}
+

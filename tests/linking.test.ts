@@ -1,6 +1,8 @@
 // Linking a browser to a Telegram chat: one conversation, one case file.
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/server", () => ({ after: (fn: () => unknown) => void Promise.resolve().then(fn) }));
 import { reloadConfig } from "@/platform/config";
 import { store, useMemoryDbForTests } from "@/platform/db";
 import { caseFile } from "@/platform/repositories/case-file";
@@ -156,6 +158,20 @@ describe("what survives", () => {
     await linkService.join("web-session-0002", TG);
     await linkService.unlinkTelegram(TG);
     expect(await links.sessionsOf(TG)).toEqual([TG]);
+  });
+
+  it("the case page's Remind me on Telegram uses the linked chat, and needs a link", async () => {
+    const { POST } = await import("@/app/api/v1/cases/[cnr]/subscribe/route");
+    const ask = (sessionId: string) =>
+      POST(new Request("http://x/api/v1/cases/BRPT010012342023/subscribe", { method: "POST", body: JSON.stringify({ sessionId, channel: "telegram", lang: "en" }) }), {
+        params: Promise.resolve({ cnr: "BRPT010012342023" }),
+      });
+    expect((await ask(WEB)).status).toBe(400); // not linked yet
+    await tg("hello");
+    await linkService.join(WEB, TG);
+    const res = await ask(WEB);
+    expect(res.status).toBe(200);
+    expect((await subscriptions.all())[0]).toMatchObject({ contact: "tg:42", channel: "telegram" });
   });
 
   it("Listen still works for a linked browser's reply", async () => {

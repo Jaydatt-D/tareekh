@@ -26,6 +26,7 @@ import { LanguageButton, LanguageSheet } from "@/components/app/language-sheet";
 import { browserRecognize, browserSpeechSupported, MicDeniedError, micSupported, readTurn, recordUtterance, speak, stopSpeaking, type ListenHandle } from "@/components/app/voice-io";
 import { rememberCase } from "@/components/app/recent-cases";
 import { shrinkPhoto } from "@/components/app/shrink-photo";
+import { announceLink, sessionId } from "@/components/app/session";
 import { cn } from "@/lib/utils";
 
 type Msg = { id: number; who: "tareekh" | "you"; text: string; lang: Lang; turn?: TurnResult; speech?: TurnResult["speech"]; error?: { code: string; requestId?: string } };
@@ -33,19 +34,11 @@ type Msg = { id: number; who: "tareekh" | "you"; text: string; lang: Lang; turn?
 const restUrls = new WeakMap<object, Promise<string | null>>();
 
 type Phase = "idle" | "listening" | "thinking" | "speaking";
+type HistoryLine = { at: string; channel: string; who: "you" | "tareekh"; text: string };
 type Capabilities = { serverStt: boolean; serverTts: boolean };
 
 const CHIP_LANGS: PhraseLang[] = ["hi", "en", "bn", "mr", "ta", "te", "kn", "ml", "gu", "pa"];
 
-function sessionId(): string {
-  const key = "tareekh.session";
-  let id = localStorage.getItem(key);
-  if (!id || !/^[A-Za-z0-9-]{8,64}$/.test(id)) {
-    id = crypto.randomUUID();
-    localStorage.setItem(key, id);
-  }
-  return id;
-}
 
 export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: string }[]; capabilities: Capabilities }) {
   const [lang, setLang] = useState<Lang>("hi");
@@ -61,6 +54,12 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const [notice, setNotice] = useState<string | null>(null);
   const [canListen, setCanListen] = useState<"server" | "browser" | "none">("none");
   const [langOpen, setLangOpen] = useState(false);
+  // Linked to Telegram: the conversation so far (both channels), shown above.
+  const [linked, setLinked] = useState(false);
+  const [earlier, setEarlier] = useState<HistoryLine[]>([]);
+  // A link the bot sent (?link=…): claimed only after the person says yes.
+  const [claim, setClaim] = useState<string | null>(null);
+  const lastSeen = useRef("");
   const langButtonWrap = useRef<HTMLSpanElement>(null);
   const closeLang = useCallback(() => {
     setLangOpen(false);
@@ -95,9 +94,41 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
 
   const push = useCallback((m: Omit<Msg, "id">) => setMessages((prev) => [...prev, { ...m, id: nextId.current++ }]), []);
 
+  /** The shared conversation, for a linked browser. First call fills "earlier"; later ones add what Telegram said since. */
+  const loadHistory = useCallback(
+    async (first: boolean) => {
+      const res = await fetch(`/api/v1/history?sessionId=${encodeURIComponent(sid.current)}`).catch(() => null);
+      if (!res?.ok) return;
+      const { messages: lines } = (await res.json()) as { messages: HistoryLine[] };
+      if (first) setEarlier(lines);
+      else for (const m of lines) if (m.at > lastSeen.current && m.channel === "telegram") push({ who: m.who, text: m.text, lang });
+      if (lines.length) lastSeen.current = lines[lines.length - 1].at;
+    },
+    [lang, push],
+  );
+
+  const checkLinked = useCallback(async () => {
+    const res = await fetch(`/api/v1/link?sessionId=${encodeURIComponent(sid.current)}`).catch(() => null);
+    const s = res?.ok ? ((await res.json()) as { linked: boolean }) : { linked: false };
+    setLinked(s.linked);
+    if (s.linked) await loadHistory(true);
+  }, [loadHistory]);
+
   // First load: session, language preference, capabilities, greeting.
   useEffect(() => {
     sid.current = sessionId();
+    // A link from the bot: take it out of the address bar at once (so a
+    // reload or a shared screenshot doesn't carry it), and ask before using it.
+    const url = new URL(window.location.href);
+    const token = url.searchParams.get("link");
+    if (token !== null) {
+      url.searchParams.delete("link");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      // The address bar is only readable in the browser, after hydration.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (/^[A-Za-z0-9_-]{16,64}$/.test(token)) setClaim(token);
+    }
+    void checkLinked();
     const saved = localStorage.getItem("tareekh.lang");
     const start: Lang = saved && saved in LANGS ? (saved as Lang) : "hi";
     // Browser-only state (saved language, mic support) is read after hydration
@@ -124,7 +155,31 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       window.removeEventListener("online", on);
       window.removeEventListener("offline", off);
     };
+    // checkLinked runs once, on first load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [capabilities.serverStt, push]);
+
+  // Back to this tab: show what was said in Telegram meanwhile.
+  useEffect(() => {
+    if (!linked) return;
+    const onVisible = () => document.visibilityState === "visible" && void loadHistory(false);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [linked, loadHistory]);
+
+  const answerClaim = useCallback(
+    async (yes: boolean) => {
+      const token = claim;
+      setClaim(null);
+      if (!yes || !token) return;
+      const res = await fetch("/api/v1/link/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: sid.current, token }) }).catch(() => null);
+      if (!res?.ok) return setNotice(phrases(lang).codeBad);
+      setLinked(true);
+      announceLink(true);
+      await loadHistory(true);
+    },
+    [claim, lang, loadHistory],
+  );
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
@@ -375,6 +430,15 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         </div>
 
         <div ref={scroller} className="mt-5 flex-1 space-y-5 overflow-y-auto pr-1 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]" aria-live="polite">
+          {earlier.length > 0 && (
+            <ol className="space-y-2 border-b border-border pb-4" aria-label={l.tgLinked}>
+              {earlier.map((m, i) => (
+                <li key={`${m.at}-${i}`} className={cn("max-w-[90%] text-base [overflow-wrap:anywhere]", m.who === "you" ? "ml-auto text-right text-ink/70" : "text-muted-foreground")}>
+                  {m.text}
+                </li>
+              ))}
+            </ol>
+          )}
           {messages.map((m) => (
             <div key={m.id} data-message className="scroll-mt-24">
             <Line
@@ -384,7 +448,8 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
                 const t = m.turn ?? (m.speech && { speech: m.speech, text: m.text, lang: m.lang });
                 if (t) void say(t, { tapped: true });
               }}
-              replayLabel={m.turn ? ui(m.lang).replay : ui(m.lang).listen}
+              // "Replay" only for what was already spoken; a typed reply waits for "Listen".
+              replayLabel={m.turn && m.turn.speech.engine !== "on_request" ? ui(m.lang).replay : ui(m.lang).listen}
               onChoice={(o) => send({ action: "choose", choice: o.cnr }, o.label)}
               onConfirm={(yes) => send({ action: yes ? "yes" : "no" }, yes ? ui(m.lang).yes : ui(m.lang).no)}
               isLatest={m.id === latestTareekhId}
@@ -413,6 +478,19 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
           </div>
         )}
 
+        {claim && (
+          <div className="enter mt-4 rounded-2xl bg-card p-4 lift-sm" role="alertdialog" aria-label={l.tgContinue}>
+            <p className="text-[1.05rem] text-ink">{l.tgClaimAsk}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={() => void answerClaim(true)} className="press h-11 rounded-full bg-stamp px-5 font-semibold text-white hover:bg-stamp/90">
+                {l.tgClaimYes}
+              </button>
+              <button type="button" onClick={() => void answerClaim(false)} className="press h-11 rounded-full px-5 font-semibold text-muted-foreground hover:bg-paper">
+                {l.no}
+              </button>
+            </div>
+          </div>
+        )}
         {notice && (
           <p className="enter mt-4 rounded-2xl bg-amber-soft px-4 py-3 text-[0.95rem] text-amber" role="status">
             {notice}

@@ -1,4 +1,6 @@
 // POST /api/v1/cases/{cnr}/subscribe { phone, channel, lang, relation } —
+// or { sessionId, channel: "telegram" } for a browser linked to Telegram:
+// the reminder goes to that chat, so no number is typed.
 // reminders for a case, from the web app's "Remind me" form. relation =
 // "family" signs up a family member (a son for his father's case).
 
@@ -14,13 +16,16 @@ import { phraseLang } from "@/core/i18n/languages";
 import { phrases } from "@/core/i18n/phrases";
 import { caseService } from "@/services/case-service";
 import { outboxService } from "@/services/outbox-service";
+import { isWebSessionId } from "@/core/session-ids";
+import { links } from "@/platform/repositories/links";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const Body = z.object({
-  phone: z.string().min(10).max(20),
-  channel: z.enum(["whatsapp", "call"]).default("whatsapp"),
+  phone: z.string().min(10).max(20).optional(),
+  sessionId: z.string().refine(isWebSessionId).optional(),
+  channel: z.enum(["whatsapp", "call", "telegram"]).default("whatsapp"),
   lang: z.enum(LANG_CODES).default("hi"),
   relation: z.enum(["self", "family"]).default("self"),
 });
@@ -30,8 +35,16 @@ export const POST = route<{ params: Promise<{ cnr: string }> }>("subscribe", asy
   const cnr = normalizeCnr((await ctx.params).cnr);
   if (!isValidCnr(cnr)) throw new AppError("INVALID_INPUT", "That is not a valid CNR.");
   const body = await readJson(req, (v) => Body.parse(v));
-  const phone = phoneFromSpeech(body.phone);
-  if (!phone) throw new AppError("INVALID_INPUT", "Please enter a 10-digit Indian mobile number.");
+  let phone: string | null | undefined;
+  if (body.channel === "telegram") {
+    // The chat this browser is linked to, never a chat named by the browser.
+    const conv = body.sessionId ? await links.conversationFor(body.sessionId) : undefined;
+    phone = conv && conv !== body.sessionId && conv.startsWith("tg-") ? `tg:${conv.slice(3)}` : null;
+    if (!phone) throw new AppError("INVALID_INPUT", "Link this app to Telegram first.");
+  } else {
+    phone = phoneFromSpeech(body.phone ?? "");
+    if (!phone) throw new AppError("INVALID_INPUT", "Please enter a 10-digit Indian mobile number.");
+  }
   // Limit how often one number can be signed up, so the form cannot be used
   // to flood someone with reminders. (Next step: confirm the number by OTP.)
   enforce(`sub-phone:${phone}`, { capacity: 3, perMinute: 3 / 60 });

@@ -24,6 +24,8 @@ export default defineConfig({
     // A throwaway database, and no keys: exactly what a judge's laptop has.
     // DATABASE_URL is blanked so the tests use their own SQLite in data-e2e,
     // never the Supabase project that .env points at.
-    env: { DATA_DIR: "./data-e2e", DATABASE_URL: "", NODE_NO_WARNINGS: "1", LOG_LEVEL: "warn" },
+    // CONSOLE_PASSWORD too: a local .env may set one, and the console test
+    // checks the open console a fresh checkout has.
+    env: { DATA_DIR: "./data-e2e", DATABASE_URL: "", CONSOLE_PASSWORD: "", NODE_NO_WARNINGS: "1", LOG_LEVEL: "warn" },
   },
 });
