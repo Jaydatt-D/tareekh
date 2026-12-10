@@ -115,6 +115,28 @@ on 10 Dec found these gaps:
     Live checks are cached for 60 seconds, and a Refresh link fetches them
     again.
 
+- **G11. Add a case by photo or description** *(added by the user, 10 Dec,
+  while unavailable to answer questions, so these are builder's calls)*.
+  - A newcomer on Telegram or the web sends a photo of any court paper, or
+    says or types what the case is: names, court, CNR, the next date. The
+    case is processed and stored, and the conversation carries on as normal.
+  - **Found in court records:** exactly as today. It's confirmed, answered,
+    and added to the person's case file (G7).
+  - **Not found:** if the paper or the words give enough to know the case
+    again (a valid CNR, or both parties' names), it's **saved to the case
+    file as "from your paper"** (or "from what you said"). The reply says
+    plainly that it isn't checked with the court yet. It repeats what was
+    understood (parties, court, next date), and offers a reminder if a future
+    next date was given.
+  - Then: "my cases" lists it, labelled. Picking it repeats what is known.
+    "Remind me" works from the saved date. With a valid CNR, the next lookup
+    tries the court records again, and a found record replaces the entry.
+  - Not enough to go on (no CNR and not both names): ask for what's missing
+    ("Tell me both names, or send a photo of a court paper"), never save a
+    guess.
+  - `case_file` gains `source` (`court` | `paper` | `said`) and `purpose`.
+    Migration 6 isn't released yet, so it's changed in place.
+
 ## Non-goals
 
 - Accounts, passwords or phone-number login. The web app stays anonymous.

@@ -435,3 +435,35 @@ Each of these gets a test in the task that owns the code (marked **RF1–RF5**).
 - [ ] **Step 2:** Update the README and `.env.example`.
 - [ ] **Step 3:** Run the full gate: `npx tsc --noEmit && npx eslint . --quiet && npm test && npm run test:pg && npx next build && npx playwright test`. Expected: all green.
 - [ ] **Step 4:** Commit "Live smoke test for the bot and the tick; document the new settings".
+
+### Task 12: Add a case by photo or description (G11; build after Task 9, before Task 10)
+
+**Files:**
+- Modify:
+  - `src/platform/db.ts`: migration 6's `case_file` gets `source TEXT NOT NULL DEFAULT 'court'` and `purpose TEXT`.
+  - `src/platform/repositories/case-file.ts`: `record` accepts `source` and `purpose`.
+  - `src/services/turn-service.ts`: the not-found paths for a photo and for a resolve or CNR lookup.
+  - `src/core/nlu/parties.ts` (create): `partiesFrom(text): { petitioner; respondent } | null`, splitting on vs, v/s, versus, बनाम, विरुद्ध and the other scripts' words.
+  - phrases: `savedFromPaper(title, court, date?)`, `savedFromWords(title, court?)`, `needMoreToSave`, and `savedCaseRecap(title, court, date?)` for picking a saved entry.
+- Test: `tests/add-case.test.ts`
+
+**Interfaces:**
+- When a photo reading has no matching record but has a valid CNR or both parties: `caseFile.record(convId, { cnr: reading.cnr || "PAPER-" + sha1(parties+court).slice(0,10), title, court, nextDate: reading.nextDate, purpose: reading.purpose, source: "paper" })`.
+  - The reply is `savedFromPaper(...)`.
+  - If `nextDate` is in the future, it adds the reminder offer (stage `remind_offer` with `session.lastCnr` = that id), or, on Telegram, sets it automatically like other answers.
+  - The reminder goes through `outbox.enqueue` with a text built from the entry, with dedupe key `reminder:<id>:<contact>:<date>`.
+- A description that `resolve` can't match, or a valid CNR not found: if `partiesFrom(text)` or the understanding slots give both parties, or the CNR is valid, record it with `source: "said"` and say `savedFromWords`. Otherwise say `needMoreToSave` (this replaces the first plain not-found; the volunteer offer after two misses stays).
+- History options label `paper`/`said` entries with "(from your paper)" or "(as you told me)". Choosing a non-court entry says `savedCaseRecap`, and with a valid CNR it first retries the court lookup.
+
+- [ ] **Step 1:** Write the tests:
+  - "a photo of a paper whose case isn't in the records is saved from the paper and listed in my cases";
+  - "a typed 'A vs B, Gaya civil court' not found is saved as told";
+  - "a CNR not found is saved and looked up again next time";
+  - "too little to go on asks for both names or a photo, and saves nothing";
+  - "a future date on the paper gets a reminder on Telegram";
+  - `partiesFrom` cases in Hindi and English.
+- [ ] **Step 2:** Run `npx vitest run tests/add-case.test.ts`. Expected: FAIL.
+- [ ] **Step 3:** Implement it.
+- [ ] **Step 4:** Run `npx vitest run tests/add-case.test.ts && npm test`. Expected: PASS.
+- [ ] **Step 5:** Commit "Add a case from a photo or a description, even before the court records have it".
+
