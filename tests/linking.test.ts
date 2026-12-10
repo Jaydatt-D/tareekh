@@ -165,4 +165,27 @@ describe("what survives", () => {
     const res = await POST(new Request("http://x/api/v1/speak", { method: "POST", body: JSON.stringify({ sessionId: WEB, requestId: "req-linked-listen" }) }), {});
     expect(res.status).toBe(200);
   });
+
 });
+
+describe("a browser can't pose as another channel", () => {
+  it("a web turn with a Telegram, WhatsApp or call session id is refused", async () => {
+    await tg(CASE);
+    for (const id of ["tg-42", "wa-919800000001", "call-919800000001", "TG-42"]) {
+      await expect(runTurn({ sessionId: id, channel: "web", text: "yes", source: "typed" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    }
+    expect((await sessions.get(TG))?.stage).toBe("confirm");
+  });
+
+  it("the web routes refuse those ids too", async () => {
+    const { POST: speak } = await import("@/app/api/v1/speak/route");
+    const res = await speak(new Request("http://x/api/v1/speak", { method: "POST", body: JSON.stringify({ sessionId: "tg-42", requestId: "req-anything-1" }) }), {});
+    expect(res.status).toBe(400);
+    const { POST: turn } = await import("@/app/api/v1/turn/route");
+    const form = new FormData();
+    form.set("sessionId", "tg-4200000");
+    form.set("text", "yes");
+    expect((await turn(new Request("http://x/api/v1/turn", { method: "POST", body: form }), {})).status).toBe(400);
+  });
+});
+

@@ -6,6 +6,7 @@
 // first line is the turn with its first sentence ready to play, the second is
 // {"restUrl"} once the rest is ready (null: use the browser's voice).
 
+import { isWebSessionId } from "@/core/session-ids";
 import { after } from "next/server";
 import { z } from "zod";
 import { AppError } from "@/platform/errors";
@@ -21,7 +22,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const Fields = z.object({
-  sessionId: z.string().regex(/^[A-Za-z0-9-]{8,64}$/, "Invalid sessionId"),
+  sessionId: z.string().refine(isWebSessionId, "Invalid sessionId"),
   text: z.string().max(1000).optional(),
   lang: z.enum(LANG_CODES).optional(),
   action: z.enum(["yes", "no", "remind", "legal_help", "choose", "reset", "assist", "sample_order"]).optional(),

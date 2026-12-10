@@ -13,6 +13,7 @@ import { log, setSessionInContext } from "@/platform/logger";
 import { assist } from "@/platform/repositories/assist";
 import { deliveryChannelFor } from "@/platform/repositories/outbox";
 import { sessions } from "@/platform/repositories/sessions";
+import { isContactSessionId } from "@/core/session-ids";
 import { caseFile } from "@/platform/repositories/case-file";
 import { links } from "@/platform/repositories/links";
 import { sessionHash, turns, type TurnProviders, type TurnTimings } from "@/platform/repositories/turns";
@@ -485,13 +486,17 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   const providers: TurnProviders = {};
   setSessionInContext(hashSession(input.sessionId));
   enforce(`turn:${input.sessionId}`, LIMITS.turnPerSession);
+  // A browser never reaches a Telegram, WhatsApp or call conversation by
+  // naming it; only a link made with a one-time code joins them.
+  if (input.channel === "web" && isContactSessionId(input.sessionId)) throw new AppError("INVALID_INPUT");
 
   // A browser linked to a Telegram chat shares the chat's conversation.
   const convId = await links.conversationFor(input.sessionId);
   const session = await sessions.getOrCreate(convId, input.channel, input.lang ?? input.defaultLang ?? "hi", input.phone);
   // A Telegram conversation always keeps the chat as its contact, even when
   // cleanup removed its memory and a linked browser starts it again.
-  if (!session.phone && convId.startsWith("tg-")) session.phone = `tg:${convId.slice(3)}`;
+  // Only the webhook itself, or a browser linked by a one-time code, reaches it.
+  if (!session.phone && convId.startsWith("tg-") && (input.channel === "telegram" || convId !== input.sessionId)) session.phone = `tg:${convId.slice(3)}`;
   session.turnCount += 1;
   if (input.lang && isLang(input.lang)) {
     session.lang = input.lang;

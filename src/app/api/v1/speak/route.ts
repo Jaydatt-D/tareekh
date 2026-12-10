@@ -5,6 +5,7 @@
 
 import { z } from "zod";
 import { speech } from "@/adapters";
+import { isWebSessionId } from "@/core/session-ids";
 import { route } from "@/platform/http";
 import { clientIp, enforce, LIMITS } from "@/platform/rate-limit";
 import { links } from "@/platform/repositories/links";
@@ -14,7 +15,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const Body = z.object({
-  sessionId: z.string().regex(/^[A-Za-z0-9-]{8,64}$/),
+  sessionId: z.string().refine(isWebSessionId),
   requestId: z.string().regex(/^[\w-]{8,64}$/),
 });
 
