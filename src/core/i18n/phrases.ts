@@ -39,6 +39,7 @@ export type Phrases = {
   /** On the web, linked to Telegram: reminders would go to the chat. */
   remindOfferTelegram: string;
   /** Linking the app and the Telegram chat. */
+  linkConfirm: string;
   linked: string;
   linkHere: (url: string) => string;
   unlinked: string;
@@ -102,6 +103,7 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "अभी फ़ोटो पढ़ी नहीं जा सकी। थोड़ी देर में फिर कोशिश कीजिए, या केस के बारे में बोलिए।",
     photoLimit: "थोड़े समय में बहुत सारी फ़ोटो आ गईं। एक घंटे बाद फिर भेजिए, या केस के बारे में बोलिए।",
     remindOffer: "क्या तारीख़ से दो दिन पहले याद दिला दूँ? हाँ बोलिए, या कुछ और पूछिए।",
+    linkConfirm: "क्या यह चैट आपके ब्राउज़र में खुले Tareekh ऐप से जोड़ दूँ? हाँ तभी दबाइए जब लिंक आपने ख़ुद खोला हो।",
     historyList: (n) => `आपने ये केस पूछे थे (${n}). केस: एक चुनिए।`,
     historyEmpty: "अभी तक आपने कोई केस नहीं पूछा। पक्षों के नाम, CNR या कोर्ट के कागज़ की फ़ोटो भेजिए।",
     remindOfferTelegram: "क्या तारीख़ से दो दिन पहले आपके Telegram पर याद दिला दूँ? हाँ बोलिए, या कुछ और पूछिए।",
@@ -160,6 +162,7 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "I couldn't read the photo just now. Please try again in a moment, or tell me about your case.",
     photoLimit: "Too many photos in a short time. Please send it again in an hour, or tell me about your case.",
     remindOffer: "Shall I remind you two days before the date? Say yes, or ask something else.",
+    linkConfirm: "Link this chat to the Tareekh app open in your browser? Tap yes only if you opened the link yourself.",
     historyList: (n) => `Cases you asked about (${n}). Pick one.`,
     historyEmpty: "You haven't asked about a case yet. Send the party names, the CNR, or a photo of a court paper.",
     remindOfferTelegram: "Shall I remind you on Telegram two days before the date? Say yes, or ask something else.",
@@ -218,6 +221,7 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "आत्ता फोटो वाचता आला नाही. थोड्या वेळाने पुन्हा प्रयत्न करा, किंवा केसबद्दल बोला.",
     photoLimit: "थोड्या वेळात खूप फोटो आले. एका तासाने पुन्हा पाठवा, किंवा केसबद्दल बोला.",
     remindOffer: "तारखेच्या दोन दिवस आधी आठवण करून देऊ का? हो म्हणा, किंवा दुसरे काही विचारा.",
+    linkConfirm: "हे चॅट तुमच्या ब्राउझरमधील Tareekh ॲपशी जोडू का? लिंक तुम्ही स्वतः उघडली असेल तरच हो दाबा.",
     historyList: (n) => `तुम्ही विचारलेले केस (${n}). एक निवडा.`,
     historyEmpty: "तुम्ही अजून कोणताही केस विचारलेला नाही. पक्षांची नावे, CNR किंवा कोर्टाच्या कागदाचा फोटो पाठवा.",
     remindOfferTelegram: "तारखेच्या दोन दिवस आधी तुमच्या Telegram वर आठवण करून देऊ का? हो म्हणा, किंवा दुसरे काही विचारा.",
@@ -276,6 +280,7 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "এখন ছবিটি পড়া গেল না। একটু পরে আবার চেষ্টা করুন, অথবা মামলার কথা বলুন।",
     photoLimit: "অল্প সময়ে অনেক ছবি এসেছে। এক ঘণ্টা পরে আবার পাঠান, অথবা মামলার কথা বলুন।",
     remindOffer: "তারিখের দুদিন আগে মনে করিয়ে দেব? হ্যাঁ বলুন, অথবা অন্য কিছু জিজ্ঞেস করুন।",
+    linkConfirm: "এই চ্যাটটি আপনার ব্রাউজারে খোলা Tareekh অ্যাপের সঙ্গে যুক্ত করব? লিংকটি নিজে খুলে থাকলে তবেই হ্যাঁ চাপুন।",
     historyList: (n) => `আপনি যে মামলাগুলি জিজ্ঞেস করেছিলেন (${n}). একটি বেছে নিন।`,
     historyEmpty: "আপনি এখনও কোনো মামলা জিজ্ঞেস করেননি। পক্ষদের নাম, CNR বা আদালতের কাগজের ছবি পাঠান।",
     remindOfferTelegram: "তারিখের দুদিন আগে আপনার Telegram-এ মনে করিয়ে দেব? হ্যাঁ বলুন, অথবা অন্য কিছু জিজ্ঞেস করুন।",
@@ -334,6 +339,7 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "இப்போது புகைப்படத்தைப் படிக்க முடியவில்லை. சிறிது நேரத்தில் மீண்டும் முயலுங்கள், அல்லது வழக்கைப் பற்றிச் சொல்லுங்கள்.",
     photoLimit: "குறுகிய நேரத்தில் நிறைய புகைப்படங்கள் வந்துவிட்டன. ஒரு மணி நேரம் கழித்து மீண்டும் அனுப்புங்கள், அல்லது வழக்கைப் பற்றிச் சொல்லுங்கள்.",
     remindOffer: "தேதிக்கு இரண்டு நாள் முன்பு நினைவூட்டட்டுமா? ஆம் என்று சொல்லுங்கள், அல்லது வேறு ஏதாவது கேளுங்கள்.",
+    linkConfirm: "இந்த அரட்டையை உங்கள் உலாவியில் திறந்துள்ள Tareekh செயலியுடன் இணைக்கட்டுமா? இணைப்பை நீங்களே திறந்திருந்தால் மட்டும் ஆம் அழுத்துங்கள்.",
     historyList: (n) => `நீங்கள் கேட்ட வழக்குகள் (${n}). ஒன்றைத் தேர்ந்தெடுங்கள்.`,
     historyEmpty: "நீங்கள் இன்னும் எந்த வழக்கையும் கேட்கவில்லை. தரப்பினர் பெயர்கள், CNR அல்லது நீதிமன்றக் காகிதத்தின் புகைப்படத்தை அனுப்புங்கள்.",
     remindOfferTelegram: "தேதிக்கு இரண்டு நாள் முன்பு உங்கள் Telegram-இல் நினைவூட்டட்டுமா? ஆம் என்று சொல்லுங்கள், அல்லது வேறு ஏதாவது கேளுங்கள்.",

@@ -112,8 +112,28 @@ async function reply(chatId: number, sessionId: string, result: TurnResult, butt
   await messaging.sendTelegram(toTelegramContact(chatId), telegramBody(result), result.speech.url, buttons ?? (await buttonsFor(result, sessionId)));
 }
 
-/** Digit codes are guessable in a million tries: 5 per chat per 10 minutes. */
+/**
+ * Digit codes are one in a million: 5 tries per chat per 10 minutes, and 30
+ * across all chats, so many accounts together can't guess one either.
+ */
 const DIGIT_TRIES = { capacity: 5, perMinute: 0.5 };
+const DIGIT_TRIES_ALL = { capacity: 30, perMinute: 3 };
+
+/**
+ * /start <token> from the app's "Continue on Telegram": the link may have
+ * been forwarded by someone else, so ask before joining. The Yes button
+ * carries a fresh one-time token for the same browser.
+ */
+async function askToLink(chatId: number, lang: Lang, code: { ownerId: string; cnr?: string } | null): Promise<void> {
+  const p = phrases(lang);
+  if (!code || /^(tg|wa|call)-/.test(code.ownerId)) {
+    await telegram.sendText(String(chatId), p.codeBad);
+    return;
+  }
+  const again = await linkCodes.create("token", code.ownerId, code.cnr);
+  const l = ui(lang);
+  await telegram.sendText(String(chatId), p.linkConfirm, [[{ text: l.yes.split(/[,،]/)[0].trim(), data: `lk:${again.code}` }, { text: l.no, data: "lk:-" }]]);
+}
 
 /**
  * A code from the app (/start <token>, /link 123456 or just the digits):
@@ -176,6 +196,11 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
         void telegram.clearButtons(String(chatId), messageId);
       }
       const data = tapped.data ?? "";
+      if (data.startsWith("lk:")) {
+        // The answer to "Link this chat to the app?"; No simply leaves it.
+        if (data !== "lk:-") await linkFromApp(chatId, sessionId, base, existing?.lang ?? base.defaultLang ?? "hi", await linkCodes.consume(data.slice(3), "token"));
+        return;
+      }
       if (data === "yes" || data === "no") input = { ...base, action: data };
       // A picked language: start again in it, and stop switching.
       else if (data.startsWith("l:") && (LANG_CODES as readonly string[]).includes(data.slice(2))) input = { ...base, action: "reset", lang: data.slice(2) as Lang };
@@ -195,12 +220,13 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
         await telegram.sendText(String(chatId), CHOOSE_LANGUAGE, languageButtons());
         return;
       } else if (startToken) {
-        await linkFromApp(chatId, sessionId, base, lang, await linkCodes.consume(startToken, "token"));
+        await askToLink(chatId, lang, await linkCodes.consume(startToken, "token"));
         return;
       } else if (digits && (text.startsWith("/") || (await linkCodes.digitsLive()))) {
         // Six digits alone are a link code only while one is waiting; otherwise
         // they go on as an ordinary message.
-        const code = take(`tg-digits:${chatId}`, DIGIT_TRIES) ? await linkCodes.consume(digits, "digits") : null;
+        const allowed = take(`tg-digits:${chatId}`, DIGIT_TRIES) && take("tg-digits:all", DIGIT_TRIES_ALL);
+        const code = allowed ? await linkCodes.consume(digits, "digits") : null;
         await linkFromApp(chatId, sessionId, base, lang, code);
         return;
       } else if (/^\/link\b/i.test(text)) {

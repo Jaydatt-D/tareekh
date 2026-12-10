@@ -7,7 +7,7 @@ import { z } from "zod";
 import { isWebSessionId } from "@/core/session-ids";
 import { isValidCnr, normalizeCnr } from "@/core/cnr/cnr";
 import { route } from "@/platform/http";
-import { enforce, LIMITS } from "@/platform/rate-limit";
+import { clientIp, enforce, LIMITS } from "@/platform/rate-limit";
 import { linkCodes, links } from "@/platform/repositories/links";
 import { linkService } from "@/services/link-service";
 import { botUsername } from "@/services/bot-name";
@@ -22,6 +22,7 @@ export const POST = route("link", async (req) => {
   if (!parsed.success) return Response.json({ error: "A valid sessionId is needed" }, { status: 400 });
   const { sessionId } = parsed.data;
   enforce(`link:${sessionId}`, LIMITS.turnPerSession);
+  enforce(`link-ip:${clientIp(req)}`, LIMITS.linkPerIp);
   const bot = await botUsername();
   if (!bot) return Response.json({ error: "Telegram is not set up" }, { status: 404 });
   const cnr = parsed.data.cnr ? normalizeCnr(parsed.data.cnr) : undefined;

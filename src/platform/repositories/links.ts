@@ -27,18 +27,21 @@ export type LinkKind = "token" | "digits";
 
 export const linkCodes = {
   async create(kind: LinkKind, ownerId: string, cnr?: string): Promise<{ code: string; expiresAt: string }> {
-    const code = kind === "token" ? crypto.randomBytes(24).toString("base64url") : String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
     const expiresAt = new Date(Date.now() + CODE_MS).toISOString();
-    await (await store()).run(
-      `INSERT INTO link_codes (code_hash, kind, owner_id, cnr, expires_at) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(code_hash) DO UPDATE SET kind = excluded.kind, owner_id = excluded.owner_id, cnr = excluded.cnr, expires_at = excluded.expires_at`,
-      hash(code),
-      kind,
-      ownerId,
-      cnr ?? null,
-      expiresAt,
-    );
-    return { code, expiresAt };
+    // A code already handed out is never taken over: on a clash, draw again.
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const code = kind === "token" ? crypto.randomBytes(24).toString("base64url") : String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
+      const added = await (await store()).run(
+        `INSERT INTO link_codes (code_hash, kind, owner_id, cnr, expires_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(code_hash) DO NOTHING`,
+        hash(code),
+        kind,
+        ownerId,
+        cnr ?? null,
+        expiresAt,
+      );
+      if (added) return { code, expiresAt };
+    }
+    throw new Error("could not make a free link code");
   },
 
   /** Single use: the code is deleted as it is read. Expired or unknown: null. */

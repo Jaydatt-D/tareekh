@@ -21,6 +21,9 @@ export const POST = route("link-claim", async (req) => {
   enforce(`link:${sessionId}`, LIMITS.turnPerSession);
   const code = await linkCodes.consume(token, "token");
   if (!code || !code.ownerId.startsWith("tg-")) return Response.json({ error: "This link was used or has expired" }, { status: 410 });
-  await linkService.join(sessionId, code.ownerId);
+  // The link came from the chat's side, perhaps from someone else: this
+  // browser's own cases and conversation stay its own (they come back on
+  // unlink), and the app asks before claiming.
+  await linkService.join(sessionId, code.ownerId, { carry: false });
   return Response.json({ linked: true, ...(code.cnr ? { cnr: code.cnr } : {}) });
 });

@@ -10,7 +10,8 @@ import type { Session } from "@/core/domain/types";
 type SessionRow = { state_json: string; updated_at: string };
 
 export const linkService = {
-  async join(webOwnerId: string, telegramConv: string): Promise<void> {
+  /** carry: false points the browser at the chat but leaves its own data where it is. */
+  async join(webOwnerId: string, telegramConv: string, { carry = true }: { carry?: boolean } = {}): Promise<void> {
     if (webOwnerId === telegramConv) return;
     // Only a browser joins a chat; two chats are never merged.
     if (!webOwnerId || /^(tg|wa|call)-/.test(webOwnerId) || !telegramConv.startsWith("tg-")) throw new Error("join: a browser session and a Telegram conversation are needed");
@@ -19,7 +20,7 @@ export const linkService = {
     const now = nowIso();
     await (await store()).tx(async (t) => {
       // 1. The case file: W's rows move to T, the newer of any duplicate kept.
-      const mine = await t.all<{ cnr: string; looked_up_at: string }>("SELECT cnr, looked_up_at FROM case_file WHERE owner_id = ?", webOwnerId);
+      const mine = !carry ? [] : await t.all<{ cnr: string; looked_up_at: string }>("SELECT cnr, looked_up_at FROM case_file WHERE owner_id = ?", webOwnerId);
       for (const row of mine) {
         const theirs = await t.get<{ looked_up_at: string }>("SELECT looked_up_at FROM case_file WHERE owner_id = ? AND cnr = ?", telegramConv, row.cnr);
         if (theirs && theirs.looked_up_at >= row.looked_up_at) await t.run("DELETE FROM case_file WHERE owner_id = ? AND cnr = ?", webOwnerId, row.cnr);
@@ -41,6 +42,7 @@ export const linkService = {
         );
       }
 
+      if (!carry) return;
       // 3. The conversation continues from the side used last.
       const w = await t.get<SessionRow>("SELECT state_json, updated_at FROM sessions WHERE id = ?", webOwnerId);
       const tg = await t.get<SessionRow>("SELECT state_json, updated_at FROM sessions WHERE id = ?", telegramConv);

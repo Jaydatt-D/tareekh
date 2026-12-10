@@ -55,7 +55,7 @@ async function send(update: Record<string, unknown>, secret = config.telegram.we
 const text = (t: string, chatId = 42) => ({ message: { message_id: 1, chat: { id: chatId, type: "private" }, from: { id: chatId, language_code: "en" }, text: t } });
 let nextTap = 1;
 const tap = (data: string, chatId = 42, messageId?: number) => ({
-  callback_query: { id: `cb${nextTap++}`, from: { id: chatId }, data, message: { ...(messageId === undefined ? {} : { message_id: messageId }), chat: { id: chatId } } },
+  callback_query: { id: `cb${nextTap++}`, from: { id: chatId, language_code: "en" }, data, message: { ...(messageId === undefined ? {} : { message_id: messageId }), chat: { id: chatId } } },
 });
 const sent = () => calls.filter((c) => c.method === "sendMessage");
 
@@ -317,23 +317,44 @@ describe("clock times", () => {
 });
 
 describe("linking from the bot", () => {
-  it("/start with the app's link joins the browser and answers the case on screen", async () => {
+  const buttonData = (call: Call) => (call.body.reply_markup as { inline_keyboard: { callback_data: string }[][] }).inline_keyboard.flat().map((b) => b.callback_data);
+
+  it("/start with the app's link asks first; Yes joins the browser and answers the case on screen", async () => {
     const { linkCodes, links } = await import("@/platform/repositories/links");
     const { code } = await linkCodes.create("token", "web-browser-0042", "BRPT010012342023");
     await send(text(`/start ${code}`));
+    const ask = sent()[0];
+    expect(String(ask.body.text)).toBe(phrases("en").linkConfirm);
+    // A link someone forwarded does nothing until the person taps Yes.
+    expect(await links.conversationFor("web-browser-0042")).toBe("web-browser-0042");
+    const [yes] = buttonData(ask);
+    calls = [];
+    await send(tap(yes, 42, 901));
     expect(await links.conversationFor("web-browser-0042")).toBe("tg-42");
     const texts = sent().map((c) => String(c.body.text));
     expect(texts[0]).toBe(phrases("en").linked);
     expect(texts.some((t) => t.includes("📅"))).toBe(true);
   });
 
-  it("a used link gets 'that code didn't work'", async () => {
-    const { linkCodes } = await import("@/platform/repositories/links");
+  it("No leaves the chat unlinked, and a used link gets 'that code didn't work'", async () => {
+    const { linkCodes, links } = await import("@/platform/repositories/links");
     const { code } = await linkCodes.create("token", "web-browser-0042");
     await send(text(`/start ${code}`));
+    const [, no] = buttonData(sent()[0]);
+    await send(tap(no, 42, 902));
+    expect(await links.conversationFor("web-browser-0042")).toBe("web-browser-0042");
     calls = [];
     await send(text(`/start ${code}`));
     expect(String(sent()[0].body.text)).toBe(phrases("en").codeBad);
+  });
+
+  it("digit guesses are limited across all chats, not just one", async () => {
+    const { linkCodes, links } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("digits", "web-browser-0045");
+    const wrong = code === "000000" ? "111111" : "000000";
+    for (let chat = 1000; chat < 1031; chat++) await send(text(wrong, chat));
+    await send(text(code, 2000)); // right code, but 31 guesses were just made
+    expect(await links.conversationFor("web-browser-0045")).toBe("web-browser-0045");
   });
 
   it("six digits link when a code is waiting, and are tried at most 5 times in 10 minutes", async () => {
