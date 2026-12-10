@@ -25,4 +25,28 @@ describe("config", () => {
     expect(said).toContain("TAREEKH_ROLE");
     expect(said).not.toContain("secretpw");
   });
+
+  it("cleanup and voice settings have safe defaults and can be changed", () => {
+    for (const k of ["CLEANUP_AFTER_MINUTES", "CONVERSATION_KEEP_HOURS", "TELEGRAM_VOICE_REPLIES", "WEB_VOICE_REPLIES", "CRON_SECRET", "TELEGRAM_BOT_USERNAME"]) delete process.env[k];
+    reloadConfig();
+    expect(config.cleanup.afterMinutes).toBe(15);
+    expect(config.cleanup.conversationHours).toBe(24);
+    expect(config.voiceReplies.telegram).toBe("when_spoken");
+    expect(config.voiceReplies.web).toBe("when_spoken");
+    expect(config.cron.secret).toBeUndefined();
+    expect(config.telegram.botUsername).toBeUndefined();
+
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    process.env.CLEANUP_AFTER_MINUTES = "abc";
+    process.env.CONVERSATION_KEEP_HOURS = "48";
+    process.env.TELEGRAM_VOICE_REPLIES = "never";
+    process.env.WEB_VOICE_REPLIES = "always";
+    process.env.TELEGRAM_BOT_USERNAME = "@tareekh_bot";
+    reloadConfig();
+    expect(config.cleanup.afterMinutes).toBe(15);
+    expect(config.cleanup.conversationHours).toBe(48);
+    expect(config.voiceReplies.telegram).toBe("never");
+    expect(config.voiceReplies.web).toBe("always");
+    expect(config.telegram.botUsername).toBe("tareekh_bot");
+  });
 });

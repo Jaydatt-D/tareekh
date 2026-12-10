@@ -192,6 +192,59 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       UPDATE audio_cache SET expires_at = created_at;
     `,
   },
+  {
+    version: 6,
+    name: "one Tareekh across web and Telegram",
+    // A person is known by their conversation id: the session id of their
+    // first channel. A linked browser points at the Telegram conversation.
+    // The case file and the usage counts outlive the conversation cleanup.
+    sql: `
+      CREATE TABLE people (
+        id TEXT PRIMARY KEY,
+        prefers_voice INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE session_links (
+        session_id TEXT PRIMARY KEY,
+        conversation_id TEXT NOT NULL,
+        channel TEXT NOT NULL,
+        linked_at TEXT NOT NULL
+      );
+      CREATE INDEX session_links_conv ON session_links (conversation_id);
+
+      CREATE TABLE link_codes (
+        code_hash TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        owner_id TEXT NOT NULL,
+        cnr TEXT,
+        expires_at TEXT NOT NULL
+      );
+
+      CREATE TABLE case_file (
+        owner_id TEXT NOT NULL,
+        cnr TEXT NOT NULL,
+        title TEXT NOT NULL,
+        court TEXT,
+        next_date TEXT,
+        last_explanation TEXT,
+        looked_up_at TEXT NOT NULL,
+        PRIMARY KEY (owner_id, cnr)
+      );
+
+      CREATE TABLE usage_daily (
+        day TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        capability TEXT NOT NULL,
+        calls INTEGER NOT NULL DEFAULT 0,
+        failures INTEGER NOT NULL DEFAULT 0,
+        units INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT,
+        last_error_at TEXT,
+        PRIMARY KEY (day, provider, capability)
+      );
+    `,
+  },
 ];
 
 /** SQLite DDL → Postgres DDL. The rest of the schema is portable as written. */
@@ -470,7 +523,7 @@ export function store(): Promise<Store> {
   return g.__tareekhStore;
 }
 
-export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings"];
+export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings", "people", "session_links", "link_codes", "case_file", "usage_daily"];
 const gt = globalThis as unknown as { __tareekhTestPg?: Promise<Store> };
 
 /**

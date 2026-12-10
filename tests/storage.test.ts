@@ -33,7 +33,13 @@ describe(`store (${process.env.TAREEKH_TEST_DB ?? "sqlite"})`, () => {
   it("migrations are idempotent", async () => {
     await migrate(db);
     const versions = await db.all<{ version: unknown }>("SELECT version FROM schema_migrations ORDER BY version");
-    expect(versions.map((v) => Number(v.version))).toEqual([1, 2, 3, 4, 5]);
+    expect(versions.map((v) => Number(v.version))).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("migration 6 adds the tables for linking, the case file and usage", async () => {
+    for (const table of ["people", "session_links", "link_codes", "case_file", "usage_daily"]) {
+      expect(await db.all(`SELECT * FROM ${table}`), table).toEqual([]);
+    }
   });
 
   it("a failed transaction leaves nothing behind", async () => {
