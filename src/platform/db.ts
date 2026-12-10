@@ -19,6 +19,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { config } from "@/platform/config";
 import { log } from "@/platform/logger";
+import { pgConnectOptions } from "@/platform/db-ssl";
 
 export type Param = string | number | null | Uint8Array;
 export type Row = Record<string, unknown>;
@@ -313,7 +314,7 @@ export class PostgresStore implements Store {
 
 async function openPostgres(url: string): Promise<PostgresStore> {
   const { Pool } = await import("pg");
-  const pool = new Pool({ connectionString: url, max: config.db.poolSize, idleTimeoutMillis: 30_000, allowExitOnIdle: true });
+  const pool = new Pool({ ...pgConnectOptions(url, config.db.caCert), max: config.db.poolSize, idleTimeoutMillis: 30_000, allowExitOnIdle: true });
   pool.on("error", (err) => log.error("postgres pool error", { component: "db", err }));
   return new PostgresStore(
     pool,
@@ -405,8 +406,17 @@ async function openConfigured(): Promise<Store> {
   const url = config.db.url;
   const store = url ? await openPostgres(url) : openSqlite(path.resolve(config.dataDir, "tareekh.db"));
   await migrate(store);
-  log.info("database ready", { component: "db", driver: store.kind, ...(url ? {} : { file: path.resolve(config.dataDir, "tareekh.db") }) });
+  log.info("database ready", { component: "db", driver: store.kind, ...(url ? { host: safeHost(url) } : { file: path.resolve(config.dataDir, "tareekh.db") }) });
   return store;
+}
+
+/** The host of a database URL, for logs: never the user name or password. */
+function safeHost(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "(unparsable DATABASE_URL)";
+  }
 }
 
 /** The process-wide store, opened (and migrated) on first use. */

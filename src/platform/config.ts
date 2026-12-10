@@ -32,6 +32,8 @@ const Schema = z.object({
   DATA_DIR: z.string().optional().default("./data"),
   /** postgres://… to use Postgres (several servers); unset = SQLite in DATA_DIR. */
   DATABASE_URL: optional,
+  /** Supabase root CA (default certs/supabase-ca.crt); only read for Supabase hosts. */
+  DATABASE_CA_CERT: optional,
   DB_POOL_SIZE: intFrom(10, 1, 100),
   /** web = serve requests only; worker = background loops only; all = both (single container). */
   TAREEKH_ROLE: z.enum(["all", "web", "worker"]).optional().default("all"),
@@ -134,6 +136,9 @@ export const config = {
     },
     get poolSize() {
       return load().DB_POOL_SIZE;
+    },
+    get caCert() {
+      return load().DATABASE_CA_CERT;
     },
   },
   get role() {
