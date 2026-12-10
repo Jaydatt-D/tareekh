@@ -60,6 +60,24 @@ export const linkCodes = {
     });
   },
 
+  /**
+   * Wrong 6-digit guesses in the last 10 minutes, across every chat and
+   * server: kept in the database (as short leases, swept by cleanup), so no
+   * server restart or memory limit resets the count.
+   */
+  async recentDigitFailures(now = new Date()): Promise<number> {
+    const row = await (await store()).get<{ n: unknown }>("SELECT COUNT(*) AS n FROM leases WHERE name LIKE 'tg-digit-fail:%' AND expires_at > ?", now.toISOString());
+    return Number(row?.n ?? 0);
+  },
+
+  async noteDigitFailure(now = new Date()): Promise<void> {
+    await (await store()).run(
+      "INSERT INTO leases (name, holder, expires_at) VALUES (?, 'digits', ?)",
+      `tg-digit-fail:${crypto.randomUUID()}`,
+      new Date(now.getTime() + CODE_MS).toISOString(),
+    );
+  },
+
   /** Whether any 6-digit code is waiting: only then is a bare "123456" a link code. */
   async digitsLive(): Promise<boolean> {
     return Boolean(await (await store()).get("SELECT 1 AS x FROM link_codes WHERE kind = 'digits' AND expires_at > ? LIMIT 1", nowIso()));

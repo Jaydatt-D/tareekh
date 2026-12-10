@@ -353,7 +353,9 @@ describe("linking from the bot", () => {
     const { code } = await linkCodes.create("digits", "web-browser-0045");
     const wrong = code === "000000" ? "111111" : "000000";
     for (let chat = 1000; chat < 1031; chat++) await send(text(wrong, chat));
-    await send(text(code, 2000)); // right code, but 31 guesses were just made
+    // A new server, with empty memory, still knows: the count is in the database.
+    (globalThis as { __tareekhBuckets?: Map<string, unknown> }).__tareekhBuckets?.clear();
+    await send(text(code, 2000)); // right code, but 31 wrong guesses were just made
     expect(await links.conversationFor("web-browser-0045")).toBe("web-browser-0045");
   });
 

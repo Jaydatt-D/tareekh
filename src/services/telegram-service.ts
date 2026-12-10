@@ -113,11 +113,12 @@ async function reply(chatId: number, sessionId: string, result: TurnResult, butt
 }
 
 /**
- * Digit codes are one in a million: 5 tries per chat per 10 minutes, and 30
- * across all chats, so many accounts together can't guess one either.
+ * Digit codes are one in a million: 5 tries per chat per 10 minutes, and
+ * after 30 wrong guesses across all chats in 10 minutes (counted in the
+ * database) digit codes pause. The one-tap link keeps working meanwhile.
  */
 const DIGIT_TRIES = { capacity: 5, perMinute: 0.5 };
-const DIGIT_TRIES_ALL = { capacity: 30, perMinute: 3 };
+const DIGIT_FAILURES_ALL = 30;
 
 /**
  * /start <token> from the app's "Continue on Telegram": the link may have
@@ -225,8 +226,9 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
       } else if (digits && (text.startsWith("/") || (await linkCodes.digitsLive()))) {
         // Six digits alone are a link code only while one is waiting; otherwise
         // they go on as an ordinary message.
-        const allowed = take(`tg-digits:${chatId}`, DIGIT_TRIES) && take("tg-digits:all", DIGIT_TRIES_ALL);
+        const allowed = take(`tg-digits:${chatId}`, DIGIT_TRIES) && (await linkCodes.recentDigitFailures()) < DIGIT_FAILURES_ALL;
         const code = allowed ? await linkCodes.consume(digits, "digits") : null;
+        if (allowed && !code) await linkCodes.noteDigitFailure();
         await linkFromApp(chatId, sessionId, base, lang, code);
         return;
       } else if (/^\/link\b/i.test(text)) {
