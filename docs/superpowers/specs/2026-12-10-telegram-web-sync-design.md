@@ -86,6 +86,35 @@ on 10 Dec found these gaps:
   turn. A short manual checklist covers what only a phone can do: one real
   voice note, a button tap, opening the link.
 
+- **G10. A private API usage page** *(added by the user, 10 Dec)*. It's
+  `/console/usage`, behind the console password, and shows for each service
+  how much is used and how much is left, so a key can be topped up or
+  replaced in time.
+  - **Live balance where the provider offers one** (each checked 10 Dec):
+    - OpenRouter: `GET /api/v1/key`, giving usage and `limit_remaining`.
+    - ElevenLabs: `GET /v1/user/subscription`, giving characters used and the
+      limit. This needs the key's "User: read" permission; without it, the
+      page says which permission to turn on.
+    - Twilio: `Accounts/{sid}/Balance.json`.
+    - Firecrawl: `GET /v1/team/credit-usage`.
+    - Telegram: free; it shows webhook health (pending updates, last error).
+    - Supabase: database size against the 500 MB free plan, plus the largest
+      tables.
+  - **Our own count for every provider,** kept in a small `usage_daily`
+    table (calls, failures and characters spoken, per day), for 90 days.
+    - It's the only source for **Sarvam**, which has no balance API and
+      points to its dashboard. The same goes for Wispr, Bhashini and
+      Anthropic.
+    - It's fed from the one place every provider call is recorded
+      (`recordSuccess`/`recordFailure` in the registry).
+  - **Warnings:**
+    - "Running low" below 10% left, or under 1 unit of Twilio balance.
+    - "Out of credit?" when the last error looks like a quota error
+      (402, "insufficient", "quota", "credit", "exceeded").
+  - Each card links to the provider's dashboard. Key values are never shown.
+    Live checks are cached for 60 seconds, and a Refresh link fetches them
+    again.
+
 ## Non-goals
 
 - Accounts, passwords or phone-number login. The web app stays anonymous.
