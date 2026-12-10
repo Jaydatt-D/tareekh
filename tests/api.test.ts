@@ -49,7 +49,8 @@ describe("POST /api/v1/turn", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.kind).toBe("confirm");
-    expect(body.speech.engine).toBe("browser");
+    // Typed: answered in text, spoken only if the person taps Listen.
+    expect(body.speech.engine).toBe("on_request");
   });
 });
 

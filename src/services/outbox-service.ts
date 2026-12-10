@@ -6,7 +6,9 @@
 import { messaging, speech } from "@/adapters";
 import { config } from "@/platform/config";
 import { log, maskContact } from "@/platform/logger";
+import { chatIdOf } from "@/adapters/messaging/telegram";
 import { cases } from "@/platform/repositories/cases";
+import { people } from "@/platform/repositories/people";
 import { outbox, subscriptions, type DeliveryChannel, type OutboxItem, type Relation } from "@/platform/repositories/outbox";
 import type { CaseRecord, Lang } from "@/core/domain/types";
 import { composeDayOf, composeReminder, composeUpdate } from "@/core/grounding/templates";
@@ -62,6 +64,12 @@ async function queueDayOf(record: CaseRecord, contact: string, channel: Delivery
   });
 }
 
+async function speaksOnTelegram(contact: string): Promise<boolean> {
+  const rule = config.voiceReplies.telegram;
+  if (rule !== "when_spoken") return rule === "always";
+  return people.prefersVoice(`tg-${chatIdOf(contact)}`);
+}
+
 export const outboxService = {
   /** Subscribe a phone number to a case and queue its next reminder. */
   async subscribe(record: CaseRecord, contact: string, channel: DeliveryChannel, lang: Lang, relation: Relation = "self") {
@@ -99,7 +107,10 @@ export const outboxService = {
 
   async deliver(item: OutboxItem): Promise<OutboxItem | undefined> {
     try {
-      const audio = await speech.synthesize(item.text, item.lang).catch(() => null);
+      // Telegram: a voice note only for someone whose last message was one
+      // (or TELEGRAM_VOICE_REPLIES=always). Calls and WhatsApp keep their voice.
+      const speak = item.channel !== "telegram" || (await speaksOnTelegram(item.contact));
+      const audio = speak ? await speech.synthesize(item.text, item.lang).catch(() => null) : null;
       const audioUrl = audio ? `${config.publicBaseUrl}${audio.url}` : undefined;
       const res =
         item.channel === "call"

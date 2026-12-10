@@ -86,6 +86,14 @@ export const speech = {
     return runHedged("stt", order, (id, signal) => STT_PROVIDERS.find((p) => p.id === id)!.transcribe(input, { ...opts, signal }), config.patience.stt);
   },
 
+  /** A clip already stored for these words (free); never makes a new one. */
+  async cached(text: string, lang: Lang): Promise<Spoken | null> {
+    const clean = text.trim();
+    if (!clean) return null;
+    const id = audioIdFor(clean, lang);
+    return (await audioStore.has(id)) ? { id, url: `/api/audio/${id}`, provider: "cache", cached: true, ms: 0 } : null;
+  },
+
   /** Synthesize (or reuse) speech; returns a URL under /api/audio. */
   async synthesize(text: string, lang: Lang): Promise<Spoken | null> {
     const clean = text.trim();

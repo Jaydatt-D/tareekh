@@ -6,14 +6,14 @@
 //
 // The web app, the WhatsApp bot and the phone line all call `runTurn`.
 
-import crypto from "node:crypto";
 import { llm, speech } from "@/adapters";
 import { AppError } from "@/platform/errors";
+import { config } from "@/platform/config";
 import { log, setSessionInContext } from "@/platform/logger";
 import { assist } from "@/platform/repositories/assist";
 import { deliveryChannelFor } from "@/platform/repositories/outbox";
 import { sessions } from "@/platform/repositories/sessions";
-import { turns, type TurnProviders, type TurnTimings } from "@/platform/repositories/turns";
+import { sessionHash, turns, type TurnProviders, type TurnTimings } from "@/platform/repositories/turns";
 import { enforce, LIMITS } from "@/platform/rate-limit";
 import type { CaseRecord, Channel, Lang, Session, StageCode, Understanding } from "@/core/domain/types";
 import { decide, type Decision } from "@/core/dialogue/policy";
@@ -98,7 +98,12 @@ export type TurnResult = {
   text: string;
   transcript?: string;
   /** restText: the part of the reply that `url` does not say, voiced separately. */
-  speech: { engine: "server" | "browser"; url?: string; provider?: string; restText?: string };
+  /**
+   * server: a clip to play. browser: the browser's own voice. on_request: not
+   * spoken by itself (the person typed or tapped); a Listen button makes the
+   * clip through /api/v1/speak only if tapped.
+   */
+  speech: { engine: "server" | "browser" | "on_request"; url?: string; provider?: string; restText?: string };
   card?: CaseCard;
   confirm?: { cnr: string; petitioner: string; respondent: string; court: string; spokenCnr: string };
   options?: { cnr: string; label: string }[];
@@ -112,7 +117,7 @@ export type TurnResult = {
 
 type Draft = Omit<TurnResult, "speech" | "meta" | "lang" | "transcript"> & { groundedBy?: string; guardReasons?: string[] };
 
-const hashSession = (id: string) => crypto.createHash("sha1").update(id).digest("hex").slice(0, 10);
+const hashSession = sessionHash;
 
 async function keywordsFor(session: Session): Promise<string[]> {
   const words = new Set<string>(["CNR", "eCourts", "Tareekh", "civil court", "family court", "versus", "banam", "tareekh", "vakil"]);
@@ -590,20 +595,28 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   }
   const final = draft ?? say("retry", phrases(session.lang).retry, true);
 
-  // 4. Speak.
+  // 4. Speak, but on the web and Telegram only when spoken to: a typed
+  // message or a tap gets text (and a Listen button), so no paid clip is made
+  // for it. A clip already stored (a fixed phrase) is free and still plays on
+  // the web. WhatsApp keeps its voice notes; a call speaks for itself.
   const t0 = Date.now();
+  const rule = input.channel === "web" ? config.voiceReplies.web : input.channel === "telegram" ? config.voiceReplies.telegram : "always";
+  const spokenTo = inputKind === "audio" || input.source === "browser";
+  const speakNow = !input.silent && input.channel !== "voice" && (rule === "always" || (rule === "when_spoken" && spokenTo));
   // On a call, the phone service speaks the reply itself (with its own closing
   // line); synthesizing it here too would double the wait.
-  const parts = input.speakInParts && !input.silent && speech.serverTtsAvailable() ? splitForSpeech(final.text) : null;
+  const parts = speakNow && input.speakInParts && speech.serverTtsAvailable() ? splitForSpeech(final.text) : null;
   // Started now, not awaited: the caller picks it up with the same words.
   if (parts) void speech.synthesize(parts[1], session.lang).catch(() => null);
-  const audio =
-    input.channel === "voice" || input.silent
-      ? null
-      : await speech.synthesize(parts?.[0] ?? final.text, session.lang).catch((err) => {
-          logger.warn("tts failed", { err });
-          return null;
-        });
+  const audio = speakNow
+    ? await speech.synthesize(parts?.[0] ?? final.text, session.lang).catch((err) => {
+        logger.warn("tts failed", { err });
+        return null;
+      })
+    : !input.silent && input.channel === "web"
+      ? await speech.cached(final.text, session.lang).catch(() => null)
+      : null;
+  const quiet = !speakNow && !audio && !input.silent && (input.channel === "web" || input.channel === "telegram");
   if (audio) {
     timings.tts = Date.now() - t0;
     providers.tts = audio.provider;
@@ -617,7 +630,11 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     ...final,
     lang: session.lang,
     transcript: inputKind === "audio" || inputKind === "image" ? text || undefined : undefined,
-    speech: audio ? { engine: "server", url: audio.url, provider: audio.provider, ...(parts ? { restText: parts[1] } : {}) } : { engine: "browser" },
+    speech: audio
+      ? { engine: "server", url: audio.url, provider: audio.provider, ...(parts ? { restText: parts[1] } : {}) }
+      : quiet
+        ? { engine: "on_request" }
+        : { engine: "browser" },
     meta: {
       requestId: input.requestId,
       understoodBy: understanding?.by ?? "none",

@@ -156,12 +156,28 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   }, [lang]);
 
   const say = useCallback(
-    async (turn: Pick<TurnResult, "speech" | "text" | "lang">) => {
+    async (turn: Pick<TurnResult, "speech" | "text" | "lang"> & { meta?: TurnResult["meta"] }, opts: { tapped?: boolean } = {}) => {
       if (muted) return;
+      let url = turn.speech.url;
+      if (turn.speech.engine === "on_request") {
+        // Typed or tapped: only spoken when the person taps Listen, and only
+        // then is the clip made (no clip: the browser's own voice).
+        if (!opts.tapped) return;
+        const requestId = turn.meta?.requestId;
+        if (requestId && sid.current) {
+          const res = await fetch("/api/v1/speak", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionId: sid.current, requestId }),
+          }).catch(() => null);
+          const body = (await res?.json().catch(() => null)) as { url?: string | null } | null;
+          url = body?.url ?? undefined;
+        }
+      }
       setPhase("speaking");
       const restUrl = restUrls.get(turn);
       const restText = turn.speech.restText;
-      await speak({ url: turn.speech.url, text: turn.text, bcp47: LANGS[turn.lang].bcp47, rest: restText && restUrl ? { text: restText, url: restUrl } : undefined });
+      await speak({ url, text: turn.text, bcp47: LANGS[turn.lang].bcp47, rest: restText && restUrl ? { text: restText, url: restUrl } : undefined });
       setPhase((p) => (p === "speaking" ? "idle" : p));
     },
     [muted],
@@ -366,7 +382,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
               onSay={(text) => send({ text, source: "sample" }, text)}
               onReplay={() => {
                 const t = m.turn ?? (m.speech && { speech: m.speech, text: m.text, lang: m.lang });
-                if (t) void say(t);
+                if (t) void say(t, { tapped: true });
               }}
               replayLabel={m.turn ? ui(m.lang).replay : ui(m.lang).listen}
               onChoice={(o) => send({ action: "choose", choice: o.cnr }, o.label)}

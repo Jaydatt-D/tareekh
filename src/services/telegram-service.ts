@@ -4,10 +4,11 @@
 // voice note. Reminders reach the same chat, at any time and for free.
 
 import crypto from "node:crypto";
-import { messaging, speech } from "@/adapters";
+import { messaging } from "@/adapters";
 import { telegram, toTelegramContact, type TelegramButton } from "@/adapters/messaging/telegram";
 import { config } from "@/platform/config";
 import { log, maskContact } from "@/platform/logger";
+import { people } from "@/platform/repositories/people";
 import { sessions } from "@/platform/repositories/sessions";
 import { leases } from "@/platform/repositories/leases";
 import { outboxService } from "@/services/outbox-service";
@@ -104,8 +105,8 @@ export function telegramBody(result: TurnResult): string {
 }
 
 async function reply(chatId: number, sessionId: string, result: TurnResult, buttons?: TelegramButton[][]): Promise<void> {
-  const audio = result.speech.url ? { url: result.speech.url } : await speech.synthesize(result.text, result.lang).catch(() => null);
-  await messaging.sendTelegram(toTelegramContact(chatId), telegramBody(result), audio?.url, buttons ?? (await buttonsFor(result, sessionId)));
+  // The turn decided whether to speak (only to a voice note, by default).
+  await messaging.sendTelegram(toTelegramContact(chatId), telegramBody(result), result.speech.url, buttons ?? (await buttonsFor(result, sessionId)));
 }
 
 /** Handles one update from Telegram. Never throws: failures are logged. */
@@ -164,12 +165,14 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
         input = { ...base, action: "reset" };
         extraButtons = languageButtons();
       } else if (voice) {
+        await people.setPrefersVoice(sessionId, true).catch(() => undefined);
         const data = await telegram.download(voice.file_id);
         input = data ? { ...base, audio: { data, mimeType: voice.mime_type ?? "audio/ogg" } } : { ...base, text: "" };
       } else if (picture) {
         const data = await telegram.download(picture.file_id);
         input = data ? { ...base, image: { data, mediaType: picture.mime_type ?? "image/jpeg" } } : { ...base, text: "" };
       } else if (text) {
+        await people.setPrefersVoice(sessionId, false).catch(() => undefined);
         // "1" or "2" still picks from a list, for people who type.
         const choice = existing?.stage === "choose" && /^[1-9]$/.test(text) ? existing.candidates?.[Number(text) - 1] : undefined;
         input = choice ? { ...base, action: "choose", choice } : { ...base, text };

@@ -14,10 +14,12 @@ import { turns } from "@/platform/repositories/turns";
 import { sessions } from "@/platform/repositories/sessions";
 import { phrases } from "@/core/i18n/phrases";
 import { POST as webhook } from "@/app/api/telegram/route";
-import { speech } from "@/adapters";
+import { audioIdFor, speech } from "@/adapters";
+import { audioStore } from "@/platform/repositories/audio";
+import { people } from "@/platform/repositories/people";
 import { outboxService } from "@/services/outbox-service";
 import { cnrFromSpeech, withoutClockTimes } from "@/core/cnr/cnr";
-import { nowIso } from "@/platform/db";
+import { nowIso, store } from "@/platform/db";
 
 type Call = { method: string; body: Record<string, unknown> };
 let calls: Call[] = [];
@@ -166,6 +168,66 @@ describe("Telegram voice notes", () => {
     vi.spyOn(speech, "transcribe").mockResolvedValue({ value: { text: "Marathi mein bolo", lang: "hi" }, provider: "sarvam" } as never);
     await send({ message: { message_id: 3, chat: { id: 42, type: "private" }, from: { id: 42 }, voice: { file_id: "v2" } } });
     expect(await sessions.get("tg-42")).toMatchObject({ lang: "mr", langPinned: true });
+  });
+});
+
+describe("Telegram voice replies: only when spoken to", () => {
+  let made: string[] = [];
+  beforeEach(() => {
+    made = [];
+    vi.spyOn(speech, "serverTtsAvailable").mockReturnValue(true);
+    vi.spyOn(speech, "synthesize").mockImplementation(async (words, lang) => {
+      made.push(words);
+      const id = audioIdFor(words, lang);
+      await audioStore.put(id, Buffer.from([1, 2]), "audio/mpeg", null);
+      return { id, url: `/api/audio/${id}`, provider: "sarvam", cached: false, ms: 5 };
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete process.env.TELEGRAM_VOICE_REPLIES;
+    reloadConfig();
+  });
+  const voiceNotes = () => calls.filter((c) => c.method === "sendVoice" || c.method === "sendAudio");
+
+  it("typed text gets a text reply and no voice note", async () => {
+    await send(text("Ram Prasad vs Shyam Lal Patna"));
+    expect(sent()).toHaveLength(1);
+    expect(voiceNotes()).toHaveLength(0);
+    expect(made).toEqual([]);
+  });
+
+  it("a voice note gets a voice note back", async () => {
+    vi.spyOn(speech, "transcribe").mockResolvedValue({ value: { text: "Ram Prasad vs Shyam Lal Patna", lang: "en" }, provider: "sarvam" } as never);
+    await send({ message: { message_id: 4, chat: { id: 42, type: "private" }, from: { id: 42 }, voice: { file_id: "v3", mime_type: "audio/ogg" } } });
+    expect(voiceNotes()).toHaveLength(1);
+    expect(made).toHaveLength(1);
+  });
+
+  it("TELEGRAM_VOICE_REPLIES=never sends no voice even to a voice note", async () => {
+    process.env.TELEGRAM_VOICE_REPLIES = "never";
+    reloadConfig();
+    vi.spyOn(speech, "transcribe").mockResolvedValue({ value: { text: "Ram Prasad vs Shyam Lal Patna", lang: "en" }, provider: "sarvam" } as never);
+    await send({ message: { message_id: 5, chat: { id: 42, type: "private" }, from: { id: 42 }, voice: { file_id: "v4" } } });
+    expect(voiceNotes()).toHaveLength(0);
+    expect(made).toEqual([]);
+  });
+
+  it("a reminder is spoken only to someone whose last message was a voice note", async () => {
+    await send(text("Ram Prasad vs Shyam Lal Patna"));
+    await send(tap("yes"));
+    const [item] = await outbox.list({ status: "pending" });
+    calls = [];
+    made = [];
+    await outboxService.sendNow(item.id);
+    expect(voiceNotes()).toHaveLength(0);
+    expect(made).toEqual([]);
+
+    await people.setPrefersVoice("tg-42", true);
+    await (await store()).run("UPDATE outbox SET status = 'pending' WHERE id = ?", item.id);
+    calls = [];
+    await outboxService.sendNow(item.id);
+    expect(voiceNotes()).toHaveLength(1);
   });
 });
 
