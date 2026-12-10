@@ -15,7 +15,8 @@
     "eval": "vitest run --config vitest.eval.config.ts",
     "db:copy": "tsx scripts/copy-sqlite-to-postgres.ts",
     "telegram:webhook": "node --env-file-if-exists=.env.local scripts/telegram-webhook.mjs",
-    "supabase:cron": "tsx scripts/supabase-cron.ts"
+    "supabase:cron": "tsx scripts/supabase-cron.ts",
+    "smoke:live": "tsx scripts/smoke-live.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
