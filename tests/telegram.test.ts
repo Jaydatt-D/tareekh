@@ -102,6 +102,14 @@ describe("Telegram webhook", () => {
     expect(sent()).toHaveLength(1);
   });
 
+  it("the same message reaching two servers is answered once", async () => {
+    const { forgetSeenUpdates } = await import("@/services/telegram-service");
+    await send({ update_id: 8, ...text("/start") });
+    forgetSeenUpdates(); // a second server has its own memory
+    await send({ update_id: 8, ...text("/start") });
+    expect(sent()).toHaveLength(1);
+  });
+
   it("ignores group chats", async () => {
     await send({ message: { message_id: 1, chat: { id: -5, type: "group" }, from: { id: 9 }, text: "hi" } });
     expect(sent()).toEqual([]);

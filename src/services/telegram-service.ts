@@ -3,8 +3,10 @@
 // messages go in; the reply comes back as text with tap buttons, then as a
 // voice note. Reminders reach the same chat, at any time and for free.
 
+import crypto from "node:crypto";
 import { messaging, speech } from "@/adapters";
 import { telegram, toTelegramContact, type TelegramButton } from "@/adapters/messaging/telegram";
+import { config } from "@/platform/config";
 import { log, maskContact } from "@/platform/logger";
 import { sessions } from "@/platform/repositories/sessions";
 import { leases } from "@/platform/repositories/leases";
@@ -46,13 +48,23 @@ function langOf(code?: string): Lang | undefined {
   return base && base in LANGS ? (base as Lang) : undefined;
 }
 
-/** Telegram retries an update it thinks we missed; answer each one once. */
+/**
+ * Telegram retries an update it thinks we missed, and on Vercel each request
+ * may reach a different server: answer each one once. Memory is the fast
+ * path; the database claim (a lease named tg-update:<id>, removed by cleanup
+ * after CLEANUP_AFTER_MINUTES) holds across servers.
+ */
 const seen = new Set<number>();
-function firstTime(updateId: number): boolean {
+/** Tests only: what a second server, with its own memory, would see. */
+export function forgetSeenUpdates(): void {
+  seen.clear();
+}
+async function firstTime(updateId: number): Promise<boolean> {
   if (seen.has(updateId)) return false;
   seen.add(updateId);
   if (seen.size > 500) seen.delete(seen.values().next().value as number);
-  return true;
+  // A holder of its own: a lease is renewed for the same holder, which would let a repeat through.
+  return leases.acquire(`tg-update:${updateId}`, crypto.randomUUID(), config.cleanup.afterMinutes * 60_000);
 }
 
 /** All ten languages, each written in its own script, two to a row. */
@@ -98,7 +110,7 @@ async function reply(chatId: number, sessionId: string, result: TurnResult, butt
 
 /** Handles one update from Telegram. Never throws: failures are logged. */
 export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
-  if (!firstTime(update.update_id)) return;
+  if (!(await firstTime(update.update_id))) return;
   const tapped = update.callback_query;
   const message = update.message;
   const chatId = tapped?.message?.chat.id ?? message?.chat.id;
