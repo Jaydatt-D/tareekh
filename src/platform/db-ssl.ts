@@ -19,7 +19,9 @@ export function isSupabaseHost(url: string): boolean {
 
 export function pgConnectOptions(url: string, caPath?: string): { connectionString: string; ssl?: { ca: string; rejectUnauthorized: true } } {
   if (!isSupabaseHost(url)) return { connectionString: url };
-  const file = path.resolve(process.cwd(), caPath || DEFAULT_CA_PATH);
+  // The ignore comment stops the build from tracing the whole project; the
+  // certificate is shipped explicitly (outputFileTracingIncludes in next.config).
+  const file = path.resolve(/*turbopackIgnore: true*/ process.cwd(), caPath || DEFAULT_CA_PATH);
   if (!fs.existsSync(file)) {
     throw new Error(
       `Supabase needs its CA certificate at ${file}. In the Supabase dashboard open Project Settings → Database → SSL Configuration → Download Certificate and save it there (or set DATABASE_CA_CERT).`,

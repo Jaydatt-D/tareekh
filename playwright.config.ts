@@ -22,6 +22,8 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 120_000,
     // A throwaway database, and no keys: exactly what a judge's laptop has.
-    env: { DATA_DIR: "./data-e2e", NODE_NO_WARNINGS: "1", LOG_LEVEL: "warn" },
+    // DATABASE_URL is blanked so the tests use their own SQLite in data-e2e,
+    // never the Supabase project that .env points at.
+    env: { DATA_DIR: "./data-e2e", DATABASE_URL: "", NODE_NO_WARNINGS: "1", LOG_LEVEL: "warn" },
   },
 });

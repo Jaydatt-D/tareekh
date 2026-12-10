@@ -91,7 +91,7 @@ Copy `.env.example` to `.env` and fill in what you have. Each one is independent
 | `WISPR_API_KEY` | [Wispr Flow](https://api-docs.wisprflow.ai) | Primary speech-to-text (web, WhatsApp, calls) |
 | `SARVAM_API_KEY` | [Sarvam AI](https://docs.sarvam.ai) | Indian-language speech-to-text and natural voices |
 | `BHASHINI_USER_ID`, `BHASHINI_API_KEY` | [Bhashini](https://bhashini.gitbook.io/bhashini-apis) (Government of India, free) | Indian-language speech-to-text and voices |
-| `DATABASE_URL` | Postgres | Shared storage for several web servers and a worker (default: SQLite, no setup) |
+| `DATABASE_URL` | Postgres or Supabase | Shared storage for several web servers and a worker (default: SQLite, no setup). See "Use Supabase" below |
 | `ELEVENLABS_API_KEY` | ElevenLabs | Voices; backup speech-to-text |
 | `OPENROUTER_API_KEY` | Free models through [OpenRouter](https://openrouter.ai) | Photos of court papers; `OPENROUTER_USE` can add messy speech and explanations |
 | `ANTHROPIC_API_KEY` | Claude (optional) | Messy speech, notice photos, richer explanations (guarded) |
@@ -99,6 +99,17 @@ Copy `.env.example` to `.env` and fill in what you have. Each one is independent
 | `ECOURTS_API_URL` | Partner API | Alternative live case source |
 | `TWILIO_*` | Twilio | WhatsApp bot, phone line, reminders |
 | `CONSOLE_PASSWORD` | — | Locks `/console` |
+
+### Use Supabase
+
+Supabase is plain Postgres, so Tareekh uses it through `DATABASE_URL`.
+
+1. Create a project. "Grant API access to new tables" can stay off, because Tareekh doesn't use the Data API.
+2. Click **Connect**, choose **Session pooler**, and copy the URI. The direct host is IPv6-only on the free plan. Put the URI in `.env` as `DATABASE_URL=…` with your password in place of the placeholder. Use a password of letters and numbers, or percent-encode any symbols.
+3. In **Project Settings → Database → SSL Configuration**, download the certificate and save it as `certs/supabase-ca.crt`. The connection is verified against it, and is refused without it. `DATABASE_CA_CERT` overrides the path. The file is a public certificate and is already in the repo.
+4. To bring your local data across, run `npm run db:copy`. It reads `data/tareekh.db` without changing it. It copies every table in one transaction and prints the row counts on both sides. It refuses a database that already has data; `-- --replace` overwrites it.
+
+At start-up Tareekh switches on row-level security for every table in `public`. Supabase's public API roles (`anon`, `authenticated`) therefore can't read or write anything, while the app, which owns the tables, works as usual. The browser tests always use their own SQLite, never `DATABASE_URL`.
 
 ### WhatsApp and phone (Twilio)
 
