@@ -366,7 +366,10 @@ describe("linking from the bot", () => {
     calls = [];
     await send(text(code, 77)); // the right code, but too many tries
     expect(await links.conversationFor("web-browser-0043")).toBe("web-browser-0043");
+    calls = [];
     await send(text(`/link ${code}`));
+    const [yes] = buttonData(sent()[0]); // asked first
+    await send(tap(yes, 42, 904));
     expect(await links.conversationFor("web-browser-0043")).toBe("tg-42");
   });
 
@@ -380,6 +383,17 @@ describe("linking from the bot", () => {
     calls = [];
     await send(text(`/link ${other}`));
     expect(String(sent()[0].body.text)).toBe(phrases("en").codeBad);
+  });
+
+  it("six digits that match a code ask Yes/No in the chat before linking", async () => {
+    const { linkCodes, links } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("digits", "web-browser-0047");
+    await send(text(code, 48));
+    expect(await links.conversationFor("web-browser-0047")).toBe("web-browser-0047"); // not yet
+    expect(String(sent()[0].body.text)).toBe(phrases("en").linkConfirm);
+    const [yes] = buttonData(sent()[0]);
+    await send(tap(yes, 48, 903));
+    expect(await links.conversationFor("web-browser-0047")).toBe("tg-48");
   });
 
   it("six digits with no code waiting are an ordinary message", async () => {

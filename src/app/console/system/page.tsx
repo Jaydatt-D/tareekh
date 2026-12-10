@@ -5,6 +5,7 @@ import { ladderStatus } from "@/platform/registry";
 import { LadderView } from "@/components/ladder-view";
 import { LogViewer } from "@/components/console/log-viewer";
 import { PageTitle, Panel } from "@/components/console/ui";
+import { consoleAllowed } from "@/app/console/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,8 @@ const KEYS: { key: keyof ReturnType<typeof keyStatus>; env: string; what: string
   { key: "consolePassword", env: "CONSOLE_PASSWORD", what: "Protects this console" },
 ];
 
-export default function ConsoleSystem() {
+export default async function ConsoleSystem() {
+  if (!(await consoleAllowed())) return null;
   const keys = keyStatus();
   const ladder = ladderStatus({ stt: LADDER_ORDER.stt, tts: LADDER_ORDER.tts, llm: LADDER_ORDER.llm, courts: LADDER_ORDER.courts, messaging: LADDER_ORDER.messaging });
   return (

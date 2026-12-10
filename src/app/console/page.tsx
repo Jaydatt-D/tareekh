@@ -3,6 +3,7 @@ import { cases } from "@/platform/repositories/cases";
 import { overview } from "@/services/console-service";
 import { ActionButton } from "@/components/console/actions";
 import { Empty, fmtDate, fmtTime, PageTitle, Panel, Pill, Stat, td, th } from "@/components/console/ui";
+import { consoleAllowed } from "@/app/console/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,7 @@ const EVENT_LABEL: Record<string, string> = {
 };
 
 export default async function ConsoleOverview() {
+  if (!(await consoleAllowed())) return null;
   const o = await overview();
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = (await cases.list({ trackedOnly: true, limit: 50 }))

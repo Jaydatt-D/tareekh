@@ -2,12 +2,14 @@ import { turns } from "@/platform/repositories/turns";
 import { LANGS } from "@/core/i18n/languages";
 import { isLang } from "@/core/i18n/languages";
 import { Empty, fmtTime, PageTitle, Panel, Pill, td, th } from "@/components/console/ui";
+import { consoleAllowed } from "@/app/console/guard";
 
 export const dynamic = "force-dynamic";
 
 const STEP_ORDER = ["stt", "understand", "lookup", "compose", "tts"] as const;
 
 export default async function ConsoleConversations() {
+  if (!(await consoleAllowed())) return null;
   const log = await turns.list({ limit: 150 });
   return (
     <>

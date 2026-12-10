@@ -3,6 +3,7 @@ import { PageTitle } from "@/components/console/ui";
 import { cn } from "@/lib/utils";
 import type { LiveCheck } from "@/adapters/usage-checks";
 import { usageReport, type ServiceUsage, type Totals } from "@/services/usage-service";
+import { consoleAllowed } from "@/app/console/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -78,6 +79,7 @@ function ServiceCard({ s }: { s: ServiceUsage }) {
 }
 
 export default async function ConsoleUsage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  if (!(await consoleAllowed())) return null;
   const fresh = (await searchParams).fresh === "1";
   const report = await usageReport({ fresh });
   const checked = new Date(report.checkedAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });

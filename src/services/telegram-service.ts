@@ -245,7 +245,8 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
       } else if (digits && (text.startsWith("/") || (await linkCodes.digitsLive())) && (await tryDigits(chatId, digits, text.startsWith("/")))) {
         const code = lastDigitCode.get(chatId) ?? null;
         lastDigitCode.delete(chatId);
-        await linkFromApp(chatId, sessionId, base, lang, code);
+        // Asked in the chat first, as for a one-tap link: Yes links, No doesn't.
+        await askToLink(chatId, lang, code);
         return;
       } else if (/^\/link\b/i.test(text)) {
         const { code } = await linkCodes.create("token", sessionId, existing?.lastCnr);
