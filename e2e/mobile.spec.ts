@@ -43,9 +43,8 @@ test("small phone: the Telegram control fits, linked and unlinked", async ({ pag
   await page.setViewportSize({ width: 320, height: 720 });
   for (const linked of [false, true]) {
     await page.unrouteAll();
-    await page.route("**/api/v1/link?**", (r) => r.fulfill({ json: { linked, bot: "TareekhTestBot" } }));
     await page.route("**/api/v1/link", (r) =>
-      r.fulfill({ json: { token: "tok", digits: "123456", bot: "TareekhTestBot", botUrl: "https://t.me/TareekhTestBot?start=tok", expiresAt: new Date(Date.now() + 600_000).toISOString() } }),
+      r.request().method() === "GET" ? r.fulfill({ json: { linked, bot: "TareekhTestBot" } }) : r.fulfill({ json: { token: "tok", digits: "123456", bot: "TareekhTestBot", botUrl: "https://t.me/TareekhTestBot?start=tok", expiresAt: new Date(Date.now() + 600_000).toISOString() } }),
     );
     await page.goto("/case/BRPT010012342023?lang=hi");
     await expect(page.getByText(linked ? "Telegram से जुड़ा ✓" : "Telegram पर जारी रखें").first()).toBeVisible();

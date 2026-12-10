@@ -35,7 +35,7 @@ export function MyCases() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setList(recentCases());
     let live = true;
-    fetch(`/api/v1/cases/mine?sessionId=${encodeURIComponent(sessionId())}`)
+    fetch("/api/v1/cases/mine", { headers: { "X-Session-Id": sessionId() } })
       .then((r) => (r.ok ? r.json() : { cases: [] }))
       .then((b: { cases: ServerCase[] }) => {
         if (!live) return;

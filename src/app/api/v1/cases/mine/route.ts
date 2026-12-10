@@ -10,7 +10,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const GET = route("cases-mine", async (req) => {
-  const sessionId = new URL(req.url).searchParams.get("sessionId");
+  // A header, never the address: addresses end up in access logs.
+  const sessionId = req.headers.get("x-session-id");
   if (!isWebSessionId(sessionId)) return Response.json({ error: "A valid sessionId is needed" }, { status: 400 });
   enforce(`history:${sessionId}`, LIMITS.turnPerSession);
   return Response.json({ cases: await caseFile.list(await links.conversationFor(sessionId), 20) });

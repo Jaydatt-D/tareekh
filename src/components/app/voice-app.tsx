@@ -97,7 +97,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   /** The shared conversation, for a linked browser. First call fills "earlier"; later ones add what Telegram said since. */
   const loadHistory = useCallback(
     async (first: boolean) => {
-      const res = await fetch(`/api/v1/history?sessionId=${encodeURIComponent(sid.current)}`).catch(() => null);
+      const res = await fetch("/api/v1/history", { headers: { "X-Session-Id": sid.current } }).catch(() => null);
       if (!res?.ok) return;
       const { messages: lines } = (await res.json()) as { messages: HistoryLine[] };
       if (first) setEarlier(lines);
@@ -108,7 +108,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   );
 
   const checkLinked = useCallback(async () => {
-    const res = await fetch(`/api/v1/link?sessionId=${encodeURIComponent(sid.current)}`).catch(() => null);
+    const res = await fetch("/api/v1/link", { headers: { "X-Session-Id": sid.current } }).catch(() => null);
     const s = res?.ok ? ((await res.json()) as { linked: boolean }) : { linked: false };
     setLinked(s.linked);
     if (s.linked) await loadHistory(true);

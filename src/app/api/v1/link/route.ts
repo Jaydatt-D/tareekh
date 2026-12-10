@@ -1,6 +1,6 @@
 // Linking this browser to the person's Telegram chat.
 //   POST   { sessionId, cnr? } → a one-tap t.me link and a 6-digit code (10 minutes, single use)
-//   GET    ?sessionId=        → { linked, bot? }
+//   GET    (X-Session-Id)     → { linked, bot? }
 //   DELETE { sessionId }       → unlinks this browser
 
 import { z } from "zod";
@@ -35,7 +35,8 @@ export const POST = route("link", async (req) => {
 });
 
 export const GET = route("link", async (req) => {
-  const sessionId = new URL(req.url).searchParams.get("sessionId");
+  // A header, never the address: addresses end up in access logs.
+  const sessionId = req.headers.get("x-session-id");
   if (!isWebSessionId(sessionId)) return Response.json({ error: "A valid sessionId is needed" }, { status: 400 });
   const linked = (await links.conversationFor(sessionId)) !== sessionId;
   const bot = await botUsername();

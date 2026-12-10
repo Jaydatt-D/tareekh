@@ -10,8 +10,8 @@ const CASE = "/case/BRPT010012342023?lang=en";
 const BOT = "TareekhTestBot";
 
 async function linkApi(page: Page, state: { linked: boolean }) {
-  await page.route("**/api/v1/link?**", (r) => r.fulfill({ json: { linked: state.linked, bot: BOT } }));
   await page.route("**/api/v1/link", (r) => {
+    if (r.request().method() === "GET") return r.fulfill({ json: { linked: state.linked, bot: BOT } });
     if (r.request().method() === "DELETE") {
       state.linked = false;
       return r.fulfill({ json: { linked: false } });
@@ -48,8 +48,8 @@ test("?link= asks first, then claims, and the address bar is cleaned", async ({ 
     claimed++;
     return r.fulfill({ json: { linked: true } });
   });
-  await page.route("**/api/v1/link?**", (r) => r.fulfill({ json: { linked: claimed > 0, bot: BOT } }));
-  await page.route("**/api/v1/history?**", (r) =>
+  await page.route("**/api/v1/link", (r) => r.fulfill({ json: { linked: claimed > 0, bot: BOT } }));
+  await page.route("**/api/v1/history", (r) =>
     r.fulfill({ json: { messages: [{ at: new Date().toISOString(), channel: "telegram", who: "you", text: "Ram Prasad vs Shyam Lal Patna" }] } }),
   );
   await page.goto("/?link=abcdefghijklmnopqrstuvwxyz012345");

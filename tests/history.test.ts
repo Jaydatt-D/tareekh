@@ -73,19 +73,21 @@ describe("older cases in the conversation", () => {
 describe("history and case file routes", () => {
   it("history returns both channels' turns for a linked browser only", async () => {
     await runTurn({ sessionId: "tg-42", channel: "telegram", text: "Ram Prasad vs Shyam Lal Patna", source: "telegram", lang: "en", phone: "tg:42" });
-    const before = (await (await history(new Request(`http://x/api/v1/history?sessionId=${WEB}`), {})).json()) as { messages: unknown[] };
+    const before = (await (await history(new Request("http://x/api/v1/history", { headers: { "X-Session-Id": WEB } }), {})).json()) as { messages: unknown[] };
     expect(before.messages).toEqual([]);
     await linkService.join(WEB, "tg-42");
     await web("yes");
-    const after = (await (await history(new Request(`http://x/api/v1/history?sessionId=${WEB}`), {})).json()) as { messages: { channel: string; who: string; text: string }[] };
+    const after = (await (await history(new Request("http://x/api/v1/history", { headers: { "X-Session-Id": WEB } }), {})).json()) as { messages: { channel: string; who: string; text: string }[] };
     expect(after.messages.map((m) => `${m.channel}:${m.who}`)).toEqual(["telegram:you", "telegram:tareekh", "web:you", "web:tareekh"]);
     expect(after.messages[0].text).toBe("Ram Prasad vs Shyam Lal Patna");
-    expect((await history(new Request("http://x/api/v1/history?sessionId=tg-42"), {})).status).toBe(400);
+    expect((await history(new Request("http://x/api/v1/history", { headers: { "X-Session-Id": "tg-42" } }), {})).status).toBe(400);
+    // Not in the address: addresses end up in access logs.
+    expect((await history(new Request(`http://x/api/v1/history?sessionId=${WEB}`), {})).status).toBe(400);
   });
 
   it("cases/mine returns the case file", async () => {
     await fileTwo();
-    const body = (await (await mine(new Request(`http://x/api/v1/cases/mine?sessionId=${WEB}`), {})).json()) as { cases: { cnr: string }[] };
+    const body = (await (await mine(new Request("http://x/api/v1/cases/mine", { headers: { "X-Session-Id": WEB } }), {})).json()) as { cases: { cnr: string }[] };
     expect(body.cases.map((c) => c.cnr)).toEqual(["BRPT010012342023", "DLND010045672022"]);
   });
 });

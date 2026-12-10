@@ -13,7 +13,8 @@ export const dynamic = "force-dynamic";
 export type HistoryMessage = { at: string; channel: string; who: "you" | "tareekh"; text: string };
 
 export const GET = route("history", async (req) => {
-  const sessionId = new URL(req.url).searchParams.get("sessionId");
+  // A header, never the address: addresses end up in access logs.
+  const sessionId = req.headers.get("x-session-id");
   if (!isWebSessionId(sessionId)) return Response.json({ error: "A valid sessionId is needed" }, { status: 400 });
   enforce(`history:${sessionId}`, LIMITS.turnPerSession);
   const conv = await links.conversationFor(sessionId);

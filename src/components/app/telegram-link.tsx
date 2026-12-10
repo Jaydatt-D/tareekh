@@ -42,7 +42,7 @@ function LinkBody({ cnr, lang }: { cnr?: string; lang: Lang }) {
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/v1/link?sessionId=${encodeURIComponent(sessionId())}`)
+    fetch("/api/v1/link", { headers: { "X-Session-Id": sessionId() } })
       .then((r) => (r.ok ? r.json() : { linked: false }))
       .then((s: { linked: boolean; bot?: string }) => {
         if (!live) return;

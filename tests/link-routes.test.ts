@@ -9,8 +9,8 @@ import { POST as CLAIM } from "@/app/api/v1/link/claim/route";
 
 const saved = { ...process.env };
 const SID = "web-route-000001";
-const req = (method: string, body?: unknown, query = "") =>
-  new Request(`http://x/api/v1/link${query}`, { method, headers: { "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+const req = (method: string, body?: unknown, sessionHeader?: string) =>
+  new Request("http://x/api/v1/link", { method, headers: { "Content-Type": "application/json", ...(sessionHeader ? { "X-Session-Id": sessionHeader } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
 
 beforeEach(async () => {
   for (const k of Object.keys(process.env)) if (/^TELEGRAM_/.test(k)) delete process.env[k];
@@ -55,7 +55,7 @@ describe("/api/v1/link", () => {
   });
 
   it("says whether the browser is linked, and unlinks", async () => {
-    const ask = async () => (await (await GET(req("GET", undefined, `?sessionId=${SID}`), {})).json()) as { linked: boolean; bot?: string };
+    const ask = async () => (await (await GET(req("GET", undefined, SID), {})).json()) as { linked: boolean; bot?: string };
     expect(await ask()).toMatchObject({ linked: false });
     const { code } = await linkCodes.create("token", "tg-42", "BRPT010012342023");
     const claim = await CLAIM(new Request("http://x/api/v1/link/claim", { method: "POST", body: JSON.stringify({ sessionId: SID, token: code }) }), {});

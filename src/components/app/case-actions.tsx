@@ -17,7 +17,7 @@ function useTelegramLinked(): boolean {
   const [linked, setLinked] = useState(false);
   useEffect(() => {
     let live = true;
-    fetch(`/api/v1/link?sessionId=${encodeURIComponent(sessionId())}`)
+    fetch("/api/v1/link", { headers: { "X-Session-Id": sessionId() } })
       .then((r) => (r.ok ? r.json() : { linked: false }))
       .then((s: { linked: boolean }) => live && setLinked(Boolean(s.linked)))
       .catch(() => undefined);
