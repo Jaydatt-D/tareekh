@@ -90,6 +90,18 @@ export const turns = {
     return row ? toLog(row) : undefined;
   },
 
+  /** The latest turns of these conversations, oldest first. */
+  async forSessions(sessionIds: string[], limit: number): Promise<TurnLog[]> {
+    if (!sessionIds.length) return [];
+    const hashes = sessionIds.map(sessionHash);
+    const rows = await (await store()).all<Row>(
+      `SELECT * FROM turns WHERE session_id IN (${hashes.map(() => "?").join(", ")}) ORDER BY id DESC LIMIT ?`,
+      ...hashes,
+      limit,
+    );
+    return rows.map(toLog).reverse();
+  },
+
   async add(t: Omit<TurnLog, "id" | "createdAt">): Promise<void> {
     await (await store()).run(
         `INSERT INTO turns (session_id, channel, input_kind, transcript, lang, intent, understood_by, reply_kind, reply_text, cnr,

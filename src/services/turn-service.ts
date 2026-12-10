@@ -469,6 +469,20 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
     case "repeat":
       return say("follow_up", session.lastReply ?? p.nothingToRepeat, false);
 
+    case "history": {
+      // The person's case file, newest first; picking one is the usual choose path.
+      const filed = await caseFile.list(session.id, 5);
+      if (!filed.length) return say("no_case", p.historyEmpty, true);
+      const pl = phraseLang(session.lang);
+      session.stage = "choose";
+      session.candidates = filed.map((c) => c.cnr);
+      const options = filed.map((c) => ({
+        cnr: c.cnr,
+        label: [c.title, c.court, c.nextDate ? `${ui(session.lang).nextDate} ${shortDate(c.nextDate, pl)}` : undefined].filter(Boolean).join(" · "),
+      }));
+      return say("choose", p.historyList(filed.length), true, { options });
+    }
+
     case "no_case_yet":
       return say("no_case", p.noCaseYet, true);
   }

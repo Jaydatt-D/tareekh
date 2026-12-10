@@ -161,6 +161,7 @@ export type Intent =
   | "ask_journey"
   | "legal_help"
   | "repeat"
+  | "history"
   | "greet"
   | "help"
   | "other";

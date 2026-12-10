@@ -32,6 +32,7 @@ export type Decision =
   | { do: "assist_offer" }
   | { do: "assist_create" }
   | { do: "repeat" }
+  | { do: "history" }
   | { do: "no_case_yet" };
 
 const FOLLOW_UPS: Partial<Record<Understanding["intent"], FollowUp>> = {
@@ -106,6 +107,8 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
 
   // 2. Things that can be said at any point.
   switch (u.intent) {
+    case "history":
+      return { do: "history" };
     case "legal_help":
       return { do: "legal_help" };
     case "advice":

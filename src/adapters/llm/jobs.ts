@@ -23,6 +23,7 @@ const INTENTS = [
   "ask_meaning",
   "ask_journey",
   "legal_help",
+  "history",
   "repeat",
   "greet",
   "help",

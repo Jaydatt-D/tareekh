@@ -1,0 +1,29 @@
+// The conversation so far, for a browser linked to Telegram: both channels'
+// turns, oldest first, within the retention window (CONVERSATION_KEEP_HOURS).
+
+import { isWebSessionId } from "@/core/session-ids";
+import { route } from "@/platform/http";
+import { enforce, LIMITS } from "@/platform/rate-limit";
+import { links } from "@/platform/repositories/links";
+import { turns } from "@/platform/repositories/turns";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export type HistoryMessage = { at: string; channel: string; who: "you" | "tareekh"; text: string };
+
+export const GET = route("history", async (req) => {
+  const sessionId = new URL(req.url).searchParams.get("sessionId");
+  if (!isWebSessionId(sessionId)) return Response.json({ error: "A valid sessionId is needed" }, { status: 400 });
+  enforce(`history:${sessionId}`, LIMITS.turnPerSession);
+  const conv = await links.conversationFor(sessionId);
+  // An unlinked browser keeps its own history on the device.
+  if (conv === sessionId) return Response.json({ messages: [] });
+  const logged = await turns.forSessions(await links.sessionsOf(conv), 30);
+  const messages: HistoryMessage[] = [];
+  for (const t of logged) {
+    if (t.transcript && !/^\[.*\]$/.test(t.transcript)) messages.push({ at: t.createdAt, channel: t.channel, who: "you", text: t.transcript });
+    messages.push({ at: t.createdAt, channel: t.channel, who: "tareekh", text: t.replyText });
+  }
+  return Response.json({ messages: messages.slice(-60) });
+});
