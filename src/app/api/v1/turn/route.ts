@@ -6,6 +6,7 @@
 // first line is the turn with its first sentence ready to play, the second is
 // {"restUrl"} once the rest is ready (null: use the browser's voice).
 
+import { after } from "next/server";
 import { z } from "zod";
 import { AppError } from "@/platform/errors";
 import { route } from "@/platform/http";
@@ -13,6 +14,7 @@ import { clientIp, enforce, LIMITS } from "@/platform/rate-limit";
 import { LANG_CODES } from "@/core/domain/types";
 import { speech } from "@/adapters";
 import { inlineAudio } from "@/services/inline-audio";
+import { outboxService } from "@/services/outbox-service";
 import { runTurn } from "@/services/turn-service";
 
 export const runtime = "nodejs";
@@ -86,6 +88,8 @@ export const POST = route("turn", async (req, _ctx, { requestId }) => {
     source: parsed.data.source,
     requestId,
   });
+  // A reminder set close to the hearing is already due: send it after replying.
+  if (result.reminder) after(() => outboxService.dispatchDue().catch(() => undefined));
   // The browser gets its speech inside the reply; see inline-audio.ts.
   if (result.speech.url) result.speech.url = await inlineAudio(result.speech.url);
   const rest = result.speech.restText;

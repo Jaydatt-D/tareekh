@@ -17,7 +17,7 @@ import { turns, type TurnProviders, type TurnTimings } from "@/platform/reposito
 import { enforce, LIMITS } from "@/platform/rate-limit";
 import type { CaseRecord, Channel, Lang, Session, StageCode, Understanding } from "@/core/domain/types";
 import { decide, type Decision } from "@/core/dialogue/policy";
-import { isValidCnr, normalizeCnr, spokenCnr } from "@/core/cnr/cnr";
+import { isValidCnr, normalizeCnr, spokenCnr, withoutClockTimes } from "@/core/cnr/cnr";
 import { establishmentFor } from "@/core/gazetteer/courts";
 import { checkAgainstLedger } from "@/core/grounding/guard";
 import { courtName, partyName } from "@/core/grounding/ledger";
@@ -473,7 +473,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     session.langPinned = true;
   }
 
-  let text = (input.text ?? "").trim().slice(0, 1000);
+  let text = withoutClockTimes((input.text ?? "").slice(0, 1000));
   let understanding: Understanding | null = null;
   const photo = Boolean(input.image) || input.action === "sample_order";
   const inputKind: "text" | "audio" | "image" | "action" = photo ? "image" : input.action ? "action" : input.audio ? "audio" : "text";

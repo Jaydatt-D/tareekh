@@ -16,6 +16,8 @@ import { phrases } from "@/core/i18n/phrases";
 import { POST as webhook } from "@/app/api/telegram/route";
 import { speech } from "@/adapters";
 import { outboxService } from "@/services/outbox-service";
+import { cnrFromSpeech, withoutClockTimes } from "@/core/cnr/cnr";
+import { nowIso } from "@/platform/db";
 
 type Call = { method: string; body: Record<string, unknown> };
 let calls: Call[] = [];
@@ -48,7 +50,10 @@ async function send(update: Record<string, unknown>, secret = config.telegram.we
 }
 
 const text = (t: string, chatId = 42) => ({ message: { message_id: 1, chat: { id: chatId, type: "private" }, from: { id: chatId, language_code: "en" }, text: t } });
-const tap = (data: string, chatId = 42) => ({ callback_query: { id: "cb1", from: { id: chatId }, data, message: { chat: { id: chatId } } } });
+let nextTap = 1;
+const tap = (data: string, chatId = 42, messageId?: number) => ({
+  callback_query: { id: `cb${nextTap++}`, from: { id: chatId }, data, message: { ...(messageId === undefined ? {} : { message_id: messageId }), chat: { id: chatId } } },
+});
 const sent = () => calls.filter((c) => c.method === "sendMessage");
 
 beforeEach(async () => {
@@ -82,8 +87,8 @@ describe("Telegram webhook", () => {
 
     await send(tap("yes"));
     expect(calls.some((c) => c.method === "answerCallbackQuery")).toBe(true);
-    const answer = sent().at(-1)!;
-    expect(String(answer.body.text)).toContain("📅");
+    const answer = sent().find((c) => String(c.body.text).includes("📅"))!;
+    expect(answer).toBeDefined();
     // The chat is known, so the reminder is set without asking for a number.
     expect(String(answer.body.text)).not.toContain(phrases("en").remindOffer);
     const subs = await subscriptions.all();
@@ -172,5 +177,62 @@ describe("Telegram reminders", () => {
     expect(deliveryChannelFor("telegram", "tg:42")).toBe("telegram");
     expect(deliveryChannelFor("telegram", "+919876543210")).toBe("whatsapp");
     expect(deliveryChannelFor("voice", "+919876543210")).toBe("call");
+  });
+});
+
+describe("Telegram fixes from the first real chat", () => {
+  it("answers a button once: a double tap is ignored and the buttons go away", async () => {
+    await send(text("Ram Prasad vs Shyam Lal Patna"));
+    const before = sent().length;
+    await send(tap("yes", 42, 5));
+    await send(tap("yes", 42, 5));
+    const answers = sent().slice(before).filter((c) => String(c.body.text).includes("📅"));
+    expect(answers).toHaveLength(1);
+    expect(calls.filter((c) => c.method === "answerCallbackQuery")).toHaveLength(2);
+    expect(calls.some((c) => c.method === "editMessageReplyMarkup" && c.body.message_id === 5)).toBe(true);
+    expect((await turns.list({ limit: 50 })).filter((t) => t.inputKind === "action")).toHaveLength(1);
+  });
+
+  it("a tap on another message still works", async () => {
+    await send(text("Ram Prasad vs Shyam Lal Patna"));
+    await send(tap("yes", 42, 5));
+    await send(text("Ram Prasad vs Shyam Lal Patna"));
+    const before = sent().length;
+    await send(tap("yes", 42, 9));
+    expect(sent().slice(before).some((c) => String(c.body.text).includes("📅"))).toBe(true);
+  });
+
+  it("ignores a clock time copied along with the message", async () => {
+    await send(text("Ram Prasad vs Shyam Lal Patna10:05 PM"));
+    const [ask] = sent();
+    expect(String(ask.body.text)).toContain("Ram Prasad");
+    expect((await sessions.get("tg-42"))?.stage).toBe("confirm");
+  });
+
+  it("sends a reminder that is already due right after the reply", async () => {
+    await send(text("Ram Prasad vs Shyam Lal Patna"));
+    await send(tap("yes", 42, 5));
+    const items = await outbox.list({ cnr: "BRPT010012342023" });
+    const due = items.filter((i) => i.scheduledFor <= nowIso());
+    expect(due.length).toBeGreaterThan(0);
+    expect(due.every((i) => i.status === "sent")).toBe(true);
+    // The answer comes first, then the reminder.
+    const texts = sent().map((c) => String(c.body.text));
+    expect(texts.findIndex((t) => t.includes("📅"))).toBeLessThan(texts.length - 1);
+  });
+});
+
+describe("clock times", () => {
+  it("are removed from typed text", () => {
+    expect(withoutClockTimes("Ram Prasad vs Shyam Lal Patna10:05 PM")).toBe("Ram Prasad vs Shyam Lal Patna");
+    expect(withoutClockTimes("Sita Devi 9.30 am")).toBe("Sita Devi");
+    expect(withoutClockTimes("hearing at 14:30")).toBe("hearing at");
+  });
+
+  it("leave CNR numbers and other numbers alone", () => {
+    expect(withoutClockTimes("BRPT010012342023")).toBe("BRPT010012342023");
+    expect(withoutClockTimes("case 1234/2023")).toBe("case 1234/2023");
+    expect(cnrFromSpeech("BRPT010012342023 10:05 PM").cnr).toBe("BRPT010012342023");
+    expect(cnrFromSpeech("Patna10:05 PM").cnr).toBeUndefined();
   });
 });

@@ -7,6 +7,8 @@ import { messaging, speech } from "@/adapters";
 import { telegram, toTelegramContact, type TelegramButton } from "@/adapters/messaging/telegram";
 import { log, maskContact } from "@/platform/logger";
 import { sessions } from "@/platform/repositories/sessions";
+import { leases } from "@/platform/repositories/leases";
+import { outboxService } from "@/services/outbox-service";
 import { LANGS } from "@/core/i18n/languages";
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
@@ -30,8 +32,11 @@ type TgMessage = {
 export type TelegramUpdate = {
   update_id: number;
   message?: TgMessage;
-  callback_query?: { id: string; from: { id: number; language_code?: string }; data?: string; message?: { chat: { id: number } } };
+  callback_query?: { id: string; from: { id: number; language_code?: string }; data?: string; message?: { message_id: number; chat: { id: number } } };
 };
+
+/** How long a tapped button stays used up. */
+const TAP_MEMORY_MS = 7 * 24 * 60 * 60 * 1000;
 
 const sessionOf = (chatId: number | string) => `tg-${chatId}`;
 
@@ -118,6 +123,14 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
     let extraButtons: TelegramButton[][] | undefined;
     if (tapped) {
       await telegram.answerCallback(tapped.id);
+      // Buttons answer one question once. A double tap, or a tap on an old
+      // message, would otherwise be answered again; the claim lives in the
+      // database, so it holds when the taps reach different servers.
+      const messageId = tapped.message?.message_id;
+      if (messageId !== undefined) {
+        if (!(await leases.acquire(`tg-tap:${chatId}:${messageId}`, tapped.id, TAP_MEMORY_MS))) return;
+        void telegram.clearButtons(String(chatId), messageId);
+      }
       const data = tapped.data ?? "";
       if (data === "yes" || data === "no") input = { ...base, action: data };
       // A picked language: start again in it, and stop switching.
@@ -154,6 +167,9 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
     const result = await runTurn(input);
     await reply(chatId, sessionId, result, extraButtons);
     logger.info("telegram turn", { contact: maskContact(contact), kind: result.kind });
+    // A reminder already due (the hearing is close) goes out now, after the reply.
+    if (result.reminder) await outboxService.sendDueFor(contact);
+    if (tapped) await leases.sweep("tg-tap:").catch(() => undefined);
   } catch (err) {
     logger.error("telegram turn failed", { contact: maskContact(contact), err });
   }

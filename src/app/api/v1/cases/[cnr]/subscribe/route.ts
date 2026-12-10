@@ -2,6 +2,7 @@
 // reminders for a case, from the web app's "Remind me" form. relation =
 // "family" signs up a family member (a son for his father's case).
 
+import { after } from "next/server";
 import { z } from "zod";
 import { AppError } from "@/platform/errors";
 import { readJson, route } from "@/platform/http";
@@ -38,6 +39,7 @@ export const POST = route<{ params: Promise<{ cnr: string }> }>("subscribe", asy
   const res = await caseService.get(cnr, { track: true });
   if (!res) throw new AppError("CASE_NOT_FOUND");
   const { reminder } = await outboxService.subscribe(res.record, phone, body.channel, body.lang, body.relation);
+  if (reminder) after(() => outboxService.sendDueFor(phone).catch(() => undefined));
   const next = res.record.nextHearing;
   const p = phrases(body.lang);
   return Response.json({

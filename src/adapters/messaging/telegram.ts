@@ -68,6 +68,11 @@ export const telegram = {
     await api("answerCallbackQuery", { callback_query_id: callbackQueryId }).catch(() => undefined);
   },
 
+  /** Takes the buttons off a message, once one of them has been tapped. */
+  async clearButtons(chatId: string, messageId: number): Promise<void> {
+    await api("editMessageReplyMarkup", { chat_id: chatId, message_id: messageId, reply_markup: { inline_keyboard: [] } }).catch(() => undefined);
+  },
+
   async typing(chatId: string, action: "typing" | "record_voice" = "typing"): Promise<void> {
     await api("sendChatAction", { chat_id: chatId, action }).catch(() => undefined);
   },

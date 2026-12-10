@@ -173,6 +173,16 @@ export const outbox = {
     return rows.map(toItem).sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor));
   },
 
+  /** Claim the due rows for one contact (pending → sending), oldest first. */
+  async claimDueFor(contact: string, now = nowIso()): Promise<OutboxItem[]> {
+    const rows = await (await store()).all(
+      "UPDATE outbox SET status = 'sending', attempts = attempts + 1 WHERE contact = ? AND status = 'pending' AND scheduled_for <= ? RETURNING *",
+      contact,
+      now,
+    );
+    return rows.map(toItem).sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor));
+  },
+
   /** Claim one row regardless of schedule ("Send now" in the console). */
   async claim(id: number): Promise<OutboxItem | undefined> {
     const r = await (await store()).get(

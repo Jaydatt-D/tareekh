@@ -201,8 +201,22 @@ export type CnrParse = { cnr?: string; partial?: string };
  * are collected, digits after that. Ordinary words around the number
  * ("mera case number hai…") are ignored.
  */
+/**
+ * Clock times like "10:05 PM" or "9.30 am" removed. A message copied from a
+ * chat often ends with the time it was sent ("…Patna10:05 PM"), and its digits
+ * would otherwise be read as part of a CNR number.
+ */
+export function withoutClockTimes(text: string): string {
+  return text
+    .replace(/(?<![\d:])\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?\s?m\b\.?)?(?![\d:])/gi, " ")
+    .replace(/(?<![\d.])\d{1,2}\.\d{2}\s*[ap]\.?\s?m\b\.?/gi, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 export function cnrFromSpeech(text: string): CnrParse {
   // A CNR typed or recognised as one word already.
+  text = withoutClockTimes(text);
   const direct = normalizeCnr(asciiDigits(text)).match(CNR_FIND);
   if (direct) return { cnr: direct[0] };
 

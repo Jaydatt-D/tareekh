@@ -129,6 +129,17 @@ export const outboxService = {
     return due.length;
   },
 
+  /**
+   * Send what is already due for one contact. A reminder set close to the
+   * hearing is due at once; on Vercel no background loop runs, so it is sent
+   * right after the reply instead of waiting for the console.
+   */
+  async sendDueFor(contact: string): Promise<number> {
+    const due = await outbox.claimDueFor(contact);
+    for (const item of due) await outboxService.deliver(item);
+    return due.length;
+  },
+
   /** "Send now" from the console. */
   async sendNow(id: number): Promise<OutboxItem | undefined> {
     const item = await outbox.claim(id);
