@@ -9,6 +9,9 @@ import { telegram, toTelegramContact, type TelegramButton } from "@/adapters/mes
 import { config } from "@/platform/config";
 import { log, maskContact } from "@/platform/logger";
 import { people } from "@/platform/repositories/people";
+import { linkCodes } from "@/platform/repositories/links";
+import { take } from "@/platform/rate-limit";
+import { linkService } from "@/services/link-service";
 import { sessions } from "@/platform/repositories/sessions";
 import { leases } from "@/platform/repositories/leases";
 import { outboxService } from "@/services/outbox-service";
@@ -109,6 +112,34 @@ async function reply(chatId: number, sessionId: string, result: TurnResult, butt
   await messaging.sendTelegram(toTelegramContact(chatId), telegramBody(result), result.speech.url, buttons ?? (await buttonsFor(result, sessionId)));
 }
 
+/** Digit codes are guessable in a million tries: 5 per chat per 10 minutes. */
+const DIGIT_TRIES = { capacity: 5, perMinute: 0.5 };
+
+/**
+ * A code from the app (/start <token>, /link 123456 or just the digits):
+ * join that browser to this chat, then answer the case it was showing.
+ */
+async function linkFromApp(chatId: number, sessionId: string, base: Omit<TurnInput, "text">, lang: Lang, code: { ownerId: string; cnr?: string } | null): Promise<void> {
+  const p = phrases(lang);
+  // Only a browser's code links here; one made by /link in a chat does not.
+  if (!code || /^(tg|wa|call)-/.test(code.ownerId)) {
+    await telegram.sendText(String(chatId), p.codeBad);
+    return;
+  }
+  await linkService.join(code.ownerId, sessionId);
+  await telegram.sendText(String(chatId), p.linked);
+  logger.info("telegram linked to the app", { contact: maskContact(toTelegramContact(chatId)) });
+  if (!code.cnr) return;
+  // The person was looking at this case in the app: they have seen it is theirs.
+  const s = await sessions.getOrCreate(sessionId, "telegram", lang, toTelegramContact(chatId));
+  s.stage = "confirm";
+  s.pendingCnr = code.cnr;
+  await sessions.save(s);
+  const result = await runTurn({ ...base, action: "yes" });
+  await reply(chatId, sessionId, result);
+  if (result.reminder) await outboxService.sendDueFor(toTelegramContact(chatId));
+}
+
 /** Handles one update from Telegram. Never throws: failures are logged. */
 export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
   if (!(await firstTime(update.update_id))) return;
@@ -157,8 +188,28 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
       const text = (message.text ?? "").trim();
       const voice = message.voice ?? message.audio;
       const picture = message.photo?.length ? message.photo[message.photo.length - 1] : message.document?.mime_type?.startsWith("image/") ? message.document : undefined;
+      const lang = existing?.lang ?? base.defaultLang ?? "hi";
+      const startToken = /^\/start\s+([A-Za-z0-9_-]{16,64})$/.exec(text)?.[1];
+      const digits = /^(?:\/link\s+)?(\d{6})$/i.exec(text)?.[1];
       if (/^\/(language|lang|bhasha)\b/i.test(text)) {
         await telegram.sendText(String(chatId), CHOOSE_LANGUAGE, languageButtons());
+        return;
+      } else if (startToken) {
+        await linkFromApp(chatId, sessionId, base, lang, await linkCodes.consume(startToken, "token"));
+        return;
+      } else if (digits && (text.startsWith("/") || (await linkCodes.digitsLive()))) {
+        // Six digits alone are a link code only while one is waiting; otherwise
+        // they go on as an ordinary message.
+        const code = take(`tg-digits:${chatId}`, DIGIT_TRIES) ? await linkCodes.consume(digits, "digits") : null;
+        await linkFromApp(chatId, sessionId, base, lang, code);
+        return;
+      } else if (/^\/link\b/i.test(text)) {
+        const { code } = await linkCodes.create("token", sessionId, existing?.lastCnr);
+        await telegram.sendText(String(chatId), phrases(lang).linkHere(`${config.publicBaseUrl}/?link=${code}`));
+        return;
+      } else if (/^\/unlink\b/i.test(text)) {
+        await linkService.unlinkTelegram(sessionId);
+        await telegram.sendText(String(chatId), phrases(lang).unlinked);
         return;
       } else if (/^\/(start|help)\b/.test(text)) {
         // The greeting comes with the language buttons, so anyone can switch at once.

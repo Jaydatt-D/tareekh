@@ -12,6 +12,8 @@ type SessionRow = { state_json: string; updated_at: string };
 export const linkService = {
   async join(webOwnerId: string, telegramConv: string): Promise<void> {
     if (webOwnerId === telegramConv) return;
+    // Only a browser joins a chat; two chats are never merged.
+    if (!webOwnerId || /^(tg|wa|call)-/.test(webOwnerId) || !telegramConv.startsWith("tg-")) throw new Error("join: a browser session and a Telegram conversation are needed");
     const webSessions = await links.sessionsOf(webOwnerId);
     const chat = telegramConv.replace(/^tg-/, "");
     const now = nowIso();

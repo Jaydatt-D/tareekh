@@ -38,6 +38,11 @@ export type Phrases = {
   remindOffer: string;
   /** On the web, linked to Telegram: reminders would go to the chat. */
   remindOfferTelegram: string;
+  /** Linking the app and the Telegram chat. */
+  linked: string;
+  linkHere: (url: string) => string;
+  unlinked: string;
+  codeBad: string;
   remindDeclined: string;
   /** "No" to the case found on a photographed paper: ask for its CNR. */
   noPhoto: string;
@@ -95,6 +100,10 @@ const BASE: Record<BaseLang, Phrases> = {
     photoLimit: "थोड़े समय में बहुत सारी फ़ोटो आ गईं। एक घंटे बाद फिर भेजिए, या केस के बारे में बोलिए।",
     remindOffer: "क्या तारीख़ से दो दिन पहले याद दिला दूँ? हाँ बोलिए, या कुछ और पूछिए।",
     remindOfferTelegram: "क्या तारीख़ से दो दिन पहले आपके Telegram पर याद दिला दूँ? हाँ बोलिए, या कुछ और पूछिए।",
+    linked: "Tareekh ऐप से जुड़ गया ✓ अब ऐप और यहाँ एक ही बातचीत चलेगी।",
+    linkHere: (url) => `यह लिंक खोलिए, ऐप इसी बातचीत से जुड़ जाएगा (10 मिनट तक):\n${url}`,
+    unlinked: "ऐप से जुड़ाव हटा दिया। यह चैट अब अलग चलेगी।",
+    codeBad: "यह कोड काम नहीं किया। ऐप में नया कोड बनाइए।",
     remindDeclined: "ठीक है। केस के बारे में कुछ और पूछना हो तो पूछिए।",
     noPhoto: "ठीक है। कागज़ पर छपा CNR नंबर पढ़कर बताइए। इसमें 16 अक्षर और अंक होते हैं।",
     needsCheck: "कोई बात अलग लगे तो अपने कोर्ट नोटिस या कोर्ट ऑफ़िस से मिला लें।",
@@ -147,6 +156,10 @@ const BASE: Record<BaseLang, Phrases> = {
     photoLimit: "Too many photos in a short time. Please send it again in an hour, or tell me about your case.",
     remindOffer: "Shall I remind you two days before the date? Say yes, or ask something else.",
     remindOfferTelegram: "Shall I remind you on Telegram two days before the date? Say yes, or ask something else.",
+    linked: "Linked to the Tareekh app ✓ The app and this chat are now one conversation.",
+    linkHere: (url) => `Open this link and the app joins this conversation (works for 10 minutes):\n${url}`,
+    unlinked: "Unlinked from the app. This chat now runs on its own.",
+    codeBad: "That code didn't work. Make a new one in the app.",
     remindDeclined: "Okay. Ask me anything else about your case.",
     noPhoto: "Okay. Please read out the CNR number printed on the paper. It has 16 letters and numbers.",
     needsCheck: "If anything looks different, check your court notice or the court office.",
@@ -199,6 +212,10 @@ const BASE: Record<BaseLang, Phrases> = {
     photoLimit: "थोड्या वेळात खूप फोटो आले. एका तासाने पुन्हा पाठवा, किंवा केसबद्दल बोला.",
     remindOffer: "तारखेच्या दोन दिवस आधी आठवण करून देऊ का? हो म्हणा, किंवा दुसरे काही विचारा.",
     remindOfferTelegram: "तारखेच्या दोन दिवस आधी तुमच्या Telegram वर आठवण करून देऊ का? हो म्हणा, किंवा दुसरे काही विचारा.",
+    linked: "Tareekh ॲपशी जोडले ✓ आता ॲप आणि हे चॅट एकच संवाद आहे.",
+    linkHere: (url) => `ही लिंक उघडा, ॲप याच संवादाशी जोडले जाईल (10 मिनिटे चालेल):\n${url}`,
+    unlinked: "ॲपशी जोडणी काढली. हे चॅट आता वेगळे चालेल.",
+    codeBad: "हा कोड चालला नाही. ॲपमध्ये नवीन कोड बनवा.",
     remindDeclined: "ठीक आहे. केसबद्दल आणखी काही विचारायचे असेल तर विचारा.",
     noPhoto: "ठीक आहे. कागदावर छापलेला CNR नंबर वाचून सांगा. त्यात 16 अक्षरे आणि अंक असतात.",
     needsCheck: "काही वेगळं वाटलं तर कोर्ट नोटीस किंवा कोर्ट ऑफिसमध्ये खात्री करा.",
@@ -251,6 +268,10 @@ const BASE: Record<BaseLang, Phrases> = {
     photoLimit: "অল্প সময়ে অনেক ছবি এসেছে। এক ঘণ্টা পরে আবার পাঠান, অথবা মামলার কথা বলুন।",
     remindOffer: "তারিখের দুদিন আগে মনে করিয়ে দেব? হ্যাঁ বলুন, অথবা অন্য কিছু জিজ্ঞেস করুন।",
     remindOfferTelegram: "তারিখের দুদিন আগে আপনার Telegram-এ মনে করিয়ে দেব? হ্যাঁ বলুন, অথবা অন্য কিছু জিজ্ঞেস করুন।",
+    linked: "Tareekh অ্যাপের সঙ্গে যুক্ত হল ✓ এখন অ্যাপ আর এই চ্যাট একই কথোপকথন।",
+    linkHere: (url) => `এই লিংকটি খুলুন, অ্যাপ এই কথোপকথনে যুক্ত হবে (১০ মিনিট চলবে):\n${url}`,
+    unlinked: "অ্যাপ থেকে আলাদা করা হল। এই চ্যাট এখন আলাদা চলবে।",
+    codeBad: "কোডটি কাজ করেনি। অ্যাপে নতুন কোড বানান।",
     remindDeclined: "ঠিক আছে। মামলা নিয়ে আর কিছু জানতে চাইলে জিজ্ঞেস করুন।",
     noPhoto: "ঠিক আছে। কাগজে ছাপা CNR নম্বরটি পড়ে বলুন। এতে 16টি অক্ষর ও সংখ্যা থাকে।",
     needsCheck: "কিছু আলাদা মনে হলে কোর্টের নোটিস বা কোর্ট অফিসে মিলিয়ে নিন।",
@@ -303,6 +324,10 @@ const BASE: Record<BaseLang, Phrases> = {
     photoLimit: "குறுகிய நேரத்தில் நிறைய புகைப்படங்கள் வந்துவிட்டன. ஒரு மணி நேரம் கழித்து மீண்டும் அனுப்புங்கள், அல்லது வழக்கைப் பற்றிச் சொல்லுங்கள்.",
     remindOffer: "தேதிக்கு இரண்டு நாள் முன்பு நினைவூட்டட்டுமா? ஆம் என்று சொல்லுங்கள், அல்லது வேறு ஏதாவது கேளுங்கள்.",
     remindOfferTelegram: "தேதிக்கு இரண்டு நாள் முன்பு உங்கள் Telegram-இல் நினைவூட்டட்டுமா? ஆம் என்று சொல்லுங்கள், அல்லது வேறு ஏதாவது கேளுங்கள்.",
+    linked: "Tareekh செயலியுடன் இணைந்தது ✓ இனி செயலியும் இந்த அரட்டையும் ஒரே உரையாடல்.",
+    linkHere: (url) => `இந்த இணைப்பைத் திறந்தால் செயலி இந்த உரையாடலில் சேரும் (10 நிமிடம் வேலை செய்யும்):\n${url}`,
+    unlinked: "செயலியிலிருந்து பிரிக்கப்பட்டது. இந்த அரட்டை இனி தனியாக இயங்கும்.",
+    codeBad: "அந்தக் குறியீடு வேலை செய்யவில்லை. செயலியில் புதியது உருவாக்குங்கள்.",
     remindDeclined: "சரி. வழக்கைப் பற்றி வேறு ஏதாவது கேட்கலாம்.",
     noPhoto: "சரி. காகிதத்தில் அச்சிடப்பட்ட CNR எண்ணைப் படித்துச் சொல்லுங்கள். அதில் 16 எழுத்துகளும் எண்களும் இருக்கும்.",
     needsCheck: "ஏதாவது வேறுபாடு தெரிந்தால் நீதிமன்ற அறிவிப்பு அல்லது நீதிமன்ற அலுவலகத்தில் சரிபார்க்கவும்.",

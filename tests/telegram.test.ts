@@ -64,6 +64,8 @@ beforeEach(async () => {
   process.env.TELEGRAM_BOT_TOKEN = "123456:test-token";
   reloadConfig();
   await useMemoryDbForTests();
+  // Every test talks as chat 42: start each with fresh rate limits.
+  (globalThis as { __tareekhBuckets?: Map<string, unknown> }).__tareekhBuckets?.clear();
   fakeTelegram();
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -313,3 +315,61 @@ describe("clock times", () => {
     expect(cnrFromSpeech("Patna10:05 PM").cnr).toBeUndefined();
   });
 });
+
+describe("linking from the bot", () => {
+  it("/start with the app's link joins the browser and answers the case on screen", async () => {
+    const { linkCodes, links } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("token", "web-browser-0042", "BRPT010012342023");
+    await send(text(`/start ${code}`));
+    expect(await links.conversationFor("web-browser-0042")).toBe("tg-42");
+    const texts = sent().map((c) => String(c.body.text));
+    expect(texts[0]).toBe(phrases("en").linked);
+    expect(texts.some((t) => t.includes("📅"))).toBe(true);
+  });
+
+  it("a used link gets 'that code didn't work'", async () => {
+    const { linkCodes } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("token", "web-browser-0042");
+    await send(text(`/start ${code}`));
+    calls = [];
+    await send(text(`/start ${code}`));
+    expect(String(sent()[0].body.text)).toBe(phrases("en").codeBad);
+  });
+
+  it("six digits link when a code is waiting, and are tried at most 5 times in 10 minutes", async () => {
+    const { linkCodes, links } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("digits", "web-browser-0043");
+    for (let i = 0; i < 5; i++) await send(text(code === "000000" ? "111111" : "000000", 77));
+    calls = [];
+    await send(text(code, 77)); // the right code, but too many tries
+    expect(await links.conversationFor("web-browser-0043")).toBe("web-browser-0043");
+    await send(text(`/link ${code}`));
+    expect(await links.conversationFor("web-browser-0043")).toBe("tg-42");
+  });
+
+  it("six digits with no code waiting are an ordinary message", async () => {
+    await send(text("123456"));
+    expect(String(sent()[0].body.text)).not.toBe(phrases("en").codeBad);
+    expect((await turns.list({ limit: 5 })).length).toBe(1);
+  });
+
+  it("/link gives a web link that opens the app linked, and /unlink undoes every link", async () => {
+    const { linkCodes, links } = await import("@/platform/repositories/links");
+    const { linkService } = await import("@/services/link-service");
+    await send(text("Ram Prasad vs Shyam Lal Patna"));
+    await send(tap("yes"));
+    calls = [];
+    await send(text("/link"));
+    const msg = String(sent()[0].body.text);
+    const token = /\?link=([A-Za-z0-9_-]+)/.exec(msg)?.[1];
+    expect(token).toBeTruthy();
+    expect(await linkCodes.consume(token!, "token")).toEqual({ ownerId: "tg-42", cnr: "BRPT010012342023" });
+
+    await linkService.join("web-browser-0044", "tg-42");
+    calls = [];
+    await send(text("/unlink"));
+    expect(String(sent()[0].body.text)).toBe(phrases("en").unlinked);
+    expect(await links.conversationFor("web-browser-0044")).toBe("web-browser-0044");
+  });
+});
+

@@ -38,10 +38,16 @@ if (!process.argv.includes("--info")) {
     "": [
       { command: "start", description: "Start again" },
       { command: "language", description: "Choose your language (10 Indian languages)" },
+      { command: "history", description: "Your earlier cases" },
+      { command: "link", description: "Continue in the Tareekh app" },
+      { command: "unlink", description: "Disconnect the app" },
     ],
     hi: [
       { command: "start", description: "फिर से शुरू करें" },
       { command: "language", description: "भाषा चुनें (10 भारतीय भाषाएँ)" },
+      { command: "history", description: "आपके पिछले केस" },
+      { command: "link", description: "Tareekh ऐप में जारी रखें" },
+      { command: "unlink", description: "ऐप से जुड़ाव हटाएँ" },
     ],
   };
   const about = {
