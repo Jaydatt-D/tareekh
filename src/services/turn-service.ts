@@ -27,6 +27,7 @@ import { readOrder } from "@/core/orders/reader";
 import { ORDER_PHRASES } from "@/core/orders/phrases";
 import type { NoticeReading } from "@/ports";
 import { detectLang, isLang, isPhraseLang, phraseLang } from "@/core/i18n/languages";
+import { languageCommand, startOverCommand } from "@/core/nlu/commands";
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { mergeUnderstanding, understandByRules } from "@/core/nlu/rules";
@@ -53,13 +54,15 @@ export type TurnInput = {
   choice?: string;
   /** A language the person picked; detection then stops switching it. */
   lang?: Lang;
+  /** A first guess for a new conversation (e.g. the phone's language); detection may still switch it. */
+  defaultLang?: Lang;
   phone?: string;
   /** The network (or phone) the turn came from, for per-network limits. */
   clientKey?: string;
   /** Build the answer only: no speech, no entry in the turn log (saved answers for offline use). */
   silent?: boolean;
   /** Where a text came from: the browser's speech recognition, a typed message, a sample chip. */
-  source?: "browser" | "typed" | "sample" | "whatsapp" | "phone";
+  source?: "browser" | "typed" | "sample" | "whatsapp" | "phone" | "telegram";
   /** Voice a long reply in two parts; the caller then asks for speech.restText. */
   speakInParts?: boolean;
   requestId?: string;
@@ -307,10 +310,10 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       const template = composeAnswer(res.record, session.lang, { outdated: res.outdated });
       const out = await explain(res.record, session.lang, "answer", template, timings, providers);
       const text = res.outdated && out.by === "llm" ? `${out.text} ${p.outdated}` : out.text;
-      // On WhatsApp and phone calls the number is known: remind automatically.
+      // On WhatsApp, Telegram and phone calls the contact is known: remind automatically.
       let reminder: Draft["reminder"];
       if (session.phone && res.record.nextHearing && !res.record.status.disposed) {
-        const { reminder: r } = await outboxService.subscribe(res.record, session.phone, deliveryChannelFor(session.channel), session.lang);
+        const { reminder: r } = await outboxService.subscribe(res.record, session.phone, deliveryChannelFor(session.channel, session.phone), session.lang);
         if (r) reminder = { hearingDate: res.record.nextHearing.date, label: shortDate(res.record.nextHearing.date, phraseLang(session.lang)), sendAt: r.scheduledFor, channel: r.channel };
       }
       // On the web the number is not known: offer the reminder out loud.
@@ -418,7 +421,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       if (!decision.family) session.phone = decision.phone;
       if (!res?.record.nextHearing || res.record.status.disposed) return say("reminder_set", p.remindNoDate, false);
       const relation = decision.family ? "family" : "self";
-      const { reminder } = await outboxService.subscribe(res.record, decision.phone, deliveryChannelFor(session.channel), session.lang, relation);
+      const { reminder } = await outboxService.subscribe(res.record, decision.phone, deliveryChannelFor(session.channel, decision.phone), session.lang, relation);
       const label = shortDate(res.record.nextHearing.date, phraseLang(session.lang));
       return say("reminder_set", decision.family ? p.familySet(label) : p.remindSet(label), false, {
         reminder: reminder ? { hearingDate: res.record.nextHearing.date, label, sendAt: reminder.scheduledFor, channel: reminder.channel } : undefined,
@@ -463,7 +466,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   setSessionInContext(hashSession(input.sessionId));
   enforce(`turn:${input.sessionId}`, LIMITS.turnPerSession);
 
-  const session = await sessions.getOrCreate(input.sessionId, input.channel, input.lang ?? "hi", input.phone);
+  const session = await sessions.getOrCreate(input.sessionId, input.channel, input.lang ?? input.defaultLang ?? "hi", input.phone);
   session.turnCount += 1;
   if (input.lang && isLang(input.lang)) {
     session.lang = input.lang;
@@ -544,6 +547,20 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     if (text.replace(/[^\p{L}\p{N}\p{M}]/gu, "").length < 2) {
       session.failures += 1;
       draft = say("retry", session.failures >= 2 ? phrases(session.lang).retryPhoto : phrases(session.lang).retry, true);
+    } else if (languageCommand(text) || startOverCommand(text)) {
+      // Spoken commands: "Tamil mein bolo" switches (and keeps) the language;
+      // "नया केस" starts over. Either way, greet afresh.
+      const switchTo = languageCommand(text);
+      if (switchTo) {
+        session.lang = switchTo;
+        session.langPinned = true;
+      }
+      session.failures = 0;
+      session.stage = "idle";
+      session.pendingCnr = undefined;
+      session.candidates = undefined;
+      understanding = actionUnderstanding("reset", undefined);
+      providers.understand = "rules";
     } else {
       session.failures = 0;
       if (!session.langPinned) {

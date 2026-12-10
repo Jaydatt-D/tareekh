@@ -43,6 +43,15 @@ type Verified = { ssl: { ca: string; rejectUnauthorized: true } } & Record<strin
 
 export function pgConnectOptions(url: string, caPath?: string): { connectionString: string } | Verified {
   if (!isSupabaseHost(url)) return { connectionString: url };
+  const fields: Record<string, unknown> = { ...parse(withoutTls(url)) };
+  for (const key of TLS_KEYS) delete fields[key];
+  for (const [key, value] of Object.entries(fields)) if (value === null || value === undefined || value === "") delete fields[key];
+  fields.host = hostOf(url);
+  if (typeof fields.port === "string") fields.port = Number(fields.port);
+  // The certificate itself (pasted into a hosting dashboard such as Vercel's,
+  // where a one-line setting turns its newlines into "\n"), or a path to it.
+  const pasted = caPath?.trim();
+  if (pasted?.startsWith("-----BEGIN")) return { ...fields, ssl: { ca: pasted.replace(/\\n/g, "\n"), rejectUnauthorized: true } };
   // The ignore comment stops the build from tracing the whole project; the
   // certificate is shipped explicitly (outputFileTracingIncludes in next.config).
   const file = path.resolve(/*turbopackIgnore: true*/ process.cwd(), caPath || DEFAULT_CA_PATH);
@@ -51,10 +60,5 @@ export function pgConnectOptions(url: string, caPath?: string): { connectionStri
       `Supabase needs its CA certificate at ${file}. In the Supabase dashboard open Project Settings → Database → SSL Configuration → Download Certificate and save it there (or set DATABASE_CA_CERT).`,
     );
   }
-  const fields: Record<string, unknown> = { ...parse(withoutTls(url)) };
-  for (const key of TLS_KEYS) delete fields[key];
-  for (const [key, value] of Object.entries(fields)) if (value === null || value === undefined || value === "") delete fields[key];
-  fields.host = hostOf(url);
-  if (typeof fields.port === "string") fields.port = Number(fields.port);
   return { ...fields, ssl: { ca: fs.readFileSync(file, "utf8"), rejectUnauthorized: true } };
 }

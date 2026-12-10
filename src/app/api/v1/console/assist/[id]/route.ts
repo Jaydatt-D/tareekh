@@ -8,6 +8,7 @@ import { readJson, requireConsole, route } from "@/platform/http";
 import { assist } from "@/platform/repositories/assist";
 import { isValidCnr, normalizeCnr } from "@/core/cnr/cnr";
 import { caseService } from "@/services/case-service";
+import { deliveryChannelFor } from "@/platform/repositories/outbox";
 import { outboxService } from "@/services/outbox-service";
 
 export const runtime = "nodejs";
@@ -30,7 +31,7 @@ export const POST = route<{ params: Promise<{ id: string }> }>("console.assist",
   if (cnr) {
     const found = await caseService.get(cnr, { track: true });
     if (!found) throw new AppError("CASE_NOT_FOUND");
-    if (existing.contact) await outboxService.subscribe(found.record, existing.contact, "whatsapp", existing.lang);
+    if (existing.contact) await outboxService.subscribe(found.record, existing.contact, deliveryChannelFor("web", existing.contact), existing.lang);
   }
   return Response.json({ request: await assist.resolve(id, { status: body.status, resolvedCnr: cnr, note: body.note }) });
 });

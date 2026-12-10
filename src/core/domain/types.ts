@@ -12,7 +12,7 @@ export type BaseLang = "hi" | "en" | "bn" | "ta" | "mr";
 /** Languages added later; their text lives in the *-more.ts files. */
 export type MoreLang = Exclude<Lang, BaseLang>;
 
-export type Channel = "web" | "whatsapp" | "voice";
+export type Channel = "web" | "whatsapp" | "voice" | "telegram";
 
 export type CaseFamily = "civil" | "criminal" | "cheque" | "family" | "motor" | "other";
 

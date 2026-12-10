@@ -1,6 +1,6 @@
 // Reminders and updates. Subscribing queues a reminder for the morning two
 // days before the next hearing; the dispatcher sends due messages through
-// WhatsApp or a phone call, or marks them "simulated" when no messaging keys
+// WhatsApp, Telegram or a phone call, or marks them "simulated" when no messaging keys
 // are set, so the whole flow is visible in the console during a demo.
 
 import { messaging, speech } from "@/adapters";
@@ -101,7 +101,12 @@ export const outboxService = {
     try {
       const audio = await speech.synthesize(item.text, item.lang).catch(() => null);
       const audioUrl = audio ? `${config.publicBaseUrl}${audio.url}` : undefined;
-      const res = item.channel === "call" ? await messaging.call(item.contact, { audioUrl, text: item.text, lang: item.lang }) : await messaging.sendWhatsApp(item.contact, item.text, audioUrl);
+      const res =
+        item.channel === "call"
+          ? await messaging.call(item.contact, { audioUrl, text: item.text, lang: item.lang })
+          : item.channel === "telegram"
+            ? await messaging.sendTelegram(item.contact, item.text, audio?.url)
+            : await messaging.sendWhatsApp(item.contact, item.text, audioUrl);
       const status = res.provider === "simulated" ? "simulated" : "sent";
       await outbox.finish(item.id, { status, provider: res.provider });
       logger.info(`message ${status}`, { id: item.id, kind: item.kind, channel: item.channel, contact: maskContact(item.contact), provider: res.provider });

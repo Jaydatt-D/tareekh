@@ -111,6 +111,12 @@ Supabase is plain Postgres, so Tareekh uses it through `DATABASE_URL`.
 
 At start-up Tareekh switches on row-level security for every table in `public`. Supabase's public API roles (`anon`, `authenticated`) therefore can't read or write anything, while the app, which owns the tables, works as usual. The browser tests always use their own SQLite, never `DATABASE_URL`.
 
+**On Vercel:**
+- Use the **Transaction pooler** URI from Connect (port `6543`). Vercel's short-lived servers would use up the session pooler's few connections.
+- Set `DB_POOL_SIZE=2`.
+- Paste the contents of `certs/supabase-ca.crt` into `DATABASE_CA_CERT`. It accepts the certificate text as well as a path.
+- Pick the Tokyo region (`hnd1`) for Functions, so the database is close.
+
 ### WhatsApp and phone (Twilio)
 
 1. Expose the app publicly (deploy it, or `ngrok http 3000`) and set `PUBLIC_BASE_URL`.

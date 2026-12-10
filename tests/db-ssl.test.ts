@@ -51,6 +51,15 @@ describe("pgConnectOptions", () => {
     expect(c.connectionParameters.application_name).toBe("tareekh");
   });
 
+  it("DATABASE_CA_CERT may hold the certificate itself (for hosts like Vercel)", () => {
+    const pem = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----";
+    const c = new pg.Client(pgConnectOptions(POOLER, pem)) as unknown as { connectionParameters: { ssl: unknown } };
+    expect(c.connectionParameters.ssl).toEqual({ ca: pem, rejectUnauthorized: true });
+    // Pasted into a one-line setting, the newlines arrive as a literal backslash-n.
+    const oneLine = pgConnectOptions(POOLER, pem.replace(/\n/g, "\\n")) as { ssl: { ca: string } };
+    expect(oneLine.ssl.ca).toBe(pem);
+  });
+
   it("missing CA throws a message naming the path", () => {
     let message = "";
     try {

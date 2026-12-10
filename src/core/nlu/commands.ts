@@ -1,0 +1,51 @@
+// Spoken commands that work the same on every channel: "Tamil mein bolo",
+// "speak in English", "मराठीत बोला", "शुरू से" (start over). Said aloud on a
+// call or in a voice note, or typed. Deliberately strict: "my case is in the
+// Tamil Nadu court" must not switch the language.
+
+import type { Lang } from "@/core/domain/types";
+
+/** How people name each language: English, Hindi and the language's own script. */
+const NAMES: Record<Lang, string[]> = {
+  hi: ["hindi", "हिंदी", "हिन्दी"],
+  en: ["english", "angrezi", "angreji", "inglish", "अंग्रेज़ी", "अंग्रेजी", "इंग्लिश"],
+  bn: ["bangla", "bengali", "बंगाली", "बांग्ला", "বাংলা"],
+  ta: ["tamil", "तमिल", "தமிழ்", "தமிழில்", "தமிழ"],
+  mr: ["marathi", "मराठी", "मराठीत"],
+  te: ["telugu", "तेलुगु", "तेलगु", "తెలుగు", "తెలుగులో"],
+  gu: ["gujarati", "गुजराती", "ગુજરાતી", "ગુજરાતીમાં"],
+  kn: ["kannada", "कन्नड़", "कन्नड", "ಕನ್ನಡ", "ಕನ್ನಡದಲ್ಲಿ"],
+  ml: ["malayalam", "मलयालम", "മലയാളം", "മലയാളത്തിൽ"],
+  pa: ["punjabi", "panjabi", "पंजाबी", "ਪੰਜਾਬੀ", "ਪੰਜਾਬੀ ਵਿੱਚ"],
+};
+
+/** Words that make it a request about the language, not a mention of it. */
+const ASK =
+  /\b(speak|talk|reply|answer|explain|switch|change|use|say|tell|language|please|bolo|boliye|bol|bolna|baat|karo|kariye|samjhao|samjhaiye|bhasha|mein|me|main)\b|बोल|बात|भाषा|समझा|में|बदल|ভাষা|বল|மொழி|பேசு|பேசுங்க|சொல்லு|भाषेत|बोला|భాష|మాట్లాడ|చెప్ప|ભાષા|બોલ|ಭಾಷೆ|ಮಾತನಾಡ|ಹೇಳ|ഭാഷ|സംസാരി|പറയ|ਭਾਸ਼ਾ|ਬੋਲ|ਗੱਲ/iu;
+
+/** "I don't understand English" is not a request for English. */
+const NOT = /\b(nahi|nahin|nai|not|don'?t|dont|no)\b|नहीं|नही|নাই|না\s|இல்லை|కాదు|రాదు|નથી|ಇಲ್ಲ|ഇല്ല|ਨਹੀਂ/iu;
+
+/** Words that are about a place or a court, not the language ("Tamil Nadu", "Bangla Sahib"). */
+const PLACE = /\bnadu\b|नाडु|நாடு|\bsahib\b|\bcourt\b|कोर्ट|न्यायालय|\bdistrict\b|ज़िला|जिला/iu;
+
+const words = (text: string) => text.trim().split(/\s+/).filter(Boolean);
+
+/** The language someone asked to switch to, if this is such a request. */
+export function languageCommand(text: string): Lang | null {
+  const t = text.toLowerCase().replace(/[.,!?।]+/g, " ").trim();
+  const n = words(t).length;
+  if (n === 0 || n > 8 || PLACE.test(t) || NOT.test(t)) return null;
+  const found = (Object.keys(NAMES) as Lang[]).filter((lang) => NAMES[lang].some((name) => t.includes(name)));
+  if (found.length !== 1) return null;
+  // "Tamil" or "English please" on its own, or a clear request around it.
+  return n <= 2 || ASK.test(t) ? found[0] : null;
+}
+
+const START_OVER = /^(start\s+(again|over)|new\s+case|another\s+case|naya\s+case|dusra\s+case|shuru\s+se|नया\s+केस|दूसरा\s+केस|शुरू\s+से|फिर\s+से\s+शुरू|नवीन\s+केस|নতুন\s+মামলা|புதிய\s+வழக்கு|కొత్త\s+కేసు|નવો\s+કેસ|ಹೊಸ\s+ಪ್ರಕರಣ|പുതിയ\s+കേസ്|ਨਵਾਂ\s+ਕੇਸ)(?=\s|$)/iu;
+
+/** "Start again" / "नया केस": forget the case in hand and begin a new one. */
+export function startOverCommand(text: string): boolean {
+  const t = text.toLowerCase().replace(/[.,!?।]+/g, " ").trim();
+  return words(t).length <= 5 && START_OVER.test(t);
+}
