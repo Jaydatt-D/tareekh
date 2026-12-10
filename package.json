@@ -10,9 +10,10 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:pg": "cross-env TAREEKH_TEST_DB=pglite vitest run",
+    "test:pg": "cross-env TAREEKH_TEST_DB=pglite vitest run --maxWorkers=50%",
     "test:e2e": "playwright test",
     "eval": "vitest run --config vitest.eval.config.ts",
+    "db:copy": "tsx scripts/copy-sqlite-to-postgres.ts",
     "telegram:webhook": "node --env-file-if-exists=.env.local scripts/telegram-webhook.mjs"
   },
   "dependencies": {
@@ -49,6 +50,7 @@
     "eslint-config-next": "^16.4.6",
     "postcss": "^8.5.34",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^4.0.0"
   }

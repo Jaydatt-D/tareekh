@@ -33,7 +33,7 @@ describe(`store (${process.env.TAREEKH_TEST_DB ?? "sqlite"})`, () => {
   it("migrations are idempotent", async () => {
     await migrate(db);
     const versions = await db.all<{ version: unknown }>("SELECT version FROM schema_migrations ORDER BY version");
-    expect(versions.map((v) => Number(v.version))).toEqual([1, 2, 3, 4]);
+    expect(versions.map((v) => Number(v.version))).toEqual([1, 2, 3, 4, 5]);
   });
 
   it("a failed transaction leaves nothing behind", async () => {
@@ -44,6 +44,16 @@ describe(`store (${process.env.TAREEKH_TEST_DB ?? "sqlite"})`, () => {
       }),
     ).rejects.toThrow("boom");
     expect(await db.get("SELECT * FROM leases WHERE name = ?", "x")).toBeUndefined();
+  });
+
+  it.runIf(process.env.TAREEKH_TEST_DB === "pglite" || process.env.TAREEKH_TEST_DB === "postgres")("postgres: every app table has row-level security", async () => {
+    const unlocked = await db.all<{ relname: string }>(
+      "SELECT relname FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace AND NOT relrowsecurity",
+    );
+    expect(unlocked.map((r) => r.relname)).toEqual([]);
+    // The owner (the app) is not blocked.
+    await db.run("INSERT INTO sessions (id, channel, state_json, updated_at) VALUES (?, ?, ?, ?)", "rls", "web", "{}", "2026-12-10");
+    expect(await db.get("SELECT id FROM sessions WHERE id = ?", "rls")).toEqual({ id: "rls" });
   });
 
   it("counts come back as numbers", async () => {
@@ -90,7 +100,7 @@ describe("audio", () => {
     const bytes = Buffer.from([0x49, 0x44, 0x33, 0, 1, 2, 250, 255]);
     const id = "a".repeat(40);
     expect(await audioStore.has(id)).toBe(false);
-    await audioStore.put(id, bytes, "audio/mpeg");
+    await audioStore.put(id, bytes, "audio/mpeg", null);
     const got = await audioStore.get(id);
     expect(got?.mime).toBe("audio/mpeg");
     expect(got?.data.equals(bytes)).toBe(true);

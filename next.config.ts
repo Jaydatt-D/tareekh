@@ -33,6 +33,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   serverExternalPackages: ["twilio"],
+  // Supabase's root CA, read at run time to verify the database connection.
+  outputFileTracingIncludes: { "/*": ["certs/**/*"] },
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

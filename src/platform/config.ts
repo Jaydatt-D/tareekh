@@ -33,6 +33,8 @@ const Schema = z.object({
   DATA_DIR: z.string().optional().default("./data"),
   /** postgres://… to use Postgres (several servers); unset = SQLite in DATA_DIR. */
   DATABASE_URL: optional,
+  /** Supabase root CA: a path (default certs/supabase-ca.crt) or the certificate text itself. */
+  DATABASE_CA_CERT: optional,
   DB_POOL_SIZE: intFrom(10, 1, 100),
   /** web = serve requests only; worker = background loops only; all = both (single container). */
   TAREEKH_ROLE: z.enum(["all", "web", "worker"]).optional().default("all"),
@@ -109,9 +111,17 @@ function load(): Env {
   if (cached) return cached;
   const raw: Record<string, string | undefined> = {};
   for (const key of Object.keys(Schema.shape)) raw[key] = clean(process.env[key]);
-  const parsed = Schema.safeParse(raw);
-  // A malformed optional value must never stop the app from starting:
-  // fall back to defaults for everything and keep going.
+  // A malformed value must never stop the app from starting, and must not
+  // throw away the good ones: only the bad settings fall back to their
+  // defaults (a typo in LOG_LEVEL must not drop DATABASE_URL).
+  let parsed = Schema.safeParse(raw);
+  if (!parsed.success) {
+    const bad = [...new Set(parsed.error.issues.map((i) => String(i.path[0])))].filter((k) => k in raw);
+    for (const key of bad) delete raw[key];
+    // Names only, never values: they can hold keys and passwords.
+    console.warn(`[config] invalid value for ${bad.join(", ")}; using the default instead`);
+    parsed = Schema.safeParse(raw);
+  }
   cached = parsed.success ? parsed.data : Schema.parse({});
   return cached;
 }
@@ -140,6 +150,9 @@ export const config = {
     },
     get poolSize() {
       return load().DB_POOL_SIZE;
+    },
+    get caCert() {
+      return load().DATABASE_CA_CERT;
     },
   },
   get role() {

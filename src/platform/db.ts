@@ -19,6 +19,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { config } from "@/platform/config";
 import { log } from "@/platform/logger";
+import { isSupabaseHost, pgConnectOptions } from "@/platform/db-ssl";
 
 export type Param = string | number | null | Uint8Array;
 export type Row = Record<string, unknown>;
@@ -180,6 +181,17 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       );
     `,
   },
+  {
+    version: 5,
+    name: "voice clips expire",
+    // NULL: a fixed phrase, kept and reused. Otherwise deleted after this time.
+    // Clips made before this cannot be told apart, so they expire now and any
+    // fixed phrase among them is made again once, on next use.
+    sql: `
+      ALTER TABLE audio_cache ADD COLUMN expires_at TEXT;
+      UPDATE audio_cache SET expires_at = created_at;
+    `,
+  },
 ];
 
 /** SQLite DDL → Postgres DDL. The rest of the schema is portable as written. */
@@ -254,7 +266,13 @@ class SqliteStore implements Store {
   }
 }
 
-function openSqlite(file: string): SqliteStore {
+export function openSqlite(file: string, opts: { readOnly?: boolean } = {}): SqliteStore {
+  if (opts.readOnly) {
+    // For reading another copy (npm run db:copy): never changes the file.
+    const db = new DatabaseSync(file, { readOnly: true });
+    db.exec("PRAGMA busy_timeout = 3000;");
+    return new SqliteStore(db);
+  }
   if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
@@ -313,7 +331,7 @@ export class PostgresStore implements Store {
 
 async function openPostgres(url: string): Promise<PostgresStore> {
   const { Pool } = await import("pg");
-  const pool = new Pool({ connectionString: url, max: config.db.poolSize, idleTimeoutMillis: 30_000, allowExitOnIdle: true });
+  const pool = new Pool({ ...pgConnectOptions(url, config.db.caCert), max: config.db.poolSize, idleTimeoutMillis: 30_000, allowExitOnIdle: true });
   pool.on("error", (err) => log.error("postgres pool error", { component: "db", err }));
   return new PostgresStore(
     pool,
@@ -396,6 +414,22 @@ export async function migrate(store: Store): Promise<void> {
   }
 }
 
+/**
+ * Postgres only: switch on row-level security for every table in `public`.
+ * Supabase exposes that schema through its web API (anon/authenticated
+ * roles); with RLS on and no policies, those roles see nothing. The app
+ * connects as the tables' owner, which RLS does not restrict (no FORCE).
+ * Runs at every start, so tables added by later migrations are covered.
+ */
+export async function enableRowLevelSecurity(store: Store): Promise<void> {
+  if (store.kind !== "postgres") return;
+  const open = await store.all<{ tablename: string }>("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND NOT rowsecurity");
+  for (const { tablename } of open) {
+    await store.exec(`ALTER TABLE public."${tablename.replace(/"/g, '""')}" ENABLE ROW LEVEL SECURITY`);
+  }
+  if (open.length) log.info("row-level security enabled", { component: "db", tables: open.length });
+}
+
 // ---------------------------------------------------------------------------
 // The process-wide store
 
@@ -405,8 +439,26 @@ async function openConfigured(): Promise<Store> {
   const url = config.db.url;
   const store = url ? await openPostgres(url) : openSqlite(path.resolve(config.dataDir, "tareekh.db"));
   await migrate(store);
-  log.info("database ready", { component: "db", driver: store.kind, ...(url ? {} : { file: path.resolve(config.dataDir, "tareekh.db") }) });
+  await enableRowLevelSecurity(store);
+  log.info("database ready", { component: "db", driver: store.kind, ...(url ? { host: safeHost(url) } : { file: path.resolve(config.dataDir, "tareekh.db") }) });
   return store;
+}
+
+/** A Postgres store at this URL, migrated and with row-level security on. */
+export async function openPostgresStore(url: string): Promise<Store> {
+  const s = await openPostgres(url);
+  await migrate(s);
+  await enableRowLevelSecurity(s);
+  return s;
+}
+
+/** The host of a database URL, for logs: never the user name or password. */
+function safeHost(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "(unparsable DATABASE_URL)";
+  }
 }
 
 /** The process-wide store, opened (and migrated) on first use. */
@@ -418,7 +470,7 @@ export function store(): Promise<Store> {
   return g.__tareekhStore;
 }
 
-const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings"];
+export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings"];
 const gt = globalThis as unknown as { __tareekhTestPg?: Promise<Store> };
 
 /**
@@ -428,6 +480,9 @@ const gt = globalThis as unknown as { __tareekhTestPg?: Promise<Store> };
  */
 export async function useMemoryDbForTests(): Promise<Store> {
   const mode = process.env.TAREEKH_TEST_DB;
+  if (mode === "postgres" && isSupabaseHost(process.env.DATABASE_URL ?? "")) {
+    throw new Error("TAREEKH_TEST_DB=postgres empties every table before each test: refusing to run it against Supabase. Use TAREEKH_TEST_DB=pglite, or a throwaway local Postgres.");
+  }
   if (mode === "pglite" || mode === "postgres") {
     gt.__tareekhTestPg ??= (async () => {
       let s: Store;
@@ -440,6 +495,7 @@ export async function useMemoryDbForTests(): Promise<Store> {
         s = await openPostgres(process.env.DATABASE_URL!);
       }
       await migrate(s);
+      await enableRowLevelSecurity(s);
       return s;
     })();
     const s = await gt.__tareekhTestPg;
