@@ -47,6 +47,11 @@ export type Phrases = {
   /** "My old cases". */
   historyList: (n: number) => string;
   historyEmpty: string;
+  /** A case kept from a paper or a description, not (yet) in the court records. */
+  savedFromPaper: (details: string) => string;
+  savedFromWords: (details: string) => string;
+  savedRecap: (details: string) => string;
+  notCheckedYet: string;
   remindDeclined: string;
   /** "No" to the case found on a photographed paper: ask for its CNR. */
   noPhoto: string;
@@ -103,6 +108,10 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "अभी फ़ोटो पढ़ी नहीं जा सकी। थोड़ी देर में फिर कोशिश कीजिए, या केस के बारे में बोलिए।",
     photoLimit: "थोड़े समय में बहुत सारी फ़ोटो आ गईं। एक घंटे बाद फिर भेजिए, या केस के बारे में बोलिए।",
     remindOffer: "क्या तारीख़ से दो दिन पहले याद दिला दूँ? हाँ बोलिए, या कुछ और पूछिए।",
+    savedFromPaper: (d) => `यह केस अभी कोर्ट के रिकॉर्ड में नहीं मिला, इसलिए आपके काग़ज़ से सहेज लिया: ${d}.`,
+    savedFromWords: (d) => `यह केस अभी कोर्ट के रिकॉर्ड में नहीं मिला, इसलिए जैसा आपने बताया वैसा सहेज लिया: ${d}.`,
+    savedRecap: (d) => `आपके सहेजे केस से: ${d}.`,
+    notCheckedYet: "यह अभी कोर्ट से जाँचा नहीं गया है।",
     linkConfirm: "क्या यह चैट आपके ब्राउज़र में खुले Tareekh ऐप से जोड़ दूँ? हाँ तभी दबाइए जब लिंक आपने ख़ुद खोला हो।",
     historyList: (n) => `आपने ये केस पूछे थे (${n}). केस: एक चुनिए।`,
     historyEmpty: "अभी तक आपने कोई केस नहीं पूछा। पक्षों के नाम, CNR या कोर्ट के कागज़ की फ़ोटो भेजिए।",
@@ -162,6 +171,10 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "I couldn't read the photo just now. Please try again in a moment, or tell me about your case.",
     photoLimit: "Too many photos in a short time. Please send it again in an hour, or tell me about your case.",
     remindOffer: "Shall I remind you two days before the date? Say yes, or ask something else.",
+    savedFromPaper: (d) => `I couldn't find this case in the court records yet, so I've saved it from your paper: ${d}.`,
+    savedFromWords: (d) => `I couldn't find this case in the court records yet, so I've saved it as you told me: ${d}.`,
+    savedRecap: (d) => `From your saved cases: ${d}.`,
+    notCheckedYet: "It isn't checked with the court yet.",
     linkConfirm: "Link this chat to the Tareekh app open in your browser? Tap yes only if you opened the link yourself.",
     historyList: (n) => `Cases you asked about (${n}). Pick one.`,
     historyEmpty: "You haven't asked about a case yet. Send the party names, the CNR, or a photo of a court paper.",
@@ -221,6 +234,10 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "आत्ता फोटो वाचता आला नाही. थोड्या वेळाने पुन्हा प्रयत्न करा, किंवा केसबद्दल बोला.",
     photoLimit: "थोड्या वेळात खूप फोटो आले. एका तासाने पुन्हा पाठवा, किंवा केसबद्दल बोला.",
     remindOffer: "तारखेच्या दोन दिवस आधी आठवण करून देऊ का? हो म्हणा, किंवा दुसरे काही विचारा.",
+    savedFromPaper: (d) => `हा केस अजून कोर्टाच्या नोंदीत सापडला नाही, म्हणून तुमच्या कागदावरून जतन केला: ${d}.`,
+    savedFromWords: (d) => `हा केस अजून कोर्टाच्या नोंदीत सापडला नाही, म्हणून तुम्ही सांगितल्याप्रमाणे जतन केला: ${d}.`,
+    savedRecap: (d) => `तुमच्या जतन केलेल्या केसमधून: ${d}.`,
+    notCheckedYet: "हे अजून कोर्टाकडून तपासलेले नाही.",
     linkConfirm: "हे चॅट तुमच्या ब्राउझरमधील Tareekh ॲपशी जोडू का? लिंक तुम्ही स्वतः उघडली असेल तरच हो दाबा.",
     historyList: (n) => `तुम्ही विचारलेले केस (${n}). एक निवडा.`,
     historyEmpty: "तुम्ही अजून कोणताही केस विचारलेला नाही. पक्षांची नावे, CNR किंवा कोर्टाच्या कागदाचा फोटो पाठवा.",
@@ -280,6 +297,10 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "এখন ছবিটি পড়া গেল না। একটু পরে আবার চেষ্টা করুন, অথবা মামলার কথা বলুন।",
     photoLimit: "অল্প সময়ে অনেক ছবি এসেছে। এক ঘণ্টা পরে আবার পাঠান, অথবা মামলার কথা বলুন।",
     remindOffer: "তারিখের দুদিন আগে মনে করিয়ে দেব? হ্যাঁ বলুন, অথবা অন্য কিছু জিজ্ঞেস করুন।",
+    savedFromPaper: (d) => `মামলাটি এখনও আদালতের রেকর্ডে পাইনি, তাই আপনার কাগজ থেকে রেখে দিলাম: ${d}.`,
+    savedFromWords: (d) => `মামলাটি এখনও আদালতের রেকর্ডে পাইনি, তাই আপনি যেমন বললেন তেমন রেখে দিলাম: ${d}.`,
+    savedRecap: (d) => `আপনার রাখা মামলা থেকে: ${d}.`,
+    notCheckedYet: "এটি এখনও আদালতের সঙ্গে মেলানো হয়নি।",
     linkConfirm: "এই চ্যাটটি আপনার ব্রাউজারে খোলা Tareekh অ্যাপের সঙ্গে যুক্ত করব? লিংকটি নিজে খুলে থাকলে তবেই হ্যাঁ চাপুন।",
     historyList: (n) => `আপনি যে মামলাগুলি জিজ্ঞেস করেছিলেন (${n}). একটি বেছে নিন।`,
     historyEmpty: "আপনি এখনও কোনো মামলা জিজ্ঞেস করেননি। পক্ষদের নাম, CNR বা আদালতের কাগজের ছবি পাঠান।",
@@ -339,6 +360,10 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "இப்போது புகைப்படத்தைப் படிக்க முடியவில்லை. சிறிது நேரத்தில் மீண்டும் முயலுங்கள், அல்லது வழக்கைப் பற்றிச் சொல்லுங்கள்.",
     photoLimit: "குறுகிய நேரத்தில் நிறைய புகைப்படங்கள் வந்துவிட்டன. ஒரு மணி நேரம் கழித்து மீண்டும் அனுப்புங்கள், அல்லது வழக்கைப் பற்றிச் சொல்லுங்கள்.",
     remindOffer: "தேதிக்கு இரண்டு நாள் முன்பு நினைவூட்டட்டுமா? ஆம் என்று சொல்லுங்கள், அல்லது வேறு ஏதாவது கேளுங்கள்.",
+    savedFromPaper: (d) => `இந்த வழக்கு இன்னும் நீதிமன்றப் பதிவுகளில் கிடைக்கவில்லை, எனவே உங்கள் காகிதத்திலிருந்து சேமித்தேன்: ${d}.`,
+    savedFromWords: (d) => `இந்த வழக்கு இன்னும் நீதிமன்றப் பதிவுகளில் கிடைக்கவில்லை, எனவே நீங்கள் சொன்னபடி சேமித்தேன்: ${d}.`,
+    savedRecap: (d) => `நீங்கள் சேமித்த வழக்குகளிலிருந்து: ${d}.`,
+    notCheckedYet: "இது இன்னும் நீதிமன்றத்துடன் சரிபார்க்கப்படவில்லை.",
     linkConfirm: "இந்த அரட்டையை உங்கள் உலாவியில் திறந்துள்ள Tareekh செயலியுடன் இணைக்கட்டுமா? இணைப்பை நீங்களே திறந்திருந்தால் மட்டும் ஆம் அழுத்துங்கள்.",
     historyList: (n) => `நீங்கள் கேட்ட வழக்குகள் (${n}). ஒன்றைத் தேர்ந்தெடுங்கள்.`,
     historyEmpty: "நீங்கள் இன்னும் எந்த வழக்கையும் கேட்கவில்லை. தரப்பினர் பெயர்கள், CNR அல்லது நீதிமன்றக் காகிதத்தின் புகைப்படத்தை அனுப்புங்கள்.",

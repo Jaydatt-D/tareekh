@@ -245,6 +245,13 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       );
     `,
   },
+  {
+    version: 7,
+    name: "cases kept from a paper or a description",
+    // court: found in the court records; paper: read from a photo; said: as
+    // the person described it. The last two aren't checked with the court.
+    sql: `ALTER TABLE case_file ADD COLUMN source TEXT NOT NULL DEFAULT 'court';`,
+  },
 ];
 
 /** SQLite DDL → Postgres DDL. The rest of the schema is portable as written. */

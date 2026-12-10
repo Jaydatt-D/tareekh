@@ -6,6 +6,7 @@
 //
 // The web app, the WhatsApp bot and the phone line all call `runTurn`.
 
+import crypto from "node:crypto";
 import { llm, speech } from "@/adapters";
 import { AppError } from "@/platform/errors";
 import { config } from "@/platform/config";
@@ -14,6 +15,7 @@ import { assist } from "@/platform/repositories/assist";
 import { deliveryChannelFor } from "@/platform/repositories/outbox";
 import { sessions } from "@/platform/repositories/sessions";
 import { isContactSessionId } from "@/core/session-ids";
+import { partiesFrom } from "@/core/nlu/parties";
 import { caseFile } from "@/platform/repositories/case-file";
 import { links } from "@/platform/repositories/links";
 import { sessionHash, turns, type TurnProviders, type TurnTimings } from "@/platform/repositories/turns";
@@ -35,7 +37,7 @@ import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { mergeUnderstanding, understandByRules } from "@/core/nlu/rules";
 import { matchCases, resolve } from "@/core/resolve/matcher";
-import { shortDate } from "@/core/speech/format";
+import { shortDate, todayIst } from "@/core/speech/format";
 import { splitForSpeech } from "@/core/speech/parts";
 import { caseCard, type CaseCard } from "@/services/case-card";
 import { caseService } from "@/services/case-service";
@@ -93,6 +95,7 @@ export type TurnKind =
   | "reminder_set"
   | "assist_offer"
   | "assist_queued"
+  | "case_saved"
   | "no_case";
 
 export type TurnResult = {
@@ -231,6 +234,55 @@ async function caseOnPaper(reading: NoticeReading): Promise<CaseRecord | null> {
   }
 }
 
+function keptDetails(c: { title: string; court?: string; nextDate?: string }, lang: Lang): string {
+  return [c.title, c.court, c.nextDate ? `${ui(lang).nextDate} ${shortDate(c.nextDate, phraseLang(lang))}` : undefined].filter(Boolean).join(", ");
+}
+
+/**
+ * A case the court records don't have (yet): if the paper or the words give
+ * a valid CNR or both parties, keep it in the person's case file, say plainly
+ * that it isn't checked with the court, and set a reminder from the paper's
+ * date where the contact is known. Too little to go on: nothing is kept.
+ */
+async function keepUnmatched(session: Session, channel: Channel, paper: NoticeReading | null, u: Understanding | null, said: string): Promise<{ text: string; reminder?: Draft["reminder"] } | null> {
+  const words = paper ? null : partiesFrom(said);
+  const petitioner = (paper?.petitioner ?? u?.slots.petitioner ?? words?.petitioner)?.trim();
+  const respondent = (paper?.respondent ?? u?.slots.respondent ?? words?.respondent)?.trim();
+  const raw = normalizeCnr(paper?.cnr ?? u?.slots.cnr ?? "");
+  const cnr = isValidCnr(raw) ? raw : undefined;
+  if (!cnr && !(petitioner && respondent)) return null;
+  const court = (paper?.court ?? words?.court ?? u?.slots.court ?? paper?.district ?? u?.slots.district)?.trim() || undefined;
+  const id = cnr ?? `PAPER-${crypto.createHash("sha1").update(`${petitioner}|${respondent}|${court ?? ""}`.toLowerCase()).digest("hex").slice(0, 10).toUpperCase()}`;
+  const title = petitioner && respondent ? `${petitioner} vs ${respondent}` : spokenCnr(id);
+  const nextDate = paper?.nextDate && /^\d{4}-\d{2}-\d{2}$/.test(paper.nextDate) ? paper.nextDate : undefined;
+  const source = paper ? "paper" : "said";
+  await caseFile.record(session.id, { cnr: id, title, court, nextDate, source });
+  const p = phrases(session.lang);
+  const details = keptDetails({ title, court, nextDate }, session.lang);
+  let reminder: Draft["reminder"];
+  // Where the contact is known (Telegram, WhatsApp), remind from the paper's date.
+  const contact = session.phone;
+  if (nextDate && nextDate > todayIst() && contact && !(channel === "web" && contact.startsWith("tg:"))) {
+    const record: CaseRecord = {
+      cnr: id,
+      caseType: { label: "", family: "other" },
+      court: { name: court ?? "", district: paper?.district ?? "", state: "" },
+      petitioners: [{ name: petitioner ?? "" }],
+      respondents: [{ name: respondent ?? "" }],
+      status: { disposed: false },
+      nextHearing: { date: nextDate, purposeRaw: "", stage: "misc" },
+      hearings: [],
+      orders: [],
+      source: { kind: "cache", provider: source, observedAt: new Date().toISOString() },
+    };
+    const { reminder: r } = await outboxService.subscribe(record, contact, deliveryChannelFor(session.channel, contact), session.lang);
+    const label = shortDate(nextDate, phraseLang(session.lang));
+    if (r) reminder = { hearingDate: nextDate, label, sendAt: r.scheduledFor, channel: r.channel };
+  }
+  const saved = source === "paper" ? p.savedFromPaper(details) : p.savedFromWords(details);
+  return { text: `${saved} ${p.notCheckedYet}${reminder ? ` ${p.remindSet(reminder.label)}` : ""}`, reminder };
+}
+
 function followUps(lang: Lang) {
   const l = ui(lang);
   return [...l.followUps, { key: "remind", label: l.remind, say: l.remind }, { key: "legal_help", label: l.legalHelp, say: l.legalHelp }];
@@ -283,6 +335,13 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
     case "confirm_known": {
       const res = await lookup(decision.cnr);
       if (res) return confirmDraft(session, res.record);
+      // One the person added from a paper or a description: what is known.
+      const kept = await caseFile.get(session.id, decision.cnr).catch(() => undefined);
+      if (kept && kept.source !== "court") {
+        session.stage = "idle";
+        session.candidates = undefined;
+        return say("case_saved", `${p.savedRecap(keptDetails(kept, session.lang))} ${p.notCheckedYet}`, false);
+      }
       // The court can still be named from the CNR prefix, even if the case is not found.
       const est = establishmentFor(decision.cnr);
       const extra = est ? ` (${est.local[phraseLang(session.lang)] ?? est.name})` : "";
@@ -519,6 +578,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
 
   let text = withoutClockTimes((input.text ?? "").slice(0, 1000));
   let understanding: Understanding | null = null;
+  let paperReading: NoticeReading | null = null;
   const photo = Boolean(input.image) || input.action === "sample_order";
   const inputKind: "text" | "audio" | "image" | "action" = photo ? "image" : input.action ? "action" : input.audio ? "audio" : "text";
   let draft: Draft | null = null;
@@ -539,6 +599,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     const t0 = Date.now();
     const got = await readPhoto(input.image, { session: input.sessionId, client: input.clientKey });
     const reading = got && "reading" in got ? got.reading : null;
+    paperReading = reading;
     timings.understand = Date.now() - t0;
     if (got && "limited" in got) draft = say("photo_unavailable", phrases(session.lang).photoLimit, true);
     else if (!reading) draft = say("photo_unavailable", llm.available("photo") ? phrases(session.lang).photoFailed : phrases(session.lang).photoKeyNotSet, true);
@@ -629,6 +690,12 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   if (!draft && understanding) {
     const decision = decide(session, understanding, text);
     draft = await execute(decision, session, understanding, text, timings, providers, input.channel);
+    // Not in the court records, but enough to know it again: keep it.
+    // The not-found flow goes on (a second miss still offers a volunteer).
+    if (draft.kind === "not_found" || draft.kind === "assist_offer") {
+      const kept = await keepUnmatched(session, input.channel, paperReading, understanding, text);
+      if (kept) draft = { ...draft, text: draft.kind === "assist_offer" ? `${kept.text} ${phrases(session.lang).assistOffer}` : kept.text, reminder: kept.reminder };
+    }
     // The reminder offer stands for one reply only: "yes" later means something else.
     if (draft.kind !== "answer" && session.stage === "remind_offer") session.stage = "idle";
   }
