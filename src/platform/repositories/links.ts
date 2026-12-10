@@ -70,12 +70,18 @@ export const linkCodes = {
     return Number(row?.n ?? 0);
   },
 
-  async noteDigitFailure(now = new Date()): Promise<void> {
-    await (await store()).run(
-      "INSERT INTO leases (name, holder, expires_at) VALUES (?, 'digits', ?)",
-      `tg-digit-fail:${crypto.randomUUID()}`,
-      new Date(now.getTime() + CODE_MS).toISOString(),
-    );
+  /**
+   * Counts a guess before it is checked, so guesses arriving together all see
+   * each other. Returns the guess's mark, removed again if the code was right.
+   */
+  async noteDigitGuess(now = new Date()): Promise<string> {
+    const name = `tg-digit-fail:${crypto.randomUUID()}`;
+    await (await store()).run("INSERT INTO leases (name, holder, expires_at) VALUES (?, 'digits', ?)", name, new Date(now.getTime() + CODE_MS).toISOString());
+    return name;
+  },
+
+  async forgetDigitGuess(mark: string): Promise<void> {
+    await (await store()).run("DELETE FROM leases WHERE name = ?", mark);
   },
 
   /** Whether any 6-digit code is waiting: only then is a bare "123456" a link code. */

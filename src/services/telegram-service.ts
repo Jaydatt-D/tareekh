@@ -226,9 +226,13 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
       } else if (digits && (text.startsWith("/") || (await linkCodes.digitsLive()))) {
         // Six digits alone are a link code only while one is waiting; otherwise
         // they go on as an ordinary message.
-        const allowed = take(`tg-digits:${chatId}`, DIGIT_TRIES) && (await linkCodes.recentDigitFailures()) < DIGIT_FAILURES_ALL;
-        const code = allowed ? await linkCodes.consume(digits, "digits") : null;
-        if (allowed && !code) await linkCodes.noteDigitFailure();
+        let code: { ownerId: string; cnr?: string } | null = null;
+        if (take(`tg-digits:${chatId}`, DIGIT_TRIES)) {
+          // Counted first, then checked: guesses arriving together see each other.
+          const mark = await linkCodes.noteDigitGuess();
+          if ((await linkCodes.recentDigitFailures()) <= DIGIT_FAILURES_ALL) code = await linkCodes.consume(digits, "digits");
+          if (code) await linkCodes.forgetDigitGuess(mark);
+        }
         await linkFromApp(chatId, sessionId, base, lang, code);
         return;
       } else if (/^\/link\b/i.test(text)) {
