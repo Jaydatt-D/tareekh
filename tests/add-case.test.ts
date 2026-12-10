@@ -10,6 +10,7 @@ import { phrases } from "@/core/i18n/phrases";
 import { reloadConfig } from "@/platform/config";
 import { useMemoryDbForTests } from "@/platform/db";
 import { caseFile } from "@/platform/repositories/case-file";
+import { cases } from "@/platform/repositories/cases";
 import { outbox } from "@/platform/repositories/outbox";
 import { runTurn } from "@/services/turn-service";
 
@@ -54,6 +55,22 @@ describe("a paper whose case isn't in the records", () => {
     expect(r.reminder?.hearingDate).toBe(inDays(20));
     const items = await outbox.list({});
     expect(items.some((i) => i.kind === "reminder" && i.contact === "tg:77")).toBe(true);
+  });
+
+  it("no reminder goes to a number someone typed, nothing is tracked, and links are taken out", async () => {
+    paper({ petitioner: "Zoya https://evil.example/x Fernandes", respondent: "Iqbal Qureshi", court: "Civil Court, Gaya", nextDate: inDays(20) });
+    const s = sid();
+    // A web visitor who gave a phone number earlier: not proof the number is theirs.
+    await runTurn({ sessionId: s, channel: "web", image: photo, lang: "en", phone: "+919800000001" });
+    expect(await outbox.list({})).toEqual([]);
+    const [entry] = await caseFile.list(s);
+    expect(entry.title).not.toMatch(/https?:|evil/);
+
+    vi.restoreAllMocks();
+    paper({ petitioner: "Zoya Fernandes", respondent: "Iqbal Qureshi", nextDate: inDays(20) });
+    await runTurn({ sessionId: "tg-78", channel: "telegram", image: { data: Buffer.from("third-fake-jpeg"), mediaType: "image/jpeg" }, lang: "en", phone: "tg:78" });
+    const [kept] = await caseFile.list("tg-78");
+    expect((await cases.get(kept.cnr))?.tracked ?? false).toBe(false);
   });
 
   it("a readable CNR not found is saved under it, and too little to go on saves nothing", async () => {

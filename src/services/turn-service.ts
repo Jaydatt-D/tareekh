@@ -234,6 +234,22 @@ async function caseOnPaper(reading: NoticeReading): Promise<CaseRecord | null> {
   }
 }
 
+/** Free text from a paper or a person, safe to repeat: no links, short. */
+function plainText(s: string | undefined): string | undefined {
+  const t = (s ?? "").replace(/\b(?:https?:\/\/|www\.)\S*/gi, " ").replace(/[<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  return t || undefined;
+}
+
+/** The session's own contact, when the channel proves it: tg-42 ↔ tg:42, wa-/call-<digits> ↔ +<digits>. */
+function ownContact(sessionId: string, phone: string | undefined, channel: Channel): string | undefined {
+  if (!phone || channel === "web") return undefined;
+  const m = /^(tg|wa|call)-(\d+)$/i.exec(sessionId);
+  if (!m) return undefined;
+  const digits = phone.replace(/\D/g, "");
+  if (m[1].toLowerCase() === "tg") return phone === `tg:${m[2]}` ? phone : undefined;
+  return digits.length >= 10 && m[2].length >= 10 && digits.slice(-10) === m[2].slice(-10) ? phone : undefined;
+}
+
 function keptDetails(c: { title: string; court?: string; nextDate?: string }, lang: Lang): string {
   return [c.title, c.court, c.nextDate ? `${ui(lang).nextDate} ${shortDate(c.nextDate, phraseLang(lang))}` : undefined].filter(Boolean).join(", ");
 }
@@ -246,12 +262,12 @@ function keptDetails(c: { title: string; court?: string; nextDate?: string }, la
  */
 async function keepUnmatched(session: Session, channel: Channel, paper: NoticeReading | null, u: Understanding | null, said: string): Promise<{ text: string; reminder?: Draft["reminder"] } | null> {
   const words = paper ? null : partiesFrom(said);
-  const petitioner = (paper?.petitioner ?? u?.slots.petitioner ?? words?.petitioner)?.trim();
-  const respondent = (paper?.respondent ?? u?.slots.respondent ?? words?.respondent)?.trim();
+  const petitioner = plainText(paper?.petitioner ?? u?.slots.petitioner ?? words?.petitioner);
+  const respondent = plainText(paper?.respondent ?? u?.slots.respondent ?? words?.respondent);
   const raw = normalizeCnr(paper?.cnr ?? u?.slots.cnr ?? "");
   const cnr = isValidCnr(raw) ? raw : undefined;
   if (!cnr && !(petitioner && respondent)) return null;
-  const court = (paper?.court ?? words?.court ?? u?.slots.court ?? paper?.district ?? u?.slots.district)?.trim() || undefined;
+  const court = plainText(paper?.court ?? words?.court ?? u?.slots.court ?? paper?.district ?? u?.slots.district);
   const id = cnr ?? `PAPER-${crypto.createHash("sha1").update(`${petitioner}|${respondent}|${court ?? ""}`.toLowerCase()).digest("hex").slice(0, 10).toUpperCase()}`;
   const title = petitioner && respondent ? `${petitioner} vs ${respondent}` : spokenCnr(id);
   const nextDate = paper?.nextDate && /^\d{4}-\d{2}-\d{2}$/.test(paper.nextDate) ? paper.nextDate : undefined;
@@ -260,9 +276,11 @@ async function keepUnmatched(session: Session, channel: Channel, paper: NoticeRe
   const p = phrases(session.lang);
   const details = keptDetails({ title, court, nextDate }, session.lang);
   let reminder: Draft["reminder"];
-  // Where the contact is known (Telegram, WhatsApp), remind from the paper's date.
-  const contact = session.phone;
-  if (nextDate && nextDate > todayIst() && contact && !(channel === "web" && contact.startsWith("tg:"))) {
+  // Remind from the paper's date only back to the chat or number the paper
+  // came from (Telegram, WhatsApp, a call): never to a number typed on the
+  // web, since the reminder carries what the person wrote.
+  const contact = ownContact(session.id, session.phone, channel);
+  if (nextDate && nextDate > todayIst() && contact) {
     const record: CaseRecord = {
       cnr: id,
       caseType: { label: "", family: "other" },
@@ -275,7 +293,7 @@ async function keepUnmatched(session: Session, channel: Channel, paper: NoticeRe
       orders: [],
       source: { kind: "cache", provider: source, observedAt: new Date().toISOString() },
     };
-    const { reminder: r } = await outboxService.subscribe(record, contact, deliveryChannelFor(session.channel, contact), session.lang);
+    const { reminder: r } = await outboxService.subscribe(record, contact, deliveryChannelFor(session.channel, contact), session.lang, "self", { track: false });
     const label = shortDate(nextDate, phraseLang(session.lang));
     if (r) reminder = { hearingDate: nextDate, label, sendAt: r.scheduledFor, channel: r.channel };
   }

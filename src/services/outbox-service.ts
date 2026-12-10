@@ -72,9 +72,10 @@ async function speaksOnTelegram(contact: string): Promise<boolean> {
 
 export const outboxService = {
   /** Subscribe a phone number to a case and queue its next reminder. */
-  async subscribe(record: CaseRecord, contact: string, channel: DeliveryChannel, lang: Lang, relation: Relation = "self") {
+  /** track: false for a case the court records don't have (one kept from a paper). */
+  async subscribe(record: CaseRecord, contact: string, channel: DeliveryChannel, lang: Lang, relation: Relation = "self", opts: { track?: boolean } = {}) {
     const sub = await subscriptions.upsert({ cnr: record.cnr, contact, channel, lang, relation });
-    await cases.setTracked(record.cnr, true);
+    if (opts.track !== false) await cases.setTracked(record.cnr, true);
     const reminder = await queueReminder(record, contact, channel, lang, relation);
     await queueDayOf(record, contact, channel, lang, relation);
     logger.info("subscribed", { cnr: record.cnr, contact: maskContact(contact), channel, relation, reminderAt: reminder?.scheduledFor });
