@@ -397,6 +397,22 @@ export async function migrate(store: Store): Promise<void> {
   }
 }
 
+/**
+ * Postgres only: switch on row-level security for every table in `public`.
+ * Supabase exposes that schema through its web API (anon/authenticated
+ * roles); with RLS on and no policies, those roles see nothing. The app
+ * connects as the tables' owner, which RLS does not restrict (no FORCE).
+ * Runs at every start, so tables added by later migrations are covered.
+ */
+export async function enableRowLevelSecurity(store: Store): Promise<void> {
+  if (store.kind !== "postgres") return;
+  const open = await store.all<{ tablename: string }>("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND NOT rowsecurity");
+  for (const { tablename } of open) {
+    await store.exec(`ALTER TABLE public."${tablename.replace(/"/g, '""')}" ENABLE ROW LEVEL SECURITY`);
+  }
+  if (open.length) log.info("row-level security enabled", { component: "db", tables: open.length });
+}
+
 // ---------------------------------------------------------------------------
 // The process-wide store
 
@@ -406,6 +422,7 @@ async function openConfigured(): Promise<Store> {
   const url = config.db.url;
   const store = url ? await openPostgres(url) : openSqlite(path.resolve(config.dataDir, "tareekh.db"));
   await migrate(store);
+  await enableRowLevelSecurity(store);
   log.info("database ready", { component: "db", driver: store.kind, ...(url ? { host: safeHost(url) } : { file: path.resolve(config.dataDir, "tareekh.db") }) });
   return store;
 }
@@ -450,6 +467,7 @@ export async function useMemoryDbForTests(): Promise<Store> {
         s = await openPostgres(process.env.DATABASE_URL!);
       }
       await migrate(s);
+      await enableRowLevelSecurity(s);
       return s;
     })();
     const s = await gt.__tareekhTestPg;

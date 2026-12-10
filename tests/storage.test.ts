@@ -46,6 +46,16 @@ describe(`store (${process.env.TAREEKH_TEST_DB ?? "sqlite"})`, () => {
     expect(await db.get("SELECT * FROM leases WHERE name = ?", "x")).toBeUndefined();
   });
 
+  it.runIf(process.env.TAREEKH_TEST_DB === "pglite" || process.env.TAREEKH_TEST_DB === "postgres")("postgres: every app table has row-level security", async () => {
+    const unlocked = await db.all<{ relname: string }>(
+      "SELECT relname FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace AND NOT relrowsecurity",
+    );
+    expect(unlocked.map((r) => r.relname)).toEqual([]);
+    // The owner (the app) is not blocked.
+    await db.run("INSERT INTO sessions (id, channel, state_json, updated_at) VALUES (?, ?, ?, ?)", "rls", "web", "{}", "2026-12-10");
+    expect(await db.get("SELECT id FROM sessions WHERE id = ?", "rls")).toEqual({ id: "rls" });
+  });
+
   it("counts come back as numbers", async () => {
     await sessions.save(newSession("s1", "web"));
     expect(await sessions.count()).toBe(1);
