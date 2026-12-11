@@ -40,15 +40,15 @@ export function LogViewer() {
 
   return (
     <div>
-      <div className="flex gap-1 border-b px-4 py-2" role="radiogroup" aria-label="Minimum level">
+      <div className="flex flex-wrap items-center gap-1 border-b px-4 py-2" role="radiogroup" aria-label="Minimum level">
         {LEVELS.map((l) => (
-          <button key={l} type="button" role="radio" aria-checked={level === l} onClick={() => setLevel(l)} className={cn("h-7 rounded-md px-2.5 text-xs font-medium capitalize", level === l ? "bg-ink text-paper" : "hover:bg-muted")}>
+          <button key={l} type="button" role="radio" aria-checked={level === l} onClick={() => setLevel(l)} className={cn("press h-8 rounded-md px-3 text-sm font-medium capitalize", level === l ? "bg-ink text-paper" : "text-ink/75 hover:bg-muted hover:text-ink")}>
             {l}
           </button>
         ))}
-        {error && <span className="ml-auto text-xs text-tareekh">{error}</span>}
+        {error && <span className="ml-auto text-[0.8125rem] text-tareekh">{error}</span>}
       </div>
-      <ol className="max-h-[28rem] overflow-y-auto text-xs">
+      <ol className="max-h-[28rem] overflow-y-auto text-[0.8125rem]" tabIndex={0} aria-label="Log entries">
         {logs.length === 0 && <li className="px-4 py-6 text-center text-muted-foreground">No log entries at this level yet.</li>}
         {logs.map((e, i) => {
           const { ts, level: lv, msg, component, requestId, sessionId, ...rest } = e;

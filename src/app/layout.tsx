@@ -1,15 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import { THEME_SCRIPT } from "@/lib/theme-script";
 import { ThemeSync } from "@/components/theme";
-import "@fontsource-variable/anek-latin/standard.css";
-import "@fontsource-variable/anek-devanagari";
-import "@fontsource-variable/anek-bangla";
-import "@fontsource-variable/anek-tamil";
-import "@fontsource-variable/anek-telugu";
-import "@fontsource-variable/anek-gujarati";
-import "@fontsource-variable/anek-kannada";
-import "@fontsource-variable/anek-malayalam";
-import "@fontsource-variable/anek-gurmukhi";
+import "@fontsource-variable/noto-sans/wght.css";
+import "@fontsource-variable/noto-sans-devanagari/wght.css";
+import "@fontsource-variable/noto-sans-bengali/wght.css";
+import "@fontsource-variable/noto-sans-tamil/wght.css";
+import "@fontsource-variable/noto-sans-telugu/wght.css";
+import "@fontsource-variable/noto-sans-gujarati/wght.css";
+import "@fontsource-variable/noto-sans-kannada/wght.css";
+import "@fontsource-variable/noto-sans-malayalam/wght.css";
+import "@fontsource-variable/noto-sans-gurmukhi/wght.css";
 import "./globals.css";
 
 export const metadata: Metadata = {

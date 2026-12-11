@@ -4,7 +4,7 @@ import { config, keyStatus } from "@/platform/config";
 import { ladderStatus } from "@/platform/registry";
 import { LadderView } from "@/components/ladder-view";
 import { LogViewer } from "@/components/console/log-viewer";
-import { PageTitle, Panel } from "@/components/console/ui";
+import { Dot, PageTitle, Panel } from "@/components/console/ui";
 import { consoleAllowed } from "@/app/console/guard";
 
 export const dynamic = "force-dynamic";
@@ -34,27 +34,31 @@ export default async function ConsoleSystem() {
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[2fr_3fr]">
         <Panel title="Configuration">
-          <ul className="divide-y text-sm">
+          <ul className="divide-y">
             {KEYS.map((k) => (
-              <li key={k.key} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                <span>
-                  <span className="font-medium">{k.what}</span>
-                  <code className="block text-xs text-muted-foreground">{k.env}</code>
+              <li key={k.key} className="flex items-center justify-between gap-3 px-5 py-3">
+                <span className="min-w-0">
+                  <span className="block font-medium">{k.what}</span>
+                  <code className="block text-[0.8125rem] break-all text-muted-foreground">{k.env}</code>
                 </span>
-                <span className={keys[k.key] ? "font-semibold text-seal" : "text-muted-foreground"}>{keys[k.key] ? "Set" : "Key not set"}</span>
+                <Dot tone={keys[k.key] ? "good" : "idle"} className="shrink-0 text-sm">
+                  <span className={keys[k.key] ? "font-semibold text-seal" : "text-muted-foreground"}>{keys[k.key] ? "Set" : "Key not set"}</span>
+                </Dot>
               </li>
             ))}
-            <li className="flex justify-between px-4 py-2.5">
+            <li className="flex items-center justify-between gap-3 px-5 py-3">
               <span className="font-medium">ffmpeg (phone audio)</span>
-              <span className={hasFfmpeg() ? "font-semibold text-seal" : "text-muted-foreground"}>{hasFfmpeg() ? "Installed" : "Not found"}</span>
+              <Dot tone={hasFfmpeg() ? "good" : "warn"} className="shrink-0 text-sm">
+                <span className={hasFfmpeg() ? "font-semibold text-seal" : "text-amber"}>{hasFfmpeg() ? "Installed" : "Not found"}</span>
+              </Dot>
             </li>
-            <li className="flex justify-between px-4 py-2.5">
+            <li className="flex items-center justify-between gap-3 px-5 py-3">
               <span className="font-medium">Public URL</span>
-              <code className="text-xs">{config.publicBaseUrl}</code>
+              <code className="min-w-0 text-sm break-all">{config.publicBaseUrl}</code>
             </li>
-            <li className="flex justify-between px-4 py-2.5">
+            <li className="flex items-center justify-between gap-3 px-5 py-3">
               <span className="font-medium">Reminders</span>
-              <span className="tnum">
+              <span className="tnum text-sm">
                 {config.schedule.reminderDaysBefore} days before, {config.schedule.reminderHourIst}:00 IST
               </span>
             </li>

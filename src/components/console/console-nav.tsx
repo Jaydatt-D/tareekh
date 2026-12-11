@@ -1,19 +1,21 @@
 "use client";
 
-// The console's navigation: a sidebar on wide screens, a top bar with a
-// slide-in menu on phones, and a ⌘K palette everywhere to jump to a page or
-// straight to a case by its CNR.
+// The console's navigation: a sidebar on wide screens that folds down to an
+// icon rail (the choice is remembered; below 1280px it starts folded), a top
+// bar with a slide-in drawer on phones, and a Ctrl+K palette everywhere to
+// jump to a page or straight to a case by its CNR.
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, BellRing, FolderOpen, Gauge, HandHelping, KeyRound, Menu, MessagesSquare, Mic, Search } from "lucide-react";
+import { Activity, BellRing, FolderOpen, Gauge, HandHelping, KeyRound, Menu, MessagesSquare, Mic, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isValidCnr, normalizeCnr } from "@/core/cnr/cnr";
-import { Brand } from "@/components/app/brand";
-import { ThemeSegments } from "@/components/theme";
+import { Brand, BrandMark } from "@/components/app/brand";
+import { ThemeSegments, THEME_ICONS, setTheme, useTheme, type Theme } from "@/components/theme";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const GROUPS = [
   {
@@ -46,30 +48,119 @@ function isActive(path: string, href: string) {
   return href === "/console" ? path === "/console" : path.startsWith(href);
 }
 
-function NavList({ onNavigate }: { onNavigate?: () => void }) {
+/* ---------- Sidebar state: remembered choice + screen width ---------- */
+
+const PREF_KEY = "tareekh.console.sidebar";
+type Pref = "collapsed" | "expanded" | null;
+const prefListeners = new Set<() => void>();
+
+function readPref(): Pref {
+  try {
+    const v = localStorage.getItem(PREF_KEY);
+    return v === "collapsed" || v === "expanded" ? v : null;
+  } catch {
+    return null;
+  }
+}
+function writePref(v: Exclude<Pref, null>) {
+  try {
+    localStorage.setItem(PREF_KEY, v);
+  } catch {
+    // Private mode: the choice lasts for this page only.
+  }
+  prefListeners.forEach((l) => l());
+}
+function subscribePref(cb: () => void) {
+  prefListeners.add(cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    prefListeners.delete(cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+
+const WIDE = "(min-width: 1280px)";
+function subscribeWide(cb: () => void) {
+  const mq = window.matchMedia(WIDE);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+const noop = () => () => {};
+
+/**
+ * "auto" until the browser has told us the width and the saved choice; the
+ * CSS then folds the rail below 1280px by itself, so nothing jumps on load.
+ */
+function useSidebar() {
+  const hydrated = useSyncExternalStore(noop, () => true, () => false);
+  const pref = useSyncExternalStore(subscribePref, readPref, () => null);
+  const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => true);
+  // Below 1280px the rail is folded unless opened for the moment (not remembered).
+  const [narrowOpen, setNarrowOpen] = useState(false);
+  // Animate the width only after the first paint, never on load.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const t = requestAnimationFrame(() => setSettled(true));
+    return () => cancelAnimationFrame(t);
+  }, []);
+
+  const collapsed: boolean | null = !hydrated ? null : wide ? pref === "collapsed" : !narrowOpen;
+  const toggle = () => {
+    if (wide) writePref(collapsed ? "expanded" : "collapsed");
+    else setNarrowOpen((o) => !o);
+  };
+  return { collapsed, toggle, settled };
+}
+
+/* The rail's look is driven by data-state on the <aside> (group "side"):
+   "collapsed", "expanded", or "auto" (before hydration: folded below xl). */
+const RAIL_HIDE = "group-data-[state=collapsed]/side:hidden max-xl:group-data-[state=auto]/side:hidden";
+const RAIL_SHOW = "hidden group-data-[state=collapsed]/side:flex max-xl:group-data-[state=auto]/side:flex";
+const RAIL_FADE = "whitespace-nowrap transition-opacity duration-200 ease-(--ease-out) group-data-[state=collapsed]/side:opacity-0 max-xl:group-data-[state=auto]/side:opacity-0";
+
+function RailTip({ rail, label, children }: { rail: boolean; label: string; children: React.ReactNode }) {
+  // The tooltip stays mounted so its trigger never remounts (keeps focus);
+  // it only has content while the sidebar is a rail.
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      {rail && (
+        <TooltipContent side="right" sideOffset={8}>
+          {label}
+        </TooltipContent>
+      )}
+    </Tooltip>
+  );
+}
+
+function NavList({ onNavigate, rail = false }: { onNavigate?: () => void; rail?: boolean }) {
   const path = usePathname();
   return (
-    <nav className="flex flex-col gap-5 px-3" aria-label="Console">
+    <nav className="flex flex-col gap-4 px-3" aria-label="Console">
       {GROUPS.map((g) => (
         <div key={g.label}>
-          <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">{g.label}</p>
-          <ul className="space-y-0.5">
+          <p className={cn("h-6 px-3.5 text-[0.8125rem] font-medium text-muted-foreground", RAIL_FADE)}>{g.label}</p>
+          <ul className="space-y-1">
             {g.items.map((item) => {
               const active = isActive(path, item.href);
               return (
                 <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    onClick={onNavigate}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm font-medium",
-                      active ? "bg-card text-ink shadow-soft ring-1 ring-border" : "text-ink/70 hover:bg-ink/5 hover:text-ink",
-                    )}
-                  >
-                    <item.icon className={cn("size-4", active ? "text-stamp" : "text-ink/50")} aria-hidden />
-                    {item.label}
-                  </Link>
+                  <RailTip rail={rail} label={item.label}>
+                    <Link
+                      href={item.href}
+                      onClick={onNavigate}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "relative flex h-10 items-center gap-3 overflow-hidden rounded-lg px-3.5 text-[0.9375rem]",
+                        active
+                          ? "bg-card font-semibold text-ink shadow-soft ring-1 ring-border before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-signal"
+                          : "font-medium text-ink/75 hover:bg-ink/5 hover:text-ink",
+                      )}
+                    >
+                      <item.icon className={cn("size-[1.15rem] shrink-0", active ? "text-stamp" : "text-ink/55")} aria-hidden />
+                      <span className={RAIL_FADE}>{item.label}</span>
+                    </Link>
+                  </RailTip>
                 </li>
               );
             })}
@@ -80,17 +171,29 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-function SearchButton({ onOpen, className }: { onOpen: () => void; className?: string }) {
+function ThemeCycle({ rail }: { rail: boolean }) {
+  const { theme } = useTheme();
+  const order: Theme[] = ["light", "dark", "system"];
+  const next = order[(order.indexOf(theme) + 1) % order.length];
+  const Icon = THEME_ICONS[theme];
+  const label = `Theme: ${THEME_LABELS[theme]}. Switch to ${THEME_LABELS[next]}`;
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={cn("flex h-9 items-center gap-2 rounded-lg border bg-card px-3 text-sm text-muted-foreground shadow-soft hover:text-ink", className)}
-    >
-      <Search className="size-4" aria-hidden />
-      <span className="flex-1 text-left">Search or jump to…</span>
-      <kbd className="hidden rounded border bg-muted px-1.5 font-sans text-[0.7rem] font-medium sm:inline">⌘K</kbd>
-    </button>
+    <RailTip rail={rail} label={label}>
+      <button type="button" onClick={() => setTheme(next)} aria-label={label} className="press grid h-10 w-full place-items-center rounded-lg bg-muted text-ink/75 hover:text-ink">
+        <Icon className="size-[1.15rem]" aria-hidden />
+      </button>
+    </RailTip>
+  );
+}
+
+function SidebarFooterLink({ rail, className }: { rail: boolean; className?: string }) {
+  return (
+    <RailTip rail={rail} label="Open the voice app">
+      <Link href="/" className={cn("flex h-10 items-center gap-3 overflow-hidden rounded-lg px-3.5 text-[0.9375rem] font-medium text-ink/75 hover:bg-ink/5 hover:text-ink", className)}>
+        <Mic className="size-[1.15rem] shrink-0 text-ink/55" aria-hidden />
+        <span className={RAIL_FADE}>Open the voice app</span>
+      </Link>
+    </RailTip>
   );
 }
 
@@ -99,6 +202,8 @@ export function ConsoleShell({ children, banner }: { children: React.ReactNode; 
   const [palette, setPalette] = useState(false);
   const [query, setQuery] = useState("");
   const router = useRouter();
+  const { collapsed, toggle, settled } = useSidebar();
+  const rail = collapsed === true;
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -118,84 +223,122 @@ export function ConsoleShell({ children, banner }: { children: React.ReactNode; 
   };
   const cnr = normalizeCnr(query);
   const cnrOk = query.trim().length >= 16 && isValidCnr(cnr);
+  const toggleLabel = rail ? "Expand sidebar" : "Collapse sidebar";
 
   return (
-    <div className="flex min-h-dvh bg-paper" lang="en">
-      {/* Sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r bg-sidebar lg:flex">
-        <div className="flex h-16 items-center px-5">
-          <Brand href="/console" sub="Console" />
-        </div>
-        <div className="px-3 pb-4">
-          <SearchButton onOpen={() => setPalette(true)} className="w-full" />
-        </div>
-        <div className="flex-1 overflow-y-auto">
-          <NavList />
-        </div>
-        <div className="space-y-2 border-t p-3">
-          <ThemeSegments labels={THEME_LABELS} />
-          <Link href="/" className="flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-ink/70 hover:bg-ink/5 hover:text-ink">
-            <Mic className="size-4 text-ink/50" aria-hidden /> Open the voice app
-          </Link>
-        </div>
-      </aside>
-
-      <div className="min-w-0 flex-1">
-        {/* Phone top bar */}
-        <div className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-paper/90 px-3 backdrop-blur lg:hidden">
-          <button type="button" onClick={() => setMenu(true)} aria-label="Open menu" className="grid size-10 place-items-center rounded-lg hover:bg-ink/5">
-            <Menu className="size-5" aria-hidden />
-          </button>
-          <Brand href="/console" sub="Console" />
-          <button type="button" onClick={() => setPalette(true)} aria-label="Search" className="ml-auto grid size-10 place-items-center rounded-lg hover:bg-ink/5">
-            <Search className="size-5" aria-hidden />
-          </button>
-        </div>
-        {banner}
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">{children}</div>
-      </div>
-
-      <Sheet open={menu} onOpenChange={setMenu}>
-        <SheetContent side="left" className="w-72 gap-0 bg-sidebar p-0">
-          <SheetTitle className="sr-only">Console menu</SheetTitle>
-          <SheetDescription className="sr-only">Pages of the operator console</SheetDescription>
-          <div className="flex h-16 items-center px-5">
-            <Brand href="/console" sub="Console" />
-          </div>
-          <NavList onNavigate={() => setMenu(false)} />
-          <div className="mt-auto space-y-2 border-t p-3">
-            <ThemeSegments labels={THEME_LABELS} />
-            <Link href="/" className="flex h-10 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-ink/70 hover:bg-ink/5">
-              <Mic className="size-4" aria-hidden /> Open the voice app
+    <TooltipProvider delayDuration={200}>
+      <div className="flex min-h-dvh bg-paper" lang="en">
+        {/* Sidebar: full on wide screens, an icon rail when folded */}
+        <aside
+          id="console-sidebar"
+          data-state={collapsed === null ? "auto" : collapsed ? "collapsed" : "expanded"}
+          className={cn(
+            "group/side sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-hidden border-r bg-sidebar lg:flex",
+            "data-[state=collapsed]:w-[4.5rem] max-xl:data-[state=auto]:w-[4.5rem]",
+            settled && "transition-[width] duration-300 ease-(--ease-out) motion-reduce:transition-none",
+          )}
+        >
+          <div className="flex h-16 shrink-0 items-center px-4">
+            <Brand href="/console" sub="Console" className={cn("px-1", RAIL_HIDE)} />
+            <Link href="/console" aria-label="Tareekh console, overview" className={cn("min-h-11 items-center rounded-lg px-1.5", RAIL_SHOW)}>
+              <BrandMark />
             </Link>
           </div>
-        </SheetContent>
-      </Sheet>
+          <div className="px-3 pb-4">
+            <RailTip rail={rail} label="Search (Ctrl K)">
+              <button
+                type="button"
+                onClick={() => setPalette(true)}
+                className="flex h-10 w-full items-center gap-3 overflow-hidden rounded-lg border bg-card px-3.5 text-[0.9375rem] text-muted-foreground shadow-soft hover:text-ink"
+              >
+                <Search className="size-[1.15rem] shrink-0" aria-hidden />
+                <span className={cn("min-w-0 flex-1 truncate text-left", RAIL_FADE)}>Search…</span>
+                <kbd className={cn("shrink-0 whitespace-nowrap rounded border bg-muted px-1.5 font-sans text-[0.8125rem] font-medium", RAIL_FADE)}>Ctrl K</kbd>
+              </button>
+            </RailTip>
+          </div>
+          <div className="flex-1 overflow-x-hidden overflow-y-auto">
+            <NavList rail={rail} />
+          </div>
+          <div className="space-y-1.5 border-t p-3">
+            <ThemeSegments labels={THEME_LABELS} className={RAIL_HIDE} />
+            <div className={RAIL_SHOW}>
+              <ThemeCycle rail={rail} />
+            </div>
+            <SidebarFooterLink rail={rail} />
+            <RailTip rail={rail} label={toggleLabel}>
+              <button
+                type="button"
+                onClick={toggle}
+                aria-label={toggleLabel}
+                aria-expanded={!rail}
+                aria-controls="console-sidebar"
+                className="flex h-10 w-full items-center gap-3 overflow-hidden rounded-lg px-3.5 text-[0.9375rem] font-medium text-ink/75 hover:bg-ink/5 hover:text-ink"
+              >
+                {rail ? <PanelLeftOpen className="size-[1.15rem] shrink-0" aria-hidden /> : <PanelLeftClose className="size-[1.15rem] shrink-0" aria-hidden />}
+                <span className={RAIL_FADE} aria-hidden>
+                  Collapse sidebar
+                </span>
+              </button>
+            </RailTip>
+          </div>
+        </aside>
 
-      <CommandDialog open={palette} onOpenChange={setPalette} title="Search the console" description="Jump to a page, or open a case by its CNR">
-        <CommandInput placeholder="Type a page, or a 16-character CNR…" value={query} onValueChange={setQuery} />
-        <CommandList>
-          <CommandEmpty>Nothing matches. A CNR has 16 characters, like BRPT010012342023.</CommandEmpty>
-          {cnrOk && (
-            <CommandGroup heading="Case">
-              <CommandItem value={`case ${query}`} onSelect={() => go(`/case/${cnr}?lang=en`)}>
-                <FolderOpen aria-hidden /> Open case {cnr}
+        <div className="min-w-0 flex-1">
+          {/* Phone and small-tablet top bar */}
+          <div className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-paper/90 px-3 backdrop-blur lg:hidden">
+            <button type="button" onClick={() => setMenu(true)} aria-label="Open menu" className="grid size-11 place-items-center rounded-lg hover:bg-ink/5">
+              <Menu className="size-5" aria-hidden />
+            </button>
+            <Brand href="/console" sub="Console" />
+            <button type="button" onClick={() => setPalette(true)} aria-label="Search" className="ml-auto grid size-11 place-items-center rounded-lg hover:bg-ink/5">
+              <Search className="size-5" aria-hidden />
+            </button>
+          </div>
+          {banner}
+          <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 xl:px-8">{children}</div>
+        </div>
+
+        <Sheet open={menu} onOpenChange={setMenu}>
+          <SheetContent side="left" className="w-72 gap-0 bg-sidebar p-0">
+            <SheetTitle className="sr-only">Console menu</SheetTitle>
+            <SheetDescription className="sr-only">Pages of the operator console</SheetDescription>
+            <div className="flex h-16 items-center px-5">
+              <Brand href="/console" sub="Console" />
+            </div>
+            <NavList onNavigate={() => setMenu(false)} />
+            <div className="mt-auto space-y-2 border-t p-3">
+              <ThemeSegments labels={THEME_LABELS} />
+              <SidebarFooterLink rail={false} />
+            </div>
+          </SheetContent>
+        </Sheet>
+
+        <CommandDialog open={palette} onOpenChange={setPalette} title="Search the console" description="Jump to a page, or open a case by its CNR">
+          <CommandInput placeholder="Type a page, or a 16-character CNR…" value={query} onValueChange={setQuery} />
+          <CommandList>
+            <CommandEmpty>Nothing matches. A CNR has 16 characters, like BRPT010012342023.</CommandEmpty>
+            {cnrOk && (
+              <CommandGroup heading="Case">
+                <CommandItem value={`case ${query}`} onSelect={() => go(`/case/${cnr}?lang=en`)}>
+                  <FolderOpen aria-hidden /> Open case {cnr}
+                </CommandItem>
+              </CommandGroup>
+            )}
+            <CommandGroup heading="Pages">
+              {ITEMS.map((item) => (
+                <CommandItem key={item.href} value={item.label} onSelect={() => go(item.href)}>
+                  <item.icon aria-hidden /> {item.label}
+                </CommandItem>
+              ))}
+              <CommandItem value="Voice app home" onSelect={() => go("/")}>
+                <Mic aria-hidden /> Open the voice app
+                <CommandShortcut>↗</CommandShortcut>
               </CommandItem>
             </CommandGroup>
-          )}
-          <CommandGroup heading="Pages">
-            {ITEMS.map((item) => (
-              <CommandItem key={item.href} value={item.label} onSelect={() => go(item.href)}>
-                <item.icon aria-hidden /> {item.label}
-              </CommandItem>
-            ))}
-            <CommandItem value="Voice app home" onSelect={() => go("/")}>
-              <Mic aria-hidden /> Open the voice app
-              <CommandShortcut>↗</CommandShortcut>
-            </CommandItem>
-          </CommandGroup>
-        </CommandList>
-      </CommandDialog>
-    </div>
+          </CommandList>
+        </CommandDialog>
+      </div>
+    </TooltipProvider>
   );
 }

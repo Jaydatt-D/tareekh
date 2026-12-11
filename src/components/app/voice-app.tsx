@@ -28,6 +28,7 @@ import { CaseFile } from "@/components/app/case-file";
 import { CasePreview } from "@/components/app/chat/case-preview";
 import { Composer, type Phase } from "@/components/app/chat/composer";
 import { Message, type Msg } from "@/components/app/chat/message";
+import { Typing } from "@/components/app/chat/typing";
 import { Welcome } from "@/components/app/chat/welcome";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { Button } from "@/components/ui/button";
@@ -571,18 +572,26 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
               }}
             />
           ) : (
-            <div className="space-y-7 pt-6 pb-8">
+            <div className="pt-6 pb-8">
               {earlier.length > 0 && (
-                <ol className="space-y-2 rounded-xl bg-secondary/60 px-4 py-3" aria-label={l.tgLinked}>
+                // What was said before (both channels): the same bubbles, smaller and quieter.
+                <ol className="mb-8 space-y-2 border-b pb-6" aria-label={l.tgLinked}>
                   {earlier.map((m, i) => (
-                    <li key={`${m.at}-${i}`} className={cn("max-w-[90%] text-[0.95rem] [overflow-wrap:anywhere]", m.who === "you" ? "ml-auto text-right text-ink/70" : "text-muted-foreground")}>
+                    <li
+                      key={`${m.at}-${i}`}
+                      className={cn(
+                        "w-fit max-w-[min(85%,34rem)] rounded-2xl px-3.5 py-2 text-sm [overflow-wrap:anywhere]",
+                        m.who === "you" ? "ml-auto rounded-br-md bg-board/85 text-board-ink" : "rounded-tl-md border bg-card text-ink/80",
+                      )}
+                    >
                       {m.text}
                     </li>
                   ))}
                 </ol>
               )}
-              {messages.map((m) => (
-                <div key={m.id} data-message className="scroll-mt-24 scroll-mb-56">
+              {messages.map((m, i) => (
+                // A new speaker starts a new group; the same speaker again stays close.
+                <div key={m.id} data-message className={cn("scroll-mt-24 scroll-mb-56", i > 0 && (messages[i - 1].who === m.who ? "mt-3" : "mt-7"))}>
                   <Message
                     msg={m}
                     isLatest={m.id === latestTareekhId}
@@ -602,15 +611,15 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
                   </Message>
                 </div>
               ))}
-              {phase === "listening" && partial && <p className="enter ml-auto w-fit max-w-[85%] rounded-xl rounded-br-sm border border-dashed px-4 py-2.5 text-[1.02rem] text-ink/60">{partial}</p>}
+              {phase === "listening" && partial && (
+                // Words heard so far: the person's own bubble, still being written.
+                <p className="enter mt-7 ml-auto w-fit max-w-[min(85%,34rem)] rounded-2xl rounded-br-md border border-dashed border-board/40 bg-board/5 px-4 py-3 text-base leading-relaxed text-ink/70 [overflow-wrap:anywhere]">
+                  {partial}
+                </p>
+              )}
               {busy && (
-                <div className="enter flex items-center gap-3 pl-10 text-stamp" role="status" aria-label={l.thinking}>
-                  <span className="flex gap-1.5">
-                    <span className="think-dot size-2 rounded-full bg-current" />
-                    <span className="think-dot size-2 rounded-full bg-current" />
-                    <span className="think-dot size-2 rounded-full bg-current" />
-                  </span>
-                  <span className="text-sm text-muted-foreground">{l.thinking}</span>
+                <div className="mt-7">
+                  <Typing label={l.thinking} />
                 </div>
               )}
             </div>

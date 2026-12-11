@@ -56,7 +56,7 @@ export function SiteHeader() {
           <NavLink href="/cases" active={path === "/cases"} icon={<FolderOpen aria-hidden />}>
             {l.myCases}
           </NavLink>
-          <NavLink href="/help" active={path === "/help"} icon={<LifeBuoy aria-hidden />}>
+          <NavLink href="/help" active={path === "/help" || path.startsWith("/help/")} icon={<LifeBuoy aria-hidden />}>
             {l.legalHelp}
           </NavLink>
           {/* Light / dark at a tap on wider screens; on phones it is in the menu. */}

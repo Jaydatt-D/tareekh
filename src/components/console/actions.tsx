@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -35,21 +36,29 @@ function useAction() {
   return { busy, error, run };
 }
 
-export function ActionButton({ url, label, variant = "default", body }: { url: string; label: string; variant?: "default" | "quiet"; body?: unknown }) {
+/**
+ * default: a solid primary button. quiet: outlined, for row actions.
+ * signal: marigold, for the one action on a page that matters now.
+ */
+export function ActionButton({ url, label, variant = "default", body, icon, className }: { url: string; label: string; variant?: "default" | "quiet" | "signal"; body?: unknown; icon?: React.ReactNode; className?: string }) {
   const { busy, error, run } = useAction();
   return (
     <span className="inline-flex flex-col items-end gap-1">
       <Button
         type="button"
         disabled={busy}
-        variant={variant === "default" ? "default" : "outline"}
+        variant={variant === "quiet" ? "outline" : "default"}
         onClick={() => run(url, body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined, `${label}: done`)}
-        className="h-9 rounded-lg"
+        className={cn("press h-9 rounded-lg text-sm", variant === "signal" && "h-10 bg-signal px-4 font-semibold text-signal-ink shadow-soft hover:bg-signal/90", className)}
       >
-        {busy && <Loader2 className="animate-spin" aria-hidden />}
+        {busy ? <Loader2 className="animate-spin" aria-hidden /> : icon}
         {label}
       </Button>
-      {error && <span className="text-xs text-tareekh">{error}</span>}
+      {error && (
+        <span className="text-xs text-tareekh" role="alert">
+          {error}
+        </span>
+      )}
     </span>
   );
 }
@@ -72,7 +81,7 @@ export function ResolveAssist({ id }: { id: number }) {
         aria-label="CNR"
         className="tnum h-9 w-48 rounded-lg"
       />
-      <Button type="submit" disabled={busy} className="h-9 rounded-lg bg-seal text-seal-foreground hover:bg-seal/90">
+      <Button type="submit" disabled={busy} className="press h-9 rounded-lg bg-seal text-seal-foreground hover:bg-seal/90">
         Resolve
       </Button>
       <Button

@@ -1,8 +1,8 @@
 "use client";
 
 // The input bar: type, or tap the mic (the one bold mark on the screen,
-// marigold on ink). Photo, language and sound sit quietly on the left.
-// While someone types, the mic gives way to Send.
+// marigold in both themes). Photo, language and sound sit quietly on the left.
+// While someone types, the mic crossfades into Send, and back when the box empties.
 
 import { useEffect, useRef } from "react";
 import { ArrowUp, Camera, Mic, Square, Volume2, VolumeX } from "lucide-react";
@@ -11,6 +11,13 @@ import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export type Phase = "idle" | "listening" | "thinking" | "speaking";
+
+// The mic/Send swap: fade and scale, ~300ms in and ~200ms out, on the same ease
+// as everything else. Reduced motion: a plain fade. `visibility` rides along so
+// the hidden one leaves the accessibility tree once it has faded.
+const swap = "transition-[opacity,scale,visibility,background-color] ease-[var(--ease-out)] motion-reduce:transition-[opacity,visibility] motion-reduce:scale-100";
+const shown = "visible scale-100 opacity-100 duration-300";
+const gone = "invisible pointer-events-none scale-[0.6] opacity-0 duration-200";
 
 export function Composer({
   draft,
@@ -84,7 +91,7 @@ export function Composer({
         autoComplete="off"
         aria-label={l.typeInstead}
         placeholder={listening ? l.listening : `${l.typePlaceholder}…`}
-        className="block max-h-[168px] w-full resize-none bg-transparent px-5 pt-4 pb-1 text-[1.05rem] leading-relaxed text-ink outline-none placeholder:text-muted-foreground/80"
+        className="block max-h-[168px] w-full resize-none bg-transparent px-5 pt-4 pb-1 text-base leading-relaxed text-ink outline-none placeholder:text-muted-foreground/80"
       />
       <div className="flex items-center gap-0.5 px-2.5 pt-1 pb-2.5">
         <ToolButton label={l.photo} onClick={onPhoto} disabled={busy}>
@@ -95,14 +102,24 @@ export function Composer({
         <ToolButton label={muted ? l.soundOn : l.soundOff} onClick={onToggleMute} active={muted}>
           {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
         </ToolButton>
-        <div className="ml-auto">
-          {typed ? (
-            <button type="submit" disabled={busy} aria-label={l.send} className="press grid size-12 place-items-center rounded-full bg-stamp text-stamp-foreground hover:bg-stamp/90 disabled:opacity-40">
-              <ArrowUp className="size-5" aria-hidden />
-            </button>
-          ) : (
-            <MicButton listening={listening} level={level} disabled={busy} onClick={onMic} label={listening ? l.stop : l.tapToSpeak} />
-          )}
+        {/* Mic and Send share one spot and crossfade: the one leaving shrinks and fades
+            a little faster than the one arriving grows in. */}
+        <div className="relative ml-auto grid size-14 place-items-center *:[grid-area:1/1]">
+          <MicButton listening={listening} level={level} disabled={busy} onClick={onMic} label={listening ? l.stop : l.tapToSpeak} hidden={typed} />
+          <button
+            type="submit"
+            disabled={busy || !typed}
+            aria-label={l.send}
+            inert={!typed}
+            className={cn(
+              "grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-soft hover:bg-primary/90",
+              swap,
+              typed ? shown : gone,
+              typed && busy && "opacity-40",
+            )}
+          >
+            <ArrowUp className="size-5" aria-hidden />
+          </button>
         </div>
       </div>
     </form>
@@ -129,22 +146,23 @@ function ToolButton({ label, onClick, children, active, disabled }: { label: str
   );
 }
 
-function MicButton({ listening, level, disabled, onClick, label }: { listening: boolean; level: number; disabled: boolean; onClick: () => void; label: string }) {
+function MicButton({ listening, level, disabled, onClick, label, hidden }: { listening: boolean; level: number; disabled: boolean; onClick: () => void; label: string; hidden: boolean }) {
   return (
-    <span className="relative grid size-14 place-items-center">
+    <span inert={hidden} className={cn("relative grid size-14 place-items-center", swap, hidden ? gone : shown)}>
       <span
         aria-hidden
         className="mic-level absolute inset-0 rounded-full bg-tareekh/20"
         style={{ transform: `scale(${listening ? 1.1 + level * 0.6 : 0.7})`, opacity: listening ? 1 : 0 }}
       />
+      {/* Marigold in both themes: the one place on the screen that says "act here". Red while it listens. */}
       <button
         type="button"
         onClick={onClick}
         disabled={disabled}
         aria-label={label}
         className={cn(
-          "press relative grid size-14 place-items-center rounded-full disabled:opacity-50",
-          listening ? "bg-tareekh text-tareekh-foreground" : "bg-ink text-signal shadow-[0_8px_20px_-8px_color-mix(in_srgb,var(--shadow-tint)_70%,transparent)] hover:bg-ink/90 dark:bg-signal dark:text-signal-ink dark:hover:bg-signal/90",
+          "press relative grid size-14 place-items-center rounded-full shadow-soft disabled:opacity-50",
+          listening ? "bg-tareekh text-tareekh-foreground" : "bg-signal text-signal-ink hover:bg-signal/90",
         )}
       >
         {listening ? <Square key="stop" className="swap-in size-5 fill-current" aria-hidden /> : <Mic key="mic" className="swap-in size-6" aria-hidden />}

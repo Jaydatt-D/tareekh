@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CircleAlert, CircleCheck, RefreshCw, TriangleAlert } from "lucide-react";
 import { PageTitle } from "@/components/console/ui";
 import { cn } from "@/lib/utils";
 import type { LiveCheck } from "@/adapters/usage-checks";
@@ -7,14 +8,22 @@ import { consoleAllowed } from "@/app/console/guard";
 
 export const dynamic = "force-dynamic";
 
-const BADGE: Record<LiveCheck["status"] | "quota", { label: string; style: string }> = {
-  ok: { label: "OK", style: "bg-seal-soft text-seal" },
-  low: { label: "Running low", style: "bg-amber-soft text-amber" },
-  quota: { label: "Out of credit?", style: "bg-tareekh/10 text-tareekh" },
-  error: { label: "Can't check", style: "bg-tareekh/10 text-tareekh" },
-  no_api: { label: "See dashboard", style: "bg-stamp-soft text-stamp" },
-  not_set: { label: "Not set", style: "bg-muted text-muted-foreground" },
-  not_used: { label: "Not used", style: "bg-muted text-muted-foreground" },
+type Tone = "bad" | "warn" | "good" | "info" | "idle";
+const BADGE: Record<LiveCheck["status"] | "quota", { label: string; tone: Tone }> = {
+  ok: { label: "OK", tone: "good" },
+  low: { label: "Running low", tone: "warn" },
+  quota: { label: "Out of credit?", tone: "bad" },
+  error: { label: "Can't check", tone: "bad" },
+  no_api: { label: "See dashboard", tone: "info" },
+  not_set: { label: "Not set", tone: "idle" },
+  not_used: { label: "Not used", tone: "idle" },
+};
+const BADGE_STYLE: Record<Tone, string> = {
+  bad: "bg-tareekh text-tareekh-foreground",
+  warn: "bg-amber-soft text-amber",
+  good: "bg-seal-soft text-seal",
+  info: "bg-stamp-soft text-stamp",
+  idle: "bg-muted text-muted-foreground",
 };
 
 function badgeOf(s: ServiceUsage) {
@@ -24,12 +33,12 @@ function badgeOf(s: ServiceUsage) {
 function Count({ label, t, units }: { label: string; t: Totals; units?: string }) {
   return (
     <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dt className="text-[0.8125rem] text-muted-foreground">{label}</dt>
       <dd className="tnum text-sm">
         {t.calls.toLocaleString("en-IN")} calls
         {t.failures > 0 && <span className="text-tareekh"> · {t.failures.toLocaleString("en-IN")} failed</span>}
         {units && t.units > 0 && (
-          <span className="block text-xs text-muted-foreground">
+          <span className="block text-[0.8125rem] text-muted-foreground">
             {t.units.toLocaleString("en-IN")} {units}
           </span>
         )}
@@ -43,7 +52,14 @@ function ServiceCard({ s }: { s: ServiceUsage }) {
   const units = s.id === "sarvam" || s.id === "elevenlabs" ? "characters spoken" : undefined;
   const counted = s.id !== "database" && s.id !== "telegram";
   return (
-    <section className="flex min-w-0 flex-col rounded-xl border bg-card" aria-labelledby={`svc-${s.id}`}>
+    <section
+      className={cn(
+        "flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-soft",
+        badge.tone === "bad" && "border-tareekh/60 border-t-4 border-t-tareekh",
+        badge.tone === "warn" && "border-amber/50 border-t-4 border-t-amber",
+      )}
+      aria-labelledby={`svc-${s.id}`}
+    >
       <header className="flex items-start justify-between gap-3 border-b px-4 py-3">
         <div className="min-w-0">
           <h2 id={`svc-${s.id}`} className="font-semibold">
@@ -51,10 +67,14 @@ function ServiceCard({ s }: { s: ServiceUsage }) {
           </h2>
           <p className="text-sm text-muted-foreground">{s.what}</p>
         </div>
-        <span className={cn("shrink-0 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap", badge.style)}>{badge.label}</span>
+        <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[0.8125rem] font-semibold whitespace-nowrap", BADGE_STYLE[badge.tone])}>
+          {badge.tone === "bad" && <CircleAlert className="size-3.5" aria-hidden />}
+          {badge.tone === "warn" && <TriangleAlert className="size-3.5" aria-hidden />}
+          {badge.label}
+        </span>
       </header>
       <div className="flex-1 space-y-3 px-4 py-3">
-        <p className="tnum text-lg font-semibold">{s.live.headline}</p>
+        <p className={cn("tnum text-lg font-semibold", badge.tone === "bad" && "text-tareekh")}>{s.live.headline}</p>
         {s.live.lines.length > 0 && (
           <ul className="space-y-0.5 text-sm text-muted-foreground">
             {s.live.lines.map((line) => (
@@ -68,7 +88,12 @@ function ServiceCard({ s }: { s: ServiceUsage }) {
             <Count label="Last 7 days" t={s.week} units={units} />
           </dl>
         )}
-        {s.lastError && <p className="rounded-md bg-muted px-2 py-1.5 text-xs break-words">Last error: {s.lastError}</p>}
+        {s.lastError && (
+          <p className="flex gap-1.5 rounded-md bg-tareekh/10 px-2.5 py-1.5 text-[0.8125rem] break-words text-tareekh">
+            <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0">Last error: {s.lastError}</span>
+          </p>
+        )}
       </div>
       <footer className="border-t px-4 py-2.5 text-sm">
         <a href={s.live.dashboardUrl} target="_blank" rel="noreferrer" className="font-medium text-stamp underline-offset-4 hover:underline">
@@ -84,25 +109,49 @@ export default async function ConsoleUsage({ searchParams }: { searchParams: Pro
   const fresh = (await searchParams).fresh === "1";
   const report = await usageReport({ fresh });
   const checked = new Date(report.checkedAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
-  const attention = report.services.filter((s) => s.quota || s.live.status === "low" || s.live.status === "error");
+  const broken = report.services.filter((s) => s.quota || s.live.status === "error");
+  const low = report.services.filter((s) => !s.quota && s.live.status === "low");
+  // Problems first, so a key that is out of credit is never below the fold.
+  const rank = (s: ServiceUsage) => (s.quota || s.live.status === "error" ? 0 : s.live.status === "low" ? 1 : 2);
+  const services = [...report.services].sort((a, b) => rank(a) - rank(b));
   return (
     <>
       <PageTitle
         title="API usage"
         description={`How much of each key is used and left, so a key can be topped up or replaced before it runs out. Checked at ${checked} IST. Key values are never shown.`}
         actions={
-          <Link href="/console/usage?fresh=1" className="inline-flex h-9 items-center rounded-lg border px-3 text-sm font-medium hover:bg-ink/5">
+          <Link href="/console/usage?fresh=1" className="press inline-flex h-9 items-center gap-1.5 rounded-lg border bg-card px-3 text-sm font-medium hover:bg-ink/5">
+            <RefreshCw className="size-4" aria-hidden />
             Refresh
           </Link>
         }
       />
-      {attention.length > 0 && (
-        <p className="mb-4 rounded-lg border border-amber/40 bg-amber-soft px-4 py-2.5 text-sm" role="status">
-          Needs a look: {attention.map((s) => s.name).join(", ")}
-        </p>
-      )}
+      <div className="mb-5 space-y-2" role="status">
+        {broken.length > 0 && (
+          <p className="flex gap-2.5 rounded-lg border border-tareekh/40 bg-tareekh/10 px-4 py-3 text-sm text-tareekh">
+            <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>
+              <strong className="font-semibold">Out of credit or failing:</strong> {broken.map((s) => s.name).join(", ")}. Top up or replace these keys; Tareekh falls back to the next provider meanwhile.
+            </span>
+          </p>
+        )}
+        {low.length > 0 && (
+          <p className="flex gap-2.5 rounded-lg border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>
+              <strong className="font-semibold">Running low:</strong> {low.map((s) => s.name).join(", ")}
+            </span>
+          </p>
+        )}
+        {broken.length === 0 && low.length === 0 && report.services.length > 0 && (
+          <p className="flex items-center gap-2 text-sm text-seal">
+            <CircleCheck className="size-4" aria-hidden />
+            No key is out of credit or running low.
+          </p>
+        )}
+      </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {report.services.map((s) => (
+        {services.map((s) => (
           <ServiceCard key={s.id} s={s} />
         ))}
       </div>

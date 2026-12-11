@@ -7,7 +7,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, FolderOpen, Mic, Plus, Trash2, UserPlus } from "lucide-react";
+import { ChevronRight, FolderOpen, LoaderCircle, Mic, Plus, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { BrandMark } from "@/components/app/brand";
 import { DocLang } from "@/components/app/doc-lang";
@@ -49,6 +49,8 @@ export function MyCases() {
   const [today, setToday] = useState("");
   // The language the person picked on the home screen (none: Automatic).
   const [chosen, setChosen] = useState<Lang | null>(null);
+  // The server copy is on its way: the saved list shows at once, with a quiet "Updating…".
+  const [syncing, setSyncing] = useState(true);
   useEffect(() => {
     // localStorage is only readable in the browser, after hydration.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -63,7 +65,10 @@ export function MyCases() {
         if (!live) return;
         setList(merge(recentCases(), b.cases.filter((s) => !gone.current.has(s.cnr))));
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (live) setSyncing(false);
+      });
     return () => {
       live = false;
     };
@@ -108,6 +113,13 @@ export function MyCases() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-[1.75rem] leading-tight font-semibold text-ink sm:text-[2rem]">{l.myCases}</h1>
+          <p role="status" className="mt-1 flex h-5 items-center gap-1.5 text-sm text-muted-foreground">
+            {list && syncing && (
+              <span className="enter inline-flex items-center gap-1.5">
+                <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> {l.syncing}
+              </span>
+            )}
+          </p>
         </div>
         <Button asChild variant="outline" className="h-10 rounded-lg px-4">
           <Link href="/">
@@ -145,7 +157,7 @@ export function MyCases() {
               // A removed case folds away and the rest close the gap smoothly.
               <li key={c.cnr} className="expand" data-open={!leaving.includes(c.cnr)}>
                 <div className="pb-2.5">
-                <div className="group flex min-w-0 items-center gap-1 rounded-xl border bg-card p-2 shadow-soft transition-colors hover:border-stamp/35">
+                <div className="group flex min-w-0 items-center gap-1 rounded-xl border bg-card p-2.5 shadow-soft transition-colors duration-300 hover:border-stamp/40">
                 <Link
                   // A kept case has no court page yet: it opens the conversation instead.
                   href={c.kept ? "/" : `/case/${c.cnr}?lang=${chosen ?? c.lang}`}
