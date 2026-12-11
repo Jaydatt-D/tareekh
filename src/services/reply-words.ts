@@ -4,12 +4,22 @@
 // template is what is sent when the model is off, slow, or gets it wrong.
 
 import { llm } from "@/adapters";
+import { checkReply } from "@/core/grounding/guard";
+import { guidanceIn } from "@/core/grounding/firewall";
+import { guidanceNote } from "@/core/i18n/guidance-note";
 import type { TurnKind, TurnResult } from "@/services/turn-service";
 import type { Lang } from "@/core/domain/types";
 import type { Remembered } from "@/core/dialogue/memory";
 
 /** Replies that carry facts the model did not have in call 1: call 2 words them. */
 export const NEW_FACT_KINDS: TurnKind[] = ["confirm", "choose", "answer", "not_found", "partial_cnr", "reminder_set", "reminders_stopped", "confirm_stop", "confirm_phone", "ask_phone", "assist_queued", "case_saved", "diary_confirm", "diary_saved", "no_case"];
+
+/**
+ * Replies built from the case record. Their facts may come only from the
+ * record and the app's own sentence, never from the person's words: "my date
+ * is 20 December, right?" must not be agreed with.
+ */
+const FROM_RECORD: TurnKind[] = [...NEW_FACT_KINDS, "follow_up", "hearing_day"];
 
 /** Kept word for word: a free model once named the wrong side to be paid in an order. */
 const NEVER_REWORDED: TurnKind[] = ["order_explained"];
@@ -44,11 +54,47 @@ export function capWords(text: string): string {
   return end > 80 ? head.slice(0, end + 1).trim() : head.trim();
 }
 
+/**
+ * Where a reply's facts may come from. A reply that carries what the app found
+ * may use only the case facts and the app's own sentence; a chat reply may
+ * also repeat the person's own words and the chat so far.
+ */
+function sourcesFor(kind: TurnKind, template: string, ctx: WordsContext): string[] {
+  const facts = (ctx.facts ?? []).map((f) => f.spoken);
+  return FROM_RECORD.includes(kind) ? [template, ...facts] : [template, ...facts, ctx.message, ...ctx.history.map((m) => m.text)];
+}
+
+/** The note goes after guidance, once. */
+function withNote(text: string, guided: boolean, lang: Lang): string {
+  const note = guidanceNote(lang);
+  return (guided || guidanceIn(text)) && !text.includes(note) ? `${text} ${note}` : text;
+}
+
 export async function wordsFor(draft: Pick<TurnResult, "kind" | "text">, ctx: WordsContext): Promise<Words> {
   const template: Words = { text: draft.text, by: "template" };
   if (NEVER_REWORDED.includes(draft.kind)) return template;
-  if (ctx.drafted?.reply && !NEW_FACT_KINDS.includes(draft.kind)) return { text: capWords(ctx.drafted.reply), by: "model" };
-  if (!llm.available("understand") || TURN_BUDGET_MS - ctx.spentMs < MIN_FOR_SPEAK_MS) return template;
-  const said = await llm.speak({ lang: ctx.lang, langPinned: ctx.langPinned, message: ctx.message, history: ctx.history, draft: draft.text, facts: ctx.facts }).catch(() => null);
-  return said ? { text: capWords(said.text), by: "model" } : template;
+  const sources = sourcesFor(draft.kind, draft.text, ctx);
+  const started = Date.now();
+  let fix: string[] | undefined;
+
+  // Call 1's own words, when the app added nothing new.
+  if (ctx.drafted?.reply && !NEW_FACT_KINDS.includes(draft.kind)) {
+    const text = capWords(ctx.drafted.reply);
+    const check = checkReply(text, sources);
+    if (check.ok) return { text: withNote(text, ctx.drafted.guidance, ctx.lang), by: "model" };
+    fix = check.reasons;
+  }
+
+  // Call 2, with one more try that is told what was wrong.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const spent = ctx.spentMs + (Date.now() - started);
+    if (!llm.available("understand") || TURN_BUDGET_MS - spent < MIN_FOR_SPEAK_MS) break;
+    const said = await llm.speak({ lang: ctx.lang, langPinned: ctx.langPinned, message: ctx.message, history: ctx.history, draft: draft.text, facts: ctx.facts, fix }).catch(() => null);
+    if (!said) break;
+    const text = capWords(said.text);
+    const check = checkReply(text, sources);
+    if (check.ok) return { text: withNote(text, Boolean(ctx.drafted?.guidance) && !NEW_FACT_KINDS.includes(draft.kind), ctx.lang), by: "model" };
+    fix = check.reasons;
+  }
+  return fix ? { ...template, guardReasons: fix } : template;
 }

@@ -5,7 +5,7 @@
 
 import { asciiDigits } from "@/core/cnr/cnr";
 import type { Ledger } from "@/core/grounding/ledger";
-import { adviceIn } from "@/core/grounding/firewall";
+import { adviceIn, predictionIn } from "@/core/grounding/firewall";
 
 const MONTHS: string[][] = [
   ["january", "jan", "जनवरी", "जानेवारी", "জানুয়ারি", "ஜனவரி"],
@@ -79,4 +79,24 @@ export function checkAgainstLedger(text: string, ledger: Ledger, citedFactIds: s
   if (advice) reasons.push(`advice-like wording: "${advice}"`);
   if (text.length > 700) reasons.push("too long to speak");
   return { ok: reasons.length === 0, reasons };
+}
+
+/**
+ * The check on a model's reply: every number and dated month in it must
+ * appear in one of the sources (the case facts, the app's own sentence and,
+ * for chat, the person's words), and it predicts nothing.
+ */
+export function checkReply(text: string, sources: string[]): GuardResult {
+  const reasons: string[] = [];
+  const allowedNumbers = new Set<string>(ALWAYS_OK);
+  const allowedMonths = new Set<number>();
+  for (const src of sources) {
+    for (const n of numbersIn(src)) allowedNumbers.add(n);
+    for (const m of monthsIn(src)) allowedMonths.add(m);
+  }
+  for (const n of numbersIn(text)) if (!allowedNumbers.has(n)) reasons.push(`number ${n} is not in the case record or the chat`);
+  for (const m of monthsIn(text)) if (!allowedMonths.has(m)) reasons.push(`month ${m} is not in the case record or the chat`);
+  const never = predictionIn(text);
+  if (never) reasons.push(`predicts or picks a lawyer: "${never}"`);
+  return { ok: reasons.length === 0, reasons: [...new Set(reasons)] };
 }

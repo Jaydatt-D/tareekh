@@ -990,7 +990,8 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   const words = await wordsFor(fixed, {
     lang: session.lang,
     langPinned: session.langPinned,
-    message: text,
+    // A photo's text was read off the paper, not said: it is not the person's words.
+    message: photo ? "" : text,
     history: recent(session),
     drafted,
     facts: await openCaseFacts(session),
