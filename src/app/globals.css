@@ -1,12 +1,12 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 /*
-  Tareekh design tokens: a station board in peacock colours.
-  Every litigant can read a station board: a coloured plate with a border
-  set inside its edge and the name in big letters. Here the hearing date is
-  the station and the case's stages are the stops on a route line. The app
-  is deep teal-black ink on a pale sea-green paper, with peacock teal for
-  the board, actions and route, and marigold only for the mic.
+  Tareekh design tokens. A calm, modern surface: cool near-white canvas,
+  white panels on hairline borders, deep teal-black ink. Peacock teal is the
+  one action colour and carries the hearing date; marigold appears only on
+  the mic, the single bold mark on every screen. One family (Anek, for all
+  ten scripts); detail is shown on request, never all at once.
 */
 
 @theme inline {
@@ -56,6 +56,10 @@
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-ring: var(--sidebar-ring);
 
+  --shadow-soft: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 8px 24px -12px color-mix(in srgb, var(--ink) 18%, transparent);
+  --shadow-float: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent), 0 24px 48px -24px color-mix(in srgb, var(--ink) 30%, transparent);
+  --color-signal-ink: var(--ink);
+
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.75);
   --radius-lg: var(--radius);
@@ -69,17 +73,17 @@
   color-scheme: light;
   /* Peacock: deep peacock-teal board and actions, marigold for the one
      bright mark on dark (the mic icon). Every pair here passes WCAG AA. */
-  --paper: #edf3f2;
-  --ink: #12292b;
+  --paper: #f5f7f7;
+  --ink: #0d1d1e;
   --stamp: #0f5c63;
-  --stamp-soft: #dcebea;
+  --stamp-soft: #e6f0ef;
   --tareekh: #b3261e;
   --board: #0f5c63;
   /* Text on the board, and the bright mark on ink (mic icon). */
   --board-ink: #ffffff;
   --signal: #f2b84b;
   --route: #1f8a8a;
-  --route-todo: #c9dad8;
+  --route-todo: #d3dfde;
   --seal: #2d6a3e;
   --seal-soft: #e1efe4;
   --amber: #8a5600;
@@ -98,22 +102,22 @@
   --popover-foreground: var(--ink);
   --primary: var(--stamp);
   --primary-foreground: #ffffff;
-  --secondary: #e0eae8;
+  --secondary: #eef2f2;
   --secondary-foreground: var(--ink);
-  --muted: #e0eae8;
-  --muted-foreground: #4a6062;
+  --muted: #eef2f2;
+  --muted-foreground: #566768;
   --accent: var(--stamp-soft);
   --accent-foreground: var(--stamp);
   --destructive: var(--tareekh);
-  --border: #d8e4e2;
-  --input: #bfd0cd;
+  --border: #e3e9e9;
+  --input: #d3dddc;
   --ring: var(--stamp);
-  --radius: 0.875rem;
+  --radius: 0.75rem;
 
-  --sidebar: #e0eae8;
+  --sidebar: #f5f7f7;
   --sidebar-foreground: var(--ink);
-  --sidebar-border: #d8e4e2;
-  --sidebar-accent: #ffffff;
+  --sidebar-border: #e3e9e9;
+  --sidebar-accent: #e9efef;
   --sidebar-accent-foreground: var(--ink);
   --sidebar-primary: var(--stamp);
   --sidebar-primary-foreground: #ffffff;

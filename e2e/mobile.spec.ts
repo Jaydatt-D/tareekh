@@ -27,14 +27,13 @@ test("small phone with large text: nothing runs off the screen", async ({ page }
 test("mobile: each new answer is brought into view", async ({ page }) => {
   await page.goto("/");
   const ask = async (text: string) => {
-    if (!(await page.locator("form input").isVisible())) await page.locator("button:has(svg.lucide-keyboard)").click();
-    await page.locator("form input").fill(text);
+    await page.locator("form textarea").fill(text);
     await page.locator("form button[type=submit]").click();
   };
   await ask("Ram Prasad vs Shyam Lal, Patna");
   await page.getByRole("button", { name: /^(Yes, that.s right|हाँ, सही है)$/ }).click();
   const last = page.locator("[data-message]").last();
-  await expect(last).toContainText("BRPT01", { timeout: 15_000 });
+  await expect(last).toContainText("Ram Prasad – Shyam Lal", { timeout: 15_000 });
   await expect(last.locator("p").first()).toBeInViewport();
   await expect.poll(async () => (await last.boundingBox())!.y).toBeLessThan(300);
 });
