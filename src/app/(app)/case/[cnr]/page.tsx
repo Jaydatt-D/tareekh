@@ -38,7 +38,8 @@ export default async function CasePage({ params, searchParams }: Props) {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-16 sm:px-6" lang={lang}>
       <DocLang lang={lang} />
-      <Link href="/" className="press -ml-2 inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink">
+      {/* A question about this case: its own chat, opened on this case. */}
+      <Link href={`/?case=${res.record.cnr}&lang=${lang}`} className="press -ml-2 inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink">
         <ArrowLeft className="size-4" aria-hidden /> {l.newQuestion}
       </Link>
 

@@ -55,7 +55,7 @@ import { readPhoto } from "@/services/photo-service";
 
 const logger = log.child("turn");
 
-export type TurnAction = "yes" | "no" | "remind" | "legal_help" | "choose" | "reset" | "assist" | "sample_order";
+export type TurnAction = "yes" | "no" | "remind" | "legal_help" | "choose" | "reset" | "assist" | "sample_order" | "open_case";
 
 export type TurnInput = {
   sessionId: string;
@@ -65,6 +65,14 @@ export type TurnInput = {
   image?: { data: Buffer; mediaType: string };
   action?: TurnAction;
   choice?: string;
+  /**
+   * The case this chat is about (a chat opened from a case, or one that found
+   * its case). Questions are then about this case, whatever another chat on
+   * the same device opened last. With action "open_case", the case to open.
+   */
+  cnr?: string;
+  /** The first message of a new chat: forget the last chat's case and question. */
+  fresh?: boolean;
   /** A language the person picked; detection then stops switching it. */
   lang?: Lang;
   /** A first guess for a new conversation (e.g. the phone's language); detection may still switch it. */
@@ -746,7 +754,7 @@ function startAfresh(session: Session, switchTo?: Lang): void {
 }
 
 function actionUnderstanding(action: Exclude<TurnAction, "sample_order">, choiceIndex: number | undefined): Understanding {
-  const intent = action === "choose" ? "choose" : action === "remind" ? "remind" : action === "legal_help" ? "legal_help" : action === "reset" ? "greet" : action === "assist" ? "yes" : action;
+  const intent = action === "choose" ? "choose" : action === "remind" ? "remind" : action === "legal_help" ? "legal_help" : action === "reset" ? "greet" : action === "assist" ? "yes" : action === "open_case" ? "yes" : action;
   return { intent, slots: choiceIndex !== undefined ? { choiceIndex } : {}, confidence: 1, by: "rules" };
 }
 
@@ -798,6 +806,26 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
     session.langPinned = true;
   }
 
+  // Which case this chat is about. A new chat starts with none; a chat about
+  // a case keeps to it; "open_case" opens one as if they had said yes to it.
+  const chatCnr = input.cnr ? normalizeCnr(input.cnr) : undefined;
+  const forget = () => {
+    session.stage = "idle";
+    session.pendingCnr = undefined;
+    session.candidates = undefined;
+  };
+  if (input.fresh) {
+    forget();
+    session.lastCnr = undefined;
+  }
+  if (chatCnr && isValidCnr(chatCnr) && chatCnr !== session.lastCnr) {
+    forget();
+    session.lastCnr = chatCnr;
+  }
+  if (input.action === "open_case" && chatCnr && isValidCnr(chatCnr)) {
+    session.stage = "confirm";
+    session.pendingCnr = chatCnr;
+  }
   let text = withoutClockTimes((input.text ?? "").slice(0, 1000));
   let understanding: Understanding | null = null;
   let paperReading: NoticeReading | null = null;

@@ -15,7 +15,7 @@
 // and the person was speaking, the mic re-opens by itself: no reading needed.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PanelRightOpen, Volume2, WifiOff } from "lucide-react";
+import { History, PanelRightOpen, SquarePen, Volume2, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import type { TurnResult } from "@/services/turn-service";
 import type { OfflinePack } from "@/services/offline-pack";
@@ -34,7 +34,9 @@ import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { Button } from "@/components/ui/button";
 import { LanguageButton, LanguageSheet } from "@/components/app/language-sheet";
 import { browserRecognize, browserSpeechSupported, MicDeniedError, micSupported, readTurn, recordUtterance, speak, stopSpeaking, unlockAudio, type ListenHandle, type Spoken } from "@/components/app/voice-io";
-import { rememberCase } from "@/components/app/recent-cases";
+import { recentCases, rememberCase } from "@/components/app/recent-cases";
+import { chatForCase, listChats, removeChat, saveChat, titleFor, type SavedChat } from "@/components/app/chats";
+import { ChatList } from "@/components/app/chat/chat-list";
 import { shrinkPhoto } from "@/components/app/shrink-photo";
 import { announceLink, sessionId } from "@/components/app/session";
 import { cn } from "@/lib/utils";
@@ -44,7 +46,9 @@ const restUrls = new WeakMap<object, Promise<string | null>>();
 
 type HistoryLine = { at: string; channel: string; who: "you" | "tareekh"; text: string };
 type Capabilities = { serverStt: boolean; serverTts: boolean };
-type TurnInput = { text?: string; audio?: Blob; image?: File; action?: string; choice?: string; source?: string };
+type TurnInput = { text?: string; audio?: Blob; image?: File; action?: string; choice?: string; source?: string; cnr?: string };
+/** A court case number the server accepts as a chat's case (not a kept paper). */
+const isCourtCnr = (cnr: string | undefined): cnr is string => Boolean(cnr && /^[A-Z]{4}\d{12}$/.test(cnr));
 /** Anything that can be spoken: a reply, or the greeting. */
 type Sayable = Pick<TurnResult, "speech" | "text" | "lang"> & { meta?: TurnResult["meta"] };
 
@@ -83,6 +87,19 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   // A link the bot sent (?link=…): claimed only after the person says yes.
   const [claim, setClaim] = useState<string | null>(null);
   const lastSeen = useRef("");
+  // This chat: its id on the device, the case it is about, and whether
+  // anything was asked in it yet (the first question starts afresh).
+  const chatId = useRef("");
+  const chatCnr = useRef<string | undefined>(undefined);
+  const chatBegun = useRef(false);
+  // A chat just opened from the list is not "updated" by being opened.
+  const skipSave = useRef(false);
+  const [chatsOpen, setChatsOpen] = useState(false);
+  const [chats, setChats] = useState<SavedChat[]>([]);
+  // The chat on screen when the list was opened, marked in the list.
+  const [listedFrom, setListedFrom] = useState("");
+  // A case page's "new question": the case to open once the screen is ready.
+  const [askCase, setAskCase] = useState<string | null>(null);
   const langButtonWrap = useRef<HTMLSpanElement>(null);
   const closeLang = useCallback(() => {
     setLangOpen(false);
@@ -166,6 +183,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   // First load: session, language preference, capabilities, greeting.
   useEffect(() => {
     sid.current = sessionId();
+    chatId.current = crypto.randomUUID();
     // A link from the bot: take it out of the address bar at once (so a
     // reload or a shared screenshot doesn't carry it), and ask before using it.
     const url = new URL(window.location.href);
@@ -177,6 +195,15 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (/^[A-Za-z0-9_-]{16,64}$/.test(token)) setClaim(token);
     }
+    // ?case= (a case page's "new question"): that case's chat. Taken out of the
+    // address bar, so a reload starts a new chat instead of reopening it.
+    const caseParam = url.searchParams.get("case")?.toUpperCase();
+    if (caseParam !== undefined) {
+      url.searchParams.delete("case");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      if (isCourtCnr(caseParam)) setAskCase(caseParam);
+    }
+    setChats(listChats());
     void checkLinked();
     const saved = localStorage.getItem("tareekh.lang");
     const asked = new URL(window.location.href).searchParams.get("lang");
@@ -363,6 +390,11 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       if (input.source) form.set("source", input.source);
       if (input.action) form.set("action", input.action);
       if (input.choice) form.set("choice", input.choice);
+      // The case this chat is about; or, for a new chat's first question, a clean start.
+      const about = input.cnr ?? chatCnr.current;
+      if (about) form.set("cnr", about);
+      else if (!chatBegun.current) form.set("fresh", "1");
+      chatBegun.current = true;
       if (input.audio) form.set("audio", input.audio, "speech.wav");
       if (input.image) form.set("image", input.image, input.image.name || "notice.jpg");
       let turn: TurnResult | undefined;
@@ -410,6 +442,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       setLang(turn.lang);
       push({ who: "tareekh", text: turn.text, lang: turn.lang, turn, focus: fromList && focusFree(thread.current) });
       if (turn.card) rememberCase(turn.card, turn.lang);
+      if (isCourtCnr(turn.card?.cnr)) chatCnr.current = turn.card.cnr;
       setPhase("idle");
       const spoken = await say(turn);
       // A question was asked of someone who is speaking: listen again, hands-free.
@@ -487,6 +520,80 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     startListeningRef.current = (auto?: boolean) => void startListening(auto);
   }, [startListening]);
 
+  // Every chat with a question in it is kept on this device, newest first.
+  useEffect(() => {
+    if (skipSave.current) {
+      skipSave.current = false;
+      return;
+    }
+    if (!chatId.current || !messages.some((m) => m.who === "you")) return;
+    saveChat({ id: chatId.current, title: titleFor(messages), cnr: chatCnr.current, lang, updatedAt: new Date().toISOString(), messages });
+  }, [messages, lang]);
+
+  /** Stop whatever this chat had going: the voice, the mic, a question on its way. */
+  const leaveChat = useCallback(() => {
+    turnSeq.current += 1;
+    window.clearTimeout(relisten.current);
+    superseded.current = true;
+    listen.current?.stop();
+    inFlight.current?.abort();
+    stopSpeaking();
+    setPhase("idle");
+    setBlocked(null);
+    setPartial("");
+    setEarlier([]);
+    confirming.current = undefined;
+  }, []);
+
+  const newChat = useCallback(() => {
+    leaveChat();
+    chatId.current = crypto.randomUUID();
+    chatCnr.current = undefined;
+    chatBegun.current = false;
+    setChatsOpen(false);
+    // The chat just left is in the list now.
+    setChats(listChats());
+    // The greeting stays; everything after it goes.
+    setMessages((prev) => (prev[0]?.who === "tareekh" && !prev[0].turn ? [prev[0]] : []));
+    greet(pinned ?? lang);
+    focusTyping();
+  }, [focusTyping, greet, lang, leaveChat, pinned]);
+
+  const openChat = useCallback(
+    (c: SavedChat) => {
+      leaveChat();
+      chatId.current = c.id;
+      chatCnr.current = c.cnr;
+      chatBegun.current = true;
+      skipSave.current = true;
+      nextId.current = Math.max(0, ...c.messages.map((m) => m.id)) + 1;
+      setChatsOpen(false);
+      if (!pinned) setLang(c.lang);
+      setMessages(c.messages);
+    },
+    [leaveChat, pinned],
+  );
+
+  const deleteChat = (id: string) => {
+    removeChat(id);
+    setChats(listChats());
+    if (id === chatId.current) newChat();
+  };
+
+  // A case page's "new question": back to that case's chat, or a new chat that opens it.
+  useEffect(() => {
+    if (!askCase) return;
+    // Runs once the first load has set the session and language.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAskCase(null);
+    const kept = chatForCase(askCase);
+    if (kept) return openChat(kept);
+    chatCnr.current = askCase;
+    const title = recentCases().find((c) => c.cnr === askCase)?.title;
+    usedVoice.current = false;
+    void send({ action: "open_case", cnr: askCase, source: "typed" }, title ?? askCase);
+  }, [askCase, openChat, send]);
+
   const pickLang = (next: PhraseLang | null) => {
     setPinned(next);
     if (next) {
@@ -516,7 +623,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   };
 
   const busy = phase === "thinking";
-  const started = messages.length > 1 || earlier.length > 0;
+  const started = messages.length > 1 || messages.some((m) => m.who === "you") || earlier.length > 0;
   const greeting = messages.find((m) => m.who === "tareekh");
   const sayChip = (text: string, label?: string) => {
     usedVoice.current = false;
@@ -543,7 +650,33 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       <h1 className="sr-only">Tareekh: {l.tagline}</h1>
 
       {/* The conversation */}
-      <section aria-label={l.conversation} className={cn("mx-auto flex w-full max-w-[46rem] min-w-0 flex-1 flex-col", !started && "lg:justify-center")}>
+      <section aria-label={l.conversation} className={cn("relative mx-auto flex w-full max-w-[46rem] min-w-0 flex-1 flex-col", !started && "lg:justify-center")}>
+        {(started || chats.length > 0) && (
+          // Older chats, and a new one: always one tap away, just under the header.
+          <div className={cn("z-10 -mx-1 flex items-center justify-between gap-2 px-1 py-2", started ? "sticky top-16 bg-paper" : "lg:absolute lg:inset-x-0 lg:top-2")}>
+            <button
+              type="button"
+              onClick={() => {
+                setChats(listChats());
+                setListedFrom(chatId.current);
+                setChatsOpen(true);
+              }}
+              aria-haspopup="dialog"
+              className="press inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-ink/80 hover:bg-ink/5 hover:text-ink"
+            >
+              <History className="size-4" aria-hidden /> {l.chats}
+            </button>
+            {started && (
+              <button
+                type="button"
+                onClick={newChat}
+                className="press inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-ink/80 hover:bg-ink/5 hover:text-ink"
+              >
+                <SquarePen className="size-4" aria-hidden /> {l.newChat}
+              </button>
+            )}
+          </div>
+        )}
         <div ref={thread} className={cn("flex-1", !started && "lg:flex-none")} aria-live="polite">
           {claim && (
             <div className="enter mt-6 rounded-xl border bg-card p-5 shadow-soft" role="alertdialog" aria-label={l.tgContinue}>
@@ -591,7 +724,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
               )}
               {messages.map((m, i) => (
                 // A new speaker starts a new group; the same speaker again stays close.
-                <div key={m.id} data-message className={cn("scroll-mt-24 scroll-mb-56", i > 0 && (messages[i - 1].who === m.who ? "mt-3" : "mt-7"))}>
+                <div key={m.id} data-message className={cn("scroll-mt-32 scroll-mb-56", i > 0 && (messages[i - 1].who === m.who ? "mt-3" : "mt-7"))}>
                   <Message
                     msg={m}
                     isLatest={m.id === latestTareekhId}
@@ -707,6 +840,10 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
           <CaseFile key={shownCard.cnr + shownCard.next?.date} card={shownCard} lang={caseTurn.lang} onSay={(text) => (setCaseOpen(false), sayChip(text))} />
         </ResponsiveSheet>
       )}
+
+      <ResponsiveSheet open={chatsOpen} onOpenChange={setChatsOpen} title={l.chats} closeLabel={l.close}>
+        <ChatList chats={chats} current={listedFrom} bcp47={LANGS[lang].bcp47} labels={l} onOpen={openChat} onNew={newChat} onDelete={deleteChat} />
+      </ResponsiveSheet>
 
       <LanguageSheet open={langOpen} onClose={closeLang} lang={lang} pinned={pinned} langs={CHIP_LANGS} onPick={pickLang} />
     </div>

@@ -48,6 +48,10 @@ export type UiLabels = {
   checked: string;
   myCases: string;
   newQuestion: string;
+  /** Older chats on this device, and starting a new one. */
+  chats: string;
+  newChat: string;
+  deleteChat: string;
   youSaid: string;
   tryDemo: string;
   noMic: string;
@@ -155,6 +159,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     checked: "जाँचा गया",
     myCases: "मेरे केस",
     newQuestion: "नया सवाल",
+    chats: "पुरानी बातचीत",
+    newChat: "नई बातचीत",
+    deleteChat: "बातचीत हटाएँ",
     youSaid: "आपने कहा",
     tryDemo: "बोलकर देखें",
     noMic: "इस ब्राउज़र में आवाज़ से बोलना नहीं चलता। नीचे दिए वाक्य दबाएँ या लिखकर पूछें।",
@@ -259,6 +266,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     checked: "Checked",
     myCases: "My cases",
     newQuestion: "New question",
+    chats: "Chats",
+    newChat: "New chat",
+    deleteChat: "Delete chat",
     youSaid: "You said",
     tryDemo: "Try saying",
     noMic: "Voice input isn't available in this browser. Tap a sentence below or type your question.",
@@ -363,6 +373,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     checked: "तपासले",
     myCases: "माझ्या केसेस",
     newQuestion: "नवीन प्रश्न",
+    chats: "जुनी संभाषणे",
+    newChat: "नवीन संभाषण",
+    deleteChat: "संभाषण काढा",
     youSaid: "तुम्ही म्हणालात",
     tryDemo: "बोलून पाहा",
     noMic: "या ब्राउझरमध्ये आवाजाने बोलता येत नाही. खालील वाक्य दाबा किंवा लिहून विचारा.",
@@ -467,6 +480,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     checked: "যাচাই",
     myCases: "আমার মামলা",
     newQuestion: "নতুন প্রশ্ন",
+    chats: "আগের কথোপকথন",
+    newChat: "নতুন কথোপকথন",
+    deleteChat: "কথোপকথন মুছুন",
     youSaid: "আপনি বললেন",
     tryDemo: "বলে দেখুন",
     noMic: "এই ব্রাউজারে কথা বলে লেখা যায় না। নিচের বাক্য চাপুন বা লিখে জিজ্ঞেস করুন।",
@@ -571,6 +587,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     checked: "சரிபார்த்தது",
     myCases: "என் வழக்குகள்",
     newQuestion: "புதிய கேள்வி",
+    chats: "பழைய உரையாடல்கள்",
+    newChat: "புதிய உரையாடல்",
+    deleteChat: "உரையாடலை நீக்கு",
     youSaid: "நீங்கள் சொன்னது",
     tryDemo: "சொல்லிப் பாருங்கள்",
     noMic: "இந்த உலாவியில் குரல் உள்ளீடு இல்லை. கீழே உள்ள வாக்கியத்தை அழுத்தவும் அல்லது எழுதிக் கேளுங்கள்.",
