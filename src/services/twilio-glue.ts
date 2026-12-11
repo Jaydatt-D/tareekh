@@ -18,6 +18,8 @@ export function whatsappBody(result: TurnResult): string {
     const head = result.card.next ? `*${l.nextDate}: ${result.card.next.label}, ${result.card.next.weekday}*\n` : "";
     body = `${head}${result.text}\n\n_${phrases(result.lang).needsCheck}_`;
   }
+  // The general-advice note, last and set apart.
+  if (result.footnote) body += `\n\n_* ${result.footnote}_`;
   return body;
 }
 

@@ -2,14 +2,19 @@
 
 // The case page's working area: the case file, then tabs for the full
 // timeline, "update my case", general rules and where each fact came from.
-// The page is drawn from the court record; this browser's own updates are
-// fetched with its session id and laid over it.
+// The page is drawn from the case as this person knows it (their updates
+// applied); after they change something the page is drawn again, so the
+// summary, the card and the reminder form all follow.
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { BookOpen, ListOrdered, PencilLine, ShieldCheck } from "lucide-react";
 import type { CaseCard } from "@/services/case-card";
 import type { Lang } from "@/core/domain/types";
 import { DIARY } from "@/core/diary/words";
+import { MORE } from "@/core/diary/words-more";
+import { todayIst } from "@/core/speech/format";
 import { RULES_UI } from "@/core/rules/topics";
 import { factLabels } from "@/core/i18n/fact-labels";
 import { ui } from "@/core/i18n/ui";
@@ -19,13 +24,17 @@ import { GeneralRules } from "@/components/app/general-rules";
 import { UpdateCase } from "@/components/app/update-case";
 import { sessionId } from "@/components/app/session";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 
 const TABS = ["hearings", "update", "rules", "sources"] as const;
 type Tab = (typeof TABS)[number];
 const trigger = "h-auto min-h-9 rounded-md px-4 py-1.5 whitespace-normal sm:whitespace-nowrap text-muted-foreground data-[state=active]:text-ink";
 
 export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang: Lang; tab?: string }) {
-  const [card, setCard] = useState(initial);
+  const [card, setCardOnly] = useState(initial);
+  const [editing, setEditing] = useState<CaseCard["diary"][number] | undefined>();
+  const router = useRouter();
+  const m = MORE[lang];
   const [active, setActive] = useState<Tab>((TABS as readonly string[]).includes(tab ?? "") ? (tab as Tab) : "hearings");
   const l = ui(lang);
   const w = DIARY[lang];
@@ -38,7 +47,7 @@ export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang:
     fetch(url, { headers: { "x-session-id": sessionId() } })
       .then((r) => (r.ok ? r.json() : null))
       .then((b: { card?: CaseCard } | null) => {
-        if (alive && b?.card) setCard(b.card);
+        if (alive && b?.card) setCardOnly(b.card);
       })
       .catch(() => undefined);
     return () => {
@@ -46,31 +55,57 @@ export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang:
     };
   }, [url]);
 
+  // A change they made: the new card now, and the page (summary, reminders) drawn again.
+  const setCard = useCallback(
+    (c: CaseCard) => {
+      setCardOnly(c);
+      router.refresh();
+    },
+    [router],
+  );
+
   const remove = useCallback(
     async (id: number) => {
       const res = await fetch(url, { method: "DELETE", headers: { "content-type": "application/json", "x-session-id": sessionId() }, body: JSON.stringify({ id }) }).catch(() => null);
       const b = res?.ok ? ((await res.json()) as { card?: CaseCard }) : null;
       if (b?.card) setCard(b.card);
+      if (editing?.id === id) setEditing(undefined);
     },
-    [url],
+    [url, setCard, editing],
+  );
+
+  // "My case is at this step now", picked on the progress: an update for today.
+  const setStage = useCallback(
+    async (stage: string) => {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-session-id": sessionId() },
+        body: JSON.stringify({ entry: { happenedOn: todayIst(), stage } }),
+      }).catch(() => null);
+      const b = res?.ok ? ((await res.json()) as { card?: CaseCard }) : null;
+      if (b?.card) {
+        setCard(b.card);
+        toast.success(w.saved);
+      } else toast.error(w.problem.bad_date);
+    },
+    [url, setCard, w],
   );
 
   const facts = card.facts.filter((f) => f.key !== "latest_order");
 
   return (
     <>
-      <CaseFile card={card} lang={lang} showOpenLink={false} showTimeline={false} />
+      <CaseFile card={card} lang={lang} showOpenLink={false} showTimeline={false} onSetStage={setStage} />
 
       <Tabs value={active} onValueChange={(v) => setActive(v as Tab)} className="min-w-0 gap-4">
         <TabsList className="min-h-11 w-full flex-wrap justify-start rounded-lg p-1 group-data-[orientation=horizontal]/tabs:h-auto sm:w-fit">
           <TabsTrigger value="hearings" className={trigger}>
             <ListOrdered aria-hidden /> {w.timeline} <span className="tnum text-muted-foreground">{card.timeline.length}</span>
           </TabsTrigger>
-          {!card.disposed && (
-            <TabsTrigger value="update" className={trigger}>
-              <PencilLine aria-hidden /> {w.title}
-            </TabsTrigger>
-          )}
+          {/* Always there: a decided case can be reopened, a date moved either way. */}
+          <TabsTrigger value="update" className={trigger}>
+            <PencilLine aria-hidden /> {w.title}
+          </TabsTrigger>
           <TabsTrigger value="rules" className={trigger}>
             <BookOpen aria-hidden /> {RULES_UI[lang].title}
           </TabsTrigger>
@@ -83,35 +118,49 @@ export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang:
           <CaseTimeline items={card.timeline} words={w} onRemove={remove} />
         </TabsContent>
 
-        {!card.disposed && (
-          <TabsContent value="update" id="update" className="enter rounded-xl border bg-card p-5 shadow-soft">
-            <UpdateCase card={card} lang={lang} onCard={setCard} />
-            {card.diary.length > 0 && (
-              <div className="mt-6 border-t pt-4">
-                <h3 className="text-sm font-medium text-muted-foreground">{w.youTold}</h3>
-                <ul className="mt-2 divide-y">
-                  {card.diary.map((e) => (
-                    <li key={e.id} className="flex items-start justify-between gap-3 py-2.5 text-[0.95rem]">
-                      <span className="min-w-0 [overflow-wrap:anywhere]">
-                        <span className="tnum font-semibold">{e.label}</span>
-                        {e.stageName && <span> · {e.stageName}</span>}
-                        {e.nextLabel && (
+        <TabsContent value="update" id="update" className="enter rounded-xl border bg-card p-5 shadow-soft">
+          <UpdateCase key={editing?.id ?? "new"} card={card} lang={lang} onCard={setCard} editing={editing} onDoneEditing={() => setEditing(undefined)} />
+          {card.diary.length > 0 && (
+            <div className="mt-6 border-t pt-4">
+              <h3 className="text-sm font-medium text-muted-foreground">{m.updates}</h3>
+              <ul className="mt-2 divide-y">
+                {card.diary.map((e) => (
+                  <li key={e.id} className={cn("flex items-start justify-between gap-3 py-2.5 text-[0.95rem]", editing?.id === e.id && "-mx-2 rounded-lg bg-stamp-soft/60 px-2")}>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      <span className="tnum font-semibold">{e.label}</span>
+                      {e.stageName && <span> · {e.stageName}</span>}
+                      {e.outcome ? (
+                        <span className="block text-sm text-muted-foreground">
+                          {m.decidedLabel}: {m.outcomes[e.outcome]}
+                        </span>
+                      ) : e.noNext ? (
+                        <span className="block text-sm text-muted-foreground">{m.noNextLabel}</span>
+                      ) : (
+                        e.nextLabel && (
                           <span className="block text-sm text-muted-foreground">
                             {w.nextDate}: <span className="tnum">{e.nextLabel}</span>
                           </span>
-                        )}
-                        {e.note && <span className="block text-sm text-muted-foreground">“{e.note}”</span>}
-                      </span>
-                      <button type="button" onClick={() => remove(e.id)} className="press h-9 shrink-0 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink">
+                        )
+                      )}
+                      {e.note && <span className="block text-sm text-muted-foreground">“{e.note}”</span>}
+                    </span>
+                    <span className="flex shrink-0 gap-1">
+                      <button type="button" onClick={() => {
+                          setEditing(e);
+                          document.getElementById("update")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }} className="press h-9 rounded-lg px-2.5 text-sm font-medium text-stamp hover:bg-stamp-soft">
+                        {m.edit}
+                      </button>
+                      <button type="button" onClick={() => remove(e.id)} className="press h-9 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink">
                         {w.remove}
                       </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </TabsContent>
-        )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </TabsContent>
 
         <TabsContent value="rules" className="enter rounded-xl border bg-card p-5 shadow-soft">
           <GeneralRules lang={lang} />

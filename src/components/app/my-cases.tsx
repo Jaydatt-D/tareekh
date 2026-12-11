@@ -7,7 +7,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, FolderOpen, LoaderCircle, Mic, Plus, Trash2, UserPlus } from "lucide-react";
+import { ChevronRight, FilePlus2, FolderOpen, LoaderCircle, Mic, Plus, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { BrandMark } from "@/components/app/brand";
 import { DocLang } from "@/components/app/doc-lang";
@@ -19,18 +19,24 @@ import { LANGS } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
 import { phrases } from "@/core/i18n/phrases";
 import { displayCnr } from "@/core/cnr/cnr";
+import { MORE } from "@/core/diary/words-more";
 import { datePassed, forgetAllCases, forgetCase, recentCases, type RecentCase } from "@/components/app/recent-cases";
 import { newSession, sessionId } from "@/components/app/session";
 
-type Row = RecentCase & { kept?: "paper" | "said" };
-type ServerCase = { cnr: string; title: string; court?: string; nextDate?: string; source: "court" | "paper" | "said"; lookedUpAt: string };
+type Row = RecentCase & { kept?: "paper" | "said"; opens?: boolean };
+type ServerCase = { cnr: string; title: string; court?: string; nextDate?: string; source: "court" | "paper" | "said"; lookedUpAt: string; opens?: boolean };
 
 function merge(local: RecentCase[], server: ServerCase[]): Row[] {
   const lang = local[0]?.lang ?? "hi";
   const byCnr = new Map<string, Row>(local.map((c) => [c.cnr, c]));
   for (const s of server) {
-    if (byCnr.has(s.cnr)) continue;
-    byCnr.set(s.cnr, { cnr: s.cnr, title: s.title, court: s.court ?? "", nextDate: s.nextDate, lang, sample: false, savedAt: s.lookedUpAt, ...(s.source !== "court" ? { kept: s.source } : {}) });
+    const seen = byCnr.get(s.cnr);
+    // The server's next date follows the person's own updates (moved, none, decided): it wins.
+    if (seen) {
+      byCnr.set(s.cnr, { ...seen, nextDate: s.nextDate ?? undefined });
+      continue;
+    }
+    byCnr.set(s.cnr, { cnr: s.cnr, title: s.title, court: s.court ?? "", nextDate: s.nextDate, lang, sample: false, savedAt: s.lookedUpAt, ...(s.source !== "court" ? { kept: s.source, opens: s.opens } : {}) });
   }
   return [...byCnr.values()].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
 }
@@ -121,11 +127,18 @@ export function MyCases() {
             )}
           </p>
         </div>
-        <Button asChild variant="outline" className="h-10 rounded-lg px-4">
-          <Link href="/">
-            <Plus aria-hidden /> {l.newQuestion}
-          </Link>
-        </Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button asChild variant="outline" className="h-10 rounded-lg px-4">
+            <Link href={`/cases/add?lang=${lang}`}>
+              <FilePlus2 aria-hidden /> {MORE[lang].addCta}
+            </Link>
+          </Button>
+          <Button asChild variant="outline" className="h-10 rounded-lg px-4">
+            <Link href="/">
+              <Plus aria-hidden /> {l.newQuestion}
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {!list ? (
@@ -140,11 +153,18 @@ export function MyCases() {
             <FolderOpen className="size-7" aria-hidden />
           </span>
           <p className="mt-4 max-w-sm text-[1.05rem] text-ink">{l.emptyCases}</p>
-          <Button asChild className="mt-5 h-11 rounded-lg px-5">
-            <Link href="/">
-              <Mic aria-hidden /> {l.tapToSpeak}
-            </Link>
-          </Button>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <Button asChild className="h-11 rounded-lg px-5">
+              <Link href="/">
+                <Mic aria-hidden /> {l.tapToSpeak}
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="h-11 rounded-lg px-5">
+              <Link href={`/cases/add?lang=${lang}`}>
+                <FilePlus2 aria-hidden /> {MORE[lang].addCta}
+              </Link>
+            </Button>
+          </div>
         </div>
       ) : (
         <ul className="mt-6 grid">
@@ -159,8 +179,8 @@ export function MyCases() {
                 <div className="pb-2.5">
                 <div className="group flex min-w-0 items-center gap-1 rounded-xl border bg-card p-2.5 shadow-soft transition-colors duration-300 hover:border-stamp/40">
                 <Link
-                  // A kept case has no court page yet: it opens the conversation instead.
-                  href={c.kept ? "/" : `/case/${c.cnr}?lang=${chosen ?? c.lang}`}
+                  // A case kept before it could be opened as a page opens the conversation instead.
+                  href={c.kept && !c.opens ? "/" : `/case/${c.cnr}?lang=${chosen ?? c.lang}`}
                   className="press flex min-w-0 flex-1 items-center gap-3.5 rounded-lg pr-1"
                 >
                   <DateTile date={c.nextDate} bcp47={LANGS[lang].bcp47} soon={!passed && days !== undefined && days >= 0 && days <= 1} className={passed ? "bg-muted text-muted-foreground" : undefined} />

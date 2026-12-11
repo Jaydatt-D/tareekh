@@ -1,18 +1,18 @@
 // POST /api/v1/cases/{cnr}/speak { lang } — the case page's Listen button.
 // The clip is made only when someone taps Listen, and only of the case's own
-// summary, built here from the court record: text sent by the browser is
+// summary, built here from the case as the person knows it (the court
+// record with their own updates, found by their session): text sent by the browser is
 // never spoken, so this cannot be used as a free voice service. A clip
 // already stored for the same words is reused for free.
 
 import { z } from "zod";
 import { speech } from "@/adapters";
 import { LANG_CODES } from "@/core/domain/types";
-import { isValidCnr, normalizeCnr } from "@/core/cnr/cnr";
-import { composeAnswer } from "@/core/grounding/templates";
+import { isCaseId, normalizeCnr } from "@/core/cnr/cnr";
 import { AppError } from "@/platform/errors";
 import { route } from "@/platform/http";
 import { clientIp, enforce, LIMITS } from "@/platform/rate-limit";
-import { caseService } from "@/services/case-service";
+import { myCase, ownerOf, sessionFrom, summaryFor } from "@/services/my-case";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,12 +24,12 @@ export const POST = route<{ params: Promise<{ cnr: string }> }>("case-speak", as
   // The same allowance as the case page: each CNR we haven't seen is a paid court lookup.
   enforce(`case-ip:${clientIp(req)}`, LIMITS.caseLookupPerIp);
   const cnr = normalizeCnr((await ctx.params).cnr);
-  if (!isValidCnr(cnr)) throw new AppError("INVALID_INPUT", "That is not a valid CNR.");
+  if (!isCaseId(cnr)) throw new AppError("INVALID_INPUT", "That is not a valid CNR.");
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   const lang = parsed.success ? parsed.data.lang : "hi";
-  const res = await caseService.get(cnr);
+  const res = await myCase(await ownerOf(sessionFrom(req.headers)), cnr);
   if (!res) throw new AppError("CASE_NOT_FOUND");
-  const summary = composeAnswer(res.record, lang, { outdated: res.outdated }).text;
+  const summary = summaryFor(res, lang);
   // No paid voice configured: null, and the browser speaks it itself.
   const clip = await speech.synthesize(summary, lang).catch(() => null);
   return Response.json({ url: clip?.url ?? null });

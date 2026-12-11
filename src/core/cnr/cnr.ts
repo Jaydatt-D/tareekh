@@ -18,6 +18,14 @@ import { establishmentFor, STATES } from "@/core/gazetteer/courts";
 export const CNR_RE = /^[A-Z]{4}\d{12}$/;
 const CNR_FIND = /[A-Z]{4}\d{12}/;
 
+/** A case a person added without a CNR (from a paper or their words): private to them. */
+export const PAPER_ID = /^PAPER-[A-F0-9]{10}$/;
+
+/** A CNR, or the id of a case a person added without one. */
+export function isCaseId(value: string): boolean {
+  return PAPER_ID.test(value) || isValidCnr(value);
+}
+
 export function isValidCnr(value: string): boolean {
   if (!CNR_RE.test(value)) return false;
   const year = Number(value.slice(12));
@@ -25,6 +33,9 @@ export function isValidCnr(value: string): boolean {
 }
 
 export function normalizeCnr(value: string): string {
+  // A case the person added keeps its own shape (its dash is part of it).
+  const own = /^\s*PAPER-?([A-F0-9]{10})\s*$/i.exec(value);
+  if (own) return `PAPER-${own[1].toUpperCase()}`;
   return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 

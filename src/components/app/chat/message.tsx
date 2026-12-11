@@ -106,6 +106,13 @@ export function Message({
         >
           <p className={cn("max-w-[60ch] text-base leading-relaxed [overflow-wrap:anywhere]", isLatest ? "text-ink" : "text-ink/80", msg.error && "text-tareekh")}>{msg.text}</p>
           {msg.error?.requestId && <p className="tnum mt-1.5 text-xs text-muted-foreground">Ref {msg.error.requestId.slice(0, 8)}</p>}
+          {/* The general-advice note: under the reply, small, as a footnote. */}
+          {t?.footnote && (
+            <p className="mt-3 max-w-[60ch] text-xs leading-snug text-muted-foreground">
+              <span aria-hidden>* </span>
+              {t.footnote}
+            </p>
+          )}
           {t?.orderText && (
             <Collapsible label={l.photoWords} icon={<FileText aria-hidden />} className="mt-4 bg-background">
               <p className="whitespace-pre-line">{t.orderText}</p>

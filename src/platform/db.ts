@@ -292,6 +292,29 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
     // the ones claimed long ago back in the queue.
     sql: `ALTER TABLE outbox ADD COLUMN claimed_at TEXT;`,
   },
+  {
+    version: 11,
+    name: "the person's own case: outcomes, no next date, their own cases, whose reminder",
+    // Additive only. A person's update can now close a case (outcome) or say
+    // no date was given (no_next). my_cases holds a case a person added from
+    // a paper or typed in, private to them, when the court records we reach
+    // don't have it. A reminder knows whose it is (owner_id), so it follows
+    // the date that person told us.
+    sql: `
+      ALTER TABLE case_diary ADD COLUMN outcome TEXT;
+      ALTER TABLE case_diary ADD COLUMN no_next INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE subscriptions ADD COLUMN owner_id TEXT;
+      CREATE TABLE IF NOT EXISTS my_cases (
+        owner_id TEXT NOT NULL,
+        cnr TEXT NOT NULL,
+        record TEXT NOT NULL,
+        source TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (owner_id, cnr)
+      );
+    `,
+  },
 ];
 
 /** SQLite DDL → Postgres DDL. The rest of the schema is portable as written. */
@@ -593,7 +616,7 @@ export function store(): Promise<Store> {
   return g.__tareekhStore;
 }
 
-export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings", "people", "session_links", "link_codes", "case_file", "usage_daily", "case_diary"];
+export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings", "people", "session_links", "link_codes", "case_file", "usage_daily", "case_diary", "my_cases"];
 const gt = globalThis as unknown as { __tareekhTestPg?: Promise<Store> };
 
 /**

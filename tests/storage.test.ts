@@ -33,7 +33,7 @@ describe(`store (${process.env.TAREEKH_TEST_DB ?? "sqlite"})`, () => {
   it("migrations are idempotent", async () => {
     await migrate(db);
     const versions = await db.all<{ version: unknown }>("SELECT version FROM schema_migrations ORDER BY version");
-    expect(versions.map((v) => Number(v.version))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(versions.map((v) => Number(v.version))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   });
 
   it("migration 9 adds the case diary", async () => {

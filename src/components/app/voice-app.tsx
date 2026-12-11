@@ -47,8 +47,8 @@ const restUrls = new WeakMap<object, Promise<string | null>>();
 type HistoryLine = { at: string; channel: string; who: "you" | "tareekh"; text: string };
 type Capabilities = { serverStt: boolean; serverTts: boolean };
 type TurnInput = { text?: string; audio?: Blob; image?: File; action?: string; choice?: string; source?: string; cnr?: string };
-/** A court case number the server accepts as a chat's case (not a kept paper). */
-const isCourtCnr = (cnr: string | undefined): cnr is string => Boolean(cnr && /^[A-Z]{4}\d{12}$/.test(cnr));
+/** A case the server accepts as a chat's case: a court CNR, or one the person added (PAPER-…). */
+const isCourtCnr = (cnr: string | undefined): cnr is string => Boolean(cnr && /^(?:[A-Z]{4}\d{12}|PAPER-[A-F0-9]{10})$/.test(cnr));
 /** Anything that can be spoken: a reply, or the greeting. */
 type Sayable = Pick<TurnResult, "speech" | "text" | "lang"> & { meta?: TurnResult["meta"] };
 
