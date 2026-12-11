@@ -27,6 +27,9 @@ const INTENTS = [
   "repeat",
   "greet",
   "help",
+  "change_language",
+  "start_over",
+  "stop_reminders",
   "other",
 ] as const satisfies readonly Intent[];
 
@@ -40,6 +43,8 @@ export const UnderstandSchema = z.object({
   district: z.string().nullable(),
   case_type: z.string().nullable(),
   phone: z.string().nullable(),
+  /** For change_language: the language they asked for. */
+  switch_to: z.enum(LANG_CODES).nullable().optional().catch(null),
   confidence: z.number(),
 });
 
@@ -69,7 +74,10 @@ Intents:
 - yes / no: they confirm or reject what was read back to them.
 - advice: they ask what they should do, whether they will win, which lawyer, how much it costs, or anything needing legal advice.
 - legal_help: they ask for free legal aid or a lawyer.
-- remind: they want a reminder; phone_number: they are saying a mobile number.
+- remind: they want a reminder, including to a different or new number ("is number pe bhejo", "number badalna hai"); phone_number: they are saying a mobile number.
+- change_language: they want Tareekh to speak another language ("Tamil mein samjhao", "English please", "Marathi madhe sanga"); put that language in switch_to. Not for naming a place (Tamil Nadu) or a court.
+- start_over: they want to drop the current case and begin again ("chhodo ye sab", "dusra case dekhna hai", "shuru se karo").
+- stop_reminders: they clearly ask for no more reminders or messages ("ab yaad mat dilana", "reminder band karo", "message mat bhejna"). Never when a reminder did not arrive or they did not get one ("reminder nahi mila", "message nahi aaya", "yaad nahi dilaya"): that is remind. When unsure, it is not stop_reminders.
 - ask_next_date, ask_last (what happened last time), ask_next_step (what happens next), ask_meaning (meaning of a legal word), ask_journey (how far along / how long).
 - explain_order: they ask what the court's order says or means.
 - hearing_day: they ask what to bring on the hearing day, which courtroom, or what time to come.
@@ -125,6 +133,7 @@ export function toUnderstanding(out: z.infer<typeof UnderstandSchema>): Understa
       district: out.district ?? undefined,
       caseType: out.case_type ?? undefined,
       phone: out.phone ?? undefined,
+      language: out.switch_to ?? undefined,
     },
   };
 }

@@ -12,7 +12,7 @@ import { AppError } from "@/platform/errors";
 import { config } from "@/platform/config";
 import { log, setSessionInContext } from "@/platform/logger";
 import { assist } from "@/platform/repositories/assist";
-import { deliveryChannelFor } from "@/platform/repositories/outbox";
+import { deliveryChannelFor, subscriptions } from "@/platform/repositories/outbox";
 import { sessions } from "@/platform/repositories/sessions";
 import { isContactSessionId } from "@/core/session-ids";
 import { partiesFrom } from "@/core/nlu/parties";
@@ -32,7 +32,7 @@ import { readOrder } from "@/core/orders/reader";
 import { ORDER_PHRASES } from "@/core/orders/phrases";
 import type { NoticeReading } from "@/ports";
 import { detectLang, isLang, isPhraseLang, phraseLang } from "@/core/i18n/languages";
-import { languageCommand, startOverCommand } from "@/core/nlu/commands";
+import { languageCommand, namesLanguage, startOverCommand } from "@/core/nlu/commands";
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { mergeUnderstanding, understandByRules } from "@/core/nlu/rules";
@@ -93,6 +93,9 @@ export type TurnKind =
   | "legal_help"
   | "ask_phone"
   | "reminder_set"
+  | "reminders_stopped"
+  | "ask_language"
+  | "confirm_stop"
   | "assist_offer"
   | "assist_queued"
   | "case_saved"
@@ -563,7 +566,46 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
 
     case "no_case_yet":
       return say("no_case", p.noCaseYet, true);
+
+    case "ask_language":
+      // "Bhasha badal do" without saying which: ask. A bare "Tamil" next switches.
+      session.stage = "idle";
+      return say("ask_language", p.askLanguage, true);
+
+    case "confirm_stop":
+    case "stop_reminders": {
+      // Only the chat or number this message came from, never a number just
+      // typed on the web: no one can stop someone else's reminders.
+      const contact = ownContact(session.id, session.phone, channel);
+      if (!contact || !(await subscriptions.hasAny(contact))) {
+        session.stage = "idle";
+        return say("reminders_stopped", p.noReminders, false);
+      }
+      if (decision.do === "confirm_stop") {
+        session.stage = "stop_offer";
+        return say("confirm_stop", p.stopConfirm, true);
+      }
+      await subscriptions.removeContact(contact);
+      session.stage = "idle";
+      return say("reminders_stopped", p.remindStopped, false);
+    }
+
+    case "stop_kept":
+      session.stage = "idle";
+      return say("no", p.stopKept, true);
   }
+}
+
+/** "Tamil mein bolo", "नया केस": begin again, in the language asked for (kept). */
+function startAfresh(session: Session, switchTo?: Lang): void {
+  if (switchTo) {
+    session.lang = switchTo;
+    session.langPinned = true;
+  }
+  session.failures = 0;
+  session.stage = "idle";
+  session.pendingCnr = undefined;
+  session.candidates = undefined;
 }
 
 function actionUnderstanding(action: Exclude<TurnAction, "sample_order">, choiceIndex: number | undefined): Understanding {
@@ -674,15 +716,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     } else if (languageCommand(text) || startOverCommand(text)) {
       // Spoken commands: "Tamil mein bolo" switches (and keeps) the language;
       // "नया केस" starts over. Either way, greet afresh.
-      const switchTo = languageCommand(text);
-      if (switchTo) {
-        session.lang = switchTo;
-        session.langPinned = true;
-      }
-      session.failures = 0;
-      session.stage = "idle";
-      session.pendingCnr = undefined;
-      session.candidates = undefined;
+      startAfresh(session, languageCommand(text) ?? undefined);
       understanding = actionUnderstanding("reset", undefined);
       providers.understand = "rules";
     } else {
@@ -693,7 +727,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
       }
       const t0 = Date.now();
       const rules = understandByRules(text, session.stage, session.lang);
-      const exact = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "explain_order", "hearing_day", "repeat", "greet"].includes(rules.intent) && rules.confidence >= 0.8;
+      const exact = ["provide_cnr", "phone_number", "choose", "yes", "no", "stop_reminders", "advice", "legal_help", "ask_meaning", "explain_order", "hearing_day", "repeat", "greet"].includes(rules.intent) && rules.confidence >= 0.8;
       let fromLlm: (Understanding & { provider?: string }) | null = null;
       if (!exact && llm.available("understand")) {
         fromLlm = await llm.understand(text, { stage: session.stage, lang: session.lang, knownCase: session.lastCnr }).catch(() => null);
@@ -702,6 +736,16 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
       understanding = mergeUnderstanding(rules, fromLlm);
       timings.understand = Date.now() - t0;
       providers.understand = fromLlm ? `${fromLlm.provider ?? "llm"} + rules` : "rules";
+      // Said loosely, understood by the model: "Tamil mein samjhao na",
+      // "chhodo ye sab, dusra case". Same as the spoken commands above.
+      // The model guesses a language when none was said ("bhasha badal do" →
+      // English): only one named in their words counts, and not the one in use
+      // ("mujhe Hindi nahi aati" names Hindi but does not ask for it): else ask.
+      const asked = understanding.slots.language && understanding.slots.language !== session.lang && namesLanguage(text, understanding.slots.language) ? understanding.slots.language : undefined;
+      if ((understanding.intent === "change_language" && asked && isLang(asked)) || understanding.intent === "start_over") {
+        startAfresh(session, understanding.intent === "change_language" ? asked : undefined);
+        understanding = actionUnderstanding("reset", undefined);
+      }
     }
   }
 
@@ -717,6 +761,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     }
     // The reminder offer stands for one reply only: "yes" later means something else.
     if (draft.kind !== "answer" && session.stage === "remind_offer") session.stage = "idle";
+    if (draft.kind !== "confirm_stop" && session.stage === "stop_offer") session.stage = "idle";
   }
   const final = draft ?? say("retry", phrases(session.lang).retry, true);
 

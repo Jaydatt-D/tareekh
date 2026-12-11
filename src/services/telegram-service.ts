@@ -85,7 +85,7 @@ function languageButtons(): TelegramButton[][] {
 export const CHOOSE_LANGUAGE = "भाषा चुनें · Choose your language · ভাষা বেছে নিন · மொழியைத் தேர்ந்தெடுக்கவும் · भाषा निवडा · భాషను ఎంచుకోండి · ભાષા પસંદ કરો · ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ · ഭാഷ തിരഞ്ഞെടുക്കുക · ਭਾਸ਼ਾ ਚੁਣੋ";
 
 /** Stages where the next thing Tareekh expects is a yes or a no. */
-const YES_NO_STAGES = new Set(["confirm", "remind_offer", "advice_offer", "assist_offer"]);
+const YES_NO_STAGES = new Set(["confirm", "remind_offer", "advice_offer", "assist_offer", "stop_offer"]);
 
 async function buttonsFor(result: TurnResult, sessionId: string): Promise<TelegramButton[][] | undefined> {
   if (result.options?.length) return result.options.map((o, i) => [{ text: o.label, data: `c:${i}` }]);
@@ -316,7 +316,8 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
     }
     if (!input) return;
     const result = await runTurn(input);
-    await reply(chatId, sessionId, result, extraButtons);
+    // Asked which language: offer all ten as buttons too.
+    await reply(chatId, sessionId, result, result.kind === "ask_language" ? languageButtons() : extraButtons);
     logger.info("telegram turn", { contact: maskContact(contact), kind: result.kind });
     // A reminder already due (the hearing is close) goes out now, after the reply.
     if (result.reminder) await outboxService.sendDueFor(contact);

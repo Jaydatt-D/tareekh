@@ -9,6 +9,7 @@ import { cnrFromSpeech, phoneFromSpeech } from "@/core/cnr/cnr";
 import { TERM_WORDS } from "@/core/lexicon/stages";
 import type { StageCode } from "@/core/domain/types";
 import { intentFromCues, mentionsRelative, normalize as norm, withoutNames } from "@/core/nlu/cues";
+import { stopRemindersCommand } from "@/core/nlu/commands";
 
 function has(text: string, phrases: string[]): boolean {
   const n = norm(text);
@@ -105,6 +106,7 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
     }
   }
   if (slots.cnr) return pick("provide_cnr", 0.95);
+  if (stopRemindersCommand(text)) return pick("stop_reminders", 0.9);
   if (isHistory(text)) return pick("history", 0.9);
   if (isLegalHelp(text)) return pick("legal_help", 0.9);
   // Before advice: "what should I bring?" is a practical question, not legal advice.

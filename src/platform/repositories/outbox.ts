@@ -113,6 +113,11 @@ export const subscriptions = {
     return (await (await store()).all("SELECT * FROM subscriptions ORDER BY id DESC LIMIT 500")).map(mapSub);
   },
 
+  /** Does this contact have any reminders set? */
+  async hasAny(contact: string): Promise<boolean> {
+    return Boolean(await (await store()).get("SELECT 1 AS x FROM subscriptions WHERE contact = ? LIMIT 1", contact));
+  },
+
   /** "Delete my data": stop everything for a contact. */
   async removeContact(contact: string): Promise<number> {
     return (await store()).tx(async (db) => {

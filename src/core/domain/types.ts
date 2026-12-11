@@ -113,7 +113,7 @@ export type CaseRecord = {
   source: CaseSource;
 };
 
-export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer";
+export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer" | "stop_offer";
 
 export type Session = {
   id: string;
@@ -164,6 +164,9 @@ export type Intent =
   | "history"
   | "greet"
   | "help"
+  | "change_language"
+  | "start_over"
+  | "stop_reminders"
   | "other";
 
 export type Slots = {
@@ -178,6 +181,8 @@ export type Slots = {
   choiceIndex?: number;
   /** The reminder is for a family member ("mere bete ko bhi"). */
   forFamily?: boolean;
+  /** The language the person asked Tareekh to speak ("Tamil mein samjhao"). */
+  language?: Lang;
 };
 
 export type Understanding = {

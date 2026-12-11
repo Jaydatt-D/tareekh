@@ -117,15 +117,16 @@ describe("Cloudflare Workers AI", () => {
     expect(t.text).toBe(phrases("en").photoFailed);
   });
 
-  it("by default spends the allowance on photos only", async () => {
-    expect([llm.available("photo"), llm.available("understand"), llm.available("explain")]).toEqual([true, false, false]);
+  it("by default reads photos and understands loose speech, but never explains", async () => {
+    expect([llm.available("photo"), llm.available("understand"), llm.available("explain")]).toEqual([true, true, false]);
+    // Exact things are left to the rules: no request for a CNR or a yes.
     const { fn } = mockFetch();
-    await runTurn({ sessionId: `cf-${Math.random()}`, channel: "web", text: "Ram Prasad versus Shyam Lal, Patna", source: "typed" });
+    await runTurn({ sessionId: `cf-${Math.random()}`, channel: "web", text: "BRPT010012342023", source: "typed" });
     expect(fn).not.toHaveBeenCalled();
 
-    process.env.CLOUDFLARE_AI_USE = "photo,understand";
+    process.env.CLOUDFLARE_AI_USE = "photo";
     reloadConfig();
-    expect(llm.available("understand")).toBe(true);
+    expect(llm.available("understand")).toBe(false);
   });
 
   it("needs both the account ID and the token", () => {

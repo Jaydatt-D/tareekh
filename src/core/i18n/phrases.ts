@@ -55,6 +55,14 @@ export type Phrases = {
   savedRecap: (details: string) => string;
   notCheckedYet: string;
   remindDeclined: string;
+  /** "Stop reminders": done, or there were none. */
+  remindStopped: string;
+  noReminders: string;
+  /** "Change the language" without saying which: ask. */
+  askLanguage: string;
+  /** The model heard "stop reminders": ask first; or they said no. */
+  stopConfirm: string;
+  stopKept: string;
   /** "No" to the case found on a photographed paper: ask for its CNR. */
   noPhoto: string;
   needsCheck: string;
@@ -125,6 +133,11 @@ const BASE: Record<BaseLang, Phrases> = {
     unlinked: "ऐप से जुड़ाव हटा दिया। यह चैट अब अलग चलेगी।",
     codeBad: "यह कोड काम नहीं किया। ऐप में नया कोड बनाइए।",
     remindDeclined: "ठीक है। केस के बारे में कुछ और पूछना हो तो पूछिए।",
+    remindStopped: "ठीक है। अब आपको याद नहीं दिलाएँगे। फिर से चाहिए तो बोलिए: याद दिलाना।",
+    noReminders: "अभी आपके लिए कोई याद-दिहानी लगी नहीं है।",
+    askLanguage: "किस भाषा में बात करूँ? भाषा का नाम बोलिए, जैसे हिंदी, तमिल या English।",
+    stopConfirm: "क्या आपके सारे रिमाइंडर बंद कर दूँ? हाँ या ना बोलिए।",
+    stopKept: "ठीक है, आपके रिमाइंडर चालू रहेंगे।",
     noPhoto: "ठीक है। कागज़ पर छपा CNR नंबर पढ़कर बताइए। इसमें 16 अक्षर और अंक होते हैं।",
     needsCheck: "कोई बात अलग लगे तो अपने कोर्ट नोटिस या कोर्ट ऑफ़िस से मिला लें।",
     next: (d, c) => `आपकी अगली तारीख़ ${d} है, ${c} में।`,
@@ -190,6 +203,11 @@ const BASE: Record<BaseLang, Phrases> = {
     unlinked: "Unlinked from the app. This chat now runs on its own.",
     codeBad: "That code didn't work. Make a new one in the app.",
     remindDeclined: "Okay. Ask me anything else about your case.",
+    remindStopped: "Done. I won't send you any more reminders. Say \"remind me\" if you want them again.",
+    noReminders: "You don't have any reminders set right now.",
+    askLanguage: "Which language should I speak? Say its name, like Hindi, Tamil or English.",
+    stopConfirm: "Shall I stop all your reminders? Say yes or no.",
+    stopKept: "Okay, your reminders stay on.",
     noPhoto: "Okay. Please read out the CNR number printed on the paper. It has 16 letters and numbers.",
     needsCheck: "If anything looks different, check your court notice or the court office.",
     next: (d, c) => `Your next date is ${d}, at ${c}.`,
@@ -255,6 +273,11 @@ const BASE: Record<BaseLang, Phrases> = {
     unlinked: "ॲपशी जोडणी काढली. हे चॅट आता वेगळे चालेल.",
     codeBad: "हा कोड चालला नाही. ॲपमध्ये नवीन कोड बनवा.",
     remindDeclined: "ठीक आहे. केसबद्दल आणखी काही विचारायचे असेल तर विचारा.",
+    remindStopped: "ठीक आहे. आता आठवण करून देणार नाही. पुन्हा हवी असल्यास म्हणा: आठवण करून दे.",
+    noReminders: "सध्या तुमच्यासाठी कोणतीही आठवण लावलेली नाही.",
+    askLanguage: "कोणत्या भाषेत बोलू? भाषेचे नाव सांगा, जसे मराठी, हिंदी किंवा English.",
+    stopConfirm: "तुमच्या सगळ्या आठवणी बंद करू का? हो किंवा नाही म्हणा.",
+    stopKept: "ठीक आहे, तुमच्या आठवणी चालू राहतील.",
     noPhoto: "ठीक आहे. कागदावर छापलेला CNR नंबर वाचून सांगा. त्यात 16 अक्षरे आणि अंक असतात.",
     needsCheck: "काही वेगळं वाटलं तर कोर्ट नोटीस किंवा कोर्ट ऑफिसमध्ये खात्री करा.",
     next: (d, c) => `तुमची पुढची तारीख ${d} आहे, ${c} मध्ये.`,
@@ -320,6 +343,11 @@ const BASE: Record<BaseLang, Phrases> = {
     unlinked: "অ্যাপ থেকে আলাদা করা হল। এই চ্যাট এখন আলাদা চলবে।",
     codeBad: "কোডটি কাজ করেনি। অ্যাপে নতুন কোড বানান।",
     remindDeclined: "ঠিক আছে। মামলা নিয়ে আর কিছু জানতে চাইলে জিজ্ঞেস করুন।",
+    remindStopped: "ঠিক আছে। আর মনে করিয়ে দেব না। আবার চাইলে বলুন: মনে করিয়ে দিও।",
+    noReminders: "এখন আপনার জন্য কোনো রিমাইন্ডার চালু নেই।",
+    askLanguage: "কোন ভাষায় কথা বলব? ভাষার নাম বলুন, যেমন বাংলা, হিন্দি বা English।",
+    stopConfirm: "আপনার সব রিমাইন্ডার বন্ধ করে দেব? হ্যাঁ বা না বলুন।",
+    stopKept: "ঠিক আছে, আপনার রিমাইন্ডার চালু থাকবে।",
     noPhoto: "ঠিক আছে। কাগজে ছাপা CNR নম্বরটি পড়ে বলুন। এতে 16টি অক্ষর ও সংখ্যা থাকে।",
     needsCheck: "কিছু আলাদা মনে হলে কোর্টের নোটিস বা কোর্ট অফিসে মিলিয়ে নিন।",
     next: (d, c) => `আপনার পরের তারিখ ${d}, ${c}-এ।`,
@@ -385,6 +413,11 @@ const BASE: Record<BaseLang, Phrases> = {
     unlinked: "செயலியிலிருந்து பிரிக்கப்பட்டது. இந்த அரட்டை இனி தனியாக இயங்கும்.",
     codeBad: "அந்தக் குறியீடு வேலை செய்யவில்லை. செயலியில் புதியது உருவாக்குங்கள்.",
     remindDeclined: "சரி. வழக்கைப் பற்றி வேறு ஏதாவது கேட்கலாம்.",
+    remindStopped: "சரி. இனி நினைவூட்ட மாட்டோம். மீண்டும் வேண்டுமென்றால் சொல்லுங்கள்: நினைவூட்டு.",
+    noReminders: "இப்போது உங்களுக்கு எந்த நினைவூட்டலும் அமைக்கப்படவில்லை.",
+    askLanguage: "எந்த மொழியில் பேசட்டும்? மொழியின் பெயரைச் சொல்லுங்கள், தமிழ், ஹிந்தி அல்லது English போல.",
+    stopConfirm: "உங்கள் எல்லா நினைவூட்டல்களையும் நிறுத்தட்டுமா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
+    stopKept: "சரி, உங்கள் நினைவூட்டல்கள் தொடரும்.",
     noPhoto: "சரி. காகிதத்தில் அச்சிடப்பட்ட CNR எண்ணைப் படித்துச் சொல்லுங்கள். அதில் 16 எழுத்துகளும் எண்களும் இருக்கும்.",
     needsCheck: "ஏதாவது வேறுபாடு தெரிந்தால் நீதிமன்ற அறிவிப்பு அல்லது நீதிமன்ற அலுவலகத்தில் சரிபார்க்கவும்.",
     next: (d, c) => `உங்கள் அடுத்த விசாரணை தேதி ${d}, ${c}-இல்.`,
