@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BellRing, FolderOpen, MessagesSquare, ShieldCheck, Sparkles, Timer } from "lucide-react";
 import { cases } from "@/platform/repositories/cases";
 import { overview } from "@/services/console-service";
 import { ActionButton } from "@/components/console/actions";
@@ -34,15 +35,15 @@ export default async function ConsoleOverview() {
       />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Stat label="Conversations" value={o.turns.sessions} hint={`${o.turns.turns} turns`} />
-        <Stat label="Answers given" value={o.turns.answered} hint={`${Math.round(o.turns.llmShare * 100)}% used a language model`} />
-        <Stat label="Advice redirected" value={o.turns.adviceDeflected} hint="sent to free legal aid" />
-        <Stat label="Cases tracked" value={o.cases.tracked} hint={`${o.cases.upcoming7d} hearings in 7 days`} />
-        <Stat label="Reminders" value={o.outbox.sent + o.outbox.simulated} hint={`${o.outbox.pending} pending · ${o.outbox.failed} failed`} tone={o.outbox.failed ? "warn" : undefined} />
-        <Stat label="Median reply time" value={ms(o.turns.p50)} hint={`p95 ${ms(o.turns.p95)}`} />
+        <Stat icon={<MessagesSquare />} label="Conversations" value={o.turns.sessions} hint={`${o.turns.turns} turns`} />
+        <Stat icon={<Sparkles />} label="Answers given" value={o.turns.answered} hint={`${Math.round(o.turns.llmShare * 100)}% used a language model`} />
+        <Stat icon={<ShieldCheck />} label="Advice redirected" value={o.turns.adviceDeflected} hint="sent to free legal aid" />
+        <Stat icon={<FolderOpen />} label="Cases tracked" value={o.cases.tracked} hint={`${o.cases.upcoming7d} hearings in 7 days`} />
+        <Stat icon={<BellRing />} label="Reminders" value={o.outbox.sent + o.outbox.simulated} hint={`${o.outbox.pending} pending · ${o.outbox.failed} failed`} tone={o.outbox.failed ? "warn" : undefined} />
+        <Stat icon={<Timer />} label="Median reply time" value={ms(o.turns.p50)} hint={`p95 ${ms(o.turns.p95)}`} />
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="mt-6 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel title="Upcoming hearings" action={<Link href="/console/cases" className="text-sm font-medium text-stamp hover:underline">All cases</Link>}>
           {upcoming.length === 0 ? (
             <Empty>No tracked case has a hearing coming up. Cases are tracked once someone asks for a reminder or confirms their case.</Empty>
@@ -114,7 +115,7 @@ export default async function ConsoleOverview() {
           </Panel>
 
           {o.assistOpen > 0 && (
-            <Link href="/console/assist" className="block rounded-xl border border-amber/30 bg-amber-soft px-4 py-3 font-medium text-amber">
+            <Link href="/console/assist" className="block rounded-2xl border border-amber/30 bg-amber-soft px-5 py-4 font-medium text-amber shadow-soft hover:border-amber/50">
               {o.assistOpen} {o.assistOpen === 1 ? "person needs" : "people need"} a volunteer to find their case
             </Link>
           )}
