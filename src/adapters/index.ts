@@ -8,7 +8,7 @@ import { config } from "@/platform/config";
 import { log } from "@/platform/logger";
 import { isConfigured, isOpen, registerProvider, runHedged, runLadder, setUsageSink, type LadderResult } from "@/platform/registry";
 import type { CaseRecord, Lang, Understanding } from "@/core/domain/types";
-import type { AudioInput, ExplainOutput, LlmProvider, NoticeReading, SendResult, SttResult } from "@/ports";
+import type { AudioInput, Conversed, ConverseInput, ExplainOutput, LlmProvider, SpeakInput, NoticeReading, SendResult, SttResult } from "@/ports";
 import { toWav16k, wavHasAudio } from "@/adapters/audio/ffmpeg";
 import { STT_PROVIDERS } from "@/adapters/stt/providers";
 import { TTS_PROVIDERS } from "@/adapters/tts/providers";
@@ -173,6 +173,14 @@ export const llm = {
   },
   async explain(input: Parameters<LlmProvider["explain"]>[0]): Promise<(ExplainOutput & { provider?: string }) | null> {
     return runLlm("explain", (p) => p.explain(input));
+  },
+  /** Call 1 of a conversation turn: what they want, and a reply. Runs where understanding runs. */
+  async converse(input: ConverseInput): Promise<(Conversed & { provider?: string }) | null> {
+    return runLlm("understand", (p) => p.converse(input));
+  },
+  /** Call 2: say what the app found, in Tareekh's own words. */
+  async speak(input: SpeakInput): Promise<{ text: string; provider?: string } | null> {
+    return runLlm("understand", (p) => p.speak(input));
   },
 };
 

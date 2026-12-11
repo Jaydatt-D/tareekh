@@ -48,11 +48,37 @@ export type NoticeReading = {
 
 export type ExplainOutput = { sentences: { text: string; factIds: string[] }[] };
 
+export type ConverseInput = {
+  text: string;
+  stage: string;
+  lang: Lang;
+  langPinned: boolean;
+  history: { who: "person" | "tareekh"; text: string }[];
+  /** The open case's facts, as spoken: the only case facts the model may use. */
+  facts?: { key: string; spoken: string }[];
+  /** Fixed sentences as examples of tone. */
+  examples: string[];
+};
+export type Conversed = Understanding & { reply?: string; guidance: boolean };
+export type SpeakInput = {
+  lang: Lang;
+  langPinned: boolean;
+  message: string;
+  history: { who: "person" | "tareekh"; text: string }[];
+  /** What to say, with the exact facts: the template sentence. */
+  draft: string;
+  facts?: { key: string; spoken: string }[];
+  /** What was wrong with the last try (from the Fact Guard). */
+  fix?: string[];
+};
+
 export interface LlmProvider {
   id: string;
   understand(transcript: string, ctx: { stage: string; lang?: Lang; knownCase?: string }): Promise<Understanding | null>;
   readNotice(image: { data: Buffer; mediaType: string }): Promise<NoticeReading | null>;
   explain(input: { lang: Lang; facts: { id: string; key: string; spoken: string }[]; question: string }): Promise<ExplainOutput | null>;
+  converse(input: ConverseInput): Promise<Conversed | null>;
+  speak(input: SpeakInput): Promise<{ text: string } | null>;
 }
 
 export interface CourtDataProvider {
