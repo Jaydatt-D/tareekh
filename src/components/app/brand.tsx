@@ -11,11 +11,11 @@ export function BrandMark({ className = "size-8" }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
       {/* The page, outlined so a white page still shows on a light screen. */}
-      <rect x="2" y="4" width="28" height="26" rx="6" style={{ fill: "var(--card)", stroke: "var(--ink)" }} strokeWidth="2" />
-      <path d="M2 10a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v2H2z" style={{ fill: "var(--ink)" }} />
-      <rect x="8.75" y="1" width="3" height="6.5" rx="1.5" style={{ fill: "var(--ink)", stroke: "var(--card)" }} strokeWidth="1" />
-      <rect x="20.25" y="1" width="3" height="6.5" rx="1.5" style={{ fill: "var(--ink)", stroke: "var(--card)" }} strokeWidth="1" />
-      <text x="16" y="26.5" textAnchor="middle" fontFamily="inherit" fontSize="12.5" fontWeight="800" style={{ fill: "var(--ink)" }}>
+      <rect x="2" y="2.5" width="28" height="28.5" rx="6" style={{ fill: "var(--card)", stroke: "var(--ink)" }} strokeWidth="2" />
+      <path d="M2 8.5a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v1.5H2z" style={{ fill: "var(--ink)" }} />
+      <rect x="8.75" y="0.5" width="3" height="5.5" rx="1.5" style={{ fill: "var(--ink)", stroke: "var(--card)" }} strokeWidth="1" />
+      <rect x="20.25" y="0.5" width="3" height="5.5" rx="1.5" style={{ fill: "var(--ink)", stroke: "var(--card)" }} strokeWidth="1" />
+      <text x="16" y="24.6" textAnchor="middle" fontFamily="inherit" fontSize="12.5" fontWeight="800" style={{ fill: "var(--ink)" }}>
         11
       </text>
     </svg>
