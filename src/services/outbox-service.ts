@@ -156,7 +156,8 @@ export const outboxService = {
     const reminder = await queueReminder(record, contact, channel, lang, relation);
     await queueDayOf(record, contact, channel, lang, relation);
     logger.info("subscribed", { cnr: record.cnr, contact: maskContact(contact), channel, relation, reminderAt: reminder?.scheduledFor });
-    return { subscription: sub, reminder, record };
+    // Only the proven owner sees dates from their own updates; anyone else is answered from the court record.
+    return { subscription: sub, reminder, record: ownerId && sub.ownerId === ownerId ? record : base };
   },
 
   /** One subscriber's reminders, re-planned for the case as they know it (their date, or none if decided). */

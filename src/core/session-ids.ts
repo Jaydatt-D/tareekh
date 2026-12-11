@@ -26,6 +26,7 @@ export function ownsContact(sessionId: string | undefined, contact: string | und
   const m = /^(tg|wa|call)-(\d+)$/i.exec(sessionId);
   if (!m) return false;
   if (m[1].toLowerCase() === "tg") return contact === `tg:${m[2]}`;
+  // The whole number, country code included: a foreign number ending in the same ten digits is not it.
   const digits = contact.replace(/\D/g, "");
-  return digits.length >= 10 && m[2].length >= 10 && digits.slice(-10) === m[2].slice(-10);
+  return digits.length >= 10 && digits === m[2];
 }

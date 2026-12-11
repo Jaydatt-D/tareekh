@@ -120,6 +120,11 @@ describe("reminders follow the person's case", () => {
     const theirs = (await addUpdate(stranger, LUCKNOW, { happenedOn: todayIst(), nextDate: inDays(3) }, "typed")).mc!;
     const first = await outboxService.subscribe(theirs.base, phone, "whatsapp", "en", "self", { ownerId: stranger });
     expect(first.subscription.ownerId).toBeUndefined();
+    expect(first.record.nextHearing?.date).toBe(inDays(23));
+    // Only the whole number counts: same last ten digits, another country.
+    const { ownsContact } = await import("@/core/session-ids");
+    expect(ownsContact("wa-19800000004", phone)).toBe(false);
+    expect(ownsContact("wa-919800000004", phone)).toBe(true);
     expect((await pending()).every((i) => i.dedupeKey?.endsWith(inDays(23)))).toBe(true);
     // The number's own WhatsApp chat signs up: now it follows that person's updates.
     const own = "wa-919800000004";
@@ -128,6 +133,9 @@ describe("reminders follow the person's case", () => {
     // A stranger typing it again changes neither the owner nor the dates.
     await outboxService.subscribe(theirs.base, phone, "whatsapp", "en", "self", { ownerId: stranger });
     expect((await subscriptions.find(LUCKNOW, phone))?.ownerId).toBe(own);
+    // The stranger isn't shown the owner's private date either.
+    const again = await outboxService.subscribe(theirs.base, phone, "whatsapp", "en", "self", { ownerId: stranger });
+    expect(again.record.nextHearing?.date).toBe(inDays(23));
     const after = await pending();
     expect(after).not.toHaveLength(0);
     expect(after.every((i) => i.dedupeKey?.endsWith(inDays(30)))).toBe(true);
