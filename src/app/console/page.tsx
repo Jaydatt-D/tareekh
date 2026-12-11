@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { todayIst } from "@/core/speech/format";
 import { BellRing, FolderOpen, MessagesSquare, ShieldCheck, Sparkles, Timer } from "lucide-react";
 import { cases } from "@/platform/repositories/cases";
 import { overview } from "@/services/console-service";
@@ -20,7 +21,7 @@ const EVENT_LABEL: Record<string, string> = {
 export default async function ConsoleOverview() {
   if (!(await consoleAllowed())) return null;
   const o = await overview();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIst();
   const upcoming = (await cases.list({ trackedOnly: true, limit: 50 }))
     .filter((c) => c.record.nextHearing && c.record.nextHearing.date >= today)
     .slice(0, 8);

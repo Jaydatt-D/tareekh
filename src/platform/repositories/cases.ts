@@ -1,6 +1,7 @@
 // Cases Tareekh has seen: the latest record, a snapshot whenever it changes
 // (Case Watch diffs these), and the change events it found.
 
+import { addDays, todayIst } from "@/core/speech/format";
 import crypto from "node:crypto";
 import { json, nowIso, num, store } from "@/platform/db";
 import type { CaseRecord } from "@/core/domain/types";
@@ -101,8 +102,9 @@ export const cases = {
   },
 
   async count(): Promise<{ total: number; tracked: number; upcoming7d: number }> {
-    const today = new Date().toISOString().slice(0, 10);
-    const week = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+    // Hearing dates are India's dates: just after midnight IST, UTC is still on yesterday.
+    const today = todayIst();
+    const week = addDays(today, 7);
     const db = await store();
     const n = async (sql: string, ...p: string[]) => num((await db.get<{ n: unknown }>(sql, ...p))?.n);
     return {

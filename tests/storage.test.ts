@@ -2,7 +2,7 @@
 // TAREEKH_TEST_DB=pglite (Postgres in-process) or TAREEKH_TEST_DB=postgres
 // (DATABASE_URL; CI runs this against a real Postgres service).
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrate, numberPlaceholders, toPostgresDdl, useMemoryDbForTests, type Store } from "@/platform/db";
 import { outbox } from "@/platform/repositories/outbox";
 import { leases } from "@/platform/repositories/leases";
@@ -110,5 +110,20 @@ describe("audio", () => {
     const got = await audioStore.get(id);
     expect(got?.mime).toBe("audio/mpeg");
     expect(got?.data.equals(bytes)).toBe(true);
+  });
+});
+
+// "Today" for hearings is India's date. Just after midnight IST, UTC is
+// still on the previous day: yesterday's hearing must not count as coming up.
+describe("upcoming hearings use India's date", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("just after midnight IST, yesterday's hearing is not upcoming", async () => {
+    await useMemoryDbForTests();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T19:00:00Z")); // 11 Dec, 00:30 IST
+    const [base] = sampleCases(new Date("2026-12-10T19:00:00Z"));
+    await cases.upsert({ ...base, nextHearing: { ...base.nextHearing!, date: "2026-12-10" } }, { track: true });
+    expect((await cases.count()).upcoming7d).toBe(0);
   });
 });
