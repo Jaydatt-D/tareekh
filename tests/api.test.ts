@@ -52,6 +52,17 @@ describe("POST /api/v1/turn", () => {
     // Typed: answered in text, spoken only if the person taps Listen.
     expect(body.speech.engine).toBe("on_request");
   });
+
+  it("opens a case's chat: needs a real CNR, then answers about it", async () => {
+    const post = (f: Record<string, string>) => turn(new Request("http://x/api/v1/turn", { method: "POST", body: form({ sessionId: "abcdefgh-5678", ...f }) }), {});
+    expect((await post({ action: "open_case" })).status).toBe(400);
+    expect((await post({ action: "open_case", cnr: "BRPT0100" })).status).toBe(400);
+    const res = await post({ action: "open_case", cnr: "BRPU020045672022", lang: "en" });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.kind).toBe("answer");
+    expect(body.card.cnr).toBe("BRPU020045672022");
+  });
 });
 
 describe("GET routes", () => {

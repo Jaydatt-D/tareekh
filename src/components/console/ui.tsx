@@ -53,15 +53,14 @@ const STATUS_STYLE: Record<string, string> = {
   pending: "bg-stamp-soft text-stamp",
   sending: "bg-stamp-soft text-stamp",
   sent: "bg-seal-soft text-seal",
-  simulated: "bg-amber-soft text-amber",
+  simulated: "bg-amber-soft text-amber-ink",
   failed: "bg-tareekh/10 text-tareekh",
   cancelled: "bg-muted text-muted-foreground",
-  open: "bg-amber-soft text-amber",
+  open: "bg-amber-soft text-amber-ink",
   resolved: "bg-seal-soft text-seal",
   closed: "bg-muted text-muted-foreground",
   live: "bg-seal-soft text-seal",
   cache: "bg-stamp-soft text-stamp",
-  sample: "bg-amber-soft text-amber",
   disposed: "bg-muted text-muted-foreground",
   tracked: "bg-stamp-soft text-stamp",
 };
@@ -84,7 +83,7 @@ export function Dot({ tone, children, className }: { tone: "good" | "warn" | "ba
         className={cn(
           "size-2.5 shrink-0 rounded-full",
           tone === "good" && "bg-seal",
-          tone === "warn" && "bg-amber",
+          tone === "warn" && "bg-signal",
           tone === "bad" && "bg-tareekh",
           tone === "idle" && "bg-muted-foreground/50",
         )}

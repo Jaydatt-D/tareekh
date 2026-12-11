@@ -112,6 +112,23 @@ export function asksSomething(text: string): boolean {
   return QUESTION.test(text);
 }
 
+/**
+ * Asking to update their case, without the details yet: "update my case",
+ * "case update karna hai", "मेरी तारीख बदलनी है". "Update" as a verb only:
+ * "any update on my case?" asks what is new, and is answered from the record.
+ */
+const WANTS_UPDATE =
+  /\b(update|change|edit|correct)\s+(my|the|this|our)?\s*(case|date|next\s+date|hearing|next\s+hearing|tareekh|tarikh|diary)\b|\b(want|wanna|need|like|have)\s+to\s+(update|change)\b|\bhow\s+(do|can|should)\s+i\s+(update|change)\b|\b(update|change|badal|badl)\w*\s+kar(na|ni|ne|o|en|ein|un|u|ke|da|di|ni)?\b|\b(tareekh|tarikh|date)\s+(badal|badl)\w*|अपडेट\s+कर|(तारीख़?|डेट)\s+(बदल|अपडेट)|আপডেট\s+কর|அப்டேட்\s+செய்|అప్\u200c?డేట్\s+చే|અપડેટ\s+કર|ಅಪ್\u200c?ಡೇಟ್\s+ಮಾಡ|അപ്\u200c?ഡേറ്റ്\s+ചെയ്|ਅਪਡੇਟ\s+ਕਰ/iu;
+
+export function wantsToUpdate(text: string): boolean {
+  return WANTS_UPDATE.test(text);
+}
+
+/** After "tell me what happened": a date, a stage or a past event answers it ("20 January", "gawahi hui"). */
+export function answersUpdate(text: string): boolean {
+  return !QUESTION.test(text) && (datesIn(text).length > 0 || Boolean(stageIn(text)) || TOLD.test(text));
+}
+
 /** Does this sound like telling Tareekh what happened, not asking? */
 export function soundsLikeUpdate(text: string): boolean {
   if (QUESTION.test(text)) return false;

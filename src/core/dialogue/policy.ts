@@ -5,6 +5,7 @@
 
 import type { Session, StageCode, Understanding } from "@/core/domain/types";
 import { completeCnr } from "@/core/cnr/cnr";
+import { answersUpdate } from "@/core/diary/parse";
 import { termAsked } from "@/core/nlu/rules";
 import type { RuleTopic } from "@/core/rules/topics";
 
@@ -134,6 +135,12 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
     if (u.intent === "no") return { do: "stop_kept" };
   }
 
+  // "Tell me what happened and the next date": the reply is the update, unless it asks something.
+  if (stage === "diary_ask" && session.lastCnr) {
+    if (u.intent === "no") return { do: "diary_dropped" };
+    if (u.intent === "update_case" || answersUpdate(text)) return { do: "diary_draft", cnr: session.lastCnr };
+  }
+
   // "I'll note: evidence today, next date 15 January. Save it?"
   if (stage === "diary_offer" && session.pendingDiary && session.lastCnr) {
     if (u.intent === "yes") return { do: "diary_save", cnr: session.lastCnr };
@@ -242,5 +249,7 @@ export function answersStage(stage: Session["stage"], d: Decision): boolean {
       return d.do === "assist_create" || d.do === "say_no";
     case "diary_offer":
       return d.do === "diary_save" || d.do === "diary_dropped" || d.do === "diary_draft";
+    case "diary_ask":
+      return d.do === "diary_draft" || d.do === "diary_dropped";
   }
 }

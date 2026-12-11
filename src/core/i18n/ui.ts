@@ -30,7 +30,6 @@ export type UiLabels = {
   nextTime: string;
   journey: string;
   stepOf: (s: number, t: number) => string;
-  sampleData: string;
   /** Continue on Telegram; {bot} is the bot's @username. */
   tgContinue: string;
   tgLinked: string;
@@ -49,6 +48,10 @@ export type UiLabels = {
   checked: string;
   myCases: string;
   newQuestion: string;
+  /** Older chats on this device, and starting a new one. */
+  chats: string;
+  newChat: string;
+  deleteChat: string;
   youSaid: string;
   tryDemo: string;
   noMic: string;
@@ -140,7 +143,6 @@ const BASE: Record<BaseLang, UiLabels> = {
     nextTime: "अगली बार",
     journey: "केस का सफ़र",
     stepOf: (s, t) => `${t} में से ${s}वाँ पड़ाव`,
-    sampleData: "नमूना डेटा",
     tgContinue: "Telegram पर जारी रखें",
     tgLinked: "Telegram से जुड़ा ✓",
     tgDisconnect: "हटाएँ",
@@ -157,6 +159,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     checked: "जाँचा गया",
     myCases: "मेरे केस",
     newQuestion: "नया सवाल",
+    chats: "पुरानी बातचीत",
+    newChat: "नई बातचीत",
+    deleteChat: "बातचीत हटाएँ",
     youSaid: "आपने कहा",
     tryDemo: "बोलकर देखें",
     noMic: "इस ब्राउज़र में आवाज़ से बोलना नहीं चलता। नीचे दिए वाक्य दबाएँ या लिखकर पूछें।",
@@ -245,7 +250,6 @@ const BASE: Record<BaseLang, UiLabels> = {
     nextTime: "Next time",
     journey: "Case journey",
     stepOf: (s, t) => `Step ${s} of ${t}`,
-    sampleData: "Sample data",
     tgContinue: "Continue on Telegram",
     tgLinked: "Linked to Telegram ✓",
     tgDisconnect: "Disconnect",
@@ -262,6 +266,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     checked: "Checked",
     myCases: "My cases",
     newQuestion: "New question",
+    chats: "Chats",
+    newChat: "New chat",
+    deleteChat: "Delete chat",
     youSaid: "You said",
     tryDemo: "Try saying",
     noMic: "Voice input isn't available in this browser. Tap a sentence below or type your question.",
@@ -350,7 +357,6 @@ const BASE: Record<BaseLang, UiLabels> = {
     nextTime: "पुढच्या वेळी",
     journey: "केसचा प्रवास",
     stepOf: (s, t) => `${t} पैकी ${s}वा टप्पा`,
-    sampleData: "नमुना डेटा",
     tgContinue: "Telegram वर पुढे चला",
     tgLinked: "Telegram शी जोडले ✓",
     tgDisconnect: "काढा",
@@ -367,6 +373,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     checked: "तपासले",
     myCases: "माझ्या केसेस",
     newQuestion: "नवीन प्रश्न",
+    chats: "जुनी संभाषणे",
+    newChat: "नवीन संभाषण",
+    deleteChat: "संभाषण काढा",
     youSaid: "तुम्ही म्हणालात",
     tryDemo: "बोलून पाहा",
     noMic: "या ब्राउझरमध्ये आवाजाने बोलता येत नाही. खालील वाक्य दाबा किंवा लिहून विचारा.",
@@ -455,7 +464,6 @@ const BASE: Record<BaseLang, UiLabels> = {
     nextTime: "পরের বার",
     journey: "মামলার যাত্রা",
     stepOf: (s, t) => `${t}টির মধ্যে ${s} নম্বর ধাপ`,
-    sampleData: "নমুনা তথ্য",
     tgContinue: "Telegram-এ চালিয়ে যান",
     tgLinked: "Telegram-এর সঙ্গে যুক্ত ✓",
     tgDisconnect: "বিচ্ছিন্ন করুন",
@@ -472,6 +480,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     checked: "যাচাই",
     myCases: "আমার মামলা",
     newQuestion: "নতুন প্রশ্ন",
+    chats: "আগের কথোপকথন",
+    newChat: "নতুন কথোপকথন",
+    deleteChat: "কথোপকথন মুছুন",
     youSaid: "আপনি বললেন",
     tryDemo: "বলে দেখুন",
     noMic: "এই ব্রাউজারে কথা বলে লেখা যায় না। নিচের বাক্য চাপুন বা লিখে জিজ্ঞেস করুন।",
@@ -560,7 +571,6 @@ const BASE: Record<BaseLang, UiLabels> = {
     nextTime: "அடுத்த முறை",
     journey: "வழக்கின் பயணம்",
     stepOf: (s, t) => `${t} கட்டங்களில் ${s}-வது`,
-    sampleData: "மாதிரி தரவு",
     tgContinue: "Telegram-இல் தொடருங்கள்",
     tgLinked: "Telegram உடன் இணைந்தது ✓",
     tgDisconnect: "துண்டி",
@@ -577,6 +587,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     checked: "சரிபார்த்தது",
     myCases: "என் வழக்குகள்",
     newQuestion: "புதிய கேள்வி",
+    chats: "பழைய உரையாடல்கள்",
+    newChat: "புதிய உரையாடல்",
+    deleteChat: "உரையாடலை நீக்கு",
     youSaid: "நீங்கள் சொன்னது",
     tryDemo: "சொல்லிப் பாருங்கள்",
     noMic: "இந்த உலாவியில் குரல் உள்ளீடு இல்லை. கீழே உள்ள வாக்கியத்தை அழுத்தவும் அல்லது எழுதிக் கேளுங்கள்.",

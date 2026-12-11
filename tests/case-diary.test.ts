@@ -210,3 +210,52 @@ describe("the diary on the case card", () => {
     expect(await caseDiary.list("web-a", "BRPT010012342023")).toHaveLength(0);
   });
 });
+
+describe("asking to update a case, from the chat", () => {
+  beforeEach(async () => {
+    await useMemoryDbForTests();
+  });
+
+  const afterOpening = async (id: string, text: string, lang: "en" | "hi" = "en") => {
+    const { runTurn } = await import("@/services/turn-service");
+    await runTurn({ sessionId: id, channel: "web", action: "open_case", cnr: "BRPT010012342023", lang });
+    return runTurn({ sessionId: id, channel: "web", text, source: "typed" });
+  };
+
+  it("'update my case' asks what happened and the new date, instead of searching for a case", async () => {
+    for (const [i, text] of ["update my case", "I want to update my case", "case update karna hai", "how do I update the next date?", "change the date of my case"].entries()) {
+      const r = await afterOpening(`want-update-${i}`, text);
+      expect(r.kind, text).toBe("diary_confirm");
+      expect(r.text, text).toMatch(/what happened at the hearing/i);
+    }
+    const hi = await afterOpening("want-update-hi", "मेरा केस अपडेट करना है", "hi");
+    expect(hi.text).toMatch(/अगली तारीख क्या मिली/);
+  });
+
+  it("then the update itself is read back to save", async () => {
+    const { runTurn } = await import("@/services/turn-service");
+    await afterOpening("want-update-then", "update my case");
+    const r = await runTurn({ sessionId: "want-update-then", channel: "web", text: "next date 20 January", source: "typed" });
+    expect(r.kind).toBe("diary_confirm");
+    expect(r.text).toMatch(/20 January.*save/i);
+  });
+
+  it("after being asked, a bare date is the next date, and a bare event is what happened", async () => {
+    const { runTurn } = await import("@/services/turn-service");
+    await afterOpening("asked-date", "update my case");
+    const date = await runTurn({ sessionId: "asked-date", channel: "web", text: "20 January", source: "typed" });
+    expect(date.kind).toBe("diary_confirm");
+    expect(date.text).toMatch(/next date is 20 January/i);
+    await afterOpening("asked-event", "update my case");
+    const event = await runTurn({ sessionId: "asked-event", channel: "web", text: "evidence was recorded", source: "typed" });
+    expect(event.kind).toBe("diary_confirm");
+    expect(event.text).toMatch(/save/i);
+  });
+
+  it("'any update on my case?' is still a question about the case, not an update", async () => {
+    for (const [i, text] of ["any update on my case?", "what is the latest update", "case ka kya update hai"].entries()) {
+      const r = await afterOpening(`asks-update-${i}`, text);
+      expect(r.kind, text).not.toBe("diary_confirm");
+    }
+  });
+});

@@ -1,6 +1,8 @@
-// The Tareekh mark and wordmark. The mark is a calendar leaf in peacock with
-// the date "11" on it: the hearing date is the product. The wordmark is the
-// name in Devanagari with the Latin name beside it, quieter.
+// The Tareekh mark and wordmark. The mark is a calendar leaf with the date
+// "11" on it: the hearing date is the product. The top band and the date are
+// in ink, the page in the card colour, so dark mode flips it: a light band
+// and date on a dark page. The wordmark is the name in Devanagari with the
+// Latin name beside it, quieter.
 
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -8,11 +10,12 @@ import { cn } from "@/lib/utils";
 export function BrandMark({ className = "size-8" }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <rect x="1" y="3" width="30" height="28" rx="8" style={{ fill: "var(--board)" }} />
-      <rect x="1" y="3" width="30" height="8" rx="4" style={{ fill: "color-mix(in srgb, #000 30%, var(--board))" }} />
-      <rect x="9" y="1" width="2.5" height="6" rx="1.25" style={{ fill: "var(--ink)" }} />
-      <rect x="20.5" y="1" width="2.5" height="6" rx="1.25" style={{ fill: "var(--ink)" }} />
-      <text x="16" y="26" textAnchor="middle" fontFamily="inherit" fontSize="13" fontWeight="800" fill="#fff">
+      {/* The page, outlined so a white page still shows on a light screen. */}
+      <rect x="2" y="2.5" width="28" height="28.5" rx="6" style={{ fill: "var(--card)", stroke: "var(--ink)" }} strokeWidth="2" />
+      <path d="M2 8.5a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v1.5H2z" style={{ fill: "var(--ink)" }} />
+      <rect x="8.75" y="0.5" width="3" height="5.5" rx="1.5" style={{ fill: "var(--ink)", stroke: "var(--card)" }} strokeWidth="1" />
+      <rect x="20.25" y="0.5" width="3" height="5.5" rx="1.5" style={{ fill: "var(--ink)", stroke: "var(--card)" }} strokeWidth="1" />
+      <text x="16" y="24.6" textAnchor="middle" fontFamily="inherit" fontSize="12.5" fontWeight="800" style={{ fill: "var(--ink)" }}>
         11
       </text>
     </svg>

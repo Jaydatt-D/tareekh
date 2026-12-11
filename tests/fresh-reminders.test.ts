@@ -124,5 +124,5 @@ it("a Telegram answer says when the court record was checked", async () => {
   const checked = telegramBody({ text: "Hi", lang: "en", card: card("live") } as never);
   expect(checked).toContain(`${ui("en").checked} 11 Dec`);
   expect(checked).toContain("10:00");
-  expect(telegramBody({ text: "Hi", lang: "en", card: card("sample") } as never)).toContain(ui("en").sampleData);
+  expect(telegramBody({ text: "Hi", lang: "en", card: card("sample") } as never)).not.toMatch(/sample|checked/i);
 });

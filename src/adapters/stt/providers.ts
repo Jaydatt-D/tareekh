@@ -29,6 +29,19 @@ function weak(text: string | undefined): boolean {
   return !text || text.replace(/[^\p{L}\p{N}\p{M}]/gu, "").length < 2;
 }
 
+/** Sounds a service wrote down instead of words: "(background noise)", "[music]", "<noise>", "♪". */
+const SOUND_LABELS = /\([^)]*\)|\[[^\]]*\]|<[^>]*>|[♪♫]/gu;
+
+/**
+ * What the person said, without sound labels. A service that answered but
+ * heard no words gives "": nothing was said, and the next service is not
+ * asked (and paid) to guess at the noise.
+ */
+function heard(text: string | undefined, lang: Lang | undefined): SttResult {
+  const words = (text ?? "").replace(SOUND_LABELS, " ").replace(/\s+/g, " ").trim();
+  return weak(words) ? { text: "" } : { text: words, lang };
+}
+
 async function failOnHttp(res: Response, who: string): Promise<never> {
   const body = (await res.text().catch(() => "")).slice(0, 200);
   throw new Error(`${who} HTTP ${res.status}: ${body}`);
@@ -53,8 +66,7 @@ export const wispr: SttProvider = {
     });
     if (!res.ok) await failOnHttp(res, "wispr");
     const json = (await res.json()) as { text?: string; detected_language?: string };
-    const text = (json.text ?? "").trim();
-    return weak(text) ? null : { text, lang: toLang(json.detected_language) ?? opts.lang };
+    return heard(json.text, toLang(json.detected_language) ?? opts.lang);
   },
 };
 
@@ -78,8 +90,7 @@ export const sarvamStt: SttProvider = {
     });
     if (!res.ok) await failOnHttp(res, "sarvam");
     const json = (await res.json()) as { transcript?: string; language_code?: string | null };
-    const text = (json.transcript ?? "").trim();
-    return weak(text) ? null : { text, lang: toLang(json.language_code) ?? opts.lang };
+    return heard(json.transcript, toLang(json.language_code) ?? opts.lang);
   },
 };
 
@@ -90,6 +101,8 @@ export const elevenStt: SttProvider = {
     if (!key) return null;
     const form = new FormData();
     form.append("model_id", config.elevenlabs.sttModel);
+    // Words only: no "(background noise)" or "(music)" written into what was said.
+    form.append("tag_audio_events", "false");
     form.append("file", new Blob([new Uint8Array(audio.data)], { type: audio.mimeType }), "audio");
     if (opts.lang && opts.lang !== "en") form.append("language_code", opts.lang);
     const res = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
@@ -100,8 +113,7 @@ export const elevenStt: SttProvider = {
     });
     if (!res.ok) await failOnHttp(res, "elevenlabs");
     const json = (await res.json()) as { text?: string; language_code?: string };
-    const text = (json.text ?? "").trim();
-    return weak(text) ? null : { text, lang: toLang(json.language_code) ?? opts.lang };
+    return heard(json.text, toLang(json.language_code) ?? opts.lang);
   },
 };
 

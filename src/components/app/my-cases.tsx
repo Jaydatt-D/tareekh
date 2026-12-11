@@ -173,7 +173,6 @@ export function MyCases() {
                       ) : (
                         <span className="tnum truncate text-xs text-muted-foreground">CNR {displayCnr(c.cnr)}</span>
                       )}
-                      {c.sample && <Pill tone="amber">{cl.sampleData}</Pill>}
                       {passed && <Pill tone="amber">{cl.datePassed}</Pill>}
                     </span>
                   </span>
@@ -231,5 +230,5 @@ export function MyCases() {
 }
 
 function Pill({ tone, children }: { tone: "amber"; children: React.ReactNode }) {
-  return <span className={tone === "amber" ? "inline-flex rounded-md bg-amber-soft px-2 py-0.5 text-xs font-semibold text-amber" : ""}>{children}</span>;
+  return <span className={tone === "amber" ? "inline-flex rounded-md bg-amber-soft px-2 py-0.5 text-xs font-semibold text-amber-ink" : ""}>{children}</span>;
 }

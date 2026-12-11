@@ -25,11 +25,14 @@ const Fields = z.object({
   sessionId: z.string().refine(isWebSessionId, "Invalid sessionId"),
   text: z.string().max(1000).optional(),
   lang: z.enum(LANG_CODES).optional(),
-  action: z.enum(["yes", "no", "remind", "legal_help", "choose", "reset", "assist", "sample_order"]).optional(),
+  action: z.enum(["yes", "no", "remind", "legal_help", "choose", "reset", "assist", "sample_order", "open_case"]).optional(),
   // A CNR, or a case kept from a paper or a description (PAPER-…).
   choice: z.string().regex(/^(?:[A-Z]{4}\d{12}|PAPER-[A-F0-9]{10})$/).optional(),
   source: z.enum(["browser", "typed", "sample"]).optional(),
-});
+  // The case this chat is about (16-character CNR), and whether it is a new chat.
+  cnr: z.string().regex(/^[A-Z]{4}\d{12}$/).optional(),
+  fresh: z.literal("1").optional(),
+}).refine((f) => f.action !== "open_case" || f.cnr, "open_case needs a cnr");
 
 const AUDIO_MAX = 3 * 1024 * 1024;
 const IMAGE_MAX = 8 * 1024 * 1024;
@@ -53,6 +56,8 @@ export const POST = route("turn", async (req, _ctx, { requestId }) => {
     action: get("action"),
     choice: get("choice"),
     source: get("source"),
+    cnr: get("cnr"),
+    fresh: get("fresh"),
   });
   if (!parsed.success) throw new AppError("INVALID_INPUT", parsed.error.issues[0]?.message);
 
@@ -88,6 +93,8 @@ export const POST = route("turn", async (req, _ctx, { requestId }) => {
     choice: parsed.data.choice,
     lang: parsed.data.lang,
     source: parsed.data.source,
+    cnr: parsed.data.cnr,
+    fresh: parsed.data.fresh === "1",
     requestId,
   });
   // A reminder set close to the hearing is already due: send it after replying.

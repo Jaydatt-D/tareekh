@@ -20,7 +20,7 @@ const BADGE: Record<LiveCheck["status"] | "quota", { label: string; tone: Tone }
 };
 const BADGE_STYLE: Record<Tone, string> = {
   bad: "bg-tareekh text-tareekh-foreground",
-  warn: "bg-amber-soft text-amber",
+  warn: "bg-amber-soft text-amber-ink",
   good: "bg-seal-soft text-seal",
   info: "bg-stamp-soft text-stamp",
   idle: "bg-muted text-muted-foreground",
@@ -136,7 +136,7 @@ export default async function ConsoleUsage({ searchParams }: { searchParams: Pro
           </p>
         )}
         {low.length > 0 && (
-          <p className="flex gap-2.5 rounded-lg border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber">
+          <p className="flex gap-2.5 rounded-lg border border-amber-ink/15 bg-amber-soft px-4 py-3 text-sm text-amber-ink">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>
               <strong className="font-semibold">Running low:</strong> {low.map((s) => s.name).join(", ")}
