@@ -74,7 +74,7 @@ src/
 │   ├── i18n/          Phrases and UI labels in hi, en, mr, bn, ta
 │   └── speech/        Dates and numbers as they are spoken
 ├── ports/         Interfaces for speech, language model, court data, messaging
-├── adapters/      Vendors: Wispr, Sarvam, Bhashini, ElevenLabs, OpenRouter, Claude, Firecrawl/eCourts, Twilio, ffmpeg
+├── adapters/      Vendors: Wispr, Sarvam, Bhashini, ElevenLabs, Cloudflare Workers AI, Claude, Firecrawl/eCourts, Twilio, ffmpeg
 ├── services/      Turn, case, outbox, Case Watch, console, phone/WhatsApp
 ├── platform/      Config (zod), logger, errors, rate limits, SQLite + repositories, provider registry
 ├── app/           Next.js routes: litigant app, case pages, console, API v1, Twilio webhooks
@@ -93,7 +93,7 @@ Copy `.env.example` to `.env` and fill in what you have. Each one is independent
 | `BHASHINI_USER_ID`, `BHASHINI_API_KEY` | [Bhashini](https://bhashini.gitbook.io/bhashini-apis) (Government of India, free) | Indian-language speech-to-text and voices |
 | `DATABASE_URL` | Postgres or Supabase | Shared storage for several web servers and a worker (default: SQLite, no setup). See "Use Supabase" below |
 | `ELEVENLABS_API_KEY` | ElevenLabs | Voices; backup speech-to-text |
-| `OPENROUTER_API_KEY` | Free models through [OpenRouter](https://openrouter.ai) | Photos of court papers; `OPENROUTER_USE` can add messy speech and explanations |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Free models on [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) | Photos of court papers (Gemma 4, 10,000 free Neurons a day); `CLOUDFLARE_AI_USE` can add messy speech and explanations |
 | `ANTHROPIC_API_KEY` | Claude (optional) | Messy speech, notice photos, richer explanations (guarded) |
 | `FIRECRAWL_API_KEY` | [Firecrawl](https://docs.firecrawl.dev) | Live eCourts case status by CNR |
 | `ECOURTS_API_URL` | Partner API | Alternative live case source |
@@ -139,7 +139,7 @@ Cleanup: one-off leftovers go after `CLEANUP_AFTER_MINUTES` (15), and conversati
 
 ### API usage
 
-`/console/usage` shows, for each service, whether a key is set, the calls and failures counted by the app today and this week, the provider's own figures where it shares them (OpenRouter credit, ElevenLabs characters, Twilio balance, Firecrawl credits, Telegram webhook, database size), and a link to each dashboard. Lock it with `CONSOLE_PASSWORD`.
+`/console/usage` shows, for each service, whether a key is set, the calls and failures counted by the app today and this week, the provider's own figures where it shares them (ElevenLabs characters, Twilio balance, Firecrawl credits, Telegram webhook, database size), and a link to each dashboard. Lock it with `CONSOLE_PASSWORD`.
 
 ### WhatsApp and phone (Twilio)
 

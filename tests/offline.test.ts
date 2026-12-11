@@ -26,7 +26,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("the photo allowance", () => {
   it("reads the same photo once, even from another person", async () => {
-    const read = vi.spyOn(llm, "readNotice").mockResolvedValue({ ...reading, provider: "openrouter" });
+    const read = vi.spyOn(llm, "readNotice").mockResolvedValue({ ...reading, provider: "cloudflare" });
     const a = await runTurn({ sessionId: "photo-once-1", channel: "web", image: photo(1), lang: "en" });
     const b = await runTurn({ sessionId: "photo-once-2", channel: "web", image: photo(1), lang: "en" });
     expect(read).toHaveBeenCalledTimes(1);

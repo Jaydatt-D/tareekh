@@ -13,7 +13,7 @@ import { toWav16k, wavHasAudio } from "@/adapters/audio/ffmpeg";
 import { STT_PROVIDERS } from "@/adapters/stt/providers";
 import { TTS_PROVIDERS } from "@/adapters/tts/providers";
 import { anthropicLlm } from "@/adapters/llm/anthropic";
-import { openrouterLlm } from "@/adapters/llm/openrouter";
+import { cloudflareLlm } from "@/adapters/llm/cloudflare";
 import { COURT_PROVIDERS } from "@/adapters/courts/providers";
 import { twilioMessaging } from "@/adapters/messaging/twilio";
 import { chatIdOf, telegram, type TelegramButton } from "@/adapters/messaging/telegram";
@@ -39,7 +39,7 @@ registerProvider({ id: "bhashini", label: "Bhashini voices (Govt. of India)", ca
 registerProvider({ id: "elevenlabs", label: "ElevenLabs voices", capability: "tts", keys: ["ELEVENLABS_API_KEY"], configured: () => Boolean(config.elevenlabs.apiKey), docs: "https://elevenlabs.io/docs" });
 registerProvider({ id: "browser", label: "Browser voice", capability: "tts", keys: [], free: true, configured: () => true });
 
-registerProvider({ id: "openrouter", label: "Free models (OpenRouter)", capability: "llm", keys: ["OPENROUTER_API_KEY"], configured: () => Boolean(config.openrouter.apiKey), docs: "https://openrouter.ai/docs" });
+registerProvider({ id: "cloudflare", label: "Free models (Cloudflare Workers AI)", capability: "llm", keys: ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"], configured: () => config.cloudflare.configured, docs: "https://developers.cloudflare.com/workers-ai/" });
 registerProvider({ id: "anthropic", label: `Claude (${config.anthropic.model})`, capability: "llm", keys: ["ANTHROPIC_API_KEY"], configured: () => Boolean(config.anthropic.apiKey), docs: "https://docs.claude.com" });
 registerProvider({ id: "rules", label: "Rules + templates (Legal Lexicon)", capability: "llm", keys: [], free: true, configured: () => true });
 
@@ -60,7 +60,7 @@ export const LADDER_ORDER = {
   get tts() {
     return [...config.ladders.tts.filter((id) => TTS_PROVIDERS.some((p) => p.id === id)), "browser"];
   },
-  llm: ["openrouter", "anthropic", "rules"],
+  llm: ["cloudflare", "anthropic", "rules"],
   courts: ["ecourts-http", "firecrawl", "cache", "sample"],
   messaging: ["telegram", "twilio-whatsapp", "twilio-voice", "outbox"],
 };
@@ -147,10 +147,10 @@ function registryConfigured(cap: "stt" | "tts", id: string): boolean {
 /** photo = read a court paper. Explaining what it says is "explain". */
 export type LlmJob = "photo" | "understand" | "explain";
 
-/** The providers that may do a job, in order: free models first, then Claude. */
+/** The providers that may do a job, in order: free models on Cloudflare, then Claude. */
 function llmFor(job: LlmJob): LlmProvider[] {
   const out: LlmProvider[] = [];
-  if (config.openrouter.apiKey && config.openrouter.use.includes(job)) out.push(openrouterLlm);
+  if (config.cloudflare.configured && config.cloudflare.use.includes(job)) out.push(cloudflareLlm);
   if (config.anthropic.apiKey) out.push(anthropicLlm);
   return out;
 }
