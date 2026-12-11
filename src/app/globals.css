@@ -433,3 +433,8 @@ textarea {
 @keyframes fade {
   from { opacity: 0; }
 }
+
+/* Shown only if the wait lasts: a quick page change never flashes it. */
+.late-in {
+  animation: fade 200ms ease-out 150ms both;
+}
