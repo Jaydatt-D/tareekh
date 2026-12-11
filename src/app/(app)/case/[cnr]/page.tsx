@@ -7,6 +7,7 @@ import { isValidCnr, normalizeCnr } from "@/core/cnr/cnr";
 import { composeAnswer } from "@/core/grounding/templates";
 import { isLang } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
+import { factLabels } from "@/core/i18n/fact-labels";
 import { caseCard } from "@/services/case-card";
 import { caseService } from "@/services/case-service";
 import { CaseFile } from "@/components/app/case-file";
@@ -23,23 +24,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Case ${normalizeCnr((await params).cnr)}` };
 }
 
-const FACT_LABEL: Record<string, string> = {
-  court: "Court",
-  parties: "Parties",
-  case_type: "Case type",
-  next_date: "Next hearing date",
-  next_purpose: "Next hearing is for",
-  last_date: "Last hearing date",
-  last_purpose: "Last hearing was for",
-  stage: "Stage",
-  journey_step: "Step on the journey",
-  disposed: "Disposed",
-  decision_date: "Decision date",
-  days_pending: "Days pending",
-  hearings_count: "Hearings so far",
-  latest_order: "Latest order",
-};
-
 export default async function CasePage({ params, searchParams }: Props) {
   const cnr = normalizeCnr((await params).cnr);
   const langParam = (await searchParams).lang;
@@ -54,6 +38,7 @@ export default async function CasePage({ params, searchParams }: Props) {
   const l = ui(lang);
 
   const facts = card.facts.filter((f) => f.key !== "latest_order");
+  const fl = factLabels(lang);
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-16 sm:px-6" lang={lang}>
@@ -116,17 +101,15 @@ export default async function CasePage({ params, searchParams }: Props) {
           </TabsContent>
 
           <TabsContent value="sources" className="rounded-3xl border bg-card p-5 shadow-soft">
-            <p lang="en" className="text-sm text-muted-foreground">
-              Every sentence Tareekh speaks is built from these facts in the court record. A reply that mentions any date or number not on this list is rejected before it is spoken.
-            </p>
-            <dl lang="en" className="mt-4 divide-y text-sm [overflow-wrap:anywhere]">
+            <p className="text-sm text-muted-foreground">{fl.note}</p>
+            <dl className="mt-4 divide-y text-sm [overflow-wrap:anywhere]">
               {facts.map((f) => (
                 <div key={f.id} className="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[2rem_11rem_minmax(0,1fr)]">
                   <span className="tnum text-muted-foreground max-sm:hidden">{f.id}</span>
-                  <dt className="font-medium text-ink">{FACT_LABEL[f.key] ?? f.key}</dt>
+                  <dt className="font-medium text-ink">{fl.label(f.key)}</dt>
                   <dd>
-                    <span lang={lang}>{f.spoken}</span>
-                    <span className="block text-xs text-muted-foreground">{f.source}</span>
+                    <span>{f.spoken}</span>
+                    <code lang="en" className="block font-mono text-[0.7rem] text-muted-foreground">{f.source}</code>
                   </dd>
                 </div>
               ))}

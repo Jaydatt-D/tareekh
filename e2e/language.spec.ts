@@ -48,3 +48,12 @@ test("My cases follows the chosen language, not the language a case was looked u
   await expect(page.getByText("Sample data")).toBeVisible();
   await expect(page.getByRole("link", { name: /राम प्रसाद/ })).toHaveAttribute("href", "/case/BRPT010012342023?lang=en");
 });
+
+test("the case page's sources tab is in the page's language", async ({ page }) => {
+  await page.goto("/case/BRPT010012342023?lang=hi");
+  await page.getByRole("tab", { name: /तारीख़ यह क्यों कह रहा है/ }).click();
+  const panel = page.getByRole("tabpanel");
+  await expect(panel).toContainText("अगली सुनवाई की तारीख़");
+  await expect(panel).not.toContainText("Next hearing date");
+  await expect(panel).not.toContainText("Every sentence Tareekh speaks");
+});
