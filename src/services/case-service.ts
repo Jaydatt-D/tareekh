@@ -68,6 +68,17 @@ export const caseService = {
     return null;
   },
 
+  /**
+   * The saved copy when there is one, without asking a court source: for the
+   * model's case facts, which may be asked for twice in a turn. Only a case
+   * never seen before is looked up (a sample case, say).
+   */
+  async peek(cnr: string): Promise<CaseRecord | null> {
+    const stored = await cases.get(cnr);
+    if (stored) return stored.record;
+    return (await this.get(cnr))?.record ?? null;
+  },
+
   /** Every case the resolver can match spoken names against. */
   async known(): Promise<CaseRecord[]> {
     const byCnr = new Map<string, CaseRecord>();

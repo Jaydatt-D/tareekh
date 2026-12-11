@@ -70,6 +70,11 @@ export type SpeakInput = {
   facts?: { key: string; spoken: string }[];
   /** What was wrong with the last try (from the Fact Guard). */
   fix?: string[];
+  /**
+   * When the turn's model time runs out (epoch ms). Every model and provider
+   * asked for these words shares it, so a slow model cannot stretch the turn.
+   */
+  deadline?: number;
 };
 
 export interface LlmProvider {

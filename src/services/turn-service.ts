@@ -755,8 +755,10 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
 /** The open case's facts as spoken, for the model: the only case facts it may use. */
 async function openCaseFacts(session: Session): Promise<{ key: string; spoken: string }[] | undefined> {
   if (!session.lastCnr) return undefined;
-  const found = await caseService.get(session.lastCnr).catch(() => null);
-  return found ? buildLedger(found.record, session.lang).facts.map((f) => ({ key: f.key, spoken: f.spoken })) : undefined;
+  // The saved copy: this runs twice a turn, and the reply itself already
+  // looked the case up (and saved it) when it needed a fresh copy.
+  const record = await caseService.peek(session.lastCnr).catch(() => null);
+  return record ? buildLedger(record, session.lang).facts.map((f) => ({ key: f.key, spoken: f.spoken })) : undefined;
 }
 
 /**
