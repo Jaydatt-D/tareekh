@@ -52,10 +52,10 @@ describe("a photographed order", () => {
     await runTurn({ sessionId: "photo-case-0004", channel: "web", action: "no" });
     vi.restoreAllMocks();
     reloadConfig();
-    const offer = await runTurn({ sessionId: "photo-case-0004", channel: "web", text: "should I hire a new lawyer?", lang: "en" });
-    expect(offer.kind).toBe("advice");
+    const advice = await runTurn({ sessionId: "photo-case-0004", channel: "web", text: "should I hire a new lawyer?", lang: "en" });
+    expect(advice.kind).toBe("advice");
+    expect(advice.text).toContain("My advice at this stage:");
     const no = await runTurn({ sessionId: "photo-case-0004", channel: "web", action: "no" });
-    expect(no.text).toBe(phrases("en").no);
     expect(no.text).not.toBe(phrases("en").noPhoto);
   });
 

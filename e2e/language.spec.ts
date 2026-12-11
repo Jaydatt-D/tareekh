@@ -29,7 +29,7 @@ test("?lang=en opens the home screen in English", async ({ page }) => {
 test("a Hindi case page has no English left in the reminder form or footer", async ({ page }) => {
   await page.goto("/case/BRPT010012342023?lang=hi");
   await expect(page.getByRole("radio", { name: "फ़ोन कॉल" })).toBeVisible();
-  await expect(page.locator("footer")).toContainText("यह क़ानूनी सलाह नहीं देता");
+  await expect(page.locator("footer")).toContainText("सामान्य सलाह देता है");
   await expect(page.locator("footer")).toContainText("क़ानूनी सेवा प्राधिकरण");
   await expect(page.getByText("Phone call")).toHaveCount(0);
 });

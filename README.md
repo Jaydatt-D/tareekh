@@ -198,5 +198,5 @@ Errors use one envelope: `{ "error": { "code", "message", "requestId" } }`, and 
 ## Honest limits
 
 - **eCourts access.** eCourts has no open public API, and its searches by party name are behind a CAPTCHA. Tareekh looks cases up only by CNR (through Firecrawl's eCourts provider or a partner API) and never scrapes CAPTCHA-protected pages. Without a key, it uses 13 fictional sample cases. They are not marked as samples on screen (the console's System page names the source), so say so when demoing. A litigant can always send a photo of the order instead.
-- **Explain only.** Tareekh never advises or predicts outcomes; advice requests go to the Legal Services Authority (15100).
+- **Advice with limits.** Asked what to do, Tareekh gives practical advice for the case's stage (from the model, or from templates when no model is available), with a note that a free lawyer on 15100 can check it. It never predicts an outcome or names a lawyer: the Advice Firewall blocks both.
 - **Languages.** Hand-written phrases and stage explanations cover Hindi, English, Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam and Punjabi. Other Indian languages are understood and explained through Claude when its key is set.

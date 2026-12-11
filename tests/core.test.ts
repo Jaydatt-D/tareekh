@@ -126,11 +126,11 @@ describe("Understanding and policy", () => {
     expect(detectLang("When is my hearing?")).toBe("en");
   });
 
-  it("routes advice to legal aid, never to an answer", () => {
+  it("answers an advice question with advice, not a redirect", () => {
     const s = newSession("t1", "web");
     const u = understandByRules("kya main case jeetunga?", s.stage, "hi");
     expect(u.intent).toBe("advice");
-    expect(decide(s, u, "kya main case jeetunga?").do).toBe("advice_offer");
+    expect(decide(s, u, "kya main case jeetunga?").do).toBe("guidance");
   });
 
   it("confirms before answering, and takes corrections", () => {

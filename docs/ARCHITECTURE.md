@@ -30,7 +30,7 @@ This document is the source of truth for how Tareekh is built and why. Section 9
 | Turn latency (web, keys set) | p50 ≤ 4 s from end of speech to start of reply audio |
 | Turn latency (web, no keys) | p50 ≤ 1 s (browser speech, rules, templates) |
 | Correctness | 0 invented dates / names in spoken replies (enforced by the Fact Guard, §4.3) |
-| Safety | 0 legal advice or outcome predictions (enforced by the Advice Firewall, §4.3) |
+| Safety | 0 outcome predictions or named lawyers (enforced by the Advice Firewall, §4.3); advice always carries the note that a free lawyer on 15100 can check it |
 | Availability | No single provider outage silences the app (Resilience Ladder, §4.5) |
 | Privacy | Phone numbers masked in logs, consent recorded, data deletable on request |
 | Deployability | `docker compose up` → app on `:3000`, no `.env` required |

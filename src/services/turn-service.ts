@@ -34,7 +34,7 @@ import { isValidCnr, normalizeCnr, spokenCnr, withoutClockTimes } from "@/core/c
 import { establishmentFor } from "@/core/gazetteer/courts";
 import { checkAgainstLedger } from "@/core/grounding/guard";
 import { courtName, partyName } from "@/core/grounding/ledger";
-import { composeAnswer, composeJourney, composeLast, composeMeaning, composeNextDate, composeNextStep, composeHearingDay, composeOrder, composeOrderText, type Composed } from "@/core/grounding/templates";
+import { composeAdvice, composeAnswer, composeJourney, composeLast, composeMeaning, composeNextDate, composeNextStep, composeHearingDay, composeOrder, composeOrderText, type Composed } from "@/core/grounding/templates";
 import type { Ledger } from "@/core/grounding/ledger";
 import { readOrder } from "@/core/orders/reader";
 import { ORDER_PHRASES } from "@/core/orders/phrases";
@@ -573,14 +573,19 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       return say("no", p.remindDeclined, true);
 
     case "guidance":
-      // The model's own guidance is used (with the note); this is only the
-      // words when it gave none: where free legal help is.
+    case "advice_offer": {
+      // "What should I do?": practical advice. The model's own advice is used
+      // when it answered (with the note); otherwise the template advice for
+      // the open case's stage, or the advice that holds for every case.
       session.stage = "idle";
-      return say("advice", p.legalHelp, false);
-
-    case "advice_offer":
-      session.stage = "advice_offer";
-      return say("advice", p.advice, true);
+      const res = session.lastCnr ? await lookup(session.lastCnr).catch(() => null) : null;
+      providers.compose = "templates";
+      return say("advice", composeAdvice(res?.record, session.lang), false, {
+        ...(res ? { card: await caseCard(res.record, session.lang, { outdated: res.outdated, diary: await caseDiary.list(session.id, res.record.cnr).catch(() => []) }) } : {}),
+        followUps: followUps(session.lang),
+        groundedBy: "template",
+      });
+    }
 
     case "legal_help":
       session.stage = "idle";

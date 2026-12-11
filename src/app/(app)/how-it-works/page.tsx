@@ -25,7 +25,7 @@ const STEPS = [
 
 const TRUST = [
   { icon: FileSearch, title: "Only the court record", line: "A date or number that isn’t in the record is stopped before it is spoken." },
-  { icon: Scale, title: "Never advice", line: "It explains; it never predicts or recommends. What to do goes to free legal aid.", help: true },
+  { icon: Scale, title: "Advice, with limits", line: "Practical advice for your stage when you ask. It never predicts a verdict or names a lawyer, and a free lawyer can check it.", help: true },
   { icon: Stamp, title: "Shows its source", line: "Where each answer came from and when it was checked." },
   { icon: CheckCheck, title: "Reads back first", line: "Nothing is answered until you say yes." },
 ];
@@ -145,7 +145,7 @@ export default function HowItWorks() {
           <h2 id="trust" className="text-base font-semibold text-board-ink/85">
             Why you can trust it
           </h2>
-          <p className="mt-3 max-w-3xl text-[2rem] leading-[1.08] font-semibold tracking-[-0.018em] sm:text-5xl">Tareekh explains, it never advises</p>
+          <p className="mt-3 max-w-3xl text-[2rem] leading-[1.08] font-semibold tracking-[-0.018em] sm:text-5xl">Real advice, never a guess</p>
           <ul className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-white/15 bg-white/15 sm:grid-cols-2 lg:grid-cols-4">
             {TRUST.map((t) => (
               <li key={t.title} className="bg-board p-5 sm:p-6">
