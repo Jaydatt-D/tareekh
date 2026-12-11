@@ -14,7 +14,7 @@ import type { CaseRecord, Hearing, StageCode } from "@/core/domain/types";
 import { journeyPosition, stepIndex } from "@/core/lexicon/journeys";
 import { todayIst } from "@/core/speech/format";
 
-export type DiaryBy = "typed" | "said" | "paper";
+export type DiaryBy = "typed" | "said" | "paper" | "lawyer";
 
 export type DiaryEntry = {
   id: number;

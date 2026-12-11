@@ -6,7 +6,7 @@
 // fetched with its session id and laid over it.
 
 import { useCallback, useEffect, useState } from "react";
-import { BookOpen, ListOrdered, PencilLine, ShieldCheck } from "lucide-react";
+import { BookOpen, BriefcaseBusiness, ListOrdered, PencilLine, ShieldCheck } from "lucide-react";
 import type { CaseCard } from "@/services/case-card";
 import type { Lang } from "@/core/domain/types";
 import { DIARY } from "@/core/diary/words";
@@ -17,10 +17,12 @@ import { CaseFile } from "@/components/app/case-file";
 import { CaseTimeline } from "@/components/app/case-timeline";
 import { GeneralRules } from "@/components/app/general-rules";
 import { UpdateCase } from "@/components/app/update-case";
+import { LawyerPanel, useLawyerView } from "@/components/app/lawyer-panel";
+import { LAWYER_WORDS } from "@/core/i18n/lawyer-words";
 import { sessionId } from "@/components/app/session";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-const TABS = ["hearings", "update", "rules", "sources"] as const;
+const TABS = ["hearings", "update", "lawyer", "rules", "sources"] as const;
 type Tab = (typeof TABS)[number];
 const trigger = "h-auto min-h-9 rounded-md px-4 py-1.5 whitespace-normal sm:whitespace-nowrap text-muted-foreground data-[state=active]:text-ink";
 
@@ -32,7 +34,9 @@ export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang:
   const fl = factLabels(lang);
   const url = `/api/v1/cases/${initial.cnr}/diary?lang=${lang}`;
 
-  // This browser's own updates, laid over the court record.
+  // This browser's own updates, laid over the court record (again after a
+  // lawyer's update is accepted).
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     let alive = true;
     fetch(url, { headers: { "x-session-id": sessionId() } })
@@ -44,7 +48,9 @@ export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang:
     return () => {
       alive = false;
     };
-  }, [url]);
+  }, [url, reload]);
+  const lawyer = useLawyerView(initial.cnr, lang);
+  const waiting = lawyer.view?.pending.length ?? 0;
 
   const remove = useCallback(
     async (id: number) => {
@@ -71,6 +77,10 @@ export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang:
               <PencilLine aria-hidden /> {w.title}
             </TabsTrigger>
           )}
+          <TabsTrigger value="lawyer" className={trigger}>
+            <BriefcaseBusiness aria-hidden /> {LAWYER_WORDS[lang].tab}
+            {waiting > 0 && <span className="tnum grid min-w-5 place-items-center rounded-full bg-ink px-1.5 text-xs font-semibold text-paper">{waiting}</span>}
+          </TabsTrigger>
           <TabsTrigger value="rules" className={trigger}>
             <BookOpen aria-hidden /> {RULES_UI[lang].title}
           </TabsTrigger>
@@ -112,6 +122,10 @@ export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang:
             )}
           </TabsContent>
         )}
+
+        <TabsContent value="lawyer" className="enter rounded-xl border bg-card p-5 shadow-soft">
+          <LawyerPanel lang={lang} view={lawyer.view} post={lawyer.post} onAccepted={() => setReload((n) => n + 1)} />
+        </TabsContent>
 
         <TabsContent value="rules" className="enter rounded-xl border bg-card p-5 shadow-soft">
           <GeneralRules lang={lang} />

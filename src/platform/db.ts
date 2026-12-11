@@ -292,6 +292,95 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
     // the ones claimed long ago back in the queue.
     sql: `ALTER TABLE outbox ADD COLUMN claimed_at TEXT;`,
   },
+  {
+    version: 11,
+    name: "lawyers: accounts, clients by consent, updates the client accepts",
+    // A lawyer sees a case only after its owner gives them a code from the
+    // case page (consent). A lawyer's update waits in case_update_requests
+    // until the owner accepts; only then is it written to the case diary,
+    // marked "from your lawyer". Messages from a lawyer stay in the app.
+    sql: `
+      CREATE TABLE IF NOT EXISTS lawyers (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        enrolment TEXT NOT NULL,
+        phone TEXT,
+        password_hash TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS lawyers_enrolment ON lawyers (enrolment);
+
+      CREATE TABLE IF NOT EXISTS lawyer_sessions (
+        token_hash TEXT PRIMARY KEY,
+        lawyer_id TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS lawyer_invites (
+        code_hash TEXT PRIMARY KEY,
+        lawyer_id TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS lawyer_share_codes (
+        code_hash TEXT PRIMARY KEY,
+        owner_id TEXT NOT NULL,
+        cnr TEXT NOT NULL,
+        client_name TEXT,
+        lang TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS lawyer_clients (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        lawyer_id TEXT NOT NULL,
+        owner_id TEXT NOT NULL,
+        cnr TEXT NOT NULL,
+        client_name TEXT NOT NULL,
+        lang TEXT NOT NULL,
+        status TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS lawyer_clients_lawyer ON lawyer_clients (lawyer_id, status);
+      CREATE INDEX IF NOT EXISTS lawyer_clients_owner ON lawyer_clients (owner_id, cnr);
+
+      CREATE TABLE IF NOT EXISTS case_update_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        link_id INTEGER NOT NULL,
+        lawyer_id TEXT NOT NULL,
+        owner_id TEXT NOT NULL,
+        cnr TEXT NOT NULL,
+        happened_on TEXT NOT NULL,
+        stage TEXT,
+        next_date TEXT,
+        next_stage TEXT,
+        note TEXT,
+        status TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        decided_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS case_update_requests_owner ON case_update_requests (owner_id, cnr, status);
+      CREATE INDEX IF NOT EXISTS case_update_requests_lawyer ON case_update_requests (lawyer_id, status);
+
+      CREATE TABLE IF NOT EXISTS lawyer_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        link_id INTEGER NOT NULL,
+        lawyer_id TEXT NOT NULL,
+        owner_id TEXT NOT NULL,
+        cnr TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        text TEXT NOT NULL,
+        send_on TEXT NOT NULL,
+        seen_at TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS lawyer_messages_owner ON lawyer_messages (owner_id, cnr);
+      CREATE INDEX IF NOT EXISTS lawyer_messages_lawyer ON lawyer_messages (lawyer_id, created_at);
+
+      ALTER TABLE assist_requests ADD COLUMN claimed_by TEXT;
+    `,
+  },
 ];
 
 /** SQLite DDL → Postgres DDL. The rest of the schema is portable as written. */
@@ -593,7 +682,7 @@ export function store(): Promise<Store> {
   return g.__tareekhStore;
 }
 
-export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings", "people", "session_links", "link_codes", "case_file", "usage_daily", "case_diary"];
+export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings", "people", "session_links", "link_codes", "case_file", "usage_daily", "case_diary", "lawyers", "lawyer_sessions", "lawyer_invites", "lawyer_share_codes", "lawyer_clients", "case_update_requests", "lawyer_messages"];
 const gt = globalThis as unknown as { __tareekhTestPg?: Promise<Store> };
 
 /**

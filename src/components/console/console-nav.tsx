@@ -8,7 +8,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, BellRing, FolderOpen, Gauge, HandHelping, KeyRound, Menu, MessagesSquare, Mic, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { Activity, BellRing, BriefcaseBusiness, FolderOpen, Gauge, HandHelping, KeyRound, Menu, MessagesSquare, Mic, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isValidCnr, normalizeCnr } from "@/core/cnr/cnr";
 import { Brand, BrandMark } from "@/components/app/brand";
@@ -31,6 +31,7 @@ const GROUPS = [
     items: [
       { href: "/console/outbox", label: "Reminders", icon: BellRing },
       { href: "/console/assist", label: "Volunteer queue", icon: HandHelping },
+      { href: "/console/lawyers", label: "Lawyers", icon: BriefcaseBusiness },
     ],
   },
   {
