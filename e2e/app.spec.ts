@@ -15,7 +15,10 @@ test("home: ten languages, a sample sentence, read-back, answer and case file", 
   await expect(page.getByText(/राम प्रसाद/).first()).toBeVisible();
   await page.getByRole("button", { name: "हाँ, सही है" }).first().click();
 
-  const file = page.getByRole("article");
+  // The case shows as a card in the conversation; the full file opens on request.
+  await expect(page.getByRole("article").last()).toContainText("पटना");
+  await page.getByRole("button", { name: "पूरा केस देखें" }).last().click();
+  const file = page.getByRole("dialog").getByRole("article");
   await expect(file).toContainText("पटना");
   await expect(file).toContainText("सुनवाई के दिन");
   await expect(file).toContainText("कोर्ट रूम 4");
@@ -26,8 +29,9 @@ test("follow-up chip and 'explain this order' button", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Ram Prasad versus Shyam Lal/ }).click();
   await page.getByRole("button", { name: "हाँ, सही है" }).first().click();
+  await page.getByRole("button", { name: "पूरा केस देखें" }).last().click();
   await page.getByRole("button", { name: "यह आदेश समझाइए" }).click();
-  await expect(page.getByText(/आसान शब्दों में/).last()).toBeVisible();
+  await expect(page.getByText(/आसान शब्दों में/).filter({ visible: true }).last()).toBeVisible();
 });
 
 test("Telugu: pick the language and finish a conversation in it", async ({ page }) => {
@@ -36,7 +40,7 @@ test("Telugu: pick the language and finish a conversation in it", async ({ page 
   await page.getByRole("radio", { name: "తెలుగు" }).click();
   await page.getByRole("button", { name: /రాము వర్సెస్ సుబ్బయ్య/ }).click();
   await page.getByRole("button", { name: "అవును, సరే" }).first().click();
-  await expect(page.getByRole("article")).toContainText("హైదరాబాద్");
+  await expect(page.getByRole("article").last()).toContainText("హైదరాబాద్");
 });
 
 test("case page: plain-words order, hearing-day help, family reminder", async ({ page }) => {

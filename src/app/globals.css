@@ -1,12 +1,18 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+/* Dark mode follows the class on <html>, set before first paint (see theme-script). */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  Tareekh design tokens: a station board in peacock colours.
-  Every litigant can read a station board: a coloured plate with a border
-  set inside its edge and the name in big letters. Here the hearing date is
-  the station and the case's stages are the stops on a route line. The app
-  is deep teal-black ink on a pale sea-green paper, with peacock teal for
-  the board, actions and route, and marigold only for the mic.
+  Tareekh design tokens, light and dark. Light: a cool near-white canvas,
+  white panels on hairline borders, deep teal-black ink. Dark: a deep
+  teal-tinted charcoal, never pure black, with the same peacock identity.
+  Colours used as text get lighter in dark; every colour that is filled
+  behind text has its own "-foreground" for the text on it. Peacock teal is the
+  one action colour and carries the hearing date; marigold appears only on
+  the mic, the single bold mark on every screen. One family (Anek, for all
+  ten scripts); detail is shown on request, never all at once.
 */
 
 @theme inline {
@@ -17,7 +23,9 @@
   --color-ink: var(--ink);
   --color-stamp: var(--stamp);
   --color-stamp-soft: var(--stamp-soft);
+  --color-stamp-foreground: var(--stamp-foreground);
   --color-tareekh: var(--tareekh);
+  --color-tareekh-foreground: var(--tareekh-foreground);
   --color-board: var(--board);
   --color-board-ink: var(--board-ink);
   --color-signal: var(--signal);
@@ -25,6 +33,7 @@
   --color-route-todo: var(--route-todo);
   --color-seal: var(--seal);
   --color-seal-soft: var(--seal-soft);
+  --color-seal-foreground: var(--seal-foreground);
   --color-amber: var(--amber);
   --color-amber-soft: var(--amber-soft);
 
@@ -56,6 +65,12 @@
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-ring: var(--sidebar-ring);
 
+  /* Shadows are tinted from --shadow-tint (ink in light, black in dark), never from text colour. */
+  --shadow-soft: 0 1px 2px color-mix(in srgb, var(--shadow-tint) 6%, transparent), 0 6px 16px -10px color-mix(in srgb, var(--shadow-tint) 22%, transparent);
+  --shadow-float: 0 1px 2px color-mix(in srgb, var(--shadow-tint) 7%, transparent), 0 20px 40px -24px color-mix(in srgb, var(--shadow-tint) 34%, transparent);
+  /* Text on marigold: dark in both themes. */
+  --color-signal-ink: #1c1606;
+
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.75);
   --radius-lg: var(--radius);
@@ -69,21 +84,25 @@
   color-scheme: light;
   /* Peacock: deep peacock-teal board and actions, marigold for the one
      bright mark on dark (the mic icon). Every pair here passes WCAG AA. */
-  --paper: #edf3f2;
-  --ink: #12292b;
+  --paper: #f5f7f7;
+  --ink: #0d1d1e;
   --stamp: #0f5c63;
-  --stamp-soft: #dcebea;
+  --stamp-soft: #e6f0ef;
+  --stamp-foreground: #ffffff;
   --tareekh: #b3261e;
+  --tareekh-foreground: #ffffff;
   --board: #0f5c63;
   /* Text on the board, and the bright mark on ink (mic icon). */
   --board-ink: #ffffff;
   --signal: #f2b84b;
   --route: #1f8a8a;
-  --route-todo: #c9dad8;
+  --route-todo: #d3dfde;
   --seal: #2d6a3e;
   --seal-soft: #e1efe4;
+  --seal-foreground: #ffffff;
   --amber: #8a5600;
   --amber-soft: #f7ebd3;
+  --shadow-tint: #0d1d1e;
 
   /* Motion: strong ease-out for responses, an iOS-like curve for sheets. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -97,27 +116,66 @@
   --popover: #ffffff;
   --popover-foreground: var(--ink);
   --primary: var(--stamp);
-  --primary-foreground: #ffffff;
-  --secondary: #e0eae8;
+  --primary-foreground: var(--stamp-foreground);
+  --secondary: #eef2f2;
   --secondary-foreground: var(--ink);
-  --muted: #e0eae8;
-  --muted-foreground: #4a6062;
+  --muted: #eef2f2;
+  --muted-foreground: #566768;
   --accent: var(--stamp-soft);
   --accent-foreground: var(--stamp);
   --destructive: var(--tareekh);
-  --border: #d8e4e2;
-  --input: #bfd0cd;
+  --border: #e3e9e9;
+  --input: #d3dddc;
   --ring: var(--stamp);
-  --radius: 0.875rem;
+  /* Crisp, not soft: cards 12px, rows and buttons 8px, badges 6px. */
+  --radius: 0.5rem;
 
-  --sidebar: #e0eae8;
+  --sidebar: #f5f7f7;
   --sidebar-foreground: var(--ink);
-  --sidebar-border: #d8e4e2;
-  --sidebar-accent: #ffffff;
+  --sidebar-border: #e3e9e9;
+  --sidebar-accent: #e9efef;
   --sidebar-accent-foreground: var(--ink);
   --sidebar-primary: var(--stamp);
-  --sidebar-primary-foreground: #ffffff;
+  --sidebar-primary-foreground: var(--stamp-foreground);
   --sidebar-ring: var(--stamp);
+}
+
+/*
+  Dark. Contrast (WCAG AA) is checked against the card (#111a1b) and the
+  canvas: muted text 6.9:1, peacock text 8.4:1, red 7.2:1, green 9:1.
+  The date panels stay deep teal with white text, so they never glare.
+*/
+.dark {
+  color-scheme: dark;
+  --paper: #0b1112;
+  --ink: #e4eced;
+  --stamp: #5fc3bc;
+  --stamp-soft: #11302f;
+  --stamp-foreground: #04211f;
+  --tareekh: #ff8a7a;
+  --tareekh-foreground: #3a0a05;
+  --board: #134b4f;
+  --board-ink: #ffffff;
+  --route: #3fa9a6;
+  --route-todo: #2a3a3c;
+  --seal: #7fcf94;
+  --seal-soft: #13281a;
+  --seal-foreground: #072511;
+  --amber: #f0b45a;
+  --amber-soft: #2b2110;
+  --shadow-tint: #000000;
+
+  --card: #111a1b;
+  --popover: #152022;
+  --secondary: #182324;
+  --muted: #182324;
+  --muted-foreground: #95a6a7;
+  --border: #223133;
+  --input: #2f4244;
+
+  --sidebar: #0d1516;
+  --sidebar-border: #1f2d2f;
+  --sidebar-accent: #172224;
 }
 
 @layer base {
@@ -138,6 +196,25 @@
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+  /* Hover, selection and focus colours ease rather than snap. Colour only:
+     nothing moves, so it costs nothing and never feels slow. */
+  a,
+  button,
+  summary,
+  input,
+  textarea,
+  select,
+  [role="button"],
+  [role="tab"],
+  [role="radio"],
+  [role="checkbox"],
+  [role="switch"],
+  [role^="menuitem"],
+  [role="option"] {
+    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow, opacity;
+    transition-duration: 150ms;
+    transition-timing-function: ease;
   }
   :focus-visible {
     outline: 3px solid color-mix(in srgb, var(--stamp) 55%, transparent);
@@ -162,54 +239,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/*
-  Anek's width axis carries the voice of the type: wide and heavy for the
-  date, a little wide for display lines, narrow for small labels.
-  Negative tracking only for Latin; Indic conjuncts must never be spaced.
-*/
-.display {
-  font-stretch: 110%;
-  font-weight: 620;
-  line-height: 1.15;
-  text-wrap: balance;
-}
-.display:lang(en) {
-  letter-spacing: -0.015em;
-}
-.label {
-  font-stretch: 88%;
-  font-weight: 600;
-}
-
-/* The hearing date numeral: Anek at its widest and heaviest. */
-.date-numeral {
-  font-stretch: 125%;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 0.8;
-  font-variant-numeric: tabular-nums lining-nums;
-}
-
-/*
-  The station board: a peacock-teal plate with a white border set a few
-  pixels inside its edge. Used for the hearing date and the header, and
-  nowhere else, so it always means "this is the tareekh".
-*/
-.board {
-  background: var(--board);
-  color: var(--board-ink);
-  outline: 2.5px solid var(--board-ink);
-  outline-offset: -7px;
-}
-
-/* Raised surfaces: shadows are tinted from the ink, never a fixed grey. */
-.lift {
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent), 0 18px 40px -26px color-mix(in srgb, var(--ink) 45%, transparent);
-}
-.lift-sm {
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 7%, transparent);
-}
-
 /* Selected text and the caret carry the palette too. */
 ::selection {
   background: var(--board);
@@ -226,19 +255,6 @@ textarea {
 }
 .press:active:not(:disabled) {
   transform: scale(0.97);
-}
-
-/* Floating dock: a translucent layer; content fades under its top edge. */
-.dock {
-  background: color-mix(in srgb, var(--paper) 90%, transparent);
-  backdrop-filter: blur(18px) saturate(170%);
-}
-.dock::before {
-  content: "";
-  position: absolute;
-  inset: -1.5rem 0 100% 0;
-  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--paper) 80%, transparent));
-  pointer-events: none;
 }
 
 /* New lines of the conversation settle in; interruptible, no keyframes. */
@@ -265,6 +281,81 @@ textarea {
   }
 }
 
+/*
+  Show more / show less: the height eases open and shut (grid rows 0fr→1fr,
+  interruptible mid-way), the content fades in a beat behind it.
+*/
+.expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms var(--ease-out), visibility 0s 220ms;
+  visibility: hidden;
+}
+.expand > * {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.expand[data-open="true"] {
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 260ms var(--ease-out), visibility 0s;
+  visibility: visible;
+}
+.expand[data-open="true"] > * {
+  opacity: 1;
+  transition: opacity 200ms ease 60ms;
+}
+/* An icon that changes (sun ↔ moon, mic ↔ stop) swaps with a small turn and blur. */
+.swap-in {
+  transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out), filter 180ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.6) rotate(-45deg);
+    filter: blur(2px);
+  }
+}
+/* Menus, tooltips and popovers grow from their trigger with a strong ease-out,
+   and leave faster than they came. (Radix sets the transform origin.) */
+@layer base {
+  .animate-in {
+    --tw-ease: var(--ease-out);
+  }
+  .animate-out {
+    --tw-duration: 120ms;
+  }
+}
+/* While the theme flips, nothing transitions: every colour changes in the same frame. */
+.theme-switching,
+.theme-switching * {
+  transition: none !important;
+}
+
+/* Between pages: the old page leaves fast, the new one settles a beat later. */
+/* The header, footer and canvas don't fade: only the page content moves. */
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(.page-out) {
+  animation: 120ms ease-out both page-fade reverse;
+}
+::view-transition-new(.page-in) {
+  animation: 220ms var(--ease-out) 60ms both page-fade, 300ms var(--ease-out) 60ms both page-rise;
+}
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes page-rise {
+  from {
+    transform: translateY(6px);
+  }
+}
+
 /* Mic level ring: scaled from the live input level by the recorder. */
 .mic-level {
   transition: transform 90ms linear, opacity 160ms ease;
@@ -279,32 +370,6 @@ textarea {
 .think-dot:nth-child(2) { animation-delay: 0.18s; }
 .think-dot:nth-child(3) { animation-delay: 0.36s; }
 
-/* Bottom sheet: slides from the edge it lives on, faster out than in. */
-.sheet-scrim {
-  transition: opacity 240ms ease;
-}
-.sheet-panel {
-  transition: transform 240ms var(--ease-out);
-  overscroll-behavior: contain;
-}
-.sheet[data-open="true"] .sheet-scrim {
-  transition-duration: 320ms;
-}
-.sheet[data-open="true"] .sheet-panel {
-  transition: transform 420ms var(--ease-drawer);
-}
-/* Once closed, the sheet leaves the page entirely (after its exit). */
-.sheet[data-open="false"] {
-  visibility: hidden;
-  transition: visibility 0s linear 240ms;
-}
-.sheet[data-open="false"] .sheet-scrim {
-  opacity: 0;
-}
-.sheet[data-open="false"] .sheet-panel {
-  transform: translateY(100%);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .think-dot {
     animation: none;
@@ -313,28 +378,31 @@ textarea {
     animation: fade 200ms ease both;
   }
   .enter,
-  .press,
-  .sheet-panel,
-  .sheet[data-open="true"] .sheet-panel {
+  .press {
     transition: opacity 200ms ease;
   }
-  .press:active:not(:disabled),
-  .sheet[data-open="false"] .sheet-panel {
+  .press:active:not(:disabled) {
     transform: none;
-  }
-  .sheet[data-open="false"] .sheet-panel {
-    opacity: 0;
   }
   .mic-level {
     transition: none;
   }
+  .expand,
+  .expand[data-open="true"],
+  .swap-in {
+    transition-duration: 0s;
+  }
+  .expand > *,
+  .expand[data-open="true"] > * {
+    transition: opacity 150ms ease;
+  }
+  ::view-transition-new(.page-in) {
+    animation: 150ms ease both page-fade;
+  }
+  ::view-transition-old(.page-out) {
+    animation: 100ms ease both page-fade reverse;
+  }
 }
 @keyframes fade {
   from { opacity: 0; }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .dock {
-    background: var(--paper);
-    backdrop-filter: none;
-  }
 }

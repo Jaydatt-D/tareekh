@@ -1,6 +1,6 @@
-// The tareekh itself, set as a station board: the day in wide, heavy
-// numerals, the month and weekday beside it, and how far away it is.
-// Revealed once when a new answer arrives.
+// The tareekh itself, as the hero of a case file: the day in large numerals
+// on the deep peacock panel (deep in both themes, never a glare), the month and weekday beside it, and how far away it
+// is. Marigold when the date is today or tomorrow.
 
 import { cn } from "@/lib/utils";
 
@@ -22,21 +22,25 @@ export function CalendarLeaf({ date, bcp47, weekday, relative, daysAway, label, 
   const year = new Intl.DateTimeFormat(bcp47, { year: "numeric", timeZone: "Asia/Kolkata" }).format(d);
   const soon = daysAway >= 0 && daysAway <= 1;
   return (
-    <figure className={cn("board min-w-0 rounded-[1.4rem] px-6 pt-5 pb-6", className)} aria-label={`${label}: ${weekday} ${day} ${month} ${year}`}>
-      <p className="text-[0.95rem] font-semibold" aria-hidden>
+    <figure
+      className={cn("relative min-w-0 overflow-hidden rounded-lg bg-board px-5 pt-4 pb-5 text-board-ink", className)}
+      aria-label={`${label}: ${weekday} ${day} ${month} ${year}`}
+    >
+      <span aria-hidden className="pointer-events-none absolute -top-16 -right-10 size-48 rounded-full bg-white/[0.06]" />
+      <p className="relative text-sm font-medium text-board-ink/75" aria-hidden>
         {label}
       </p>
-      <div className="reveal mt-2 flex items-end gap-3.5" aria-hidden>
-        <span className={cn("date-numeral tnum", size === "lg" ? "text-[6.75rem] sm:text-[7.5rem]" : "text-[5.25rem]")}>{day}</span>
-        <span className="flex min-w-0 flex-col pb-0.5">
-          <span className={cn("font-bold leading-none [font-stretch:112%]", size === "lg" ? "text-[1.9rem]" : "text-2xl")}>{month}</span>
-          <span className="mt-1.5 text-[1.05rem] font-semibold">
+      <div className="reveal relative mt-1 flex items-end gap-3" aria-hidden>
+        <span className={cn("tnum leading-[0.85] font-extrabold tracking-tight [font-stretch:115%]", size === "lg" ? "text-[5rem] sm:text-[5.75rem]" : "text-[4.25rem]")}>{day}</span>
+        <span className="flex min-w-0 flex-col pb-1">
+          <span className={cn("leading-none font-bold [overflow-wrap:anywhere]", size === "lg" ? "text-[1.6rem]" : "text-xl")}>{month}</span>
+          <span className="mt-1.5 text-[0.95rem] text-board-ink/80">
             {weekday} <span className="tnum">{year}</span>
           </span>
         </span>
       </div>
-      <figcaption className="mt-4">
-        <span className={cn("inline-flex h-9 items-center rounded-full px-4 text-[0.95rem] font-bold", soon ? "bg-tareekh text-white" : "bg-board-ink text-board")}>{relative}</span>
+      <figcaption className="relative mt-4">
+        <span className={cn("inline-flex h-8 items-center rounded-lg px-3.5 text-sm font-semibold", soon ? "bg-tareekh text-tareekh-foreground" : "bg-board-ink/15 text-board-ink")}>{relative}</span>
       </figcaption>
     </figure>
   );

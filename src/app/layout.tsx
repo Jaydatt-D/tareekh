@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { THEME_SCRIPT } from "@/lib/theme-script";
+import { ThemeSync } from "@/components/theme";
 import "@fontsource-variable/anek-latin/standard.css";
 import "@fontsource-variable/anek-devanagari";
 import "@fontsource-variable/anek-bangla";
@@ -21,13 +23,22 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#edf3f2",
+  // The browser bar matches the page; the theme switch keeps it in step.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f7f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1112" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="hi" suppressHydrationWarning>
+      <head>
+        {/* Light or dark before the first paint: no white flash on a dark page. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-dvh">
+        <ThemeSync />
         {children}
       </body>
     </html>

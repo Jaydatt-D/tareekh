@@ -1,5 +1,5 @@
-// Provenance, as a small outlined tag: where this information came from
-// and when it was checked. Sample data is never mistaken for a real case.
+// Provenance, as a small pill: where this information came from and when it
+// was checked. Sample data is never mistaken for a real case.
 
 import { cn } from "@/lib/utils";
 
@@ -20,17 +20,13 @@ export function SourceStamp({
 }) {
   const when = new Intl.DateTimeFormat(bcp47, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(observedAt));
   const label = kind === "sample" ? labels.sampleData : kind === "live" && !outdated ? labels.liveData : labels.savedCopy;
+  const tone = kind === "sample" ? "bg-amber-soft text-amber" : outdated ? "bg-tareekh/10 text-tareekh" : "bg-seal-soft text-seal";
   return (
-    <span
-      className={cn(
-        "inline-flex max-w-full flex-col items-end rounded-lg border-[1.5px] border-current px-2 py-1 text-right leading-tight",
-        kind === "sample" ? "text-amber" : outdated ? "text-tareekh" : "text-seal",
-        className,
-      )}
-    >
-      <span className="text-[0.82rem] font-bold">{label}</span>
-      <span className="tnum text-[0.72rem] font-medium" suppressHydrationWarning>
-        {labels.checked} {when}
+    <span className={cn("inline-flex max-w-full flex-wrap items-center gap-x-1.5 rounded-md px-2.5 py-1 text-xs leading-tight", tone, className)}>
+      <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden />
+      <span className="font-semibold">{label}</span>
+      <span className="tnum" suppressHydrationWarning>
+        · {labels.checked} {when}
       </span>
     </span>
   );

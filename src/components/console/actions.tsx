@@ -5,24 +5,29 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 function useAction() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const run = async (url: string, init?: RequestInit) => {
+  const run = async (url: string, init?: RequestInit, done = "Done") => {
     setBusy(true);
     setError(null);
     try {
       const res = await fetch(url, { method: "POST", ...init });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
-        setError(body?.error?.message ?? `Request failed (${res.status})`);
-      }
+        const message = body?.error?.message ?? `Request failed (${res.status})`;
+        setError(message);
+        toast.error(message);
+      } else toast.success(done);
       router.refresh();
     } catch {
       setError("Network error");
+      toast.error("Network error");
     } finally {
       setBusy(false);
     }
@@ -34,18 +39,16 @@ export function ActionButton({ url, label, variant = "default", body }: { url: s
   const { busy, error, run } = useAction();
   return (
     <span className="inline-flex flex-col items-end gap-1">
-      <button
+      <Button
         type="button"
         disabled={busy}
-        onClick={() => run(url, body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined)}
-        className={cn(
-          "inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:opacity-50",
-          variant === "default" ? "bg-stamp text-white hover:bg-stamp/90" : "border bg-card text-ink hover:bg-muted",
-        )}
+        variant={variant === "default" ? "default" : "outline"}
+        onClick={() => run(url, body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined, `${label}: done`)}
+        className="h-9 rounded-lg"
       >
-        {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
+        {busy && <Loader2 className="animate-spin" aria-hidden />}
         {label}
-      </button>
+      </Button>
       {error && <span className="text-xs text-tareekh">{error}</span>}
     </span>
   );
@@ -59,27 +62,28 @@ export function ResolveAssist({ id }: { id: number }) {
       className="flex flex-wrap items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        run(`/api/v1/console/assist/${id}`, { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "resolved", cnr: cnr || undefined }) });
+        run(`/api/v1/console/assist/${id}`, { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "resolved", cnr: cnr || undefined }) }, "Resolved");
       }}
     >
-      <input
+      <Input
         value={cnr}
         onChange={(e) => setCnr(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16))}
         placeholder="CNR found on eCourts"
         aria-label="CNR"
-        className="tnum h-9 w-48 rounded-lg border px-2.5 text-sm outline-none focus:border-stamp"
+        className="tnum h-9 w-48 rounded-lg"
       />
-      <button type="submit" disabled={busy} className="h-9 rounded-lg bg-seal px-3 text-sm font-semibold text-white disabled:opacity-50">
+      <Button type="submit" disabled={busy} className="h-9 rounded-lg bg-seal text-seal-foreground hover:bg-seal/90">
         Resolve
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
+        variant="outline"
         disabled={busy}
-        onClick={() => run(`/api/v1/console/assist/${id}`, { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "closed" }) })}
-        className="h-9 rounded-lg border px-3 text-sm font-medium"
+        onClick={() => run(`/api/v1/console/assist/${id}`, { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "closed" }) }, "Closed")}
+        className="h-9 rounded-lg"
       >
         Close
-      </button>
+      </Button>
       {error && <span className="w-full text-xs text-tareekh">{error}</span>}
     </form>
   );

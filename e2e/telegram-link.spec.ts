@@ -83,7 +83,6 @@ test("a typed message shows a Listen button and plays nothing by itself", async 
   // Let the greeting finish before typing.
   await page.waitForTimeout(300);
   const before = await page.evaluate(() => (window as unknown as { __spoken: number }).__spoken);
-  await page.getByRole("button", { name: "लिखकर पूछें" }).click();
   await page.getByRole("textbox", { name: "लिखकर पूछें" }).fill("Ram Prasad vs Shyam Lal Patna");
   await page.keyboard.press("Enter");
   await expect(page.getByText(/राम प्रसाद|Ram Prasad/).last()).toBeVisible();

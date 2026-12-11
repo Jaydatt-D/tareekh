@@ -156,3 +156,23 @@ describe("a whole conversation in each added language (no keys)", () => {
     });
   }
 });
+
+// Every "things to try" sentence on the home screen must find its sample
+// case, in its own language, and each language with enough samples offers
+// at least three, so nobody is shown sentences in a language they didn't pick.
+describe("home screen sample sentences", () => {
+  beforeEach(async () => {
+    for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^ECOURTS_/.test(k)) delete process.env[k];
+    await useMemoryDbForTests();
+  });
+
+  it.each(DEMO_UTTERANCES.map((d, i) => [i, d.lang, d.text] as const))("sample %i (%s) finds its case: %s", async (_i, lang, text) => {
+    const t = await runTurn({ sessionId: `demo-${Date.now()}-${Math.random()}`, channel: "web", text, source: "browser" });
+    expect(t.kind).toBe("confirm");
+    expect(t.lang).toBe(lang);
+  });
+
+  it("Hindi and English each have at least three", () => {
+    for (const lang of ["hi", "en"] as const) expect(DEMO_UTTERANCES.filter((d) => d.lang === lang).length).toBeGreaterThanOrEqual(3);
+  });
+});

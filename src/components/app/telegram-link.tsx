@@ -54,9 +54,12 @@ function Frame({ children }: { children: React.ReactNode }) {
   // The card disappears with its contents when Telegram isn't set up.
   return (
     <section
-      className="mt-5 rounded-[1.75rem] bg-card p-5 empty:hidden has-[>div:empty]:hidden"
+      className="rounded-xl border bg-card p-5 shadow-soft empty:hidden has-[>div:empty]:hidden"
       aria-label="Telegram"
     >
+      <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+        <Send className="size-[1.05rem] text-[#17679A]" aria-hidden /> Telegram
+      </h2>
       <div>{children}</div>
     </section>
   );
@@ -152,14 +155,14 @@ function LinkBody({ cnr, lang }: { cnr?: string; lang: Lang }) {
           <button
             type="button"
             onClick={() => void answer(true)}
-            className="press inline-flex h-12 items-center gap-2 rounded-full bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87]"
+            className="press inline-flex h-11 items-center gap-2 rounded-lg bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87]"
           >
-            <Send className="size-5" aria-hidden /> {l.tgClaimYes}
+            <Send className="size-4" aria-hidden /> {l.tgClaimYes}
           </button>
           <button
             type="button"
             onClick={() => void answer(false)}
-            className="press inline-flex h-12 items-center rounded-full px-5 font-semibold text-muted-foreground ring-1 ring-border hover:text-tareekh"
+            className="press inline-flex h-11 items-center rounded-lg px-5 font-semibold text-muted-foreground ring-1 ring-border hover:text-tareekh"
           >
             {l.no}
           </button>
@@ -186,7 +189,7 @@ function LinkBody({ cnr, lang }: { cnr?: string; lang: Lang }) {
             announceLink(false);
             setState({ kind: "unlinked" });
           }}
-          className="press inline-flex min-h-11 items-center rounded-full px-2 text-sm font-semibold text-muted-foreground underline underline-offset-4 hover:text-tareekh"
+          className="press inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-muted-foreground underline underline-offset-4 hover:text-tareekh"
         >
           {l.tgDisconnect}
         </button>
@@ -200,9 +203,9 @@ function LinkBody({ cnr, lang }: { cnr?: string; lang: Lang }) {
       <button
         type="button"
         onClick={() => void newCode()}
-        className="press inline-flex h-12 items-center gap-2 rounded-full bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87]"
+        className="press inline-flex h-11 items-center gap-2 rounded-lg bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87]"
       >
-        <Send className="size-5" aria-hidden /> {l.tgContinue}
+        <Send className="size-4" aria-hidden /> {l.tgContinue}
       </button>
     );
   }
@@ -213,9 +216,9 @@ function LinkBody({ cnr, lang }: { cnr?: string; lang: Lang }) {
           href={code.botUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="press inline-flex h-12 items-center gap-2 rounded-full bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87]"
+          className="press inline-flex h-11 items-center gap-2 rounded-lg bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87]"
         >
-          <Send className="size-5" aria-hidden /> {l.tgContinue}
+          <Send className="size-4" aria-hidden /> {l.tgContinue}
         </a>
         <p className="text-sm text-muted-foreground">
           {l.tgCode.replace("{bot}", code.bot)}{" "}

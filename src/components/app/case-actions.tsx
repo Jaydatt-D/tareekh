@@ -8,6 +8,7 @@ import { Bell, Loader2, Send, Volume2 } from "lucide-react";
 import type { Lang } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
+import { phrases } from "@/core/i18n/phrases";
 import { speak, stopSpeaking } from "@/components/app/voice-io";
 import { cn } from "@/lib/utils";
 import { LINK_EVENT, sessionId, type LinkEventDetail } from "@/components/app/session";
@@ -31,8 +32,10 @@ function useTelegramLinked(): boolean {
   return linked;
 }
 
-export function ListenButton({ text, lang, audioUrl }: { text: string; lang: Lang; audioUrl?: string }) {
+export function ListenButton({ text, lang, audioUrl, cnr }: { text: string; lang: Lang; audioUrl?: string; cnr?: string }) {
   const [playing, setPlaying] = useState(false);
+  // The clip, once made: asked for on the first tap, then reused.
+  const [url, setUrl] = useState(audioUrl);
   const l = ui(lang);
   return (
     <button
@@ -44,10 +47,18 @@ export function ListenButton({ text, lang, audioUrl }: { text: string; lang: Lan
           return;
         }
         setPlaying(true);
-        await speak({ url: audioUrl, text, bcp47: LANGS[lang].bcp47 });
+        let clip = url;
+        if (!clip && cnr) {
+          const res = await fetch(`/api/v1/cases/${cnr}/speak`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang }) }).catch(() => null);
+          const body = (await res?.json().catch(() => null)) as { url?: string | null } | null;
+          clip = body?.url ?? undefined;
+          setUrl(clip);
+        }
+        // No clip (no paid voice, or it failed): the browser's own voice.
+        await speak({ url: clip, text, bcp47: LANGS[lang].bcp47 });
         setPlaying(false);
       }}
-      className="press inline-flex h-12 items-center gap-2 rounded-full bg-stamp px-5 font-semibold text-white hover:bg-stamp/90"
+      className="press inline-flex h-11 items-center gap-2 rounded-lg bg-stamp px-5 font-semibold text-stamp-foreground hover:bg-stamp/90"
     >
       <Volume2 className="size-5" aria-hidden /> {playing ? l.stop : l.replay}
     </button>
@@ -72,38 +83,64 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
         body: JSON.stringify(onTelegram ? { sessionId: sessionId(), channel: "telegram", lang } : { phone, channel, lang, relation: family ? "family" : "self" }),
       });
       const body = await res.json();
-      if (!res.ok) setState({ kind: "error", message: body?.error?.message ?? "Could not set the reminder." });
+      if (!res.ok) {
+        // The server's message is English; the person sees their own language.
+        const code = body?.error?.code;
+        const p = phrases(lang);
+        setState({ kind: "error", message: code === "RATE_LIMITED" ? p.rateLimited : code === "INVALID_INPUT" && !onTelegram ? p.badPhone : p.error });
+      }
       else setState({ kind: "ok", message: body.message });
     } catch {
-      setState({ kind: "error", message: "Network error. Check your connection and try again." });
+      setState({ kind: "error", message: l.offline });
     }
   };
 
   if (state.kind === "ok") {
     return (
-      <p className="enter flex items-center gap-2 rounded-2xl bg-seal-soft px-4 py-3 font-medium text-seal" role="status">
+      <p className="enter flex items-center gap-2 rounded-lg bg-seal-soft px-4 py-3 font-medium text-seal" role="status">
         <Bell className="size-4" aria-hidden /> {state.message}
       </p>
     );
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} className="space-y-4">
       {linked && (
-        <button
-          type="button"
-          disabled={disabled || state.kind === "busy"}
-          onClick={(e) => void submit(e, true)}
-          className="press inline-flex h-12 items-center gap-2 rounded-full bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87] disabled:opacity-50"
-        >
-          <Send className="size-5" aria-hidden /> {l.remindTelegram}
-        </button>
+        <>
+          <button
+            type="button"
+            disabled={disabled || state.kind === "busy"}
+            onClick={(e) => void submit(e, true)}
+            className="press inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87] disabled:opacity-50"
+          >
+            <Send className="size-4" aria-hidden /> {l.remindTelegram}
+          </button>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden>
+            <span className="h-px flex-1 bg-border" />
+            {l.phonePrompt}
+            <span className="h-px flex-1 bg-border" />
+          </div>
+        </>
       )}
-      <label className="label block text-sm text-muted-foreground" htmlFor="phone">
-        {l.phonePrompt}
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <div className="flex h-12 min-w-[12rem] flex-1 items-center rounded-full bg-paper pl-4 ring-1 ring-border focus-within:ring-2 focus-within:ring-stamp">
+      <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-sm" role="radiogroup" aria-label="Reminder channel">
+        {(["whatsapp", "call"] as const).map((c) => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={channel === c}
+            onClick={() => setChannel(c)}
+            className={cn("press h-9 rounded-md px-3 font-medium", channel === c ? "bg-card text-ink shadow-soft" : "text-muted-foreground hover:text-ink")}
+          >
+            {c === "whatsapp" ? "WhatsApp" : l.phoneCall}
+          </button>
+        ))}
+      </div>
+      <div>
+        <label className={cn("mb-1.5 block text-sm font-medium text-ink/80", linked && "sr-only")} htmlFor="phone">
+          {l.phonePrompt}
+        </label>
+        <div className="flex h-12 items-center rounded-lg border border-input bg-card pr-1 pl-4 focus-within:border-stamp focus-within:ring-3 focus-within:ring-stamp/15">
           <span className="tnum text-muted-foreground">+91</span>
           <input
             id="phone"
@@ -118,32 +155,22 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
             required
             disabled={disabled}
           />
-        </div>
-        <button type="submit" disabled={disabled || state.kind === "busy" || phone.replace(/\D/g, "").length < 10} className="press inline-flex h-12 items-center gap-2 rounded-full bg-stamp px-5 font-semibold text-white disabled:opacity-40">
-          {state.kind === "busy" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Bell className="size-4" aria-hidden />}
-          {l.remind}
-        </button>
-      </div>
-      <div className="flex flex-wrap gap-2 text-sm" role="radiogroup" aria-label="Reminder channel">
-        {(["whatsapp", "call"] as const).map((c) => (
           <button
-            key={c}
-            type="button"
-            role="radio"
-            aria-checked={channel === c}
-            onClick={() => setChannel(c)}
-            className={cn("press h-11 rounded-full px-4 font-medium ring-1", channel === c ? "bg-ink text-white ring-ink" : "bg-card text-ink ring-border hover:ring-ink/30")}
+            type="submit"
+            disabled={disabled || state.kind === "busy" || phone.replace(/\D/g, "").length < 10}
+            className="press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md bg-stamp px-4 text-sm font-semibold text-stamp-foreground hover:bg-stamp/90 disabled:opacity-40"
           >
-            {c === "whatsapp" ? "WhatsApp" : "Phone call"}
+            {state.kind === "busy" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Bell className="size-4" aria-hidden />}
+            {l.remind}
           </button>
-        ))}
+        </div>
       </div>
-      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[0.95rem] text-ink" lang={lang}>
-        <input type="checkbox" checked={family} onChange={(e) => setFamily(e.target.checked)} className="size-5 accent-stamp" />
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-1 text-[0.95rem] text-ink" lang={lang}>
+        <input type="checkbox" checked={family} onChange={(e) => setFamily(e.target.checked)} className="size-5 rounded accent-stamp" />
         {l.forFamily}
       </label>
       {state.kind === "error" && (
-        <p className="text-sm text-tareekh" role="alert">
+        <p className="rounded-xl bg-tareekh/10 px-3 py-2 text-sm text-tareekh" role="alert">
           {state.message}
         </p>
       )}

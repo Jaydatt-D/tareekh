@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Loader2, LockKeyhole } from "lucide-react";
 import { Brand } from "@/components/app/brand";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 export function ConsoleLogin() {
   const router = useRouter();
@@ -21,22 +25,32 @@ export function ConsoleLogin() {
   };
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-paper px-4">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-xl border bg-card p-6">
-        <Brand href="/" sub="Operator console" />
-        <label htmlFor="pw" className="mt-6 block text-sm font-semibold">
-          Console password
-        </label>
-        <input id="pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus className="mt-1.5 h-11 w-full rounded-lg border px-3 outline-none focus:border-stamp" />
-        {error && (
-          <p className="mt-2 text-sm text-tareekh" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" disabled={busy || !password} className="mt-4 h-11 w-full rounded-lg bg-stamp font-semibold text-white disabled:opacity-50">
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
+    <div className="grid min-h-dvh place-items-center bg-paper px-4" lang="en">
+      <div className="w-full max-w-sm">
+        <div className="flex justify-center">
+          <Brand href="/" sub="Console" />
+        </div>
+        <form onSubmit={submit} className="mt-6 rounded-xl border bg-card p-6 shadow-float">
+          <span className="grid size-10 place-items-center rounded-xl bg-stamp-soft text-stamp">
+            <LockKeyhole className="size-5" aria-hidden />
+          </span>
+          <h1 className="mt-4 text-xl font-semibold">Operator sign in</h1>
+          <p className="mt-1 text-sm text-muted-foreground">For legal-aid volunteers and the team running Tareekh.</p>
+          <Label htmlFor="pw" className="mt-5">
+            Console password
+          </Label>
+          <Input id="pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus autoComplete="current-password" className="mt-1.5 h-11 rounded-xl" aria-invalid={Boolean(error)} />
+          {error && (
+            <p className="mt-2 text-sm text-tareekh" role="alert">
+              {error}
+            </p>
+          )}
+          <Button type="submit" disabled={busy || !password} className="mt-4 h-11 w-full rounded-xl">
+            {busy && <Loader2 className="animate-spin" aria-hidden />}
+            {busy ? "Signing in…" : "Sign in"}
+          </Button>
+        </form>
+      </div>
     </div>
   );
 }
