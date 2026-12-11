@@ -273,7 +273,9 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
       const picture = message.photo?.length ? message.photo[message.photo.length - 1] : message.document?.mime_type?.startsWith("image/") ? message.document : undefined;
       const lang = existing?.lang ?? base.defaultLang ?? "hi";
       const startToken = /^\/start\s+([A-Za-z0-9_-]{16,64})$/.exec(text)?.[1];
-      const digits = /^(?:\/link\s+)?(\d{6})$/i.exec(text)?.[1];
+      // "850324", or as people retype it: "850 324", "850-324".
+      const typed = /^(?:\/link\s+)?(\d{3})[\s-]?(\d{3})$/i.exec(text);
+      const digits = typed ? `${typed[1]}${typed[2]}` : undefined;
       if (/^\/(language|lang|bhasha)\b/i.test(text)) {
         await telegram.sendText(String(chatId), CHOOSE_LANGUAGE, languageButtons());
         return;
