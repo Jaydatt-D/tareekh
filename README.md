@@ -134,6 +134,7 @@ Vercel's free plan runs its own cron once a day, so the minute-by-minute tick co
 1. Set `CRON_SECRET` (any long random string) in Vercel and in `.env`, and deploy.
 2. Once, from a computer with `DATABASE_URL` in `.env`: `npm run supabase:cron -- --url https://your-site`. It stores the address and the secret in Supabase Vault and schedules `tareekh-tick` every minute. `-- --status` shows it, `-- --remove` stops it.
 3. Check the deployed site: `npm run smoke:live -- https://your-site`. It sends three messages to the bot as your own chat (`SMOKE_TELEGRAM_CHAT_ID`), waits for the answers, and runs the tick.
+4. Before a demo: `npm run demo:check` (add `-- --photo order.jpg` to read a real photo). It checks the site, database, keys, Telegram webhook, tick and the free model's daily allowance, then warms the site up. See [docs/PITCH.md](docs/PITCH.md).
 
 Cleanup: one-off leftovers go after `CLEANUP_AFTER_MINUTES` (15), and conversations after `CONVERSATION_KEEP_HOURS` (24) of silence. Saved cases, links and reminders stay. Database changes apply themselves on start.
 
