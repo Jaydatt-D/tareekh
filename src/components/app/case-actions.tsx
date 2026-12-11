@@ -32,8 +32,10 @@ function useTelegramLinked(): boolean {
   return linked;
 }
 
-export function ListenButton({ text, lang, audioUrl }: { text: string; lang: Lang; audioUrl?: string }) {
+export function ListenButton({ text, lang, audioUrl, cnr }: { text: string; lang: Lang; audioUrl?: string; cnr?: string }) {
   const [playing, setPlaying] = useState(false);
+  // The clip, once made: asked for on the first tap, then reused.
+  const [url, setUrl] = useState(audioUrl);
   const l = ui(lang);
   return (
     <button
@@ -45,7 +47,15 @@ export function ListenButton({ text, lang, audioUrl }: { text: string; lang: Lan
           return;
         }
         setPlaying(true);
-        await speak({ url: audioUrl, text, bcp47: LANGS[lang].bcp47 });
+        let clip = url;
+        if (!clip && cnr) {
+          const res = await fetch(`/api/v1/cases/${cnr}/speak`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang }) }).catch(() => null);
+          const body = (await res?.json().catch(() => null)) as { url?: string | null } | null;
+          clip = body?.url ?? undefined;
+          setUrl(clip);
+        }
+        // No clip (no paid voice, or it failed): the browser's own voice.
+        await speak({ url: clip, text, bcp47: LANGS[lang].bcp47 });
         setPlaying(false);
       }}
       className="press inline-flex h-11 items-center gap-2 rounded-full bg-stamp px-5 font-semibold text-white hover:bg-stamp/90"

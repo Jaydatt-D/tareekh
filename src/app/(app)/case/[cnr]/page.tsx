@@ -49,7 +49,8 @@ export default async function CasePage({ params, searchParams }: Props) {
   if (!res) notFound();
   const card = await caseCard(res.record, lang, { outdated: res.outdated });
   const summary = composeAnswer(res.record, lang, { outdated: res.outdated }).text;
-  const audio = await speech.synthesize(summary, lang).catch(() => null);
+  // Only a clip already stored (free). A new one is made when Listen is tapped.
+  const audio = await speech.cached(summary, lang).catch(() => null);
   const l = ui(lang);
 
   const facts = card.facts.filter((f) => f.key !== "latest_order");
@@ -67,7 +68,7 @@ export default async function CasePage({ params, searchParams }: Props) {
           <section className="rounded-3xl bg-stamp-soft/70 p-5 sm:p-6" aria-label={l.listen}>
             <p className="text-[1.15rem] leading-relaxed text-ink sm:text-[1.25rem]">{summary}</p>
             <div className="mt-4">
-              <ListenButton text={summary} lang={lang} audioUrl={audio?.url} />
+              <ListenButton text={summary} lang={lang} audioUrl={audio?.url} cnr={cnr} />
             </div>
           </section>
           <CaseFile card={card} lang={lang} showOpenLink={false} />
