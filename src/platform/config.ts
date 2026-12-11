@@ -27,6 +27,12 @@ const intFrom = (fallback: number, min: number, max: number) =>
 
 const optional = z.string().optional();
 
+/** SARVAM_API_KEY, then SARVAM_API_KEY_2 … _20: every Sarvam key, tried in this order. */
+const SARVAM_KEY_VARS = ["SARVAM_API_KEY", ...Array.from({ length: 19 }, (_, i) => `SARVAM_API_KEY_${i + 2}`)];
+
+/** Extra Cloudflare accounts: CLOUDFLARE_ACCOUNT_ID_2 / CLOUDFLARE_API_TOKEN_2 … _20. */
+const CLOUDFLARE_EXTRA = Array.from({ length: 19 }, (_, i) => i + 2);
+
 const Schema = z.object({
   NODE_ENV: z.string().optional().default("development"),
   PUBLIC_BASE_URL: z.string().optional().default("http://localhost:3000"),
@@ -50,7 +56,9 @@ const Schema = z.object({
   ELEVENLABS_TTS_MODEL: z.string().optional().default("eleven_multilingual_v2"),
   ELEVENLABS_STT_MODEL: z.string().optional().default("scribe_v1"),
 
+  // One key, or several separated by commas; SARVAM_API_KEY_2 … _20 add more.
   SARVAM_API_KEY: optional,
+  // SARVAM_API_KEY_2 … _20, added below.
   SARVAM_STT_MODEL: z.string().optional().default("saaras:v4"),
   SARVAM_TTS_MODEL: z.string().optional().default("bulbul:v3"),
   SARVAM_TTS_SPEAKER: z.string().optional().default("shubh"),
@@ -61,6 +69,8 @@ const Schema = z.object({
   BHASHINI_TTS_GENDER: z.enum(["female", "male"]).optional().default("female"),
 
   CLOUDFLARE_ACCOUNT_ID: optional,
+  // More accounts, each with its own free daily allowance: CLOUDFLARE_ACCOUNT_ID_2
+  // with CLOUDFLARE_API_TOKEN_2, … up to _20, added below.
   /** API token with Account > Workers AI > Read. */
   CLOUDFLARE_API_TOKEN: optional,
   /**
@@ -126,6 +136,8 @@ const Schema = z.object({
   CRON_SECRET: optional,
   /** The bot's @username, for t.me links; asked from Telegram when not set. */
   TELEGRAM_BOT_USERNAME: optional,
+  ...Object.fromEntries(SARVAM_KEY_VARS.slice(1).map((k) => [k, optional])),
+  ...Object.fromEntries(CLOUDFLARE_EXTRA.flatMap((n) => [[`CLOUDFLARE_ACCOUNT_ID_${n}`, optional], [`CLOUDFLARE_API_TOKEN_${n}`, optional]])),
 });
 
 type Env = z.infer<typeof Schema>;
@@ -221,8 +233,15 @@ export const config = {
     },
   },
   sarvam: {
-    get apiKey() {
-      return load().SARVAM_API_KEY;
+    /** Every Sarvam key, in order, without repeats: tried one after another (adapters/sarvam-keys.ts). */
+    get apiKeys(): string[] {
+      const c = load();
+      const all = SARVAM_KEY_VARS.map((k) => (c as unknown as Record<string, string | undefined>)[k]).flatMap((v) => (v ?? "").split(/[\s,]+/));
+      return [...new Set(all.map((k) => k.trim()).filter(Boolean))];
+    },
+    /** The first key: set means Sarvam is configured. */
+    get apiKey(): string | undefined {
+      return this.apiKeys[0];
     },
     get sttModel() {
       return load().SARVAM_STT_MODEL;
@@ -257,6 +276,13 @@ export const config = {
     },
     get configured() {
       return Boolean(load().CLOUDFLARE_ACCOUNT_ID && load().CLOUDFLARE_API_TOKEN);
+    },
+    /** Every account with its token, in order: tried one after another (llm/cloudflare.ts). */
+    get accounts(): { accountId: string; apiToken: string }[] {
+      const c = load() as unknown as Record<string, string | undefined>;
+      const pairs = [["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"], ...CLOUDFLARE_EXTRA.map((n) => [`CLOUDFLARE_ACCOUNT_ID_${n}`, `CLOUDFLARE_API_TOKEN_${n}`])];
+      const out = pairs.flatMap(([a, t]) => (c[a]?.trim() && c[t]?.trim() ? [{ accountId: c[a]!.trim(), apiToken: c[t]!.trim() }] : []));
+      return out.filter((p, i) => out.findIndex((q) => q.accountId === p.accountId && q.apiToken === p.apiToken) === i);
     },
     get models() {
       return list(load().CLOUDFLARE_AI_MODELS);

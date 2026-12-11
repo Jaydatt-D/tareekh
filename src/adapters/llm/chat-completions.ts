@@ -46,6 +46,8 @@ export type ChatEndpoint = {
   models(): string[];
   /** Options the service understands beyond the standard ones. */
   extra?: Record<string, unknown>;
+  /** Sends the request itself, e.g. trying several accounts in turn; plain fetch to url() otherwise. */
+  send?(body: string, signal: AbortSignal): Promise<Response>;
 };
 
 /** The JSON object in a reply, which small models may wrap in a code fence or a sentence. */
@@ -74,22 +76,20 @@ const EXACT: Sampling = { temperature: 0, maxTokens: 2000 };
 const TALK: Sampling = { temperature: 0.5, maxTokens: 500 };
 
 async function askModel<S extends z.ZodObject>(ep: ChatEndpoint, model: string, schema: S, system: string, content: Content, signal: AbortSignal, sampling: Sampling = EXACT): Promise<z.infer<S>> {
-  const res = await fetch(ep.url(), {
-    method: "POST",
-    headers: { ...ep.headers(), "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model,
-      // Not every free model accepts a schema, so it is in the prompt and checked here.
-      messages: [
-        { role: "system", content: `${system}\n\nReply with one JSON object only, matching this JSON Schema. Include every key; use null where allowed.\n${JSON.stringify(z.toJSONSchema(schema))}` },
-        { role: "user", content },
-      ],
-      temperature: sampling.temperature,
-      max_tokens: sampling.maxTokens,
-      ...ep.extra,
-    }),
-    signal,
+  const payload = JSON.stringify({
+    model,
+    // Not every free model accepts a schema, so it is in the prompt and checked here.
+    messages: [
+      { role: "system", content: `${system}\n\nReply with one JSON object only, matching this JSON Schema. Include every key; use null where allowed.\n${JSON.stringify(z.toJSONSchema(schema))}` },
+      { role: "user", content },
+    ],
+    temperature: sampling.temperature,
+    max_tokens: sampling.maxTokens,
+    ...ep.extra,
   });
+  const res = ep.send
+    ? await ep.send(payload, signal)
+    : await fetch(ep.url(), { method: "POST", headers: { ...ep.headers(), "Content-Type": "application/json" }, body: payload, signal });
   if (!res.ok) throw new Error(`${ep.name} ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const body = (await res.json()) as { choices?: { message?: { content?: string | null } }[]; error?: { message?: string } };
   const text = body.choices?.[0]?.message?.content;

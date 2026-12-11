@@ -11,6 +11,7 @@ import { config } from "@/platform/config";
 import { LANGS } from "@/core/i18n/languages";
 import type { TtsAudio, TtsProvider } from "@/ports";
 import { withTimeout } from "@/adapters/abort";
+import { sarvamFetch } from "@/adapters/sarvam-keys";
 import { bhashiniTts } from "@/adapters/speech/bhashini";
 
 async function failOnHttp(res: Response, who: string): Promise<never> {
@@ -23,9 +24,9 @@ const SARVAM_LANGS = new Set(["hi", "bn", "ta", "te", "gu", "kn", "ml", "mr", "p
 export const sarvamTts: TtsProvider = {
   id: "sarvam",
   async synthesize(text, lang, signal): Promise<TtsAudio | null> {
-    const key = config.sarvam.apiKey;
-    if (!key || !SARVAM_LANGS.has(lang)) return null;
-    const res = await fetch("https://api.sarvam.ai/text-to-speech", {
+    if (!config.sarvam.apiKey || !SARVAM_LANGS.has(lang)) return null;
+    const signal15 = withTimeout(15_000, signal);
+    const res = await sarvamFetch("https://api.sarvam.ai/text-to-speech", (key) => ({
       method: "POST",
       headers: { "api-subscription-key": key, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -36,8 +37,8 @@ export const sarvamTts: TtsProvider = {
         pace: 0.95,
         output_audio_codec: "mp3",
       }),
-      signal: withTimeout(15_000, signal),
-    });
+      signal: signal15,
+    }));
     if (!res.ok) await failOnHttp(res, "sarvam");
     const json = (await res.json()) as { audios?: string[] };
     const b64 = json.audios?.[0];
