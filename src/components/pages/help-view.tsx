@@ -45,16 +45,11 @@ export function HelpView({ lang }: { lang: Lang }) {
       {/* Headline and the one thing to do first: call 15100. */}
       <div className="mt-8 grid items-center gap-8 sm:mt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-14">
         <div className="min-w-0">
-          <h1 className="text-[2.4rem] leading-[1.05] font-bold text-ink sm:text-[3.25rem] lg:text-[3.75rem]">{w.title}</h1>
+          <h1 className="text-[2.4rem] leading-[1.05] font-semibold text-ink sm:text-[3.25rem] lg:text-[3.75rem]">{w.title}</h1>
           <p className="mt-5 max-w-xl text-base leading-relaxed text-ink/75 sm:text-lg">{w.lead}</p>
         </div>
 
         <section aria-labelledby="call" className="relative min-w-0 overflow-hidden rounded-3xl bg-board p-5 text-board-ink shadow-float sm:p-8">
-          {/* Thin grid, like a ruled register. */}
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:linear-gradient(to_right,#fff_1px,transparent_1px),linear-gradient(to_bottom,#fff_1px,transparent_1px)] [background-size:28px_28px]"
-          />
           <h2 id="call" className="relative text-base font-semibold text-board-ink/90">
             {w.callFirst}
           </h2>
@@ -67,7 +62,7 @@ export function HelpView({ lang }: { lang: Lang }) {
             </span>
             <span className="flex min-w-0 flex-col">
               <span className="text-base leading-tight font-semibold">{w.call}</span>
-              <span className="tnum text-[length:min(11vw,3rem)] leading-none font-bold tracking-tight sm:text-6xl"> 15100</span>
+              <span className="tnum text-[length:min(11vw,3rem)] leading-none font-semibold tracking-tight sm:text-6xl"> 15100</span>
             </span>
             <ArrowRight className="ml-auto hidden size-6 shrink-0 sm:block" aria-hidden />
           </a>
@@ -77,7 +72,7 @@ export function HelpView({ lang }: { lang: Lang }) {
 
       {/* Three ways, as a route: phone, in person, video call. */}
       <Reveal as="section" aria-labelledby="ways" className="mt-16 sm:mt-24">
-        <h2 id="ways" className="text-[1.75rem] leading-tight font-bold text-ink sm:text-4xl">
+        <h2 id="ways" className="text-[1.75rem] leading-tight font-semibold text-ink sm:text-4xl">
           {w.waysTitle}
         </h2>
         <ol className="mt-8 grid gap-4 md:grid-cols-3 md:gap-6">
@@ -107,7 +102,7 @@ export function HelpView({ lang }: { lang: Lang }) {
       <div className="mt-16 grid gap-6 sm:mt-24 lg:grid-cols-2 lg:gap-8">
         {/* What to carry */}
         <Reveal as="section" aria-labelledby="carry" className="min-w-0 rounded-2xl border bg-card p-5 shadow-soft sm:p-7">
-          <h2 id="carry" className="text-2xl font-bold text-ink">
+          <h2 id="carry" className="text-2xl font-semibold text-ink">
             {w.carryTitle}
           </h2>
           <ul className="mt-5 divide-y">
@@ -127,7 +122,7 @@ export function HelpView({ lang }: { lang: Lang }) {
 
         {/* Who qualifies */}
         <Reveal as="section" aria-labelledby="who" delay={80} className="min-w-0 rounded-2xl border bg-card p-5 shadow-soft sm:p-7">
-          <h2 id="who" className="text-2xl font-bold text-ink">
+          <h2 id="who" className="text-2xl font-semibold text-ink">
             {w.whoTitle}
           </h2>
           <ul className="mt-5 flex flex-wrap gap-2">

@@ -23,7 +23,7 @@ export function DateTile({ date, bcp47, soon, disposed, className }: { date?: st
       aria-hidden
     >
       <span className={cn("max-w-full truncate px-1 text-xs leading-none font-semibold", soon ? "text-signal" : "text-board-ink/80")}>{month}</span>
-      <span className="tnum mt-1 text-[1.75rem] leading-none font-extrabold">{day}</span>
+      <span className="tnum mt-1 text-[1.75rem] leading-none font-semibold">{day}</span>
     </span>
   );
 }

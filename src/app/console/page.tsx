@@ -110,7 +110,7 @@ export default async function ConsoleOverview() {
       <section aria-labelledby="attention-h" className={cn("mt-6 overflow-hidden rounded-xl border shadow-soft", attention.length ? "border-signal/60 bg-card" : "bg-card")}>
         <div className={cn("flex items-center gap-2.5 px-5 py-3", attention.length && "border-b border-signal/40 bg-signal/15")}>
           {attention.length ? (
-            <span className="size-2.5 rounded-full bg-signal shadow-[0_0_0_4px_color-mix(in_srgb,var(--signal)_25%,transparent)]" aria-hidden />
+            <span className="size-2.5 rounded-full bg-signal" aria-hidden />
           ) : (
             <CircleCheck className="size-5 text-seal" aria-hidden />
           )}

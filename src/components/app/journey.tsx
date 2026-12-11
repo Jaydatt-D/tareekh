@@ -80,7 +80,7 @@ export function Journey({
                 className={cn(
                   "relative z-[1] mt-2.5 size-[1.125rem] shrink-0 rounded-full border-2",
                   state === "done" && "border-stamp bg-stamp",
-                  state === "current" && "border-stamp bg-card shadow-[0_0_0_4px_var(--stamp-soft)]",
+                  state === "current" && "border-2 border-stamp bg-card",
                   state === "current" && byYou && "border-dashed",
                   state === "todo" && "border-route-todo bg-card",
                 )}

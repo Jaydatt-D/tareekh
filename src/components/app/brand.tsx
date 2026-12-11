@@ -24,7 +24,7 @@ export function Brand({ href = "/", sub, className }: { href?: string; sub?: str
     <Link href={href} aria-label="Tareekh, home" className={cn("flex min-h-11 items-center gap-2.5 rounded-lg outline-offset-4", className)}>
       <BrandMark />
       <span className="flex items-baseline gap-1.5 leading-none">
-        <span lang="hi" className="text-[1.3rem] font-bold whitespace-nowrap text-ink">
+        <span lang="hi" className="text-[1.3rem] font-semibold whitespace-nowrap text-ink">
           तारीख़
         </span>
         <span className="text-[0.8rem] font-medium text-muted-foreground max-sm:hidden">Tareekh</span>

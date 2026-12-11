@@ -77,7 +77,7 @@ export default function HowItWorks() {
       {/* Headline */}
       <section className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 sm:pt-16" aria-labelledby="top">
         <p className="text-sm font-semibold text-stamp">How it works</p>
-        <h1 id="top" className="mt-3 max-w-4xl text-[2.5rem] leading-[1.03] font-bold text-ink sm:text-6xl lg:text-[4.5rem]">
+        <h1 id="top" className="mt-3 max-w-4xl text-[2.5rem] leading-[1.03] font-semibold text-ink sm:text-6xl lg:text-[4.5rem]">
           Ask by voice. <span className="text-stamp">Hear your next date.</span>
         </h1>
         <p className="mt-5 max-w-xl text-base leading-relaxed text-ink/75 sm:text-lg">
@@ -86,7 +86,7 @@ export default function HowItWorks() {
         <ul className="mt-10 grid grid-cols-1 divide-y border-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           {STATS.map((s) => (
             <li key={s.big} className="flex items-baseline gap-3 py-4 sm:block sm:px-6 sm:py-6 sm:first:pl-0">
-              <span className="tnum block shrink-0 text-3xl font-bold text-ink sm:text-[2.5rem] sm:leading-none">{s.big}</span>{" "}
+              <span className="tnum block shrink-0 text-3xl font-semibold text-ink sm:text-[2.5rem] sm:leading-none">{s.big}</span>{" "}
               <span className="block text-sm text-muted-foreground sm:mt-2">{s.small}</span>
             </li>
           ))}
@@ -95,7 +95,7 @@ export default function HowItWorks() {
 
       {/* The flow, as three pictures joined by arrows */}
       <section className="mx-auto mt-16 max-w-6xl px-4 sm:mt-24 sm:px-6" aria-labelledby="flow">
-        <h2 id="flow" className="text-[1.75rem] leading-tight font-bold text-ink sm:text-4xl">
+        <h2 id="flow" className="text-[1.75rem] leading-tight font-semibold text-ink sm:text-4xl">
           Three steps, all by voice
         </h2>
         <ol className="mt-8 grid gap-14 lg:grid-cols-3 lg:gap-12">
@@ -108,8 +108,8 @@ export default function HowItWorks() {
                 </span>
               )}
               <div className="mb-3 flex items-center gap-3">
-                <span className="tnum grid size-8 place-items-center rounded-full bg-board text-sm font-bold text-board-ink">{i + 1}</span>
-                <h3 className="text-xl font-bold text-ink">{title}</h3>
+                <span className="tnum grid size-8 place-items-center rounded-full bg-board text-sm font-semibold text-board-ink">{i + 1}</span>
+                <h3 className="text-xl font-semibold text-ink">{title}</h3>
               </div>
               <Vignette />
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{caption}</p>
@@ -122,10 +122,10 @@ export default function HowItWorks() {
       <Reveal as="section" className="mx-auto mt-20 max-w-6xl px-4 sm:mt-28 sm:px-6" aria-labelledby="langs">
         <div className="grid items-center gap-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-14">
           <div>
-            <p aria-hidden className="tnum text-[5.5rem] leading-[0.9] font-bold text-ink sm:text-[7.5rem]">
+            <p aria-hidden className="tnum text-[5.5rem] leading-[0.9] font-semibold text-ink sm:text-[7.5rem]">
               10
             </p>
-            <h2 id="langs" className="mt-2 text-xl font-bold text-ink sm:text-2xl">
+            <h2 id="langs" className="mt-2 text-xl font-semibold text-ink sm:text-2xl">
               <span className="sr-only">10 </span>languages
             </h2>
           </div>
@@ -145,7 +145,7 @@ export default function HowItWorks() {
           <h2 id="trust" className="text-base font-semibold text-board-ink/85">
             Why you can trust it
           </h2>
-          <p className="mt-3 max-w-3xl text-[2rem] leading-[1.08] font-bold tracking-[-0.018em] sm:text-5xl">Tareekh explains. It never advises.</p>
+          <p className="mt-3 max-w-3xl text-[2rem] leading-[1.08] font-semibold tracking-[-0.018em] sm:text-5xl">Tareekh explains, it never advises</p>
           <ul className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-white/15 bg-white/15 sm:grid-cols-2 lg:grid-cols-4">
             {TRUST.map((t) => (
               <li key={t.title} className="bg-board p-5 sm:p-6">
@@ -174,7 +174,7 @@ export default function HowItWorks() {
       <Reveal as="section" className="mx-auto mt-20 max-w-6xl px-4 sm:mt-24 sm:px-6" aria-labelledby="status">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="status" className="text-2xl font-bold text-ink sm:text-3xl">
+            <h2 id="status" className="text-2xl font-semibold text-ink sm:text-3xl">
               Running right now
             </h2>
             <p className="mt-1 max-w-xl text-sm text-muted-foreground">Every job has backups. If a service fails, Tareekh steps down to the next one instead of going silent.</p>
@@ -192,7 +192,7 @@ export default function HowItWorks() {
       <Reveal as="section" className="mx-auto mt-20 max-w-6xl px-4 sm:mt-24 sm:px-6" aria-labelledby="hood">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-14">
           <div>
-            <h2 id="hood" className="text-2xl font-bold text-ink sm:text-3xl">
+            <h2 id="hood" className="text-2xl font-semibold text-ink sm:text-3xl">
               Under the hood
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">Seven parts, one tap each.</p>
@@ -211,11 +211,7 @@ export default function HowItWorks() {
       {/* The one thing to do next */}
       <Reveal as="section" className="mx-auto mt-20 max-w-6xl px-4 sm:mt-24 sm:px-6" aria-labelledby="ask">
         <div className="relative overflow-hidden rounded-3xl border bg-card px-6 py-10 text-center shadow-soft sm:py-14">
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-0 opacity-[0.5] [background-image:linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [background-size:32px_32px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]"
-          />
-          <h2 id="ask" className="relative text-[1.75rem] font-bold text-ink sm:text-4xl">
+          <h2 id="ask" className="relative text-[1.75rem] font-semibold text-ink sm:text-4xl">
             Ask about a case
           </h2>
           <p className="relative mx-auto mt-2 max-w-md text-muted-foreground">Try the sample cases with no sign-up. Operators can open the console.</p>

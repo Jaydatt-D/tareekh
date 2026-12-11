@@ -83,9 +83,9 @@ export function Dot({ tone, children, className }: { tone: "good" | "warn" | "ba
       <span
         className={cn(
           "size-2.5 shrink-0 rounded-full",
-          tone === "good" && "bg-seal shadow-[0_0_0_3px_var(--seal-soft)]",
-          tone === "warn" && "bg-amber shadow-[0_0_0_3px_var(--amber-soft)]",
-          tone === "bad" && "bg-tareekh shadow-[0_0_0_3px_color-mix(in_srgb,var(--tareekh)_15%,transparent)]",
+          tone === "good" && "bg-seal",
+          tone === "warn" && "bg-amber",
+          tone === "bad" && "bg-tareekh",
           tone === "idle" && "bg-muted-foreground/50",
         )}
         aria-hidden

@@ -78,8 +78,8 @@ export function DateVignette() {
     <Frame>
       <div className="flex items-center gap-4">
         <div className="w-[5.5rem] shrink-0 overflow-hidden rounded-xl border bg-card text-center shadow-soft">
-          <p className="bg-board py-1 text-xs font-semibold tracking-wide text-board-ink uppercase">Jan</p>
-          <p className="tnum pt-1 text-[2.5rem] leading-none font-bold text-ink">14</p>
+          <p className="bg-board py-1 text-xs font-semibold text-board-ink">Jan</p>
+          <p className="tnum pt-1 text-[2.5rem] leading-none font-semibold text-ink">14</p>
           <p className="pb-2 text-xs text-muted-foreground">Wed</p>
         </div>
         <div className="min-w-0">
