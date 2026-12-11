@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, CheckCheck, FileSearch, Mic, Scale, Stamp } from "lucide-react";
-import { LADDER_ORDER } from "@/adapters";
-import { publicLadder } from "@/platform/registry";
 import { DocLang } from "@/components/app/doc-lang";
-import { LadderStrip } from "@/components/ladder-view";
 import { CheckVignette, DateVignette, SpeakVignette } from "@/components/pages/how-vignettes";
 import { Reveal } from "@/components/pages/reveal";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -13,9 +10,6 @@ import { LANG_CODES } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
 
 export const metadata: Metadata = { title: "How it works" };
-// The provider strip is live.
-// Prerendered, and refreshed at most once a minute: the provider status stays current without a server render per visit.
-export const revalidate = 60;
 
 const STEPS = [
   { title: "Speak", caption: "Names, the court or the CNR, or a photo of a court paper. Any of ten languages.", Vignette: SpeakVignette },
@@ -68,8 +62,6 @@ const STATS = [
 ];
 
 export default function HowItWorks() {
-  const ladder = publicLadder({ stt: LADDER_ORDER.stt, tts: LADDER_ORDER.tts, llm: LADDER_ORDER.llm, courts: LADDER_ORDER.courts, messaging: LADDER_ORDER.messaging });
-
   return (
     <div className="w-full pb-20" lang="en">
       <DocLang lang="en" />
@@ -169,24 +161,6 @@ export default function HowItWorks() {
           </ul>
         </div>
       </section>
-
-      {/* Live provider status */}
-      <Reveal as="section" className="mx-auto mt-20 max-w-6xl px-4 sm:mt-24 sm:px-6" aria-labelledby="status">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="status" className="text-2xl font-semibold text-ink sm:text-3xl">
-              Running right now
-            </h2>
-            <p className="mt-1 max-w-xl text-sm text-muted-foreground">Every job has backups. If a service fails, Tareekh steps down to the next one instead of going silent.</p>
-          </div>
-          <p className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-sm font-medium text-ink">
-            <span aria-hidden className="size-2 rounded-full bg-seal" /> Live
-          </p>
-        </div>
-        <div className="mt-6">
-          <LadderStrip ladder={ladder} />
-        </div>
-      </Reveal>
 
       {/* For the curious */}
       <Reveal as="section" className="mx-auto mt-20 max-w-6xl px-4 sm:mt-24 sm:px-6" aria-labelledby="hood">
