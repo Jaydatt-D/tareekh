@@ -123,7 +123,9 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   }
   // A longer reply that starts with "no" usually carries a correction
   // ("nahi, Purnia wala"); a longer reply with "ji" in it is not a yes.
-  if (asked && isNo(text)) return pick("no", 0.75);
+  // A "nahi" later in a question ("pichhli peshi pe ja nahi paya, kya hua?")
+  // is not a reply: only the first two words count.
+  if (asked && isNo(norm(text).trim().split(" ").slice(0, 2).join(" "))) return pick("no", 0.75);
   if (has(withoutNames(text), EXPLAIN_ORDER)) return pick("explain_order", 0.85);
   if (has(text, REPEAT) && cue !== "ask_next_date") return pick("repeat", 0.8);
   if (has(text, REMIND)) return pick("remind", 0.85);
