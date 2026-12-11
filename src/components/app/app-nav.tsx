@@ -49,7 +49,7 @@ export function SiteHeader() {
   const l = ui(lang);
   return (
     <header className={cn("sticky top-0 z-30 border-b bg-paper/85 backdrop-blur-xl transition-colors", scrolled ? "border-border" : "border-transparent")}>
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-1 px-3 sm:px-5">
+      <div className="mx-auto flex h-16 max-w-[90rem] items-center justify-between gap-1 px-3 sm:px-6">
         <Brand />
         <nav className="flex items-center gap-0.5 sm:gap-1" aria-label="Main" lang={lang}>
           <NavLink href="/cases" active={path === "/cases"} icon={<FolderOpen aria-hidden />}>
@@ -108,7 +108,7 @@ export function SiteFooter() {
   if (path === "/") return null;
   return (
     <footer className="border-t py-6 text-sm text-muted-foreground" lang={lang}>
-      <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-3 px-5">
+      <div className="mx-auto flex max-w-[90rem] flex-wrap justify-between gap-3 px-4 sm:px-6">
         <p>{l.disclaimer}</p>
         <p>
           {l.legalHelp}:{" "}
