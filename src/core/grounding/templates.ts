@@ -3,6 +3,8 @@
 // needs no LLM and cannot invent a fact. The LLM path (when a key is set) must
 // produce the same shape and pass the Fact Guard, or this path is used.
 
+import { ADVICE } from "@/core/i18n/advice-words";
+import { guidanceNote } from "@/core/i18n/guidance-note";
 import type { CaseRecord, Lang, StageCode } from "@/core/domain/types";
 import { buildLedger, courtName, fact, type Ledger } from "@/core/grounding/ledger";
 import { phraseLang } from "@/core/i18n/languages";
@@ -183,6 +185,20 @@ export function hearingDayLines(record: CaseRecord, lang: Lang): string[] | unde
     h.bring,
     ...(plan.tip ? [h.tip[plan.tip]] : []),
   ];
+}
+
+/**
+ * "What should I do?": practical advice from the case's own stage (what comes
+ * next and the stage's hearing tip), then what holds for every case, then the
+ * note that a free lawyer can check it. Without a case, the general part only.
+ */
+export function composeAdvice(record: CaseRecord | undefined, lang: Lang, now?: Date): string {
+  const a = ADVICE[lang] ?? ADVICE.en;
+  const note = guidanceNote(lang);
+  if (!record) return [a.noCase, a.tips, note].join(" ");
+  const next = composeNextStep(record, lang, now).text;
+  const tip = hearingDayPlan(record)?.tip;
+  return [a.lead, next, ...(tip ? [HEARING_DAY[lang].tip[tip]] : []), a.tips, note].filter(Boolean).join(" ");
 }
 
 /** "What do I bring, which courtroom, what time?" */

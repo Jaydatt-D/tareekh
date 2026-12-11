@@ -38,10 +38,11 @@ describe("turn service (no keys)", () => {
     expect(t3.text).toContain("पिछली बार");
 
     const t4 = await runTurn({ sessionId: s, channel: "web", text: "kya main jeetunga?", source: "browser" });
+    // Advice for the case's own stage, with the note that a free lawyer can check it.
     expect(t4.kind).toBe("advice");
-    const t5 = await runTurn({ sessionId: s, channel: "web", action: "yes" });
-    expect(t5.kind).toBe("legal_help");
-    expect(t5.text).toContain("15100");
+    expect(t4.expectsReply).toBe(false);
+    expect(t4.text).toContain("सलाह");
+    expect(t4.text).toContain("15100");
   });
 
   it("finds a case from a spoken CNR, in English", async () => {

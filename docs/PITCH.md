@@ -20,7 +20,7 @@ The recorded video follows [DEMO-SCRIPT.md](DEMO-SCRIPT.md); this is for the liv
 | 0:25–0:35 | Home screen | "Tareekh means 'date'. You just ask, by voice, in your language." |
 | 0:35–1:10 | Tap the mic | Say: **"Mera Patna civil court mein zameen ka case hai, Ram Prasad versus Shyam Lal."** It reads back the case, and you say **"haan"**. Let the answer play: the next date, what happened last time, what comes next. |
 | 1:10–1:40 | Photo | "Most people only have a paper." Photograph the printed order. It reads it in your language: who pays whom, and what not to touch. "It reads every photo twice; if the two readings don't match, it asks for a clearer photo instead of guessing." |
-| 1:40–2:00 | Follow-up | Say **"kya main case jeet jaunga?"** It won't predict, and gives the free legal aid number, 15100. "It explains. It never advises." |
+| 1:40–2:00 | Follow-up | Say **"mujhe kya karna chahiye?"** Practical advice for this stage, with 15100 to have a free lawyer check it. "Real advice, never a guess." |
 | 2:00–2:25 | Telegram on the phone | Send a voice note in Hindi to @tareekh_bot and show the answer and the reminder button. "No app to install: Telegram, WhatsApp, or a phone call." |
 | 2:25–3:00 | Back to the audience | "Every fact comes from the court record. Every action is confirmed: a phone number is read back before we use it. On 240 real-format court orders, it made zero wrong statements. Ten languages, answers in about two seconds, running on free infrastructure. Tareekh: so no one loses their case because they couldn't read the date." |
 

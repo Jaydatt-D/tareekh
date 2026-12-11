@@ -27,7 +27,7 @@ export type Decision =
   | { do: "say_no" }
   | { do: "remind_declined" }
   | { do: "advice_offer" }
-  /** The model answered an advice question with general guidance (and the note). */
+  /** "What should I do?": practical advice, from the model or the templates (with the note). */
   | { do: "guidance" }
   | { do: "legal_help" }
   | { do: "ask_phone"; family?: boolean }
@@ -160,7 +160,7 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
     case "legal_help":
       return { do: "legal_help" };
     case "advice":
-      return u.by === "rules" ? { do: "advice_offer" } : { do: "guidance" };
+      return { do: "guidance" };
     case "provide_cnr":
       if (u.slots.cnr) return { do: "lookup_confirm", cnr: u.slots.cnr };
       if (u.slots.partialCnr) return { do: "ask_rest_of_cnr", partial: u.slots.partialCnr };
