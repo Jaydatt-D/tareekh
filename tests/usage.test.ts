@@ -7,14 +7,15 @@ import { reloadConfig } from "@/platform/config";
 import { useMemoryDbForTests } from "@/platform/db";
 import { recordFailure, recordSuccess } from "@/platform/registry";
 import { usage } from "@/platform/repositories/usage";
-import { databaseCheck, elevenlabsCheck, firecrawlCheck, openrouterCheck, telegramCheck, twilioCheck } from "@/adapters/usage-checks";
+import { databaseCheck, elevenlabsCheck, firecrawlCheck, telegramCheck, twilioCheck } from "@/adapters/usage-checks";
 import { usageReport } from "@/services/usage-service";
 import { audioStore } from "@/platform/repositories/audio";
 import { speech } from "@/adapters";
 
 const saved = { ...process.env };
 const KEYS = {
-  OPENROUTER_API_KEY: "sk-or-test-key-1234567890",
+  CLOUDFLARE_ACCOUNT_ID: "cf-account-1234567890",
+  CLOUDFLARE_API_TOKEN: "cf-test-token-1234567890",
   ELEVENLABS_API_KEY: "el-test-key-1234567890",
   TWILIO_ACCOUNT_SID: "AC00000000000000000000000000000000",
   TWILIO_AUTH_TOKEN: "twilio-test-token-1234567890",
@@ -24,7 +25,7 @@ const KEYS = {
 };
 
 function setKeys(keys: Partial<typeof KEYS> = KEYS) {
-  for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^TELEGRAM_/.test(k)) delete process.env[k];
+  for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^TELEGRAM_|^CLOUDFLARE_/.test(k)) delete process.env[k];
   Object.assign(process.env, keys);
   reloadConfig();
 }
@@ -69,11 +70,11 @@ describe("counting calls", () => {
 
   it("the registry's calls are counted, but free local fallbacks are not", async () => {
     recordSuccess("stt", "sarvam", 120);
-    recordFailure("llm", "openrouter", new Error("HTTP 429"));
+    recordFailure("llm", "cloudflare", new Error("HTTP 429"));
     recordSuccess("llm", "rules", 1);
     await vi.waitFor(async () => expect((await usage.summary(1)).length).toBe(2));
     const rows = await usage.summary(1);
-    expect(rows.map((r) => `${r.provider}/${r.capability}`).sort()).toEqual(["openrouter/llm", "sarvam/stt"]);
+    expect(rows.map((r) => `${r.provider}/${r.capability}`).sort()).toEqual(["cloudflare/llm", "sarvam/stt"]);
   });
 
   it("characters spoken are added for TTS", async () => {
@@ -92,21 +93,6 @@ describe("counting calls", () => {
 });
 
 describe("live checks", () => {
-  it("OpenRouter: used, left and the free tier", async () => {
-    setKeys({ OPENROUTER_API_KEY: KEYS.OPENROUTER_API_KEY });
-    answer({ "openrouter.ai/api/v1/key": () => json({ data: { usage: 0.42, limit: 5, limit_remaining: 4.58, is_free_tier: true } }) });
-    const c = await openrouterCheck();
-    expect(c.status).toBe("ok");
-    expect(c.lines.join(" ")).toMatch(/4\.58/);
-    expect(c.lines.join(" ")).toMatch(/free/i);
-  });
-
-  it("OpenRouter: under 10% left is running low", async () => {
-    setKeys({ OPENROUTER_API_KEY: KEYS.OPENROUTER_API_KEY });
-    answer({ "openrouter.ai": () => json({ data: { usage: 4.7, limit: 5, limit_remaining: 0.3, is_free_tier: false } }) });
-    expect((await openrouterCheck()).status).toBe("low");
-  });
-
   it("ElevenLabs: characters left, and a key without the permission says how to fix it", async () => {
     setKeys({ ELEVENLABS_API_KEY: KEYS.ELEVENLABS_API_KEY });
     answer({ "api.elevenlabs.io/v1/user/subscription": () => json({ tier: "free", character_count: 9500, character_limit: 10000, next_character_count_reset_unix: 1767225600 }) });
@@ -148,7 +134,7 @@ describe("live checks", () => {
 
   it("a key not set says so without calling anyone", async () => {
     const fetcher = answer({});
-    expect((await openrouterCheck()).status).toBe("not_set");
+    expect((await elevenlabsCheck()).status).toBe("not_set");
     expect((await twilioCheck()).status).toBe("not_set");
     expect(fetcher).not.toHaveBeenCalled();
   });
@@ -171,15 +157,14 @@ describe("the report", () => {
     const pending = usageReport({ fresh: true });
     await vi.advanceTimersByTimeAsync(6_000);
     const report = await pending;
-    const live = report.services.filter((s) => ["openrouter", "elevenlabs", "twilio", "firecrawl", "telegram"].includes(s.id));
-    expect(live).toHaveLength(5);
+    const live = report.services.filter((s) => ["elevenlabs", "twilio", "firecrawl", "telegram"].includes(s.id));
+    expect(live).toHaveLength(4);
     for (const s of live) expect(s.live.status, s.id).toBe("error");
   });
 
   it("no key value appears anywhere in the report", async () => {
     setKeys(KEYS);
     answer({
-      "openrouter.ai": () => json({ error: { message: `bad key ${KEYS.OPENROUTER_API_KEY}` } }, 401),
       "api.elevenlabs.io": () => json({ detail: { message: `key ${KEYS.ELEVENLABS_API_KEY} invalid` } }, 401),
       "api.twilio.com": () => json({ message: `Authenticate ${KEYS.TWILIO_AUTH_TOKEN}` }, 401),
       "api.firecrawl.dev": () => json({ error: `Unauthorized ${KEYS.FIRECRAWL_API_KEY}` }, 401),
@@ -199,7 +184,7 @@ describe("the report", () => {
     expect(sarvam.quota).toBe(true);
     expect(sarvam.live.status).toBe("no_api");
     expect(sarvam.live.dashboardUrl).toMatch(/^https:\/\//);
-    expect(report.services.map((s) => s.id).slice(0, 6)).toEqual(["sarvam", "elevenlabs", "openrouter", "twilio", "telegram", "database"]);
+    expect(report.services.map((s) => s.id).slice(0, 6)).toEqual(["sarvam", "elevenlabs", "cloudflare", "twilio", "telegram", "database"]);
   });
 
   it("an optional backup with no key says it isn't used, not that something is missing", async () => {
@@ -207,7 +192,7 @@ describe("the report", () => {
     const report = await usageReport({ fresh: true });
     const status = Object.fromEntries(report.services.map((s) => [s.id, s.live.status]));
     expect(status).toMatchObject({ firecrawl: "not_used", anthropic: "not_used", wispr: "not_used", bhashini: "not_used" });
-    expect(status).toMatchObject({ sarvam: "not_set", openrouter: "not_set", elevenlabs: "not_set", twilio: "not_set", telegram: "not_set" });
+    expect(status).toMatchObject({ sarvam: "not_set", cloudflare: "not_set", elevenlabs: "not_set", twilio: "not_set", telegram: "not_set" });
     const wispr = report.services.find((s) => s.id === "wispr")!;
     expect(wispr.live.headline).toBe("Not used: an optional backup");
     expect(wispr.live.lines).toEqual(["Add WISPR_API_KEY to turn it on"]);
@@ -216,8 +201,8 @@ describe("the report", () => {
   });
 
   it("live answers are kept for a minute unless asked fresh", async () => {
-    setKeys({ OPENROUTER_API_KEY: KEYS.OPENROUTER_API_KEY });
-    const fetcher = answer({ "openrouter.ai": () => json({ data: { usage: 1, limit: null, limit_remaining: null, is_free_tier: true } }) });
+    setKeys({ TELEGRAM_BOT_TOKEN: KEYS.TELEGRAM_BOT_TOKEN });
+    const fetcher = answer({ "/getWebhookInfo": () => json({ ok: true, result: { url: "https://x.vercel.app/api/telegram", pending_update_count: 0 } }) });
     await usageReport({ fresh: true });
     await usageReport();
     expect(fetcher).toHaveBeenCalledTimes(1);

@@ -17,11 +17,11 @@ const DB_LIMIT_BYTES = 500 * 1024 * 1024;
 export const DASHBOARDS = {
   sarvam: "https://dashboard.sarvam.ai",
   elevenlabs: "https://elevenlabs.io/app/subscription",
-  openrouter: "https://openrouter.ai/settings/credits",
   twilio: "https://console.twilio.com/us1/billing/manage-billing/billing-overview",
   telegram: "https://t.me/BotFather",
   database: "https://supabase.com/dashboard/project/_/settings/billing/usage",
   firecrawl: "https://www.firecrawl.dev/app/usage",
+  cloudflare: "https://dash.cloudflare.com/?to=/:account/ai/workers-ai",
   anthropic: "https://console.anthropic.com/settings/usage",
   wispr: "https://wisprflow.ai",
   bhashini: "https://bhashini.gov.in/ulca",
@@ -65,27 +65,6 @@ const httpError = (name: string, status: number, dashboardUrl: string): LiveChec
 const money = (n: number) => `$${n.toFixed(2)}`;
 const count = (n: number) => n.toLocaleString("en-IN");
 const share = (left: number, total: number) => (total > 0 ? left / total : 1);
-
-export function openrouterCheck(): Promise<LiveCheck> {
-  const url = DASHBOARDS.openrouter;
-  return guarded(url, async () => {
-    const key = config.openrouter.apiKey;
-    if (!key) return notSet("OPENROUTER_API_KEY", url);
-    const { status, body } = await getJson("https://openrouter.ai/api/v1/key", { Authorization: `Bearer ${key}` });
-    if (status !== 200) return httpError("OpenRouter", status, url);
-    const d = ((body as { data?: Record<string, unknown> })?.data ?? {}) as { usage?: number; limit?: number | null; limit_remaining?: number | null; is_free_tier?: boolean };
-    const used = Number(d.usage ?? 0);
-    const limit = typeof d.limit === "number" ? d.limit : null;
-    const left = typeof d.limit_remaining === "number" ? d.limit_remaining : null;
-    const lines = [
-      `Used: ${money(used)}`,
-      left !== null && limit !== null ? `Left: ${money(left)} of ${money(limit)}` : "No spending limit on this key",
-      d.is_free_tier ? "Free tier: free models only, with a daily request limit" : "Paid credits",
-    ];
-    const low = left !== null && limit !== null && share(left, limit) < 0.1;
-    return { status: low ? "low" : "ok", headline: left !== null ? `${money(left)} left` : `${money(used)} used`, lines, dashboardUrl: url };
-  });
-}
 
 export function elevenlabsCheck(): Promise<LiveCheck> {
   const url = DASHBOARDS.elevenlabs;

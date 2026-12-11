@@ -9,7 +9,6 @@ import {
   databaseCheck,
   elevenlabsCheck,
   firecrawlCheck,
-  openrouterCheck,
   telegramCheck,
   twilioCheck,
   type LiveCheck,
@@ -29,7 +28,7 @@ type Service = { id: string; name: string; what: string; providers: string[]; ch
 const SERVICES: Service[] = [
   { id: "sarvam", name: "Sarvam", what: "Hears and speaks Indian languages", providers: ["sarvam"], check: () => dashboardOnly("SARVAM_API_KEY", Boolean(config.sarvam.apiKey), DASHBOARDS.sarvam) },
   { id: "elevenlabs", name: "ElevenLabs", what: "Backup voice and hearing", providers: ["elevenlabs"], check: elevenlabsCheck },
-  { id: "openrouter", name: "OpenRouter", what: "Understands messages and explains orders", providers: ["openrouter"], check: openrouterCheck },
+  { id: "cloudflare", name: "Cloudflare Workers AI", what: "Reads photos of court papers (free models, 10,000 Neurons a day)", providers: ["cloudflare"], check: () => dashboardOnly("CLOUDFLARE_API_TOKEN", config.cloudflare.configured, DASHBOARDS.cloudflare) },
   { id: "twilio", name: "Twilio", what: "WhatsApp messages and phone calls", providers: ["twilio-whatsapp", "twilio-voice"], check: twilioCheck },
   { id: "telegram", name: "Telegram", what: "The Telegram bot", providers: ["telegram"], check: telegramCheck },
   { id: "database", name: "Supabase", what: "Database: cases, reminders, conversations", providers: [], check: databaseCheck },
@@ -62,7 +61,7 @@ function secrets(): string[] {
   const values = [
     config.sarvam.apiKey,
     config.elevenlabs.apiKey,
-    config.openrouter.apiKey,
+    config.cloudflare.apiToken,
     config.anthropic.apiKey,
     config.wispr.apiKey,
     config.bhashini.apiKey,

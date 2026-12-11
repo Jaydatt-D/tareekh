@@ -1,0 +1,143 @@
+// Free models on Cloudflare Workers AI, the only free language models: the
+// request sent, what happens when a model is busy, slow or sloppy, and which
+// jobs may spend the daily allowance.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { llm } from "@/adapters";
+import { jsonIn } from "@/adapters/llm/cloudflare";
+import { phrases } from "@/core/i18n/phrases";
+import { config, keyStatus, reloadConfig } from "@/platform/config";
+import { useMemoryDbForTests } from "@/platform/db";
+import { resetRegistryStats } from "@/platform/registry";
+import { runTurn } from "@/services/turn-service";
+
+const KEYS = ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_AI_MODELS", "CLOUDFLARE_AI_USE", "ANTHROPIC_API_KEY"];
+const CF_URL = "https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1/chat/completions";
+const photo = { data: Buffer.from("fake-jpeg"), mediaType: "image/jpeg" };
+const notice = { legible: true, kind: "notice", order_text: null, language: "en", cnr: "brpt01-001234-2023", petitioner: "Ram Prasad ... Plaintiff", respondent: "Shyam Lal", court: null, district: "Patna", next_date: null };
+const reply = (content: string) => new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+const busy = (status = 429) => new Response(JSON.stringify({ errors: [{ message: "busy" }] }), { status });
+
+type Sent = { url: string; headers: Record<string, string>; body: Record<string, unknown> & { model: string; messages: { content: unknown }[] } };
+
+function mockFetch(...responses: Response[]) {
+  const sent: Sent[] = [];
+  const fn = vi.fn(async (url: string, init: RequestInit) => {
+    sent.push({ url, headers: init.headers as Record<string, string>, body: JSON.parse(String(init.body)) });
+    return responses.shift() ?? busy();
+  });
+  vi.stubGlobal("fetch", fn);
+  return { fn, sent };
+}
+
+beforeEach(async () => {
+  for (const k of KEYS) delete process.env[k];
+  process.env.CLOUDFLARE_ACCOUNT_ID = "acc123";
+  process.env.CLOUDFLARE_API_TOKEN = "cf-token";
+  reloadConfig();
+  resetRegistryStats();
+  await useMemoryDbForTests();
+});
+afterEach(() => {
+  for (const k of KEYS) delete process.env[k];
+  reloadConfig();
+  vi.unstubAllGlobals();
+});
+
+describe("Cloudflare Workers AI", () => {
+  it("sends the photo to Gemma 4 on the account's endpoint, with thinking off, and reads the answer", async () => {
+    const { sent } = mockFetch(reply(JSON.stringify(notice)));
+    const out = await llm.readNotice(photo);
+    expect(out).toMatchObject({ legible: true, cnr: "BRPT010012342023", petitioner: "Ram Prasad", provider: "cloudflare" });
+    expect(sent[0].url).toBe(CF_URL);
+    expect(sent[0].headers).toMatchObject({ Authorization: "Bearer cf-token" });
+    expect(sent[0].body.model).toBe("@cf/google/gemma-4-26b-a4b-it");
+    // Thinking is slow and spends the daily allowance.
+    expect(sent[0].body).toMatchObject({ chat_template_kwargs: { enable_thinking: false }, temperature: 0 });
+    // The photo before the instruction: otherwise Gemma 4 dropped words from the order.
+    expect((sent[0].body.messages[1].content as unknown[])[0]).toEqual({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${photo.data.toString("base64")}` } });
+  });
+
+  it("asks Gemma 4 again if the first request is slow", () => {
+    expect(config.cloudflare.models).toEqual(["@cf/google/gemma-4-26b-a4b-it", "@cf/google/gemma-4-26b-a4b-it"]);
+  });
+
+  it("no default model is a thinking model", () => {
+    for (const model of config.cloudflare.models) expect(model).not.toMatch(/reason|think|-r1\b|qwq/i);
+  });
+
+  it("tries the next model when one is busy or answers in the wrong shape", async () => {
+    process.env.CLOUDFLARE_AI_MODELS = "@cf/a/one,@cf/b/two";
+    reloadConfig();
+    const first = mockFetch(busy(500), reply("```json\n" + JSON.stringify(notice) + "\n```"));
+    expect((await llm.readNotice(photo))?.petitioner).toBe("Ram Prasad");
+    expect(first.sent.map((s) => s.body.model)).toEqual(["@cf/a/one", "@cf/b/two"]);
+
+    // Left-out keys count as null; a wrong value does not pass.
+    const sparse = Object.fromEntries(Object.entries(notice).filter(([, v]) => v !== null));
+    mockFetch(reply('{"legible":"maybe"}'), reply(JSON.stringify(sparse)));
+    expect((await llm.readNotice(photo))?.district).toBe("Patna");
+  });
+
+  it("starts the next model when the first is slow, and takes the first answer", async () => {
+    process.env.CLOUDFLARE_AI_MODELS = "@cf/a/one,@cf/b/two";
+    reloadConfig();
+    vi.useFakeTimers();
+    try {
+      const models: string[] = [];
+      vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+        models.push(JSON.parse(String(init.body)).model);
+        return models.length === 1 ? new Promise(() => {}) : Promise.resolve(reply(JSON.stringify(notice)));
+      });
+      const out = llm.readNotice(photo);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(models).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(models).toEqual(["@cf/a/one", "@cf/b/two"]);
+      expect((await out)?.petitioner).toBe("Ram Prasad");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reads an order with one request and explains it with the Order Reader, not the model", async () => {
+    const order = { ...notice, kind: "order", order_text: "Time allowed for W.S. subject to cost of Rs. 500/- to be paid to the plaintiff." };
+    const { fn } = mockFetch(reply(JSON.stringify(order)));
+    const t = await runTurn({ sessionId: `cf-${Math.random()}`, channel: "web", image: photo, lang: "hi" });
+    expect(t.kind).toBe("order_explained");
+    expect(t.meta.groundedBy).toBe("template");
+    expect(t.text).toContain("₹500");
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it("when its daily allowance is used up, the person is asked to try again, not told a key is missing", async () => {
+    mockFetch(busy(429));
+    const t = await runTurn({ sessionId: `cf-${Math.random()}`, channel: "web", image: photo, lang: "en" });
+    expect(t.kind).toBe("photo_unavailable");
+    expect(t.text).toBe(phrases("en").photoFailed);
+  });
+
+  it("by default spends the allowance on photos only", async () => {
+    expect([llm.available("photo"), llm.available("understand"), llm.available("explain")]).toEqual([true, false, false]);
+    const { fn } = mockFetch();
+    await runTurn({ sessionId: `cf-${Math.random()}`, channel: "web", text: "Ram Prasad versus Shyam Lal, Patna", source: "typed" });
+    expect(fn).not.toHaveBeenCalled();
+
+    process.env.CLOUDFLARE_AI_USE = "photo,understand";
+    reloadConfig();
+    expect(llm.available("understand")).toBe(true);
+  });
+
+  it("needs both the account ID and the token", () => {
+    expect(keyStatus().cloudflare).toBe(true);
+    delete process.env.CLOUDFLARE_API_TOKEN;
+    reloadConfig();
+    expect(keyStatus().cloudflare).toBe(false);
+    expect(llm.available("photo")).toBe(false);
+  });
+
+  it("finds JSON inside extra words and rejects replies without it", () => {
+    expect(jsonIn('Here it is: {"a":{"b":1}} Done.')).toEqual({ a: { b: 1 } });
+    expect(() => jsonIn("Sorry, I can't.")).toThrow();
+  });
+});
