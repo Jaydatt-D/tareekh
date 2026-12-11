@@ -49,7 +49,14 @@ function keepable(m: Msg, keepCard: boolean): Msg {
 
 export function saveChat(chat: SavedChat): void {
   const recent = chat.messages.slice(-KEEP_MESSAGES);
-  const lastCard = recent.findLastIndex((m) => m.turn?.card);
+  // A plain loop, not findLastIndex: Safari before 15.4 and older in-app browsers lack it.
+  let lastCard = -1;
+  for (let i = recent.length - 1; i >= 0; i--) {
+    if (recent[i].turn?.card) {
+      lastCard = i;
+      break;
+    }
+  }
   const kept: SavedChat = { ...chat, title: chat.title.slice(0, LONGEST_TITLE), messages: recent.map((m, i) => keepable(m, i === lastCard)) };
   let all = [kept, ...listChats().filter((c) => c.id !== chat.id)].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, KEEP_CHATS);
   // A full phone: drop the oldest chats until it fits.

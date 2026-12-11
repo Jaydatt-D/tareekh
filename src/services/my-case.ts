@@ -54,8 +54,10 @@ export async function asKnownBy(ownerId: string | undefined, base: CaseRecord): 
  * first; their own copy is used when the records don't have it (or for a
  * PAPER- id, which is only ever theirs). Null when neither has it.
  */
-export async function myCase(ownerId: string | undefined, cnr: string, opts: { track?: boolean; fresh?: boolean } = {}): Promise<MyCase | null> {
-  const court = isValidCnr(cnr) ? await caseService.get(cnr, opts) : null;
+export async function myCase(ownerId: string | undefined, cnr: string, opts: { track?: boolean; fresh?: boolean; peek?: boolean } = {}): Promise<MyCase | null> {
+  // peek: the saved copy is enough (no new court lookup when one is stored).
+  const peeked = opts.peek && isValidCnr(cnr) ? await caseService.peek(cnr) : null;
+  const court = peeked ? { record: peeked, outdated: false, provider: "saved" } : isValidCnr(cnr) ? await caseService.get(cnr, opts) : null;
   let base = court?.record;
   let own: MyCaseSource | undefined;
   if (!base && ownerId) {

@@ -148,6 +148,11 @@ You are given a list of FACTS (each with an id and a spoken form). Rules:
 export const NOTICE_REQUEST = "Read the case details off this court paper.";
 
 /** Someone is waiting: the first two have a rule/template floor, so they get a short limit. */
+/** A job's time limit, cut short by the turn's deadline when it is sooner (at least 300 ms). */
+export function limitFor(job: keyof typeof LIMIT_MS, deadline?: number): number {
+  return deadline ? Math.max(300, Math.min(LIMIT_MS[job], deadline - Date.now())) : LIMIT_MS[job];
+}
+
 export const LIMIT_MS = { understand: 6_000, explain: 8_000, readNotice: 28_000, converse: 8_000, speak: 6_000 } as const;
 
 export const SpeakSchema = z.object({ text: z.string() });

@@ -17,6 +17,7 @@ import {
   EXPLAIN_SYSTEM,
   ExplainSchema,
   LIMIT_MS,
+  limitFor,
   NOTICE_REQUEST,
   NOTICE_SYSTEM,
   NoticeSchema,
@@ -119,7 +120,7 @@ export const anthropicLlm: LlmProvider = {
   },
 
   async speak(input) {
-    const out = await parse<z.infer<typeof SpeakSchema>>("speak", LIMIT_MS.speak, {
+    const out = await parse<z.infer<typeof SpeakSchema>>("speak", limitFor("speak", input.deadline), {
       format: zodOutputFormat(SpeakSchema),
       system: SPEAK_SYSTEM,
       messages: [{ role: "user", content: speakRequest(input) }],
