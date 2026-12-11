@@ -9,6 +9,13 @@ import { withTimeout } from "@/adapters/abort";
 import { log } from "@/platform/logger";
 import type { LlmProvider } from "@/ports";
 import {
+  CONVERSE_SYSTEM,
+  ConverseSchema,
+  SPEAK_SYSTEM,
+  SpeakSchema,
+  converseRequest,
+  speakRequest,
+  toConversed,
   EXPLAIN_SYSTEM,
   ExplainSchema,
   LIMIT_MS,
@@ -61,7 +68,12 @@ export function jsonIn(text: string): unknown {
   throw new Error("no whole JSON object in the reply");
 }
 
-async function askModel<S extends z.ZodObject>(ep: ChatEndpoint, model: string, schema: S, system: string, content: Content, signal: AbortSignal): Promise<z.infer<S>> {
+/** Talking turns are allowed some variety; reading and extracting are not. */
+type Sampling = { temperature: number; maxTokens: number };
+const EXACT: Sampling = { temperature: 0, maxTokens: 2000 };
+const TALK: Sampling = { temperature: 0.5, maxTokens: 500 };
+
+async function askModel<S extends z.ZodObject>(ep: ChatEndpoint, model: string, schema: S, system: string, content: Content, signal: AbortSignal, sampling: Sampling = EXACT): Promise<z.infer<S>> {
   const res = await fetch(ep.url(), {
     method: "POST",
     headers: { ...ep.headers(), "Content-Type": "application/json" },
@@ -72,8 +84,8 @@ async function askModel<S extends z.ZodObject>(ep: ChatEndpoint, model: string, 
         { role: "system", content: `${system}\n\nReply with one JSON object only, matching this JSON Schema. Include every key; use null where allowed.\n${JSON.stringify(z.toJSONSchema(schema))}` },
         { role: "user", content },
       ],
-      temperature: 0,
-      max_tokens: 2000,
+      temperature: sampling.temperature,
+      max_tokens: sampling.maxTokens,
       ...ep.extra,
     }),
     signal,
@@ -93,7 +105,7 @@ async function askModel<S extends z.ZodObject>(ep: ChatEndpoint, model: string, 
  * The first usable answer wins. The next model starts when one fails, or is
  * still silent after a third of the time limit; the losers are stopped.
  */
-function ask<S extends z.ZodObject>(ep: ChatEndpoint, job: keyof typeof LIMIT_MS, schema: S, system: string, content: Content): Promise<z.infer<S>> {
+function ask<S extends z.ZodObject>(ep: ChatEndpoint, job: keyof typeof LIMIT_MS, schema: S, system: string, content: Content, sampling: Sampling = EXACT): Promise<z.infer<S>> {
   const models = ep.models();
   const limit = LIMIT_MS[job];
   const stop = new AbortController();
@@ -114,7 +126,7 @@ function ask<S extends z.ZodObject>(ep: ChatEndpoint, job: keyof typeof LIMIT_MS
       running += 1;
       timer = setTimeout(launch, limit / 3);
       const started = Date.now();
-      askModel(ep, model, schema, system, content, signal).then(
+      askModel(ep, model, schema, system, content, signal, sampling).then(
         (out) => {
           if (done) return;
           done = true;
@@ -206,6 +218,15 @@ export function chatCompletionsLlm(ep: ChatEndpoint): LlmProvider {
 
     async explain(input) {
       return toExplanation(await ask(ep, "explain", ExplainSchema, EXPLAIN_SYSTEM, explainRequest(input)));
+    },
+
+    async converse(input) {
+      return toConversed(await ask(ep, "converse", ConverseSchema, CONVERSE_SYSTEM, converseRequest(input), TALK));
+    },
+
+    async speak(input) {
+      const out = await ask(ep, "speak", SpeakSchema, SPEAK_SYSTEM, speakRequest(input), TALK);
+      return out.text.trim() ? { text: out.text.trim() } : null;
     },
   };
 }

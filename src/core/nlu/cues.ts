@@ -161,6 +161,9 @@ export function mentionsRelative(text: string): boolean {
 }
 
 /** What a question is about, from the ideas in it; undefined when they do not add up to one. */
+/** Telling a win that already happened (not asking about one). */
+const WON = /\b(i|we) (have |had )?won\b|\bwon (the|my|our) case\b|\b(ruled|decided|favou?red) in (my|our) favou?r\b|\bhas favou?red\b|\bjeet (gaya|gaye|gayi|gai)\b|जीत (गया|गए|गई|गये)|पक्ष में फ़?फैसला (आया|हुआ|हो गया)/i;
+
 export function intentFromCues(text: string, asksTerm: boolean): CueIntent | undefined {
   const n = withoutNames(text);
   const has = (...ideas: Idea[]) => ideas.every((i) => COMPILED[i].some((cue) => n.includes(cue)));
@@ -175,7 +178,9 @@ export function intentFromCues(text: string, asksTerm: boolean): CueIntent | und
   if (has("room")) return "hearing_day";
   // "What will the court do next?" is about procedure; "what should I do?" is advice.
   if (has("after", "courtDoes") && !has("win") && !has("settle")) return "ask_next_step";
-  if (has("win") || has("favour") || has("settle") || has("should") || has("change", "lawyer")) return "advice";
+  // "Will I win?" asks for advice; "I have won, the judge favoured me" tells
+  // what already happened, and is not an advice question.
+  if (((has("win") || has("favour")) && !WON.test(text)) || has("settle") || has("should") || has("change", "lawyer")) return "advice";
   if (has("remind") || (has("tell") && (has("before") || has("forget"))) || has("contact", "relative")) return "remind";
   if (has("unclear") && !has("order")) return "repeat";
   // "When do I have to come again?" is a date, not "say it again".

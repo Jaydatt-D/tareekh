@@ -43,7 +43,11 @@ import { detectLang, isLang, isLatin, isPhraseLang, phraseLang } from "@/core/i1
 import { languageCommand, namesLanguage, startOverCommand } from "@/core/nlu/commands";
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
-import { mergeUnderstanding, understandByRules } from "@/core/nlu/rules";
+import { mergeModelFirst, understandByRules } from "@/core/nlu/rules";
+import { recent, remember } from "@/core/dialogue/memory";
+import { wordsFor } from "@/services/reply-words";
+import { buildLedger } from "@/core/grounding/ledger";
+import type { Conversed } from "@/ports";
 import { matchCases, resolve } from "@/core/resolve/matcher";
 import { shortDate, todayIst } from "@/core/speech/format";
 import { splitForSpeech } from "@/core/speech/parts";
@@ -560,6 +564,12 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       session.stage = "idle";
       return say("no", p.remindDeclined, true);
 
+    case "guidance":
+      // The model's own guidance is used (with the note); this is only the
+      // words when it gave none: where free legal help is.
+      session.stage = "idle";
+      return say("advice", p.legalHelp, false);
+
     case "advice_offer":
       session.stage = "advice_offer";
       return say("advice", p.advice, true);
@@ -727,6 +737,30 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
   }
 }
 
+/** The open case's facts as spoken, for the model: the only case facts it may use. */
+async function openCaseFacts(session: Session): Promise<{ key: string; spoken: string }[] | undefined> {
+  if (!session.lastCnr) return undefined;
+  const found = await caseService.get(session.lastCnr).catch(() => null);
+  return found ? buildLedger(found.record, session.lang).facts.map((f) => ({ key: f.key, spoken: f.spoken })) : undefined;
+}
+
+/**
+ * A message that is only an exact input has one meaning, so it skips call 1:
+ * a CNR, a phone number or a numbered choice on its own, or a short yes or no
+ * to a yes/no question. Its reply is still worded by the model (call 2).
+ */
+function exactInputOnly(rules: Understanding, text: string): boolean {
+  const words = text.trim().split(/\s+/).length;
+  const exactSlot = (rules.intent === "provide_cnr" && Boolean(rules.slots.cnr)) || (rules.intent === "phone_number" && Boolean(rules.slots.phone)) || (rules.intent === "choose" && rules.slots.choiceIndex !== undefined);
+  return (exactSlot && words <= 4) || ((rules.intent === "yes" || rules.intent === "no") && rules.confidence >= 0.9 && words <= 3);
+}
+
+/** Fixed sentences the model may draw on for tone: never text to repeat. */
+function examplesFor(lang: Lang): string[] {
+  const p = phrases(lang);
+  return [p.greet, p.legalHelp, p.no, p.retry, SMALL_TALK[lang].anythingElse];
+}
+
 /** "98765 43210": the last ten digits in two groups, clear when spoken. */
 function spokenPhone(phone: string): string {
   const d = phone.replace(/\D/g, "").slice(-10);
@@ -804,6 +838,8 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   const photo = Boolean(input.image) || input.action === "sample_order";
   const inputKind: "text" | "audio" | "image" | "action" = photo ? "image" : input.action ? "action" : input.audio ? "audio" : "text";
   let draft: Draft | null = null;
+  /** The model's own reply from call 1, used when the app adds no new facts (see reply-words). */
+  let drafted: { reply?: string; guidance: boolean } | null = null;
 
   // 1. Turn the input into words.
   if (input.action === "reset") {
@@ -899,13 +935,20 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
       }
       const t0 = Date.now();
       const rules = understandByRules(text, session.stage, session.lang);
-      const exact = ["provide_cnr", "phone_number", "choose", "yes", "no", "stop_reminders", "advice", "legal_help", "ask_meaning", "explain_order", "hearing_day", "repeat", "greet", "update_case", "ask_rule", "other", "help"].includes(rules.intent) && rules.confidence >= 0.8;
-      let fromLlm: (Understanding & { provider?: string }) | null = null;
-      if (!exact && llm.available("understand")) {
-        fromLlm = await llm.understand(text, { stage: session.stage, lang: session.lang, knownCase: session.lastCnr }).catch(() => null);
+      // The model reads every message (with the recent chat and the open
+      // case) and drafts a reply; rules keep only exact inputs, and answer
+      // alone when the model is down, slow or out of its daily allowance.
+      let fromLlm: (Conversed & { provider?: string }) | null = null;
+      // Silent turns (the offline pack replays answers to cache them) keep
+      // the app's own words: they would spend the daily model allowance.
+      if (llm.available("understand") && !input.silent && !exactInputOnly(rules, text)) {
+        fromLlm = await llm
+          .converse({ text, stage: session.stage, lang: session.lang, langPinned: session.langPinned, history: recent(session), facts: await openCaseFacts(session), examples: examplesFor(session.lang) })
+          .catch(() => null);
         if (fromLlm?.lang && !session.langPinned && !/[ऀ-෿]/.test(text) && !tooShort) session.lang = fromLlm.lang;
+        if (fromLlm) drafted = { reply: fromLlm.reply, guidance: fromLlm.guidance };
       }
-      understanding = mergeUnderstanding(rules, fromLlm);
+      understanding = mergeModelFirst(rules, fromLlm);
       // The model heard an update in a question ("agli tareekh kab hai?"):
       // a question is answered from the record, never saved as an update.
       if (understanding.intent === "update_case" && rules.intent !== "update_case" && asksSomething(text)) understanding = { ...understanding, intent: rules.intent };
@@ -940,7 +983,28 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
     if (draft.kind !== "confirm_stop" && session.stage === "stop_offer") session.stage = "idle";
     if (draft.kind !== "confirm_phone" && session.stage === "confirm_phone") session.pendingPhone = undefined;
   }
-  const final = draft ?? say("retry", phrases(session.lang).retry, true);
+  // "This was on your photo" only matters while "is this your case?" is open:
+  // a later "no" (to legal help, say) is a plain no.
+  if (session.stage !== "confirm") session.confirmFromPhoto = undefined;
+  const fixed = draft ?? say("retry", phrases(session.lang).retry, true);
+  // The words: the model says what the app decided (reply-words.ts).
+  const tw = Date.now();
+  const words = input.silent ? { text: fixed.text, by: "template" as const } : await wordsFor(fixed, {
+    lang: session.lang,
+    langPinned: session.langPinned,
+    // A photo's text was read off the paper, not said: it is not the person's words.
+    message: photo ? "" : text,
+    history: recent(session),
+    drafted,
+    facts: await openCaseFacts(session),
+    // Reading a photo is not conversation time: its reply may still be worded.
+    spentMs: photo ? 0 : (timings.understand ?? 0),
+  });
+  if (words.by === "model") {
+    timings.compose = Date.now() - tw;
+    providers.compose = providers.compose ?? "llm";
+  }
+  const final: Draft = { ...fixed, text: words.text, ...(words.guardReasons ? { guardReasons: words.guardReasons } : {}) };
 
   // 4. Speak, but on the web and Telegram only when spoken to: a typed
   // message or a tap gets text (and a Listen button), so no paid clip is made
@@ -971,6 +1035,10 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   timings.total = Date.now() - started;
 
   session.lastReply = final.text;
+  if (!input.silent) {
+    remember(session, "person", text);
+    remember(session, "tareekh", final.text);
+  }
   await sessions.save(session);
 
   const result: TurnResult = {

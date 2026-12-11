@@ -144,6 +144,8 @@ export type Session = {
   pendingPhone?: string;
   /** A case update the person told us, read back and waiting for a yes. */
   pendingDiary?: { happenedOn: string; stage?: StageCode; nextDate?: string; nextStage?: StageCode; note?: string };
+  /** The last few messages, for the model to follow the conversation (core/dialogue/memory.ts). */
+  history?: { who: "person" | "tareekh"; text: string }[];
   /** Last thing Tareekh said, for "say that again". */
   lastReply?: string;
   /** Last description of the case, handed to a volunteer if needed. */

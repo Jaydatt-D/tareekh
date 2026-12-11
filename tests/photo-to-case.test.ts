@@ -7,6 +7,7 @@ import { POST as turnRoute } from "@/app/api/v1/turn/route";
 import { composeOrderText } from "@/core/grounding/templates";
 import { LANG_CODES } from "@/core/domain/types";
 import { ORDER_PHRASES } from "@/core/orders/phrases";
+import { phrases } from "@/core/i18n/phrases";
 import { readOrder, readOrderFully } from "@/core/orders/reader";
 import { splitForSpeech } from "@/core/speech/parts";
 import { reloadConfig } from "@/platform/config";
@@ -42,6 +43,20 @@ describe("a photographed order", () => {
     const yes = await runTurn({ sessionId: "photo-case-0001", channel: "web", action: "yes" });
     expect(yes.kind).toBe("answer");
     expect(yes.card?.cnr).toBe(known().cnr);
+  });
+
+  it("a 'no' after a confirmed photo case is a plain no, not 'read out the CNR'", async () => {
+    await send({ cnr: known().cnr }, "photo-case-0004");
+    await runTurn({ sessionId: "photo-case-0004", channel: "web", action: "yes" });
+    // The reminder offer is answered (declined), so the question is not "left open".
+    await runTurn({ sessionId: "photo-case-0004", channel: "web", action: "no" });
+    vi.restoreAllMocks();
+    reloadConfig();
+    const offer = await runTurn({ sessionId: "photo-case-0004", channel: "web", text: "should I hire a new lawyer?", lang: "en" });
+    expect(offer.kind).toBe("advice");
+    const no = await runTurn({ sessionId: "photo-case-0004", channel: "web", action: "no" });
+    expect(no.text).toBe(phrases("en").no);
+    expect(no.text).not.toBe(phrases("en").noPhoto);
   });
 
   it("uses both names when no CNR was read", async () => {

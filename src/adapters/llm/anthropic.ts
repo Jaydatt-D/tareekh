@@ -28,6 +28,13 @@ import {
   toNotice,
   toUnderstanding,
   understandRequest,
+  CONVERSE_SYSTEM,
+  ConverseSchema,
+  SPEAK_SYSTEM,
+  SpeakSchema,
+  converseRequest,
+  speakRequest,
+  toConversed,
 } from "./jobs";
 
 const logger = log.child("llm");
@@ -100,5 +107,23 @@ export const anthropicLlm: LlmProvider = {
       messages: [{ role: "user", content: explainRequest(input) }],
     });
     return out && toExplanation(out);
+  },
+
+  async converse(input) {
+    const out = await parse<z.infer<typeof ConverseSchema>>("converse", LIMIT_MS.converse, {
+      format: zodOutputFormat(ConverseSchema),
+      system: CONVERSE_SYSTEM,
+      messages: [{ role: "user", content: converseRequest(input) }],
+    });
+    return out && toConversed(out);
+  },
+
+  async speak(input) {
+    const out = await parse<z.infer<typeof SpeakSchema>>("speak", LIMIT_MS.speak, {
+      format: zodOutputFormat(SpeakSchema),
+      system: SPEAK_SYSTEM,
+      messages: [{ role: "user", content: speakRequest(input) }],
+    });
+    return out?.text.trim() ? { text: out.text.trim() } : null;
   },
 };

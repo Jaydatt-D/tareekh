@@ -146,10 +146,11 @@ describe("Cloudflare Workers AI", () => {
 
   it("by default reads photos and understands loose speech, but never explains", async () => {
     expect([llm.available("photo"), llm.available("understand"), llm.available("explain")]).toEqual([true, true, false]);
-    // Exact things are left to the rules: no request for a CNR or a yes.
+    // Exact things are read by the rules: no request to understand a CNR
+    // (the model may still word the reply).
     const { fn } = mockFetch();
     await runTurn({ sessionId: `cf-${Math.random()}`, channel: "web", text: "BRPT010012342023", source: "typed" });
-    expect(fn).not.toHaveBeenCalled();
+    expect(fn.mock.calls.filter((c) => String((c[1] as { body?: string } | undefined)?.body ?? "").includes("NEW MESSAGE:"))).toHaveLength(0);
 
     process.env.CLOUDFLARE_AI_USE = "photo";
     reloadConfig();
