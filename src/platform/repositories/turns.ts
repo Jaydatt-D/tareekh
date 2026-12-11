@@ -2,6 +2,7 @@
 // step and how long each step took. Powers the console's Conversations page
 // and the latency numbers on the Overview.
 
+import crypto from "node:crypto";
 import { json, nowIso, num, store } from "@/platform/db";
 import type { Channel, Lang } from "@/core/domain/types";
 
@@ -73,7 +74,42 @@ function percentile(values: number[], p: number): number | undefined {
   return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
 }
 
+/** The log keeps a short hash of the conversation id, not the id itself. */
+export const sessionHash = (id: string) => crypto.createHash("sha1").update(id).digest("hex").slice(0, 10);
+
 export const turns = {
+  /** One turn by its request id, only if it belongs to one of these conversations. */
+  async byRequest(requestId: string, sessionIds: string[]): Promise<TurnLog | undefined> {
+    if (!sessionIds.length) return undefined;
+    const hashes = sessionIds.map(sessionHash);
+    const row = await (await store()).get<Row>(
+      `SELECT * FROM turns WHERE request_id = ? AND session_id IN (${hashes.map(() => "?").join(", ")}) ORDER BY id DESC LIMIT 1`,
+      requestId,
+      ...hashes,
+    );
+    return row ? toLog(row) : undefined;
+  },
+
+  /** The latest turns of these conversations, oldest first. */
+  async forSessions(sessionIds: string[], limit: number): Promise<TurnLog[]> {
+    if (!sessionIds.length) return [];
+    const hashes = sessionIds.map(sessionHash);
+    const rows = await (await store()).all<Row>(
+      `SELECT * FROM turns WHERE session_id IN (${hashes.map(() => "?").join(", ")}) ORDER BY id DESC LIMIT ?`,
+      ...hashes,
+      limit,
+    );
+    return rows.map(toLog).reverse();
+  },
+
+  /** The conversation's own turns, and each linked session's turns since it was linked. */
+  async forConversation(conversationId: string, linked: { sessionId: string; linkedAt: string }[], limit: number): Promise<TurnLog[]> {
+    const where = ["session_id = ?", ...linked.map(() => "(session_id = ? AND created_at >= ?)")].join(" OR ");
+    const args = [sessionHash(conversationId), ...linked.flatMap((l) => [sessionHash(l.sessionId), l.linkedAt])];
+    const rows = await (await store()).all<Row>(`SELECT * FROM turns WHERE ${where} ORDER BY id DESC LIMIT ?`, ...args, limit);
+    return rows.map(toLog).reverse();
+  },
+
   async add(t: Omit<TurnLog, "id" | "createdAt">): Promise<void> {
     await (await store()).run(
         `INSERT INTO turns (session_id, channel, input_kind, transcript, lang, intent, understood_by, reply_kind, reply_text, cnr,

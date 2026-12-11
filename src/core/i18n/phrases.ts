@@ -36,6 +36,24 @@ export type Phrases = {
   photoLimit: string;
   /** After an answer on the web: offer the reminder out loud. */
   remindOffer: string;
+  /** On the web, linked to Telegram: reminders would go to the chat. */
+  remindOfferTelegram: string;
+  /** Linking the app and the Telegram chat. */
+  linkConfirm: string;
+  linked: string;
+  linkFinishInApp: string;
+  linkDeclined: string;
+  linkHere: (url: string) => string;
+  unlinked: string;
+  codeBad: string;
+  /** "My old cases". */
+  historyList: (n: number) => string;
+  historyEmpty: string;
+  /** A case kept from a paper or a description, not (yet) in the court records. */
+  savedFromPaper: (details: string) => string;
+  savedFromWords: (details: string) => string;
+  savedRecap: (details: string) => string;
+  notCheckedYet: string;
   remindDeclined: string;
   /** "No" to the case found on a photographed paper: ask for its CNR. */
   noPhoto: string;
@@ -92,6 +110,20 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "अभी फ़ोटो पढ़ी नहीं जा सकी। थोड़ी देर में फिर कोशिश कीजिए, या केस के बारे में बोलिए।",
     photoLimit: "थोड़े समय में बहुत सारी फ़ोटो आ गईं। एक घंटे बाद फिर भेजिए, या केस के बारे में बोलिए।",
     remindOffer: "क्या तारीख़ से दो दिन पहले याद दिला दूँ? हाँ बोलिए, या कुछ और पूछिए।",
+    savedFromPaper: (d) => `यह केस अभी कोर्ट के रिकॉर्ड में नहीं मिला, इसलिए आपके काग़ज़ से सहेज लिया: ${d}.`,
+    savedFromWords: (d) => `यह केस अभी कोर्ट के रिकॉर्ड में नहीं मिला, इसलिए जैसा आपने बताया वैसा सहेज लिया: ${d}.`,
+    savedRecap: (d) => `आपके सहेजे केस से: ${d}.`,
+    notCheckedYet: "यह अभी कोर्ट से जाँचा नहीं गया है।",
+    linkConfirm: "क्या यह चैट आपके ब्राउज़र में खुले Tareekh ऐप से जोड़ दूँ? हाँ तभी दबाइए जब लिंक आपने ख़ुद खोला हो।",
+    historyList: (n) => `आपने ये केस पूछे थे (${n}). केस: एक चुनिए।`,
+    historyEmpty: "अभी तक आपने कोई केस नहीं पूछा। पक्षों के नाम, CNR या कोर्ट के कागज़ की फ़ोटो भेजिए।",
+    remindOfferTelegram: "क्या तारीख़ से दो दिन पहले आपके Telegram पर याद दिला दूँ? हाँ बोलिए, या कुछ और पूछिए।",
+    linked: "Tareekh ऐप से जुड़ गया ✓ अब ऐप और यहाँ एक ही बातचीत चलेगी।",
+    linkFinishInApp: "बस एक क़दम: अब Tareekh ऐप में हाँ दबाइए, तभी जुड़ाव पूरा होगा।",
+    linkDeclined: "ऐप में मना किया गया, इसलिए यह चैट नहीं जुड़ी।",
+    linkHere: (url) => `यह लिंक खोलिए, ऐप इसी बातचीत से जुड़ जाएगा (10 मिनट तक):\n${url}`,
+    unlinked: "ऐप से जुड़ाव हटा दिया। यह चैट अब अलग चलेगी।",
+    codeBad: "यह कोड काम नहीं किया। ऐप में नया कोड बनाइए।",
     remindDeclined: "ठीक है। केस के बारे में कुछ और पूछना हो तो पूछिए।",
     noPhoto: "ठीक है। कागज़ पर छपा CNR नंबर पढ़कर बताइए। इसमें 16 अक्षर और अंक होते हैं।",
     needsCheck: "कोई बात अलग लगे तो अपने कोर्ट नोटिस या कोर्ट ऑफ़िस से मिला लें।",
@@ -143,6 +175,20 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "I couldn't read the photo just now. Please try again in a moment, or tell me about your case.",
     photoLimit: "Too many photos in a short time. Please send it again in an hour, or tell me about your case.",
     remindOffer: "Shall I remind you two days before the date? Say yes, or ask something else.",
+    savedFromPaper: (d) => `I couldn't find this case in the court records yet, so I've saved it from your paper: ${d}.`,
+    savedFromWords: (d) => `I couldn't find this case in the court records yet, so I've saved it as you told me: ${d}.`,
+    savedRecap: (d) => `From your saved cases: ${d}.`,
+    notCheckedYet: "It isn't checked with the court yet.",
+    linkConfirm: "Link this chat to the Tareekh app open in your browser? Tap yes only if you opened the link yourself.",
+    historyList: (n) => `Cases you asked about (${n}). Pick one.`,
+    historyEmpty: "You haven't asked about a case yet. Send the party names, the CNR, or a photo of a court paper.",
+    remindOfferTelegram: "Shall I remind you on Telegram two days before the date? Say yes, or ask something else.",
+    linked: "Linked to the Tareekh app ✓ The app and this chat are now one conversation.",
+    linkFinishInApp: "Almost done: now tap Yes in the Tareekh app to finish linking.",
+    linkDeclined: "The app said no, so this chat was not linked.",
+    linkHere: (url) => `Open this link and the app joins this conversation (works for 10 minutes):\n${url}`,
+    unlinked: "Unlinked from the app. This chat now runs on its own.",
+    codeBad: "That code didn't work. Make a new one in the app.",
     remindDeclined: "Okay. Ask me anything else about your case.",
     noPhoto: "Okay. Please read out the CNR number printed on the paper. It has 16 letters and numbers.",
     needsCheck: "If anything looks different, check your court notice or the court office.",
@@ -194,6 +240,20 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "आत्ता फोटो वाचता आला नाही. थोड्या वेळाने पुन्हा प्रयत्न करा, किंवा केसबद्दल बोला.",
     photoLimit: "थोड्या वेळात खूप फोटो आले. एका तासाने पुन्हा पाठवा, किंवा केसबद्दल बोला.",
     remindOffer: "तारखेच्या दोन दिवस आधी आठवण करून देऊ का? हो म्हणा, किंवा दुसरे काही विचारा.",
+    savedFromPaper: (d) => `हा केस अजून कोर्टाच्या नोंदीत सापडला नाही, म्हणून तुमच्या कागदावरून जतन केला: ${d}.`,
+    savedFromWords: (d) => `हा केस अजून कोर्टाच्या नोंदीत सापडला नाही, म्हणून तुम्ही सांगितल्याप्रमाणे जतन केला: ${d}.`,
+    savedRecap: (d) => `तुमच्या जतन केलेल्या केसमधून: ${d}.`,
+    notCheckedYet: "हे अजून कोर्टाकडून तपासलेले नाही.",
+    linkConfirm: "हे चॅट तुमच्या ब्राउझरमधील Tareekh ॲपशी जोडू का? लिंक तुम्ही स्वतः उघडली असेल तरच हो दाबा.",
+    historyList: (n) => `तुम्ही विचारलेले केस (${n}). एक निवडा.`,
+    historyEmpty: "तुम्ही अजून कोणताही केस विचारलेला नाही. पक्षांची नावे, CNR किंवा कोर्टाच्या कागदाचा फोटो पाठवा.",
+    remindOfferTelegram: "तारखेच्या दोन दिवस आधी तुमच्या Telegram वर आठवण करून देऊ का? हो म्हणा, किंवा दुसरे काही विचारा.",
+    linked: "Tareekh ॲपशी जोडले ✓ आता ॲप आणि हे चॅट एकच संवाद आहे.",
+    linkFinishInApp: "जवळजवळ झाले: आता Tareekh ॲपमध्ये हो दाबा, मगच जोडणी पूर्ण होईल.",
+    linkDeclined: "ॲपमध्ये नकार दिला, म्हणून हे चॅट जोडले नाही.",
+    linkHere: (url) => `ही लिंक उघडा, ॲप याच संवादाशी जोडले जाईल (10 मिनिटे चालेल):\n${url}`,
+    unlinked: "ॲपशी जोडणी काढली. हे चॅट आता वेगळे चालेल.",
+    codeBad: "हा कोड चालला नाही. ॲपमध्ये नवीन कोड बनवा.",
     remindDeclined: "ठीक आहे. केसबद्दल आणखी काही विचारायचे असेल तर विचारा.",
     noPhoto: "ठीक आहे. कागदावर छापलेला CNR नंबर वाचून सांगा. त्यात 16 अक्षरे आणि अंक असतात.",
     needsCheck: "काही वेगळं वाटलं तर कोर्ट नोटीस किंवा कोर्ट ऑफिसमध्ये खात्री करा.",
@@ -245,6 +305,20 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "এখন ছবিটি পড়া গেল না। একটু পরে আবার চেষ্টা করুন, অথবা মামলার কথা বলুন।",
     photoLimit: "অল্প সময়ে অনেক ছবি এসেছে। এক ঘণ্টা পরে আবার পাঠান, অথবা মামলার কথা বলুন।",
     remindOffer: "তারিখের দুদিন আগে মনে করিয়ে দেব? হ্যাঁ বলুন, অথবা অন্য কিছু জিজ্ঞেস করুন।",
+    savedFromPaper: (d) => `মামলাটি এখনও আদালতের রেকর্ডে পাইনি, তাই আপনার কাগজ থেকে রেখে দিলাম: ${d}.`,
+    savedFromWords: (d) => `মামলাটি এখনও আদালতের রেকর্ডে পাইনি, তাই আপনি যেমন বললেন তেমন রেখে দিলাম: ${d}.`,
+    savedRecap: (d) => `আপনার রাখা মামলা থেকে: ${d}.`,
+    notCheckedYet: "এটি এখনও আদালতের সঙ্গে মেলানো হয়নি।",
+    linkConfirm: "এই চ্যাটটি আপনার ব্রাউজারে খোলা Tareekh অ্যাপের সঙ্গে যুক্ত করব? লিংকটি নিজে খুলে থাকলে তবেই হ্যাঁ চাপুন।",
+    historyList: (n) => `আপনি যে মামলাগুলি জিজ্ঞেস করেছিলেন (${n}). একটি বেছে নিন।`,
+    historyEmpty: "আপনি এখনও কোনো মামলা জিজ্ঞেস করেননি। পক্ষদের নাম, CNR বা আদালতের কাগজের ছবি পাঠান।",
+    remindOfferTelegram: "তারিখের দুদিন আগে আপনার Telegram-এ মনে করিয়ে দেব? হ্যাঁ বলুন, অথবা অন্য কিছু জিজ্ঞেস করুন।",
+    linked: "Tareekh অ্যাপের সঙ্গে যুক্ত হল ✓ এখন অ্যাপ আর এই চ্যাট একই কথোপকথন।",
+    linkFinishInApp: "প্রায় হয়ে গেছে: এবার Tareekh অ্যাপে হ্যাঁ চাপুন, তবেই যুক্ত হবে।",
+    linkDeclined: "অ্যাপে না বলা হয়েছে, তাই এই চ্যাট যুক্ত হয়নি।",
+    linkHere: (url) => `এই লিংকটি খুলুন, অ্যাপ এই কথোপকথনে যুক্ত হবে (১০ মিনিট চলবে):\n${url}`,
+    unlinked: "অ্যাপ থেকে আলাদা করা হল। এই চ্যাট এখন আলাদা চলবে।",
+    codeBad: "কোডটি কাজ করেনি। অ্যাপে নতুন কোড বানান।",
     remindDeclined: "ঠিক আছে। মামলা নিয়ে আর কিছু জানতে চাইলে জিজ্ঞেস করুন।",
     noPhoto: "ঠিক আছে। কাগজে ছাপা CNR নম্বরটি পড়ে বলুন। এতে 16টি অক্ষর ও সংখ্যা থাকে।",
     needsCheck: "কিছু আলাদা মনে হলে কোর্টের নোটিস বা কোর্ট অফিসে মিলিয়ে নিন।",
@@ -296,6 +370,20 @@ const BASE: Record<BaseLang, Phrases> = {
     photoFailed: "இப்போது புகைப்படத்தைப் படிக்க முடியவில்லை. சிறிது நேரத்தில் மீண்டும் முயலுங்கள், அல்லது வழக்கைப் பற்றிச் சொல்லுங்கள்.",
     photoLimit: "குறுகிய நேரத்தில் நிறைய புகைப்படங்கள் வந்துவிட்டன. ஒரு மணி நேரம் கழித்து மீண்டும் அனுப்புங்கள், அல்லது வழக்கைப் பற்றிச் சொல்லுங்கள்.",
     remindOffer: "தேதிக்கு இரண்டு நாள் முன்பு நினைவூட்டட்டுமா? ஆம் என்று சொல்லுங்கள், அல்லது வேறு ஏதாவது கேளுங்கள்.",
+    savedFromPaper: (d) => `இந்த வழக்கு இன்னும் நீதிமன்றப் பதிவுகளில் கிடைக்கவில்லை, எனவே உங்கள் காகிதத்திலிருந்து சேமித்தேன்: ${d}.`,
+    savedFromWords: (d) => `இந்த வழக்கு இன்னும் நீதிமன்றப் பதிவுகளில் கிடைக்கவில்லை, எனவே நீங்கள் சொன்னபடி சேமித்தேன்: ${d}.`,
+    savedRecap: (d) => `நீங்கள் சேமித்த வழக்குகளிலிருந்து: ${d}.`,
+    notCheckedYet: "இது இன்னும் நீதிமன்றத்துடன் சரிபார்க்கப்படவில்லை.",
+    linkConfirm: "இந்த அரட்டையை உங்கள் உலாவியில் திறந்துள்ள Tareekh செயலியுடன் இணைக்கட்டுமா? இணைப்பை நீங்களே திறந்திருந்தால் மட்டும் ஆம் அழுத்துங்கள்.",
+    historyList: (n) => `நீங்கள் கேட்ட வழக்குகள் (${n}). ஒன்றைத் தேர்ந்தெடுங்கள்.`,
+    historyEmpty: "நீங்கள் இன்னும் எந்த வழக்கையும் கேட்கவில்லை. தரப்பினர் பெயர்கள், CNR அல்லது நீதிமன்றக் காகிதத்தின் புகைப்படத்தை அனுப்புங்கள்.",
+    remindOfferTelegram: "தேதிக்கு இரண்டு நாள் முன்பு உங்கள் Telegram-இல் நினைவூட்டட்டுமா? ஆம் என்று சொல்லுங்கள், அல்லது வேறு ஏதாவது கேளுங்கள்.",
+    linked: "Tareekh செயலியுடன் இணைந்தது ✓ இனி செயலியும் இந்த அரட்டையும் ஒரே உரையாடல்.",
+    linkFinishInApp: "கிட்டத்தட்ட முடிந்தது: இணைப்பை முடிக்க இப்போது Tareekh செயலியில் ஆம் அழுத்துங்கள்.",
+    linkDeclined: "செயலியில் வேண்டாம் என்று சொல்லப்பட்டது, அதனால் இந்த அரட்டை இணைக்கப்படவில்லை.",
+    linkHere: (url) => `இந்த இணைப்பைத் திறந்தால் செயலி இந்த உரையாடலில் சேரும் (10 நிமிடம் வேலை செய்யும்):\n${url}`,
+    unlinked: "செயலியிலிருந்து பிரிக்கப்பட்டது. இந்த அரட்டை இனி தனியாக இயங்கும்.",
+    codeBad: "அந்தக் குறியீடு வேலை செய்யவில்லை. செயலியில் புதியது உருவாக்குங்கள்.",
     remindDeclined: "சரி. வழக்கைப் பற்றி வேறு ஏதாவது கேட்கலாம்.",
     noPhoto: "சரி. காகிதத்தில் அச்சிடப்பட்ட CNR எண்ணைப் படித்துச் சொல்லுங்கள். அதில் 16 எழுத்துகளும் எண்களும் இருக்கும்.",
     needsCheck: "ஏதாவது வேறுபாடு தெரிந்தால் நீதிமன்ற அறிவிப்பு அல்லது நீதிமன்ற அலுவலகத்தில் சரிபார்க்கவும்.",

@@ -1,0 +1,42 @@
+// One beat of the background work, for hosts where nothing runs between
+// requests (Vercel): send due reminders and updates, clean up, and refresh
+// tracked cases at most once per WATCH_INTERVAL_MINUTES. Supabase pg_cron
+// calls it every minute through /api/cron/tick; Vercel Cron once a day as a
+// safety net. A long-running server (npm start, Docker) has its own loops.
+
+import crypto from "node:crypto";
+import { config } from "@/platform/config";
+import { log } from "@/platform/logger";
+import { leases } from "@/platform/repositories/leases";
+import { outboxService } from "@/services/outbox-service";
+import { cleanup } from "@/services/cleanup";
+import { runCaseWatch } from "@/services/watch-service";
+
+export type TickReport = { sent: number; cleaned: Record<string, number>; watched: boolean; errors: string[] };
+
+export async function tick(now: Date = new Date()): Promise<TickReport> {
+  const report: TickReport = { sent: 0, cleaned: {}, watched: false, errors: [] };
+  const step = async (name: string, fn: () => Promise<void>) => {
+    try {
+      await fn();
+    } catch (err) {
+      report.errors.push(name);
+      log.error("tick step failed", { component: "tick", step: name, err });
+    }
+  };
+  await step("outbox", async () => {
+    report.sent = await outboxService.dispatchDue();
+  });
+  await step("cleanup", async () => {
+    report.cleaned = await cleanup(now);
+  });
+  await step("watch", async () => {
+    // A fresh holder each time: the lease is only granted once it has expired,
+    // so Case Watch runs at most once per interval however often the tick comes.
+    const watchMs = config.schedule.watchIntervalMinutes * 60_000;
+    if (!(await leases.acquire("case-watch-tick", `tick-${crypto.randomUUID()}`, watchMs, now))) return;
+    await runCaseWatch();
+    report.watched = true;
+  });
+  return report;
+}

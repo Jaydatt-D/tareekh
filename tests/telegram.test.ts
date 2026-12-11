@@ -2,22 +2,25 @@
 // automatic reminders to the same chat, and delivery from the outbox.
 // The Bot API is faked: every call is recorded instead of sent.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 const pending: Promise<unknown>[] = [];
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => void pending.push(Promise.resolve().then(fn)) }));
 
 import { reloadConfig, config } from "@/platform/config";
+import { todayIst } from "@/core/speech/format";
 import { useMemoryDbForTests } from "@/platform/db";
 import { deliveryChannelFor, outbox, subscriptions } from "@/platform/repositories/outbox";
 import { turns } from "@/platform/repositories/turns";
 import { sessions } from "@/platform/repositories/sessions";
 import { phrases } from "@/core/i18n/phrases";
 import { POST as webhook } from "@/app/api/telegram/route";
-import { speech } from "@/adapters";
+import { audioIdFor, speech } from "@/adapters";
+import { audioStore } from "@/platform/repositories/audio";
+import { people } from "@/platform/repositories/people";
 import { outboxService } from "@/services/outbox-service";
 import { cnrFromSpeech, withoutClockTimes } from "@/core/cnr/cnr";
-import { nowIso } from "@/platform/db";
+import { nowIso, store } from "@/platform/db";
 
 type Call = { method: string; body: Record<string, unknown> };
 let calls: Call[] = [];
@@ -51,9 +54,16 @@ async function send(update: Record<string, unknown>, secret = config.telegram.we
 
 const text = (t: string, chatId = 42) => ({ message: { message_id: 1, chat: { id: chatId, type: "private" }, from: { id: chatId, language_code: "en" }, text: t } });
 let nextTap = 1;
-const tap = (data: string, chatId = 42, messageId?: number) => ({
-  callback_query: { id: `cb${nextTap++}`, from: { id: chatId }, data, message: { ...(messageId === undefined ? {} : { message_id: messageId }), chat: { id: chatId } } },
+const tap = (data: string, chatId = 42, messageId?: number, who: { first_name?: string; username?: string } = {}) => ({
+  callback_query: { id: `cb${nextTap++}`, from: { id: chatId, language_code: "en", ...who }, data, message: { ...(messageId === undefined ? {} : { message_id: messageId }), chat: { id: chatId } } },
 });
+/** Yes in the browser, after Yes in the chat. */
+async function confirmInApp(webSession: string): Promise<boolean> {
+  const { finishLinkInApp } = await import("@/services/telegram-service");
+  const done = await finishLinkInApp(webSession);
+  await Promise.all(pending.splice(0));
+  return done;
+}
 const sent = () => calls.filter((c) => c.method === "sendMessage");
 
 beforeEach(async () => {
@@ -61,6 +71,8 @@ beforeEach(async () => {
   process.env.TELEGRAM_BOT_TOKEN = "123456:test-token";
   reloadConfig();
   await useMemoryDbForTests();
+  // Every test talks as chat 42: start each with fresh rate limits.
+  (globalThis as { __tareekhBuckets?: Map<string, unknown> }).__tareekhBuckets?.clear();
   fakeTelegram();
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -99,6 +111,14 @@ describe("Telegram webhook", () => {
   it("starts over on /start and answers each update only once", async () => {
     await send({ update_id: 7, ...text("/start") });
     await send({ update_id: 7, ...text("/start") });
+    expect(sent()).toHaveLength(1);
+  });
+
+  it("the same message reaching two servers is answered once", async () => {
+    const { forgetSeenUpdates } = await import("@/services/telegram-service");
+    await send({ update_id: 8, ...text("/start") });
+    forgetSeenUpdates(); // a second server has its own memory
+    await send({ update_id: 8, ...text("/start") });
     expect(sent()).toHaveLength(1);
   });
 
@@ -161,6 +181,66 @@ describe("Telegram voice notes", () => {
   });
 });
 
+describe("Telegram voice replies: only when spoken to", () => {
+  let made: string[] = [];
+  beforeEach(() => {
+    made = [];
+    vi.spyOn(speech, "serverTtsAvailable").mockReturnValue(true);
+    vi.spyOn(speech, "synthesize").mockImplementation(async (words, lang) => {
+      made.push(words);
+      const id = audioIdFor(words, lang);
+      await audioStore.put(id, Buffer.from([1, 2]), "audio/mpeg", null);
+      return { id, url: `/api/audio/${id}`, provider: "sarvam", cached: false, ms: 5 };
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete process.env.TELEGRAM_VOICE_REPLIES;
+    reloadConfig();
+  });
+  const voiceNotes = () => calls.filter((c) => c.method === "sendVoice" || c.method === "sendAudio");
+
+  it("typed text gets a text reply and no voice note", async () => {
+    await send(text("Ram Prasad vs Shyam Lal Patna"));
+    expect(sent()).toHaveLength(1);
+    expect(voiceNotes()).toHaveLength(0);
+    expect(made).toEqual([]);
+  });
+
+  it("a voice note gets a voice note back", async () => {
+    vi.spyOn(speech, "transcribe").mockResolvedValue({ value: { text: "Ram Prasad vs Shyam Lal Patna", lang: "en" }, provider: "sarvam" } as never);
+    await send({ message: { message_id: 4, chat: { id: 42, type: "private" }, from: { id: 42 }, voice: { file_id: "v3", mime_type: "audio/ogg" } } });
+    expect(voiceNotes()).toHaveLength(1);
+    expect(made).toHaveLength(1);
+  });
+
+  it("TELEGRAM_VOICE_REPLIES=never sends no voice even to a voice note", async () => {
+    process.env.TELEGRAM_VOICE_REPLIES = "never";
+    reloadConfig();
+    vi.spyOn(speech, "transcribe").mockResolvedValue({ value: { text: "Ram Prasad vs Shyam Lal Patna", lang: "en" }, provider: "sarvam" } as never);
+    await send({ message: { message_id: 5, chat: { id: 42, type: "private" }, from: { id: 42 }, voice: { file_id: "v4" } } });
+    expect(voiceNotes()).toHaveLength(0);
+    expect(made).toEqual([]);
+  });
+
+  it("a reminder is spoken only to someone whose last message was a voice note", async () => {
+    await send(text("Ram Prasad vs Shyam Lal Patna"));
+    await send(tap("yes"));
+    const [item] = await outbox.list({ status: "pending" });
+    calls = [];
+    made = [];
+    await outboxService.sendNow(item.id);
+    expect(voiceNotes()).toHaveLength(0);
+    expect(made).toEqual([]);
+
+    await people.setPrefersVoice("tg-42", true);
+    await (await store()).run("UPDATE outbox SET status = 'pending' WHERE id = ?", item.id);
+    calls = [];
+    await outboxService.sendNow(item.id);
+    expect(voiceNotes()).toHaveLength(1);
+  });
+});
+
 describe("Telegram reminders", () => {
   it("are delivered to the chat from the outbox", async () => {
     await send(text("Ram Prasad vs Shyam Lal Patna"));
@@ -210,6 +290,12 @@ describe("Telegram fixes from the first real chat", () => {
   });
 
   it("sends a reminder that is already due right after the reply", async () => {
+    // Noon in India today: the sample hearing is two days off, so its
+    // reminder (8 am today) is due. Without a fixed hour this only passed
+    // between 8 am and midnight IST. (Today, not a fixed date: the sample
+    // cases are dated from the real day.)
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${todayIst()}T12:00:00+05:30`) });
+    onTestFinished(() => void vi.useRealTimers());
     await send(text("Ram Prasad vs Shyam Lal Patna"));
     await send(tap("yes", 42, 5));
     const items = await outbox.list({ cnr: "BRPT010012342023" });
@@ -236,3 +322,163 @@ describe("clock times", () => {
     expect(cnrFromSpeech("Patna10:05 PM").cnr).toBeUndefined();
   });
 });
+
+describe("linking from the bot", () => {
+  const buttonData = (call: Call) => (call.body.reply_markup as { inline_keyboard: { callback_data: string }[][] }).inline_keyboard.flat().map((b) => b.callback_data);
+
+  it("/start with the app's link asks first; Yes joins the browser and answers the case on screen", async () => {
+    const { linkCodes, links } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("token", "web-browser-0042", "BRPT010012342023");
+    await send(text(`/start ${code}`));
+    const ask = sent()[0];
+    expect(String(ask.body.text)).toBe(phrases("en").linkConfirm);
+    // A link someone forwarded does nothing until the person taps Yes.
+    expect(await links.conversationFor("web-browser-0042")).toBe("web-browser-0042");
+    const [yes] = buttonData(ask);
+    calls = [];
+    await send(tap(yes, 42, 901));
+    // The chat's Yes isn't enough: the browser has to say yes too.
+    expect(await links.conversationFor("web-browser-0042")).toBe("web-browser-0042");
+    expect(String(sent()[0].body.text)).toBe(phrases("en").linkFinishInApp);
+    calls = [];
+    expect(await confirmInApp("web-browser-0042")).toBe(true);
+    expect(await links.conversationFor("web-browser-0042")).toBe("tg-42");
+    const texts = sent().map((c) => String(c.body.text));
+    expect(texts[0]).toBe(phrases("en").linked);
+    expect(texts.some((t) => t.includes("📅"))).toBe(true);
+  });
+
+  it("the browser sees who is asking, and No there leaves it unlinked and tells the chat", async () => {
+    const { linkCodes, links } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("token", "web-browser-0050");
+    await send(text(`/start ${code}`, 51));
+    const [yes] = buttonData(sent()[0]);
+    await send(tap(yes, 51, 910, { first_name: "Mallory https://evil.example/x", username: "mal_lory" }));
+    expect((await linkCodes.offerFor("web-browser-0050"))?.name).toBe("@mal_lory");
+    calls = [];
+    const { declineLinkInApp } = await import("@/services/telegram-service");
+    await declineLinkInApp("web-browser-0050");
+    expect(await links.conversationFor("web-browser-0050")).toBe("web-browser-0050");
+    expect(await linkCodes.offerFor("web-browser-0050")).toBeNull();
+    expect(sent().map((c) => [c.body.chat_id, String(c.body.text)])).toEqual([["51", phrases("en").linkDeclined]]);
+    expect(await confirmInApp("web-browser-0050")).toBe(false); // nothing left to confirm
+  });
+
+  it("a name without a username is shown plain, with links taken out", async () => {
+    const { linkCodes } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("token", "web-browser-0052");
+    await send(text(`/start ${code}`, 53));
+    await send(tap(buttonData(sent()[0])[0], 53, 911, { first_name: "Mallory https://evil.example/x" }));
+    expect((await linkCodes.offerFor("web-browser-0052"))?.name).toBe("Mallory (no username)");
+  });
+
+  it("a first name can't pass itself off as a username", async () => {
+    const { linkCodes } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("token", "web-browser-0058");
+    await send(text(`/start ${code}`, 59));
+    await send(tap(buttonData(sent()[0])[0], 59, 914, { first_name: "@asha_k" }));
+    expect((await linkCodes.offerFor("web-browser-0058"))?.name).toBe("asha_k (no username)");
+  });
+
+  it("a second chat can't replace the one the browser is being asked about", async () => {
+    const { linkCodes } = await import("@/platform/repositories/links");
+    const a = await linkCodes.create("token", "web-browser-0054");
+    const b = await linkCodes.create("digits", "web-browser-0054");
+    await send(text(`/start ${a.code}`, 55));
+    await send(tap(buttonData(sent()[0])[0], 55, 912));
+    calls = [];
+    await send(text(b.code, 56));
+    await send(tap(buttonData(sent()[0])[0], 56, 913));
+    expect(String(sent().at(-1)?.body.text)).toBe(phrases("en").codeBad);
+    expect((await linkCodes.offerFor("web-browser-0054"))?.conversationId).toBe("tg-55");
+  });
+
+  it("No leaves the chat unlinked, and a used link gets 'that code didn't work'", async () => {
+    const { linkCodes, links } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("token", "web-browser-0042");
+    await send(text(`/start ${code}`));
+    const [, no] = buttonData(sent()[0]);
+    await send(tap(no, 42, 902));
+    expect(await links.conversationFor("web-browser-0042")).toBe("web-browser-0042");
+    calls = [];
+    await send(text(`/start ${code}`));
+    expect(String(sent()[0].body.text)).toBe(phrases("en").codeBad);
+  });
+
+  it("digit guesses are limited across all chats, not just one", async () => {
+    const { linkCodes, links } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("digits", "web-browser-0045");
+    const wrong = code === "000000" ? "111111" : "000000";
+    for (let chat = 1000; chat < 1031; chat++) await send(text(wrong, chat));
+    // A new server, with empty memory, still knows: the count is in the database.
+    (globalThis as { __tareekhBuckets?: Map<string, unknown> }).__tareekhBuckets?.clear();
+    await send(text(code, 2000)); // right code, but 31 wrong guesses were just made
+    expect(await links.conversationFor("web-browser-0045")).toBe("web-browser-0045");
+  });
+
+  it("six digits link when a code is waiting, and are tried at most 5 times in 10 minutes", async () => {
+    const { linkCodes, links } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("digits", "web-browser-0043");
+    for (let i = 0; i < 5; i++) await send(text(code === "000000" ? "111111" : "000000", 77));
+    calls = [];
+    await send(text(code, 77)); // the right code, but too many tries
+    expect(await links.conversationFor("web-browser-0043")).toBe("web-browser-0043");
+    calls = [];
+    await send(text(`/link ${code}`));
+    const [yes] = buttonData(sent()[0]); // asked first
+    await send(tap(yes, 42, 904));
+    await confirmInApp("web-browser-0043");
+    expect(await links.conversationFor("web-browser-0043")).toBe("tg-42");
+  });
+
+  it("six digits that match no code go on as an ordinary message even while someone's code is waiting; /link 000000 still says the code didn't work", async () => {
+    const { linkCodes } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("digits", "web-browser-0046");
+    const other = code === "123456" ? "654321" : "123456";
+    await send(text(other));
+    expect(String(sent()[0].body.text)).not.toBe(phrases("en").codeBad);
+    expect((await turns.list({ limit: 5 })).length).toBe(1);
+    calls = [];
+    await send(text(`/link ${other}`));
+    expect(String(sent()[0].body.text)).toBe(phrases("en").codeBad);
+  });
+
+  it("six digits that match a code ask Yes/No in the chat before linking", async () => {
+    const { linkCodes, links } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("digits", "web-browser-0047");
+    await send(text(code, 48));
+    expect(await links.conversationFor("web-browser-0047")).toBe("web-browser-0047"); // not yet
+    expect(String(sent()[0].body.text)).toBe(phrases("en").linkConfirm);
+    const [yes] = buttonData(sent()[0]);
+    await send(tap(yes, 48, 903));
+    expect(await links.conversationFor("web-browser-0047")).toBe("web-browser-0047"); // the browser hasn't said yes
+    await confirmInApp("web-browser-0047");
+    expect(await links.conversationFor("web-browser-0047")).toBe("tg-48");
+  });
+
+  it("six digits with no code waiting are an ordinary message", async () => {
+    await send(text("123456"));
+    expect(String(sent()[0].body.text)).not.toBe(phrases("en").codeBad);
+    expect((await turns.list({ limit: 5 })).length).toBe(1);
+  });
+
+  it("/link gives a web link that opens the app linked, and /unlink undoes every link", async () => {
+    const { linkCodes, links } = await import("@/platform/repositories/links");
+    const { linkService } = await import("@/services/link-service");
+    await send(text("Ram Prasad vs Shyam Lal Patna"));
+    await send(tap("yes"));
+    calls = [];
+    await send(text("/link"));
+    const msg = String(sent()[0].body.text);
+    const token = /\?link=([A-Za-z0-9_-]+)/.exec(msg)?.[1];
+    expect(token).toBeTruthy();
+    expect(await linkCodes.consume(token!, "token")).toEqual({ ownerId: "tg-42", cnr: "BRPT010012342023" });
+
+    await linkService.join("web-browser-0044", "tg-42");
+    calls = [];
+    await send(text("/unlink"));
+    expect(String(sent()[0].body.text)).toBe(phrases("en").unlinked);
+    expect(await links.conversationFor("web-browser-0044")).toBe("web-browser-0044");
+  });
+});
+

@@ -11,6 +11,7 @@ import { caseCard } from "@/services/case-card";
 import { caseService } from "@/services/case-service";
 import { CaseFile } from "@/components/app/case-file";
 import { ListenButton, RemindForm } from "@/components/app/case-actions";
+import { TelegramLink } from "@/components/app/telegram-link";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +96,8 @@ export default async function CasePage({ params, searchParams }: Props) {
           </ol>
         </section>
       </div>
+
+      <TelegramLink cnr={cnr} lang={lang} framed />
 
       <details className="mt-5 rounded-[1.75rem] bg-card p-5">
         <summary className="display flex min-h-11 cursor-pointer items-center text-lg">Why Tareekh says this</summary>

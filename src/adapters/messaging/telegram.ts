@@ -6,6 +6,9 @@
 import { config } from "@/platform/config";
 import { AppError } from "@/platform/errors";
 
+/** Telegram's address; TELEGRAM_API_BASE points it at a stand-in for the live smoke test. */
+const apiBase = () => (process.env.TELEGRAM_API_BASE || "https://api.telegram.org").replace(/\/+$/, "");
+
 /** A row of tap buttons; `data` comes back in the callback_query (max 64 bytes). */
 export type TelegramButton = { text: string; data: string };
 
@@ -25,7 +28,7 @@ type ApiReply<T> = { ok: boolean; result?: T; description?: string; error_code?:
 
 async function api<T>(method: string, body: Record<string, unknown> | FormData): Promise<T> {
   const isForm = body instanceof FormData;
-  const res = await fetch(`https://api.telegram.org/bot${token()}/${method}`, {
+  const res = await fetch(`${apiBase()}/bot${token()}/${method}`, {
     method: "POST",
     headers: isForm ? undefined : { "Content-Type": "application/json" },
     body: isForm ? body : JSON.stringify(body),
@@ -82,7 +85,7 @@ export const telegram = {
     try {
       const f = await api<{ file_path?: string; file_size?: number }>("getFile", { file_id: fileId });
       if (!f.file_path || (f.file_size ?? 0) > 20 * 1024 * 1024) return null;
-      const res = await fetch(`https://api.telegram.org/file/bot${token()}/${f.file_path}`, { signal: AbortSignal.timeout(30_000) });
+      const res = await fetch(`${apiBase()}/file/bot${token()}/${f.file_path}`, { signal: AbortSignal.timeout(30_000) });
       return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
     } catch {
       return null;

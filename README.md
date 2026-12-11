@@ -98,6 +98,8 @@ Copy `.env.example` to `.env` and fill in what you have. Each one is independent
 | `FIRECRAWL_API_KEY` | [Firecrawl](https://docs.firecrawl.dev) | Live eCourts case status by CNR |
 | `ECOURTS_API_URL` | Partner API | Alternative live case source |
 | `TWILIO_*` | Twilio | WhatsApp bot, phone line, reminders |
+| `TELEGRAM_BOT_TOKEN` | Telegram (free) | The Telegram bot: chat, voice notes, photos, reminders, linking with the app |
+| `CRON_SECRET` | — | The background tick: reminders, case checks, cleanup (see "Background jobs") |
 | `CONSOLE_PASSWORD` | — | Locks `/console` |
 
 ### Use Supabase
@@ -117,6 +119,28 @@ At start-up Tareekh switches on row-level security for every table in `public`. 
 - Paste the contents of `certs/supabase-ca.crt` into `DATABASE_CA_CERT`. It accepts the certificate text as well as a path.
 - Pick the Tokyo region (`hnd1`) for Functions, so the database is close.
 
+### Telegram and the app, together
+
+1. Create a bot with @BotFather, put its token in `TELEGRAM_BOT_TOKEN`, set `PUBLIC_BASE_URL`, and run `npm run telegram:webhook`. Run it again after updating the app: it also sets the bot's menu (`/history`, `/link`, `/unlink`).
+2. A case page shows **Continue on Telegram**: a one-tap link on a phone, a QR code on a computer, or a 6-digit code to send the bot. Telegram asks before linking, then the app asks too, naming the Telegram account, so someone who only saw the code can't link. From the bot, `/link` sends a link that opens the app, which also asks first.
+3. Once linked, the app and the chat share one conversation and one case file. A question can start in one and finish in the other. `/unlink` in the bot or **Disconnect** in the app undoes it.
+4. "My cases" (or `/history`) lists earlier cases. A case the court records don't have yet can be added from a photo of a paper or by saying "A vs B, the court": it is kept and marked as not checked with the court.
+5. Replies speak only when spoken to: a voice note gets a voice reply, typed text gets text (on the web, a **Listen** button). See `TELEGRAM_VOICE_REPLIES` and `WEB_VOICE_REPLIES`.
+
+### Background jobs (Vercel and Supabase)
+
+Vercel's free plan runs its own cron once a day, so the minute-by-minute tick comes from Supabase:
+
+1. Set `CRON_SECRET` (any long random string) in Vercel and in `.env`, and deploy.
+2. Once, from a computer with `DATABASE_URL` in `.env`: `npm run supabase:cron -- --url https://your-site`. It stores the address and the secret in Supabase Vault and schedules `tareekh-tick` every minute. `-- --status` shows it, `-- --remove` stops it.
+3. Check the deployed site: `npm run smoke:live -- https://your-site`. It sends three messages to the bot as your own chat (`SMOKE_TELEGRAM_CHAT_ID`), waits for the answers, and runs the tick.
+
+Cleanup: one-off leftovers go after `CLEANUP_AFTER_MINUTES` (15), and conversations after `CONVERSATION_KEEP_HOURS` (24) of silence. Saved cases, links and reminders stay. Database changes apply themselves on start.
+
+### API usage
+
+`/console/usage` shows, for each service, whether a key is set, the calls and failures counted by the app today and this week, the provider's own figures where it shares them (OpenRouter credit, ElevenLabs characters, Twilio balance, Firecrawl credits, Telegram webhook, database size), and a link to each dashboard. Lock it with `CONSOLE_PASSWORD`.
+
 ### WhatsApp and phone (Twilio)
 
 1. Expose the app publicly (deploy it, or `ngrok http 3000`) and set `PUBLIC_BASE_URL`.
@@ -134,6 +158,8 @@ npm run dev         # http://localhost:3000
 npm test            # core logic + full conversations, no keys needed
 npm run typecheck
 npm run eval        # understanding accuracy in ten languages, see docs/ACCURACY.md
+npm run test:pg     # the same tests on Postgres (PGlite, in memory)
+npm run test:e2e    # browser tests on a production build (no keys, own SQLite)
 ```
 
 Requires Node 22.13+ (uses the built-in `node:sqlite`). The Docker image uses Node 24 and includes ffmpeg.

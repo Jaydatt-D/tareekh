@@ -14,7 +14,9 @@
     "test:e2e": "playwright test",
     "eval": "vitest run --config vitest.eval.config.ts",
     "db:copy": "tsx scripts/copy-sqlite-to-postgres.ts",
-    "telegram:webhook": "node --env-file-if-exists=.env.local scripts/telegram-webhook.mjs"
+    "telegram:webhook": "node --env-file-if-exists=.env.local scripts/telegram-webhook.mjs",
+    "supabase:cron": "tsx scripts/supabase-cron.ts",
+    "smoke:live": "tsx scripts/smoke-live.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -31,6 +33,7 @@
     "lucide-react": "^1.83.0",
     "next": "^16.4.6",
     "pg": "^8.23.1",
+    "qrcode-generator": "^1.5.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "twilio": "^6.3.1",

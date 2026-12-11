@@ -31,6 +31,19 @@ export type UiLabels = {
   journey: string;
   stepOf: (s: number, t: number) => string;
   sampleData: string;
+  /** Continue on Telegram; {bot} is the bot's @username. */
+  tgContinue: string;
+  tgLinked: string;
+  tgDisconnect: string;
+  tgCode: string;
+  tgCodeHint: string;
+  remindTelegram: string;
+  tgClaimAsk: string;
+  tgClaimYes: string;
+  /** {name}: the Telegram account asking to link. */
+  tgConfirmAsk: string;
+  fromPaper: string;
+  asTold: string;
   liveData: string;
   savedCopy: string;
   checked: string;
@@ -97,6 +110,17 @@ const BASE: Record<BaseLang, UiLabels> = {
     journey: "केस का सफ़र",
     stepOf: (s, t) => `${t} में से ${s}वाँ पड़ाव`,
     sampleData: "नमूना डेटा",
+    tgContinue: "Telegram पर जारी रखें",
+    tgLinked: "Telegram से जुड़ा ✓",
+    tgDisconnect: "हटाएँ",
+    tgCode: "या यह कोड @{bot} को भेजिए:",
+    tgCodeHint: "10 मिनट तक चलेगा",
+    remindTelegram: "Telegram पर याद दिलाएँ",
+    tgClaimAsk: "क्या इस ऐप को अपनी Telegram चैट से जोड़ें? तभी हाँ कहें जब लिंक आपने ख़ुद खोला हो।",
+    tgClaimYes: "हाँ, जोड़ें",
+    tgConfirmAsk: "Telegram पर {name} इस ऐप से जुड़ना चाहते हैं। हाँ तभी कहें जब यह आपका Telegram हो।",
+    fromPaper: "आपके काग़ज़ से",
+    asTold: "जैसा आपने बताया",
     liveData: "eCourts से",
     savedCopy: "सहेजी हुई जानकारी",
     checked: "जाँचा गया",
@@ -165,6 +189,17 @@ const BASE: Record<BaseLang, UiLabels> = {
     journey: "Case journey",
     stepOf: (s, t) => `Step ${s} of ${t}`,
     sampleData: "Sample data",
+    tgContinue: "Continue on Telegram",
+    tgLinked: "Linked to Telegram ✓",
+    tgDisconnect: "Disconnect",
+    tgCode: "Or send this code to @{bot}:",
+    tgCodeHint: "Works for 10 minutes",
+    remindTelegram: "Remind me on Telegram",
+    tgClaimAsk: "Link this app to your Telegram chat? Say yes only if you opened the link yourself.",
+    tgClaimYes: "Yes, link",
+    tgConfirmAsk: "Telegram {name} wants to link to this app. Say yes only if this is your Telegram.",
+    fromPaper: "From your paper",
+    asTold: "As you told me",
     liveData: "From eCourts",
     savedCopy: "Saved copy",
     checked: "Checked",
@@ -233,6 +268,17 @@ const BASE: Record<BaseLang, UiLabels> = {
     journey: "केसचा प्रवास",
     stepOf: (s, t) => `${t} पैकी ${s}वा टप्पा`,
     sampleData: "नमुना डेटा",
+    tgContinue: "Telegram वर पुढे चला",
+    tgLinked: "Telegram शी जोडले ✓",
+    tgDisconnect: "काढा",
+    tgCode: "किंवा हा कोड @{bot} ला पाठवा:",
+    tgCodeHint: "10 मिनिटे चालेल",
+    remindTelegram: "Telegram वर आठवण करा",
+    tgClaimAsk: "हे ॲप तुमच्या Telegram चॅटशी जोडायचे? लिंक तुम्ही स्वतः उघडली असेल तरच हो म्हणा.",
+    tgClaimYes: "हो, जोडा",
+    tgConfirmAsk: "Telegram वरील {name} या ॲपशी जोडू इच्छितात. हे तुमचे Telegram असेल तरच हो म्हणा.",
+    fromPaper: "तुमच्या कागदावरून",
+    asTold: "तुम्ही सांगितल्याप्रमाणे",
     liveData: "eCourts वरून",
     savedCopy: "जतन केलेली माहिती",
     checked: "तपासले",
@@ -301,6 +347,17 @@ const BASE: Record<BaseLang, UiLabels> = {
     journey: "মামলার যাত্রা",
     stepOf: (s, t) => `${t}টির মধ্যে ${s} নম্বর ধাপ`,
     sampleData: "নমুনা তথ্য",
+    tgContinue: "Telegram-এ চালিয়ে যান",
+    tgLinked: "Telegram-এর সঙ্গে যুক্ত ✓",
+    tgDisconnect: "বিচ্ছিন্ন করুন",
+    tgCode: "অথবা এই কোডটি @{bot}-কে পাঠান:",
+    tgCodeHint: "১০ মিনিট চলবে",
+    remindTelegram: "Telegram-এ মনে করিয়ে দিন",
+    tgClaimAsk: "এই অ্যাপটি আপনার Telegram চ্যাটের সঙ্গে যুক্ত করবেন? লিংকটি নিজে খুলে থাকলে তবেই হ্যাঁ বলুন।",
+    tgClaimYes: "হ্যাঁ, যুক্ত করুন",
+    tgConfirmAsk: "Telegram-এর {name} এই অ্যাপের সঙ্গে যুক্ত হতে চান। এটি আপনার Telegram হলে তবেই হ্যাঁ বলুন।",
+    fromPaper: "আপনার কাগজ থেকে",
+    asTold: "আপনি যেমন বললেন",
     liveData: "eCourts থেকে",
     savedCopy: "সংরক্ষিত তথ্য",
     checked: "যাচাই",
@@ -369,6 +426,17 @@ const BASE: Record<BaseLang, UiLabels> = {
     journey: "வழக்கின் பயணம்",
     stepOf: (s, t) => `${t} கட்டங்களில் ${s}-வது`,
     sampleData: "மாதிரி தரவு",
+    tgContinue: "Telegram-இல் தொடருங்கள்",
+    tgLinked: "Telegram உடன் இணைந்தது ✓",
+    tgDisconnect: "துண்டி",
+    tgCode: "அல்லது இந்தக் குறியீட்டை @{bot}-க்கு அனுப்புங்கள்:",
+    tgCodeHint: "10 நிமிடம் வேலை செய்யும்",
+    remindTelegram: "Telegram-இல் நினைவூட்டு",
+    tgClaimAsk: "இந்தச் செயலியை உங்கள் Telegram அரட்டையுடன் இணைக்கவா? இணைப்பை நீங்களே திறந்திருந்தால் மட்டும் ஆம் சொல்லுங்கள்.",
+    tgClaimYes: "ஆம், இணை",
+    tgConfirmAsk: "Telegram-இல் {name} இந்தச் செயலியுடன் இணைய விரும்புகிறார். இது உங்கள் Telegram என்றால் மட்டும் ஆம் சொல்லுங்கள்.",
+    fromPaper: "உங்கள் காகிதத்திலிருந்து",
+    asTold: "நீங்கள் சொன்னபடி",
     liveData: "eCourts இலிருந்து",
     savedCopy: "சேமித்த தகவல்",
     checked: "சரிபார்த்தது",

@@ -4,10 +4,12 @@ import { subscriptions } from "@/platform/repositories/outbox";
 import { journeyPosition } from "@/core/lexicon/journeys";
 import { stageText } from "@/core/lexicon/stages";
 import { Empty, fmtDate, fmtTime, PageTitle, Panel, Pill, td, th } from "@/components/console/ui";
+import { consoleAllowed } from "@/app/console/guard";
 
 export const dynamic = "force-dynamic";
 
 export default async function ConsoleCases() {
+  if (!(await consoleAllowed())) return null;
   const list = await cases.list({ limit: 300 });
   const subs = await subscriptions.all();
   const subCount = (cnr: string) => subs.filter((s) => s.cnr === cnr && s.active).length;

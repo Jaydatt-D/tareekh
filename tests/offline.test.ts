@@ -95,6 +95,7 @@ describe("speech inside the reply", () => {
     const form = new FormData();
     form.set("sessionId", "inline-audio-1");
     form.set("text", "Ram Prasad vs Shyam Lal Patna");
+    form.set("source", "browser"); // said into the mic, so the reply is spoken
     form.set("lang", "en");
     const body = await (await turnRoute(new Request("http://x/api/v1/turn", { method: "POST", body: form }), {})).json();
     expect(body.speech.url).toBe(`data:audio/mpeg;base64,${Buffer.from("ID3-fake-mp3").toString("base64")}`);

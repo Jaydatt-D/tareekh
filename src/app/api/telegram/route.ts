@@ -12,6 +12,8 @@ import { telegramUpdate, type TelegramUpdate } from "@/services/telegram-service
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// The reply (speech to text, the answer, a voice note) runs after the response.
+export const maxDuration = 60;
 
 function sameSecret(given: string | null, expected: string): boolean {
   if (!given) return false;

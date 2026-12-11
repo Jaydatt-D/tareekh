@@ -19,6 +19,8 @@ export const LIMITS = {
   photoPerSession: { capacity: 5, perMinute: 5 / 60 },
   photoPerClient: { capacity: 20, perMinute: 20 / 60 },
   offlinePackPerIp: { capacity: 20, perMinute: 20 },
+  // Link codes, from one address whatever session ids it sends.
+  linkPerIp: { capacity: 20, perMinute: 2 },
 } satisfies Record<string, Limit>;
 
 /** Returns true when the request may go ahead. */

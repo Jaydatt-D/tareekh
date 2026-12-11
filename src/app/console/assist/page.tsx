@@ -3,10 +3,12 @@ import { assist } from "@/platform/repositories/assist";
 import { LANGS, isLang } from "@/core/i18n/languages";
 import { ResolveAssist } from "@/components/console/actions";
 import { Empty, fmtTime, PageTitle, Panel, Pill } from "@/components/console/ui";
+import { consoleAllowed } from "@/app/console/guard";
 
 export const dynamic = "force-dynamic";
 
 export default async function ConsoleAssist() {
+  if (!(await consoleAllowed())) return null;
   const list = await assist.list();
   return (
     <>

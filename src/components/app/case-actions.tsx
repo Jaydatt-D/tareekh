@@ -3,13 +3,33 @@
 // Case page actions: hear the summary, and set up reminders on WhatsApp or a
 // phone call.
 
-import { useState } from "react";
-import { Bell, Loader2, Volume2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bell, Loader2, Send, Volume2 } from "lucide-react";
 import type { Lang } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
 import { speak, stopSpeaking } from "@/components/app/voice-io";
 import { cn } from "@/lib/utils";
+import { LINK_EVENT, sessionId, type LinkEventDetail } from "@/components/app/session";
+
+/** Whether this browser is linked to Telegram, kept current as it links or unlinks. */
+function useTelegramLinked(): boolean {
+  const [linked, setLinked] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/v1/link", { headers: { "X-Session-Id": sessionId() } })
+      .then((r) => (r.ok ? r.json() : { linked: false }))
+      .then((s: { linked: boolean }) => live && setLinked(Boolean(s.linked)))
+      .catch(() => undefined);
+    const on = (e: Event) => setLinked((e as CustomEvent<LinkEventDetail>).detail.linked);
+    window.addEventListener(LINK_EVENT, on);
+    return () => {
+      live = false;
+      window.removeEventListener(LINK_EVENT, on);
+    };
+  }, []);
+  return linked;
+}
 
 export function ListenButton({ text, lang, audioUrl }: { text: string; lang: Lang; audioUrl?: string }) {
   const [playing, setPlaying] = useState(false);
@@ -40,15 +60,16 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
   const [channel, setChannel] = useState<"whatsapp" | "call">("whatsapp");
   const [family, setFamily] = useState(false);
   const [state, setState] = useState<{ kind: "idle" | "busy" | "ok" | "error"; message?: string }>({ kind: "idle" });
+  const linked = useTelegramLinked();
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent, onTelegram = false) => {
     e.preventDefault();
     setState({ kind: "busy" });
     try {
       const res = await fetch(`/api/v1/cases/${cnr}/subscribe`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, channel, lang, relation: family ? "family" : "self" }),
+        body: JSON.stringify(onTelegram ? { sessionId: sessionId(), channel: "telegram", lang } : { phone, channel, lang, relation: family ? "family" : "self" }),
       });
       const body = await res.json();
       if (!res.ok) setState({ kind: "error", message: body?.error?.message ?? "Could not set the reminder." });
@@ -68,6 +89,16 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
 
   return (
     <form onSubmit={submit} className="space-y-3">
+      {linked && (
+        <button
+          type="button"
+          disabled={disabled || state.kind === "busy"}
+          onClick={(e) => void submit(e, true)}
+          className="press inline-flex h-12 items-center gap-2 rounded-full bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87] disabled:opacity-50"
+        >
+          <Send className="size-5" aria-hidden /> {l.remindTelegram}
+        </button>
+      )}
       <label className="label block text-sm text-muted-foreground" htmlFor="phone">
         {l.phonePrompt}
       </label>

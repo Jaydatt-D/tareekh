@@ -105,6 +105,7 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
     }
   }
   if (slots.cnr) return pick("provide_cnr", 0.95);
+  if (isHistory(text)) return pick("history", 0.9);
   if (isLegalHelp(text)) return pick("legal_help", 0.9);
   // Before advice: "what should I bring?" is a practical question, not legal advice.
   if (has(text, HEARING_DAY)) return pick("hearing_day", 0.85);
@@ -139,9 +140,25 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
  * Combine rule and LLM understanding. Rules win for exact things (CNR, phone,
  * yes/no, advice, follow-ups); the LLM wins for names and messy descriptions.
  */
+// "My old cases": either a specific question, or a short message that is
+// only the phrase ("मेरे केस", not "मेरे केस की अगली तारीख").
+const HISTORY_ANY = [/what did you (tell|say to) me (last time|before|earlier)/i, /pichh?li baa?r kya bataya/i, /पिछली बार क्या बताया/, /^\/(history|mycases)\b/i];
+const HISTORY_SHORT =
+  /(\bmy (old |previous |earlier )cases?\b|\bmy cases\b|\b(old|previous|earlier) cases\b|\b(pichh?l[ae]|puran[ae]|mere) (case|cases|kes)\b|मेरे (केस|मामले)|(पुराने|पिछले|पिछला) (केस|मामले)|(आधीचे|माझे|जुने) केस|(என்|எனது|பழைய) வழக்குகள்|(నా|పాత) కేసులు|(મારા|જૂના) કેસ|(ನನ್ನ|ಹಳೆಯ) (ಪ್ರಕರಣಗಳು|ಕೇಸುಗಳು)|(എന്റെ|പഴയ) കേസുകൾ|(ਮੇਰੇ|ਪੁਰਾਣੇ) ਕੇਸ|(আমার|পুরনো) (মামলা|কেস))/i;
+
+const DATE_ASKED = /(tareekh|tarikh|tareek|तारीख़?|date|kab\b|कब|hearing|sunwai|सुनवाई|peshi|पेशी|তারিখ|தேதி|తేదీ|તારીખ|ದಿನಾಂಕ|തീയതി|ਤਾਰੀਖ਼?|तारखे?)/i;
+
+function isHistory(text: string): boolean {
+  if (HISTORY_ANY.some((re) => re.test(text))) return true;
+  const words = text.replace(/[^\p{L}\p{N}\p{M}\s]/gu, " ").trim().split(/\s+/).filter(Boolean);
+  // "मेरे केस की तारीख" asks for the date of the case at hand, not the list.
+  if (DATE_ASKED.test(text)) return false;
+  return words.length <= 4 && HISTORY_SHORT.test(text);
+}
+
 export function mergeUnderstanding(rules: Understanding, llm: Understanding | null): Understanding {
   if (!llm) return rules;
-  const exact: Intent[] = ["provide_cnr", "phone_number", "choose", "yes", "no", "advice", "legal_help", "ask_meaning", "explain_order", "hearing_day", "repeat"];
+  const exact: Intent[] = ["provide_cnr", "phone_number", "choose", "yes", "no", "history", "advice", "legal_help", "ask_meaning", "explain_order", "hearing_day", "repeat"];
   const intent = exact.includes(rules.intent) && rules.confidence >= 0.75 ? rules.intent : rules.intent === "case_query" ? llm.intent : rules.confidence >= llm.confidence ? rules.intent : llm.intent;
   return {
     intent,

@@ -9,11 +9,16 @@
 import crypto from "node:crypto";
 import { llm, speech } from "@/adapters";
 import { AppError } from "@/platform/errors";
+import { config } from "@/platform/config";
 import { log, setSessionInContext } from "@/platform/logger";
 import { assist } from "@/platform/repositories/assist";
 import { deliveryChannelFor } from "@/platform/repositories/outbox";
 import { sessions } from "@/platform/repositories/sessions";
-import { turns, type TurnProviders, type TurnTimings } from "@/platform/repositories/turns";
+import { isContactSessionId } from "@/core/session-ids";
+import { partiesFrom } from "@/core/nlu/parties";
+import { caseFile } from "@/platform/repositories/case-file";
+import { links } from "@/platform/repositories/links";
+import { sessionHash, turns, type TurnProviders, type TurnTimings } from "@/platform/repositories/turns";
 import { enforce, LIMITS } from "@/platform/rate-limit";
 import type { CaseRecord, Channel, Lang, Session, StageCode, Understanding } from "@/core/domain/types";
 import { decide, type Decision } from "@/core/dialogue/policy";
@@ -32,7 +37,7 @@ import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { mergeUnderstanding, understandByRules } from "@/core/nlu/rules";
 import { matchCases, resolve } from "@/core/resolve/matcher";
-import { shortDate } from "@/core/speech/format";
+import { shortDate, todayIst } from "@/core/speech/format";
 import { splitForSpeech } from "@/core/speech/parts";
 import { caseCard, type CaseCard } from "@/services/case-card";
 import { caseService } from "@/services/case-service";
@@ -90,6 +95,7 @@ export type TurnKind =
   | "reminder_set"
   | "assist_offer"
   | "assist_queued"
+  | "case_saved"
   | "no_case";
 
 export type TurnResult = {
@@ -98,7 +104,12 @@ export type TurnResult = {
   text: string;
   transcript?: string;
   /** restText: the part of the reply that `url` does not say, voiced separately. */
-  speech: { engine: "server" | "browser"; url?: string; provider?: string; restText?: string };
+  /**
+   * server: a clip to play. browser: the browser's own voice. on_request: not
+   * spoken by itself (the person typed or tapped); a Listen button makes the
+   * clip through /api/v1/speak only if tapped.
+   */
+  speech: { engine: "server" | "browser" | "on_request"; url?: string; provider?: string; restText?: string };
   card?: CaseCard;
   confirm?: { cnr: string; petitioner: string; respondent: string; court: string; spokenCnr: string };
   options?: { cnr: string; label: string }[];
@@ -112,7 +123,7 @@ export type TurnResult = {
 
 type Draft = Omit<TurnResult, "speech" | "meta" | "lang" | "transcript"> & { groundedBy?: string; guardReasons?: string[] };
 
-const hashSession = (id: string) => crypto.createHash("sha1").update(id).digest("hex").slice(0, 10);
+const hashSession = sessionHash;
 
 async function keywordsFor(session: Session): Promise<string[]> {
   const words = new Set<string>(["CNR", "eCourts", "Tareekh", "civil court", "family court", "versus", "banam", "tareekh", "vakil"]);
@@ -223,6 +234,73 @@ async function caseOnPaper(reading: NoticeReading): Promise<CaseRecord | null> {
   }
 }
 
+/** Free text from a paper or a person, safe to repeat: no links, short. */
+function plainText(s: string | undefined): string | undefined {
+  const t = (s ?? "").replace(/\b(?:https?:\/\/|www\.)\S*/gi, " ").replace(/[<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  return t || undefined;
+}
+
+/** The session's own contact, when the channel proves it: tg-42 ↔ tg:42, wa-/call-<digits> ↔ +<digits>. */
+function ownContact(sessionId: string, phone: string | undefined, channel: Channel): string | undefined {
+  if (!phone || channel === "web") return undefined;
+  const m = /^(tg|wa|call)-(\d+)$/i.exec(sessionId);
+  if (!m) return undefined;
+  const digits = phone.replace(/\D/g, "");
+  if (m[1].toLowerCase() === "tg") return phone === `tg:${m[2]}` ? phone : undefined;
+  return digits.length >= 10 && m[2].length >= 10 && digits.slice(-10) === m[2].slice(-10) ? phone : undefined;
+}
+
+function keptDetails(c: { title: string; court?: string; nextDate?: string }, lang: Lang): string {
+  return [c.title, c.court, c.nextDate ? `${ui(lang).nextDate} ${shortDate(c.nextDate, phraseLang(lang))}` : undefined].filter(Boolean).join(", ");
+}
+
+/**
+ * A case the court records don't have (yet): if the paper or the words give
+ * a valid CNR or both parties, keep it in the person's case file, say plainly
+ * that it isn't checked with the court, and set a reminder from the paper's
+ * date where the contact is known. Too little to go on: nothing is kept.
+ */
+async function keepUnmatched(session: Session, channel: Channel, paper: NoticeReading | null, u: Understanding | null, said: string): Promise<{ text: string; reminder?: Draft["reminder"] } | null> {
+  const words = paper ? null : partiesFrom(said);
+  const petitioner = plainText(paper?.petitioner ?? u?.slots.petitioner ?? words?.petitioner);
+  const respondent = plainText(paper?.respondent ?? u?.slots.respondent ?? words?.respondent);
+  const raw = normalizeCnr(paper?.cnr ?? u?.slots.cnr ?? "");
+  const cnr = isValidCnr(raw) ? raw : undefined;
+  if (!cnr && !(petitioner && respondent)) return null;
+  const court = plainText(paper?.court ?? words?.court ?? u?.slots.court ?? paper?.district ?? u?.slots.district);
+  const id = cnr ?? `PAPER-${crypto.createHash("sha1").update(`${petitioner}|${respondent}|${court ?? ""}`.toLowerCase()).digest("hex").slice(0, 10).toUpperCase()}`;
+  const title = petitioner && respondent ? `${petitioner} vs ${respondent}` : spokenCnr(id);
+  const nextDate = paper?.nextDate && /^\d{4}-\d{2}-\d{2}$/.test(paper.nextDate) ? paper.nextDate : undefined;
+  const source = paper ? "paper" : "said";
+  await caseFile.record(session.id, { cnr: id, title, court, nextDate, source });
+  const p = phrases(session.lang);
+  const details = keptDetails({ title, court, nextDate }, session.lang);
+  let reminder: Draft["reminder"];
+  // Remind from the paper's date only back to the chat or number the paper
+  // came from (Telegram, WhatsApp, a call): never to a number typed on the
+  // web, since the reminder carries what the person wrote.
+  const contact = ownContact(session.id, session.phone, channel);
+  if (nextDate && nextDate > todayIst() && contact) {
+    const record: CaseRecord = {
+      cnr: id,
+      caseType: { label: "", family: "other" },
+      court: { name: court ?? "", district: paper?.district ?? "", state: "" },
+      petitioners: [{ name: petitioner ?? "" }],
+      respondents: [{ name: respondent ?? "" }],
+      status: { disposed: false },
+      nextHearing: { date: nextDate, purposeRaw: "", stage: "misc" },
+      hearings: [],
+      orders: [],
+      source: { kind: "cache", provider: source, observedAt: new Date().toISOString() },
+    };
+    const { reminder: r } = await outboxService.subscribe(record, contact, deliveryChannelFor(session.channel, contact), session.lang, "self", { track: false });
+    const label = shortDate(nextDate, phraseLang(session.lang));
+    if (r) reminder = { hearingDate: nextDate, label, sendAt: r.scheduledFor, channel: r.channel };
+  }
+  const saved = source === "paper" ? p.savedFromPaper(details) : p.savedFromWords(details);
+  return { text: `${saved} ${p.notCheckedYet}${reminder ? ` ${p.remindSet(reminder.label)}` : ""}`, reminder };
+}
+
 function followUps(lang: Lang) {
   const l = ui(lang);
   return [...l.followUps, { key: "remind", label: l.remind, say: l.remind }, { key: "legal_help", label: l.legalHelp, say: l.legalHelp }];
@@ -252,7 +330,7 @@ function notFound(session: Session, text: string): Draft {
   return session.misses >= 2 ? say("assist_offer", `${text} ${p.assistOffer}`, true) : say("not_found", text, true);
 }
 
-async function execute(decision: Decision, session: Session, u: Understanding, text: string, timings: TurnTimings, providers: TurnProviders): Promise<Draft> {
+async function execute(decision: Decision, session: Session, u: Understanding, text: string, timings: TurnTimings, providers: TurnProviders, channel: Channel): Promise<Draft> {
   const p = phrases(session.lang);
   const lookup = async (cnr: string, track = false) => {
     const started = Date.now();
@@ -273,8 +351,16 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
 
     case "lookup_confirm":
     case "confirm_known": {
-      const res = await lookup(decision.cnr);
+      // A kept PAPER-… id isn't a case number: never sent to the court sources.
+      const res = isValidCnr(decision.cnr) ? await lookup(decision.cnr) : null;
       if (res) return confirmDraft(session, res.record);
+      // One the person added from a paper or a description: what is known.
+      const kept = await caseFile.get(session.id, decision.cnr).catch(() => undefined);
+      if (kept && kept.source !== "court") {
+        session.stage = "idle";
+        session.candidates = undefined;
+        return say("case_saved", `${p.savedRecap(keptDetails(kept, session.lang))} ${p.notCheckedYet}`, false);
+      }
       // The court can still be named from the CNR prefix, even if the case is not found.
       const est = establishmentFor(decision.cnr);
       const extra = est ? ` (${est.local[phraseLang(session.lang)] ?? est.name})` : "";
@@ -310,16 +396,29 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       const template = composeAnswer(res.record, session.lang, { outdated: res.outdated });
       const out = await explain(res.record, session.lang, "answer", template, timings, providers);
       const text = res.outdated && out.by === "llm" ? `${out.text} ${p.outdated}` : out.text;
+      const pl = phraseLang(session.lang);
+      await caseFile
+        .record(session.id, {
+          cnr: res.record.cnr,
+          title: `${partyName(res.record.petitioners[0], pl)} vs ${partyName(res.record.respondents[0], pl)}`,
+          court: courtName(res.record, pl),
+          nextDate: res.record.nextHearing?.date,
+          explanation: text,
+        })
+        .catch((err) => logger.warn("case file not saved", { err }));
+      const remindable = Boolean(res.record.nextHearing && !res.record.status.disposed);
+      // A browser linked to Telegram: ask before sending reminders to the chat.
+      const askTelegram = remindable && channel === "web" && Boolean(session.phone?.startsWith("tg:"));
       // On WhatsApp, Telegram and phone calls the contact is known: remind automatically.
       let reminder: Draft["reminder"];
-      if (session.phone && res.record.nextHearing && !res.record.status.disposed) {
+      if (session.phone && res.record.nextHearing && remindable && !askTelegram) {
         const { reminder: r } = await outboxService.subscribe(res.record, session.phone, deliveryChannelFor(session.channel, session.phone), session.lang);
         if (r) reminder = { hearingDate: res.record.nextHearing.date, label: shortDate(res.record.nextHearing.date, phraseLang(session.lang)), sendAt: r.scheduledFor, channel: r.channel };
       }
       // On the web the number is not known: offer the reminder out loud.
-      const offer = !session.phone && res.record.nextHearing && !res.record.status.disposed;
+      const offer = askTelegram || (!session.phone && remindable);
       if (offer) session.stage = "remind_offer";
-      return say("answer", offer ? `${text} ${p.remindOffer}` : text, Boolean(offer), {
+      return say("answer", offer ? `${text} ${askTelegram ? p.remindOfferTelegram : p.remindOffer}` : text, offer, {
         card: await caseCard(res.record, session.lang, { outdated: res.outdated }),
         followUps: followUps(session.lang),
         reminder,
@@ -448,6 +547,20 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
     case "repeat":
       return say("follow_up", session.lastReply ?? p.nothingToRepeat, false);
 
+    case "history": {
+      // The person's case file, newest first; picking one is the usual choose path.
+      const filed = await caseFile.list(session.id, 5);
+      if (!filed.length) return say("no_case", p.historyEmpty, true);
+      const pl = phraseLang(session.lang);
+      session.stage = "choose";
+      session.candidates = filed.map((c) => c.cnr);
+      const options = filed.map((c) => ({
+        cnr: c.cnr,
+        label: [c.title, c.court, c.nextDate ? `${ui(session.lang).nextDate} ${shortDate(c.nextDate, pl)}` : undefined].filter(Boolean).join(" · "),
+      }));
+      return say("choose", p.historyList(filed.length), true, { options });
+    }
+
     case "no_case_yet":
       return say("no_case", p.noCaseYet, true);
   }
@@ -465,8 +578,17 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   const providers: TurnProviders = {};
   setSessionInContext(hashSession(input.sessionId));
   enforce(`turn:${input.sessionId}`, LIMITS.turnPerSession);
+  // A browser never reaches a Telegram, WhatsApp or call conversation by
+  // naming it; only a link made with a one-time code joins them.
+  if (input.channel === "web" && isContactSessionId(input.sessionId)) throw new AppError("INVALID_INPUT");
 
-  const session = await sessions.getOrCreate(input.sessionId, input.channel, input.lang ?? input.defaultLang ?? "hi", input.phone);
+  // A browser linked to a Telegram chat shares the chat's conversation.
+  const convId = await links.conversationFor(input.sessionId);
+  const session = await sessions.getOrCreate(convId, input.channel, input.lang ?? input.defaultLang ?? "hi", input.phone);
+  // A Telegram conversation always keeps the chat as its contact, even when
+  // cleanup removed its memory and a linked browser starts it again.
+  // Only the webhook itself, or a browser linked by a one-time code, reaches it.
+  if (!session.phone && convId.startsWith("tg-") && (input.channel === "telegram" || convId !== input.sessionId)) session.phone = `tg:${convId.slice(3)}`;
   session.turnCount += 1;
   if (input.lang && isLang(input.lang)) {
     session.lang = input.lang;
@@ -475,6 +597,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
 
   let text = withoutClockTimes((input.text ?? "").slice(0, 1000));
   let understanding: Understanding | null = null;
+  let paperReading: NoticeReading | null = null;
   const photo = Boolean(input.image) || input.action === "sample_order";
   const inputKind: "text" | "audio" | "image" | "action" = photo ? "image" : input.action ? "action" : input.audio ? "audio" : "text";
   let draft: Draft | null = null;
@@ -495,6 +618,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     const t0 = Date.now();
     const got = await readPhoto(input.image, { session: input.sessionId, client: input.clientKey });
     const reading = got && "reading" in got ? got.reading : null;
+    paperReading = reading;
     timings.understand = Date.now() - t0;
     if (got && "limited" in got) draft = say("photo_unavailable", phrases(session.lang).photoLimit, true);
     else if (!reading) draft = say("photo_unavailable", llm.available("photo") ? phrases(session.lang).photoFailed : phrases(session.lang).photoKeyNotSet, true);
@@ -584,26 +708,40 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
   // 3. Decide and act.
   if (!draft && understanding) {
     const decision = decide(session, understanding, text);
-    draft = await execute(decision, session, understanding, text, timings, providers);
+    draft = await execute(decision, session, understanding, text, timings, providers, input.channel);
+    // Not in the court records, but enough to know it again: keep it.
+    // The not-found flow goes on (a second miss still offers a volunteer).
+    if (draft.kind === "not_found" || draft.kind === "assist_offer") {
+      const kept = await keepUnmatched(session, input.channel, paperReading, understanding, text);
+      if (kept) draft = { ...draft, text: draft.kind === "assist_offer" ? `${kept.text} ${phrases(session.lang).assistOffer}` : kept.text, reminder: kept.reminder };
+    }
     // The reminder offer stands for one reply only: "yes" later means something else.
     if (draft.kind !== "answer" && session.stage === "remind_offer") session.stage = "idle";
   }
   const final = draft ?? say("retry", phrases(session.lang).retry, true);
 
-  // 4. Speak.
+  // 4. Speak, but on the web and Telegram only when spoken to: a typed
+  // message or a tap gets text (and a Listen button), so no paid clip is made
+  // for it. A clip already stored (a fixed phrase) is free and still plays on
+  // the web. WhatsApp keeps its voice notes; a call speaks for itself.
   const t0 = Date.now();
+  const rule = input.channel === "web" ? config.voiceReplies.web : input.channel === "telegram" ? config.voiceReplies.telegram : "always";
+  const spokenTo = inputKind === "audio" || input.source === "browser";
+  const speakNow = !input.silent && input.channel !== "voice" && (rule === "always" || (rule === "when_spoken" && spokenTo));
   // On a call, the phone service speaks the reply itself (with its own closing
   // line); synthesizing it here too would double the wait.
-  const parts = input.speakInParts && !input.silent && speech.serverTtsAvailable() ? splitForSpeech(final.text) : null;
+  const parts = speakNow && input.speakInParts && speech.serverTtsAvailable() ? splitForSpeech(final.text) : null;
   // Started now, not awaited: the caller picks it up with the same words.
   if (parts) void speech.synthesize(parts[1], session.lang).catch(() => null);
-  const audio =
-    input.channel === "voice" || input.silent
-      ? null
-      : await speech.synthesize(parts?.[0] ?? final.text, session.lang).catch((err) => {
-          logger.warn("tts failed", { err });
-          return null;
-        });
+  const audio = speakNow
+    ? await speech.synthesize(parts?.[0] ?? final.text, session.lang).catch((err) => {
+        logger.warn("tts failed", { err });
+        return null;
+      })
+    : !input.silent && input.channel === "web"
+      ? await speech.cached(final.text, session.lang).catch(() => null)
+      : null;
+  const quiet = !speakNow && !audio && !input.silent && (input.channel === "web" || input.channel === "telegram");
   if (audio) {
     timings.tts = Date.now() - t0;
     providers.tts = audio.provider;
@@ -617,7 +755,11 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     ...final,
     lang: session.lang,
     transcript: inputKind === "audio" || inputKind === "image" ? text || undefined : undefined,
-    speech: audio ? { engine: "server", url: audio.url, provider: audio.provider, ...(parts ? { restText: parts[1] } : {}) } : { engine: "browser" },
+    speech: audio
+      ? { engine: "server", url: audio.url, provider: audio.provider, ...(parts ? { restText: parts[1] } : {}) }
+      : quiet
+        ? { engine: "on_request" }
+        : { engine: "browser" },
     meta: {
       requestId: input.requestId,
       understoodBy: understanding?.by ?? "none",

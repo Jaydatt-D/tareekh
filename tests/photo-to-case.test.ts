@@ -118,7 +118,9 @@ describe("speaking in two parts", () => {
     await runTurn({ sessionId, channel: "voice", text: "Ram Prasad vs Shyam Lal Patna", lang: "en" });
     const form = new FormData();
     form.set("sessionId", sessionId);
-    form.set("action", "yes");
+    // "Yes" said into the mic: a spoken reply (a tapped Yes is answered in text).
+    form.set("text", "yes");
+    form.set("source", "browser");
     return turnRoute(new Request("http://x/api/v1/turn", { method: "POST", body: form, headers }), {});
   };
 

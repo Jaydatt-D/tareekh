@@ -3,10 +3,12 @@ import { maskContact } from "@/platform/logger";
 import { outbox } from "@/platform/repositories/outbox";
 import { ActionButton } from "@/components/console/actions";
 import { Empty, fmtTime, PageTitle, Panel, Pill, td, th } from "@/components/console/ui";
+import { consoleAllowed } from "@/app/console/guard";
 
 export const dynamic = "force-dynamic";
 
 export default async function ConsoleOutbox() {
+  if (!(await consoleAllowed())) return null;
   const items = await outbox.list({ limit: 200 });
   const stats = await outbox.stats();
   const live = messaging.whatsappConfigured() || messaging.voiceConfigured();

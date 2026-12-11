@@ -101,6 +101,19 @@ const Schema = z.object({
   REMINDER_DAY_OF_HOUR_IST: intFrom(7, 0, 23),
   WATCH_INTERVAL_MINUTES: intFrom(360, 1, 10_080),
   OUTBOX_INTERVAL_SECONDS: intFrom(60, 5, 3_600),
+
+  /** Leftovers (one-off voice clips, photo readings, sent messages) go after this many minutes. */
+  CLEANUP_AFTER_MINUTES: intFrom(15, 1, 10_080),
+  /** Conversations (turns and chat memory) go after this many hours of silence. */
+  CONVERSATION_KEEP_HOURS: intFrom(24, 1, 8_760),
+  /** when_spoken: a voice reply only to a voice note. */
+  TELEGRAM_VOICE_REPLIES: z.enum(["when_spoken", "always", "never"]).optional().default("when_spoken"),
+  /** when_spoken: a spoken reply only to the mic; typed turns get a Listen button. */
+  WEB_VOICE_REPLIES: z.enum(["when_spoken", "always"]).optional().default("when_spoken"),
+  /** Bearer secret for /api/cron/tick (Supabase pg_cron and Vercel Cron). */
+  CRON_SECRET: optional,
+  /** The bot's @username, for t.me links; asked from Telegram when not set. */
+  TELEGRAM_BOT_USERNAME: optional,
 });
 
 type Env = z.infer<typeof Schema>;
@@ -263,6 +276,9 @@ export const config = {
     get botToken() {
       return load().TELEGRAM_BOT_TOKEN;
     },
+    get botUsername(): string | undefined {
+      return load().TELEGRAM_BOT_USERNAME?.replace(/^@/, "") || undefined;
+    },
     /** Telegram sends it back in a header on every webhook call: 1-256 of A-Z a-z 0-9 _ -. */
     get webhookSecret(): string | undefined {
       const set = load().TELEGRAM_WEBHOOK_SECRET;
@@ -297,6 +313,27 @@ export const config = {
     },
     get tts() {
       return { hedgeMs: load().TTS_HEDGE_MS, deadlineMs: load().TTS_DEADLINE_MS };
+    },
+  },
+  cleanup: {
+    get afterMinutes() {
+      return load().CLEANUP_AFTER_MINUTES;
+    },
+    get conversationHours() {
+      return load().CONVERSATION_KEEP_HOURS;
+    },
+  },
+  voiceReplies: {
+    get telegram() {
+      return load().TELEGRAM_VOICE_REPLIES;
+    },
+    get web() {
+      return load().WEB_VOICE_REPLIES;
+    },
+  },
+  cron: {
+    get secret() {
+      return load().CRON_SECRET;
     },
   },
   schedule: {
