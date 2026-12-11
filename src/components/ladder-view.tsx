@@ -47,9 +47,9 @@ export function LadderView({ ladder, compact = false }: { ladder: Record<Capabil
                     {r.lastError && r.state !== "key_not_set" && <span className="block truncate text-xs text-tareekh">{r.lastError}</span>}
                   </span>
                   {i === activeIndex ? (
-                    <span className="rounded-full bg-stamp px-2 py-0.5 text-xs font-semibold text-white">In use</span>
+                    <span className="rounded-md bg-stamp px-2 py-0.5 text-xs font-semibold text-stamp-foreground">In use</span>
                   ) : (
-                    <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", STATE[r.state].cls)}>{STATE[r.state].label}</span>
+                    <span className={cn("rounded-md px-2 py-0.5 text-xs font-medium", STATE[r.state].cls)}>{STATE[r.state].label}</span>
                   )}
                 </li>
               ))}

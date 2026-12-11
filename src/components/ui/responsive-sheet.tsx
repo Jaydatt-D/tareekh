@@ -31,7 +31,7 @@ export function ResponsiveSheet({
   if (desktop) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className={cn("max-h-[88dvh] gap-0 overflow-y-auto rounded-2xl p-0", wide ? "sm:max-w-2xl" : "sm:max-w-lg", className)}>
+        <DialogContent className={cn("max-h-[88dvh] gap-0 overflow-y-auto rounded-xl p-0", wide ? "sm:max-w-2xl" : "sm:max-w-lg", className)}>
           <DialogHeader className="sticky top-0 z-10 border-b bg-popover/95 py-4 pr-14 pl-6 text-left backdrop-blur">
             <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : <DialogDescription className="sr-only">{title}</DialogDescription>}

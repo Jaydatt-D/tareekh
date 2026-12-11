@@ -116,7 +116,7 @@ export default async function ConsoleOverview() {
           </Panel>
 
           {o.assistOpen > 0 && (
-            <Link href="/console/assist" className="block rounded-2xl border border-amber/30 bg-amber-soft px-5 py-4 font-medium text-amber shadow-soft hover:border-amber/50">
+            <Link href="/console/assist" className="block rounded-xl border border-amber/30 bg-amber-soft px-5 py-4 font-medium text-amber shadow-soft hover:border-amber/50">
               {o.assistOpen} {o.assistOpen === 1 ? "person needs" : "people need"} a volunteer to find their case
             </Link>
           )}

@@ -43,14 +43,14 @@ export default async function CasePage({ params, searchParams }: Props) {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-16 sm:px-6" lang={lang}>
       <DocLang lang={lang} />
-      <Link href="/" className="press -ml-2 inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink">
+      <Link href="/" className="press -ml-2 inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink">
         <ArrowLeft className="size-4" aria-hidden /> {l.newQuestion}
       </Link>
 
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
         {/* What Tareekh would say, then the case file */}
         <div className="min-w-0 space-y-5">
-          <section className="rounded-3xl bg-stamp-soft/70 p-5 sm:p-6" aria-label={l.listen}>
+          <section className="rounded-xl bg-stamp-soft/70 p-5 sm:p-6" aria-label={l.listen}>
             <p className="text-[1.15rem] leading-relaxed text-ink sm:text-[1.25rem]">{summary}</p>
             <div className="mt-4">
               <ListenButton text={summary} lang={lang} audioUrl={audio?.url} cnr={cnr} />
@@ -61,7 +61,7 @@ export default async function CasePage({ params, searchParams }: Props) {
 
         {/* Things to do: stays in view beside the file on wide screens */}
         <aside className="space-y-5 lg:sticky lg:top-20 lg:row-span-2" aria-label={l.remind}>
-          <section className="rounded-3xl border bg-card p-5 shadow-soft" aria-labelledby="remind">
+          <section className="rounded-xl border bg-card p-5 shadow-soft" aria-labelledby="remind">
             <h2 id="remind" className="flex items-center gap-2 text-lg font-semibold">
               <Bell className="size-[1.1rem] text-stamp" aria-hidden /> {l.remind}
             </h2>
@@ -75,16 +75,16 @@ export default async function CasePage({ params, searchParams }: Props) {
 
         {/* The record behind it, one tab at a time */}
         <Tabs defaultValue="hearings" className="min-w-0 gap-4">
-          <TabsList className="h-auto min-h-11 w-full flex-wrap justify-start rounded-3xl p-1 sm:w-fit sm:rounded-full">
-            <TabsTrigger value="hearings" className="h-auto min-h-9 rounded-full px-4 py-1.5 whitespace-normal sm:whitespace-nowrap text-muted-foreground data-[state=active]:text-ink">
+          <TabsList className="h-auto min-h-11 w-full flex-wrap justify-start rounded-lg p-1 sm:w-fit">
+            <TabsTrigger value="hearings" className="h-auto min-h-9 rounded-md px-4 py-1.5 whitespace-normal sm:whitespace-nowrap text-muted-foreground data-[state=active]:text-ink">
               <ListOrdered aria-hidden /> {l.hearings} <span className="tnum text-muted-foreground">{card.timeline.length}</span>
             </TabsTrigger>
-            <TabsTrigger value="sources" className="h-auto min-h-9 rounded-full px-4 py-1.5 whitespace-normal sm:whitespace-nowrap text-muted-foreground data-[state=active]:text-ink">
+            <TabsTrigger value="sources" className="h-auto min-h-9 rounded-md px-4 py-1.5 whitespace-normal sm:whitespace-nowrap text-muted-foreground data-[state=active]:text-ink">
               <ShieldCheck aria-hidden /> {l.whySays}
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="hearings" className="rounded-3xl border bg-card p-5 shadow-soft">
+          <TabsContent value="hearings" className="rounded-xl border bg-card p-5 shadow-soft">
             <ol className="relative space-y-4 before:absolute before:top-2 before:bottom-2 before:left-[0.3125rem] before:w-px before:bg-border">
               {card.timeline.map((h) => (
                 <li key={`${h.date}-${h.purposeRaw}`} className="relative grid grid-cols-[0.625rem_5.5rem_minmax(0,1fr)] gap-3 [overflow-wrap:anywhere]">
@@ -100,7 +100,7 @@ export default async function CasePage({ params, searchParams }: Props) {
             </ol>
           </TabsContent>
 
-          <TabsContent value="sources" className="rounded-3xl border bg-card p-5 shadow-soft">
+          <TabsContent value="sources" className="rounded-xl border bg-card p-5 shadow-soft">
             <p className="text-sm text-muted-foreground">{fl.note}</p>
             <dl className="mt-4 divide-y text-sm [overflow-wrap:anywhere]">
               {facts.map((f) => (

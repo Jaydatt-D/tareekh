@@ -30,7 +30,7 @@ export function ConsoleLogin() {
         <div className="flex justify-center">
           <Brand href="/" sub="Console" />
         </div>
-        <form onSubmit={submit} className="mt-6 rounded-3xl border bg-card p-6 shadow-float">
+        <form onSubmit={submit} className="mt-6 rounded-xl border bg-card p-6 shadow-float">
           <span className="grid size-10 place-items-center rounded-xl bg-stamp-soft text-stamp">
             <LockKeyhole className="size-5" aria-hidden />
           </span>

@@ -64,7 +64,7 @@ export function Composer({
         if (typed && !busy) onSubmit();
       }}
       className={cn(
-        "rounded-[1.75rem] border bg-card shadow-float transition-[border-color,box-shadow] duration-200 focus-within:border-stamp/45",
+        "rounded-2xl border bg-card shadow-float transition-[border-color,box-shadow] duration-200 focus-within:border-stamp/45",
         listening && "border-tareekh/50 shadow-[0_0_0_4px_color-mix(in_srgb,var(--tareekh)_12%,transparent)]",
       )}
     >
@@ -96,7 +96,7 @@ export function Composer({
         </ToolButton>
         <div className="ml-auto">
           {typed ? (
-            <button type="submit" disabled={busy} aria-label={l.send} className="press grid size-12 place-items-center rounded-full bg-stamp text-white hover:bg-stamp/90 disabled:opacity-40">
+            <button type="submit" disabled={busy} aria-label={l.send} className="press grid size-12 place-items-center rounded-full bg-stamp text-stamp-foreground hover:bg-stamp/90 disabled:opacity-40">
               <ArrowUp className="size-5" aria-hidden />
             </button>
           ) : (
@@ -118,7 +118,7 @@ function ToolButton({ label, onClick, children, pressed, disabled }: { label: st
           disabled={disabled}
           aria-label={label}
           aria-pressed={pressed}
-          className={cn("press grid size-10 place-items-center rounded-full text-ink/70 hover:bg-ink/5 hover:text-ink disabled:opacity-40 [&_svg]:size-[1.2rem]", pressed && "bg-ink/[0.07] text-ink")}
+          className={cn("press grid size-10 place-items-center rounded-lg text-ink/70 hover:bg-ink/5 hover:text-ink disabled:opacity-40 [&_svg]:size-[1.2rem]", pressed && "bg-ink/[0.07] text-ink")}
         >
           {children}
         </button>
@@ -143,7 +143,7 @@ function MicButton({ listening, level, disabled, onClick, label }: { listening: 
         aria-label={label}
         className={cn(
           "press relative grid size-14 place-items-center rounded-full disabled:opacity-50",
-          listening ? "bg-tareekh text-white" : "bg-ink text-signal shadow-[0_8px_20px_-8px_color-mix(in_srgb,var(--ink)_70%,transparent)] hover:bg-ink/90",
+          listening ? "bg-tareekh text-tareekh-foreground" : "bg-ink text-signal shadow-[0_8px_20px_-8px_color-mix(in_srgb,var(--shadow-tint)_70%,transparent)] hover:bg-ink/90 dark:bg-signal dark:text-signal-ink dark:hover:bg-signal/90",
         )}
       >
         {listening ? <Square className="size-5 fill-current" aria-hidden /> : <Mic className="size-6" aria-hidden />}

@@ -1,14 +1,17 @@
 "use client"
 
-// Toasts for short, passing news (saved, copied, offline). Light only, on
-// the popover surface, positioned where a thumb won't cover them.
+// Toasts for short, passing news (saved, copied, offline), on the popover
+// surface, in the page's theme, positioned where a thumb won't cover them.
 
 import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon } from "lucide-react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { useTheme } from "@/components/theme"
 
-const Toaster = ({ ...props }: ToasterProps) => (
+const Toaster = ({ ...props }: ToasterProps) => {
+  const { resolved } = useTheme()
+  return (
   <Sonner
-    theme="light"
+    theme={resolved}
     className="toaster group"
     icons={{
       success: <CircleCheckIcon className="size-4 text-seal" />,
@@ -27,6 +30,7 @@ const Toaster = ({ ...props }: ToasterProps) => (
     }
     {...props}
   />
-)
+  )
+}
 
 export { Toaster }

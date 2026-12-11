@@ -35,7 +35,7 @@ export function Welcome({
         {greeting?.text ?? " "}
       </p>
       <p className="mt-3 text-[1rem] text-muted-foreground">{l.voiceOnlyHint}</p>
-      <button type="button" onClick={onListen} disabled={!greeting} className="press mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-stamp-soft px-5 font-medium text-stamp hover:bg-stamp/10 disabled:opacity-0">
+      <button type="button" onClick={onListen} disabled={!greeting} className="press mt-4 inline-flex h-11 items-center gap-2 rounded-lg bg-stamp-soft px-5 font-medium text-stamp hover:bg-stamp/10 disabled:opacity-0">
         <Volume2 className="size-[1.15rem]" aria-hidden /> {l.listen}
       </button>
 
@@ -44,14 +44,14 @@ export function Welcome({
         <ul className="grid gap-2 sm:grid-cols-2">
           {shown.map((d) => (
             <li key={d.text}>
-              <button type="button" lang={d.lang} onClick={() => onTry(d)} className="press flex h-full min-h-14 w-full items-start gap-3 rounded-2xl border bg-card px-4 py-3 text-left hover:border-stamp/40">
+              <button type="button" lang={d.lang} onClick={() => onTry(d)} className="press flex h-full min-h-14 w-full items-start gap-3 rounded-xl border bg-card px-4 py-3 text-left hover:border-stamp/40">
                 <Mic className="mt-1 size-4 shrink-0 text-stamp" aria-hidden />
                 <span className="line-clamp-2 text-[0.98rem] leading-snug text-ink">“{d.text}”</span>
               </button>
             </li>
           ))}
           <li className="sm:col-span-2">
-            <button type="button" onClick={onSampleOrder} className="press flex min-h-14 w-full items-center gap-3 rounded-2xl border border-dashed bg-transparent px-4 py-3 text-left hover:border-stamp/50">
+            <button type="button" onClick={onSampleOrder} className="press flex min-h-14 w-full items-center gap-3 rounded-lg border border-dashed bg-transparent px-4 py-3 text-left hover:border-stamp/50">
               <FileText className="size-4 shrink-0 text-stamp" aria-hidden />
               <span className="text-[0.98rem] text-ink">{l.sampleOrder}</span>
             </button>

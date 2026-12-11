@@ -11,6 +11,7 @@ import { Activity, BellRing, FolderOpen, Gauge, HandHelping, KeyRound, Menu, Mes
 import { cn } from "@/lib/utils";
 import { isValidCnr, normalizeCnr } from "@/core/cnr/cnr";
 import { Brand } from "@/components/app/brand";
+import { ThemeSegments } from "@/components/theme";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 
@@ -39,6 +40,7 @@ const GROUPS = [
   },
 ];
 const ITEMS = GROUPS.flatMap((g) => g.items);
+const THEME_LABELS = { theme: "Theme", light: "Light", dark: "Dark", system: "Match device" };
 
 function isActive(path: string, href: string) {
   return href === "/console" ? path === "/console" : path.startsWith(href);
@@ -130,7 +132,8 @@ export function ConsoleShell({ children, banner }: { children: React.ReactNode; 
         <div className="flex-1 overflow-y-auto">
           <NavList />
         </div>
-        <div className="border-t p-3">
+        <div className="space-y-2 border-t p-3">
+          <ThemeSegments labels={THEME_LABELS} />
           <Link href="/" className="flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-ink/70 hover:bg-ink/5 hover:text-ink">
             <Mic className="size-4 text-ink/50" aria-hidden /> Open the voice app
           </Link>
@@ -160,7 +163,8 @@ export function ConsoleShell({ children, banner }: { children: React.ReactNode; 
             <Brand href="/console" sub="Console" />
           </div>
           <NavList onNavigate={() => setMenu(false)} />
-          <div className="mt-auto border-t p-3">
+          <div className="mt-auto space-y-2 border-t p-3">
+            <ThemeSegments labels={THEME_LABELS} />
             <Link href="/" className="flex h-10 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-ink/70 hover:bg-ink/5">
               <Mic className="size-4" aria-hidden /> Open the voice app
             </Link>

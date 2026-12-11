@@ -42,7 +42,7 @@ export function LogViewer() {
     <div>
       <div className="flex gap-1 border-b px-4 py-2" role="radiogroup" aria-label="Minimum level">
         {LEVELS.map((l) => (
-          <button key={l} type="button" role="radio" aria-checked={level === l} onClick={() => setLevel(l)} className={cn("h-7 rounded-md px-2.5 text-xs font-medium capitalize", level === l ? "bg-ink text-white" : "hover:bg-muted")}>
+          <button key={l} type="button" role="radio" aria-checked={level === l} onClick={() => setLevel(l)} className={cn("h-7 rounded-md px-2.5 text-xs font-medium capitalize", level === l ? "bg-ink text-paper" : "hover:bg-muted")}>
             {l}
           </button>
         ))}

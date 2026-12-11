@@ -19,7 +19,7 @@ export function PageTitle({ title, description, actions }: { title: string; desc
 
 export function Panel({ title, children, className, action }: { title?: string; children: React.ReactNode; className?: string; action?: React.ReactNode }) {
   return (
-    <section className={cn("min-w-0 overflow-x-auto rounded-2xl border bg-card shadow-soft", className)}>
+    <section className={cn("min-w-0 overflow-x-auto rounded-xl border bg-card shadow-soft", className)}>
       {title && (
         <div className="flex min-h-12 items-center justify-between gap-3 border-b px-5 py-3">
           <h2 className="text-[0.95rem] font-semibold">{title}</h2>
@@ -33,7 +33,7 @@ export function Panel({ title, children, className, action }: { title?: string; 
 
 export function Stat({ label, value, hint, tone, icon }: { label: string; value: React.ReactNode; hint?: string; tone?: "warn" | "good"; icon?: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border bg-card px-4 py-3.5 shadow-soft">
+    <div className="rounded-xl border bg-card px-4 py-3.5 shadow-soft">
       <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
         {label}
         {icon && <span className="text-ink/35 [&_svg]:size-4">{icon}</span>}
@@ -63,7 +63,7 @@ const STATUS_STYLE: Record<string, string> = {
 
 export function Pill({ value, label }: { value: string; label?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap capitalize", STATUS_STYLE[value] ?? "bg-muted text-muted-foreground")}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap capitalize", STATUS_STYLE[value] ?? "bg-muted text-muted-foreground")}>
       <span className="size-1.5 rounded-full bg-current opacity-70" aria-hidden />
       {label ?? value}
     </span>

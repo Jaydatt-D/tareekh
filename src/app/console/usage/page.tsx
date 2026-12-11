@@ -51,7 +51,7 @@ function ServiceCard({ s }: { s: ServiceUsage }) {
           </h2>
           <p className="text-sm text-muted-foreground">{s.what}</p>
         </div>
-        <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", badge.style)}>{badge.label}</span>
+        <span className={cn("shrink-0 rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap", badge.style)}>{badge.label}</span>
       </header>
       <div className="flex-1 space-y-3 px-4 py-3">
         <p className="tnum text-lg font-semibold">{s.live.headline}</p>

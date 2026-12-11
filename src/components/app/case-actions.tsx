@@ -58,7 +58,7 @@ export function ListenButton({ text, lang, audioUrl, cnr }: { text: string; lang
         await speak({ url: clip, text, bcp47: LANGS[lang].bcp47 });
         setPlaying(false);
       }}
-      className="press inline-flex h-11 items-center gap-2 rounded-full bg-stamp px-5 font-semibold text-white hover:bg-stamp/90"
+      className="press inline-flex h-11 items-center gap-2 rounded-lg bg-stamp px-5 font-semibold text-stamp-foreground hover:bg-stamp/90"
     >
       <Volume2 className="size-5" aria-hidden /> {playing ? l.stop : l.replay}
     </button>
@@ -97,7 +97,7 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
 
   if (state.kind === "ok") {
     return (
-      <p className="enter flex items-center gap-2 rounded-2xl bg-seal-soft px-4 py-3 font-medium text-seal" role="status">
+      <p className="enter flex items-center gap-2 rounded-lg bg-seal-soft px-4 py-3 font-medium text-seal" role="status">
         <Bell className="size-4" aria-hidden /> {state.message}
       </p>
     );
@@ -111,7 +111,7 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
             type="button"
             disabled={disabled || state.kind === "busy"}
             onClick={(e) => void submit(e, true)}
-            className="press inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87] disabled:opacity-50"
+            className="press inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87] disabled:opacity-50"
           >
             <Send className="size-4" aria-hidden /> {l.remindTelegram}
           </button>
@@ -122,7 +122,7 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
           </div>
         </>
       )}
-      <div className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1 text-sm" role="radiogroup" aria-label="Reminder channel">
+      <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-sm" role="radiogroup" aria-label="Reminder channel">
         {(["whatsapp", "call"] as const).map((c) => (
           <button
             key={c}
@@ -130,7 +130,7 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
             role="radio"
             aria-checked={channel === c}
             onClick={() => setChannel(c)}
-            className={cn("press h-9 rounded-full px-3 font-medium", channel === c ? "bg-card text-ink shadow-soft" : "text-muted-foreground hover:text-ink")}
+            className={cn("press h-9 rounded-md px-3 font-medium", channel === c ? "bg-card text-ink shadow-soft" : "text-muted-foreground hover:text-ink")}
           >
             {c === "whatsapp" ? "WhatsApp" : l.phoneCall}
           </button>
@@ -140,7 +140,7 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
         <label className={cn("mb-1.5 block text-sm font-medium text-ink/80", linked && "sr-only")} htmlFor="phone">
           {l.phonePrompt}
         </label>
-        <div className="flex h-12 items-center rounded-full border border-input bg-card pr-1 pl-4 focus-within:border-stamp focus-within:ring-3 focus-within:ring-stamp/15">
+        <div className="flex h-12 items-center rounded-lg border border-input bg-card pr-1 pl-4 focus-within:border-stamp focus-within:ring-3 focus-within:ring-stamp/15">
           <span className="tnum text-muted-foreground">+91</span>
           <input
             id="phone"
@@ -158,14 +158,14 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
           <button
             type="submit"
             disabled={disabled || state.kind === "busy" || phone.replace(/\D/g, "").length < 10}
-            className="press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-stamp px-4 text-sm font-semibold text-white hover:bg-stamp/90 disabled:opacity-40"
+            className="press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md bg-stamp px-4 text-sm font-semibold text-stamp-foreground hover:bg-stamp/90 disabled:opacity-40"
           >
             {state.kind === "busy" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Bell className="size-4" aria-hidden />}
             {l.remind}
           </button>
         </div>
       </div>
-      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl px-1 text-[0.95rem] text-ink" lang={lang}>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-1 text-[0.95rem] text-ink" lang={lang}>
         <input type="checkbox" checked={family} onChange={(e) => setFamily(e.target.checked)} className="size-5 rounded accent-stamp" />
         {l.forFamily}
       </label>

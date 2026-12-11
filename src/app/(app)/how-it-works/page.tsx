@@ -62,9 +62,9 @@ export default function HowItWorks() {
 
       <ol className="mt-10 grid gap-4 md:grid-cols-3">
         {STEPS.map((s, i) => (
-          <li key={s.title} className="rounded-3xl border bg-card p-5 shadow-soft">
+          <li key={s.title} className="rounded-xl border bg-card p-5 shadow-soft">
             <div className="flex items-center justify-between">
-              <span className="grid size-11 place-items-center rounded-2xl bg-stamp text-white">
+              <span className="grid size-11 place-items-center rounded-lg bg-stamp text-stamp-foreground">
                 <s.icon className="size-5" aria-hidden />
               </span>
               <span className="tnum text-sm font-semibold text-muted-foreground">0{i + 1}</span>
@@ -94,7 +94,7 @@ export default function HowItWorks() {
         <h2 id="hood" className="text-xl font-semibold sm:text-2xl">
           Under the hood
         </h2>
-        <Accordion type="single" collapsible className="mt-4 rounded-3xl border bg-card px-5 shadow-soft">
+        <Accordion type="single" collapsible className="mt-4 rounded-xl border bg-card px-5 shadow-soft">
           {UNDER_THE_HOOD.map((m) => (
             <AccordionItem key={m.name} value={m.name}>
               <AccordionTrigger className="py-4 text-base font-semibold hover:no-underline">{m.name}</AccordionTrigger>
@@ -104,18 +104,18 @@ export default function HowItWorks() {
         </Accordion>
       </section>
 
-      <div className="mt-14 flex flex-col items-start justify-between gap-4 rounded-3xl bg-ink p-6 text-white sm:flex-row sm:items-center sm:p-8">
+      <div className="mt-14 flex flex-col items-start justify-between gap-4 rounded-xl bg-ink p-6 text-paper sm:flex-row sm:items-center sm:p-8">
         <div>
           <p className="text-xl font-semibold">Ask about a case</p>
-          <p className="mt-1 text-white/70">Try the sample cases with no sign-up. Operators can open the console.</p>
+          <p className="mt-1 text-paper/70">Try the sample cases with no sign-up. Operators can open the console.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button asChild size="lg" className="h-12 rounded-full bg-signal px-6 text-base text-ink hover:bg-signal/90">
+          <Button asChild size="lg" className="h-12 rounded-lg bg-signal px-6 text-base text-signal-ink hover:bg-signal/90">
             <Link href="/">
               <Mic aria-hidden /> Ask by voice
             </Link>
           </Button>
-          <Button asChild size="lg" variant="ghost" className="h-12 rounded-full px-5 text-base text-white hover:bg-white/10 hover:text-white">
+          <Button asChild size="lg" variant="ghost" className="h-12 rounded-lg px-5 text-base text-paper hover:bg-paper/10 hover:text-paper">
             <Link href="/console">
               Console <ArrowRight aria-hidden />
             </Link>

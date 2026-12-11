@@ -20,7 +20,7 @@ export function LanguageButton({ lang, pinned, onOpen, className }: { lang: Lang
       data-testid="lang-button"
       aria-haspopup="dialog"
       aria-label={`${l.chooseLanguage}: ${pinned ? LANGS[pinned].native : l.autoLanguage}`}
-      className={cn("press inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink/80 hover:bg-ink/5 hover:text-ink", className)}
+      className={cn("press inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-ink/80 hover:bg-ink/5 hover:text-ink", className)}
     >
       <Languages className="size-[1.1rem] text-stamp" aria-hidden />
       <span lang={pinned ?? undefined}>{pinned ? LANGS[pinned].native : l.autoLanguage}</span>

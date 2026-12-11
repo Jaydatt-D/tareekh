@@ -8,10 +8,10 @@ export default function Loading() {
       <Skeleton className="mt-3 h-4 w-96 max-w-full rounded" />
       <div className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {Array.from({ length: 6 }, (_, i) => (
-          <Skeleton key={i} className="h-28 rounded-2xl" />
+          <Skeleton key={i} className="h-28 rounded-lg" />
         ))}
       </div>
-      <Skeleton className="mt-6 h-80 rounded-2xl" />
+      <Skeleton className="mt-6 h-80 rounded-lg" />
     </div>
   );
 }

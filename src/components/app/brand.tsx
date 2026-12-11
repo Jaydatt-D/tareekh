@@ -8,8 +8,8 @@ import { cn } from "@/lib/utils";
 export function BrandMark({ className = "size-8" }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <rect x="1" y="3" width="30" height="28" rx="8" style={{ fill: "var(--stamp)" }} />
-      <rect x="1" y="3" width="30" height="8" rx="4" style={{ fill: "color-mix(in srgb, var(--ink) 35%, var(--stamp))" }} />
+      <rect x="1" y="3" width="30" height="28" rx="8" style={{ fill: "var(--board)" }} />
+      <rect x="1" y="3" width="30" height="8" rx="4" style={{ fill: "color-mix(in srgb, #000 30%, var(--board))" }} />
       <rect x="9" y="1" width="2.5" height="6" rx="1.25" style={{ fill: "var(--ink)" }} />
       <rect x="20.5" y="1" width="2.5" height="6" rx="1.25" style={{ fill: "var(--ink)" }} />
       <text x="16" y="26" textAnchor="middle" fontFamily="inherit" fontSize="13" fontWeight="800" fontStretch="120%" fill="#fff">
@@ -29,7 +29,7 @@ export function Brand({ href = "/", sub, className }: { href?: string; sub?: str
         </span>
         <span className="text-[0.8rem] font-medium text-muted-foreground max-sm:hidden">Tareekh</span>
       </span>
-      {sub && <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{sub}</span>}
+      {sub && <span className="ml-1 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{sub}</span>}
     </Link>
   );
 }

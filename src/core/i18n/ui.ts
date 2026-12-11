@@ -65,6 +65,10 @@ export type UiLabels = {
   phoneCall: string;
   removed: string;
   lsa: string;
+  theme: string;
+  themeLight: string;
+  themeDark: string;
+  themeSystem: string;
   days: (n: number) => string;
   pending: string;
   hearings: string;
@@ -149,6 +153,10 @@ const BASE: Record<BaseLang, UiLabels> = {
     phoneCall: "फ़ोन कॉल",
     removed: "हटाया गया",
     lsa: "क़ानूनी सेवा प्राधिकरण",
+    theme: "थीम",
+    themeLight: "उजला",
+    themeDark: "गहरा",
+    themeSystem: "डिवाइस जैसा",
     days: (n) => `${n} दिन`,
     pending: "केस चलते हुए",
     hearings: "सुनवाइयाँ",
@@ -235,6 +243,10 @@ const BASE: Record<BaseLang, UiLabels> = {
     phoneCall: "Phone call",
     removed: "Removed",
     lsa: "Legal Services Authority",
+    theme: "Theme",
+    themeLight: "Light",
+    themeDark: "Dark",
+    themeSystem: "Match device",
     days: (n) => `${n} days`,
     pending: "Pending for",
     hearings: "Hearings",
@@ -321,6 +333,10 @@ const BASE: Record<BaseLang, UiLabels> = {
     phoneCall: "फोन कॉल",
     removed: "काढले",
     lsa: "विधी सेवा प्राधिकरण",
+    theme: "थीम",
+    themeLight: "फिकट",
+    themeDark: "गडद",
+    themeSystem: "डिव्हाइसप्रमाणे",
     days: (n) => `${n} दिवस`,
     pending: "केस चालू",
     hearings: "सुनावण्या",
@@ -407,6 +423,10 @@ const BASE: Record<BaseLang, UiLabels> = {
     phoneCall: "ফোন কল",
     removed: "সরানো হয়েছে",
     lsa: "আইনি পরিষেবা কর্তৃপক্ষ",
+    theme: "থিম",
+    themeLight: "হালকা",
+    themeDark: "গাঢ়",
+    themeSystem: "ডিভাইস অনুযায়ী",
     days: (n) => `${n} দিন`,
     pending: "মামলা চলছে",
     hearings: "শুনানি",
@@ -493,6 +513,10 @@ const BASE: Record<BaseLang, UiLabels> = {
     phoneCall: "தொலைபேசி அழைப்பு",
     removed: "நீக்கப்பட்டது",
     lsa: "சட்ட சேவைகள் ஆணையம்",
+    theme: "தீம்",
+    themeLight: "வெளிர்",
+    themeDark: "இருள்",
+    themeSystem: "சாதனத்தின்படி",
     days: (n) => `${n} நாட்கள்`,
     pending: "நிலுவையில்",
     hearings: "விசாரணைகள்",

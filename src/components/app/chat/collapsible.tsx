@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 export function Collapsible({ label, icon, children, className, defaultOpen = false }: { label: React.ReactNode; icon?: React.ReactNode; children: React.ReactNode; className?: string; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className={cn("rounded-2xl border bg-card", className)}>
+    <div className={cn("rounded-xl border bg-card", className)}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-12 w-full items-center justify-between gap-2 px-4 text-left text-sm font-medium text-ink [&_svg]:size-4">
         <span className="flex items-center gap-2 text-ink/80">
           {icon}

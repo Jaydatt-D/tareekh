@@ -16,7 +16,7 @@ export function CasePreview({ card, lang, onOpen, onRemind }: { card: CaseCard; 
   const bcp47 = LANGS[lang].bcp47;
   const soon = card.next ? card.next.daysAway >= 0 && card.next.daysAway <= 1 : false;
   return (
-    <article lang={lang} aria-label={card.title} className="enter mt-4 rounded-3xl border bg-card p-4 shadow-soft">
+    <article lang={lang} aria-label={card.title} className="enter mt-4 rounded-xl border bg-card p-4 shadow-soft">
       <div className="flex gap-4">
         <DateTile date={card.next?.date} bcp47={bcp47} soon={soon} disposed={Boolean(card.disposed)} />
         <div className="min-w-0 flex-1">
@@ -39,13 +39,13 @@ export function CasePreview({ card, lang, onOpen, onRemind }: { card: CaseCard; 
           </p>
         </div>
       </div>
-      {card.next && <p className="mt-3 rounded-2xl bg-paper px-3.5 py-2.5 text-[0.95rem] text-ink"><span className="text-muted-foreground">{l.nextTime}: </span>{card.next.what}</p>}
+      {card.next && <p className="mt-3 rounded-lg bg-paper px-3.5 py-2.5 text-[0.95rem] text-ink"><span className="text-muted-foreground">{l.nextTime}: </span>{card.next.what}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button onClick={onOpen} className="h-11 rounded-full px-5">
+        <Button onClick={onOpen} className="h-11 rounded-lg px-5">
           <PanelRightOpen aria-hidden /> {l.openCase}
         </Button>
         {card.next && onRemind && (
-          <Button variant="outline" onClick={onRemind} className="h-11 rounded-full px-5">
+          <Button variant="outline" onClick={onRemind} className="h-11 rounded-lg px-5">
             <Bell aria-hidden /> {l.remind}
           </Button>
         )}

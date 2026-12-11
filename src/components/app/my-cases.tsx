@@ -72,7 +72,7 @@ export function MyCases() {
         <div>
           <h1 className="text-[1.75rem] leading-tight font-semibold text-ink sm:text-[2rem]">{l.myCases}</h1>
         </div>
-        <Button asChild variant="outline" className="h-10 rounded-full px-4">
+        <Button asChild variant="outline" className="h-10 rounded-lg px-4">
           <Link href="/">
             <Plus aria-hidden /> {l.newQuestion}
           </Link>
@@ -82,16 +82,16 @@ export function MyCases() {
       {!list ? (
         <div className="mt-6 grid gap-3" aria-hidden>
           {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-[5.5rem] rounded-3xl" />
+            <Skeleton key={i} className="h-[5.5rem] rounded-xl" />
           ))}
         </div>
       ) : list.length === 0 ? (
-        <div className="mt-6 flex flex-col items-center rounded-3xl border border-dashed px-6 py-12 text-center">
-          <span className="grid size-14 place-items-center rounded-2xl bg-stamp-soft text-stamp">
+        <div className="mt-6 flex flex-col items-center rounded-xl border border-dashed px-6 py-12 text-center">
+          <span className="grid size-14 place-items-center rounded-lg bg-stamp-soft text-stamp">
             <FolderOpen className="size-7" aria-hidden />
           </span>
           <p className="mt-4 max-w-sm text-[1.05rem] text-ink">{l.emptyCases}</p>
-          <Button asChild className="mt-5 h-11 rounded-full px-5">
+          <Button asChild className="mt-5 h-11 rounded-lg px-5">
             <Link href="/">
               <Mic aria-hidden /> {l.tapToSpeak}
             </Link>
@@ -103,11 +103,11 @@ export function MyCases() {
             const cl = l;
             const days = c.nextDate && today ? Math.round((Date.parse(c.nextDate) - Date.parse(today)) / 86_400_000) : undefined;
             return (
-              <li key={c.cnr} className="group flex min-w-0 items-center gap-1 rounded-3xl border bg-card p-2 shadow-soft transition-colors hover:border-stamp/35">
+              <li key={c.cnr} className="group flex min-w-0 items-center gap-1 rounded-xl border bg-card p-2 shadow-soft transition-colors hover:border-stamp/35">
                 <Link
                   // A kept case has no court page yet: it opens the conversation instead.
                   href={c.kept ? "/" : `/case/${c.cnr}?lang=${chosen ?? c.lang}`}
-                  className="press flex min-w-0 flex-1 items-center gap-3.5 rounded-2xl pr-1"
+                  className="press flex min-w-0 flex-1 items-center gap-3.5 rounded-lg pr-1"
                 >
                   <DateTile date={c.nextDate} bcp47={LANGS[lang].bcp47} soon={days !== undefined && days >= 0 && days <= 1} />
                   <span className="min-w-0 flex-1">
@@ -137,7 +137,7 @@ export function MyCases() {
                     setList(merge(recentCases(), server).filter((x) => x.cnr !== c.cnr));
                     toast(`${ui(lang).removed}: ${c.title}`);
                   }}
-                  className="press grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-tareekh/10 hover:text-tareekh"
+                  className="press grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-tareekh/10 hover:text-tareekh"
                 >
                   <Trash2 className="size-[1.1rem]" aria-hidden />
                 </button>
@@ -154,5 +154,5 @@ export function MyCases() {
 }
 
 function Pill({ tone, children }: { tone: "amber"; children: React.ReactNode }) {
-  return <span className={tone === "amber" ? "inline-flex rounded-full bg-amber-soft px-2 py-0.5 text-xs font-semibold text-amber" : ""}>{children}</span>;
+  return <span className={tone === "amber" ? "inline-flex rounded-md bg-amber-soft px-2 py-0.5 text-xs font-semibold text-amber" : ""}>{children}</span>;
 }

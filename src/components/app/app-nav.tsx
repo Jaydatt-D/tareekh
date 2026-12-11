@@ -7,14 +7,15 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FolderOpen, LifeBuoy, Menu, Info, LayoutDashboard } from "lucide-react";
+import { FolderOpen, LifeBuoy, Menu, Info, LayoutDashboard, Moon, Sun } from "lucide-react";
 import type { Lang } from "@/core/domain/types";
 import { isLang } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
 import { cn } from "@/lib/utils";
 import { Brand } from "@/components/app/brand";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { setTheme, THEME_ICONS, useTheme, type Theme } from "@/components/theme";
 
 function currentLang(): Lang {
   const fromDoc = document.documentElement.lang;
@@ -58,9 +59,11 @@ export function SiteHeader() {
           <NavLink href="/help" active={path === "/help"} icon={<LifeBuoy aria-hidden />}>
             {l.legalHelp}
           </NavLink>
+          {/* Light / dark at a tap on wider screens; on phones it is in the menu. */}
+          <ThemeButton label={l.theme} light={l.themeLight} dark={l.themeDark} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-11 rounded-full" aria-label="More">
+              <Button variant="ghost" size="icon" className="size-11 rounded-lg" aria-label="More">
                 <Menu className="size-5" aria-hidden />
               </Button>
             </DropdownMenuTrigger>
@@ -75,6 +78,9 @@ export function SiteHeader() {
                   <LayoutDashboard aria-hidden /> {l.console}
                 </Link>
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{l.theme}</DropdownMenuLabel>
+              <ThemeChoices labels={{ light: l.themeLight, dark: l.themeDark, system: l.themeSystem }} />
             </DropdownMenuContent>
           </DropdownMenu>
         </nav>
@@ -90,13 +96,47 @@ function NavLink({ href, children, icon, active }: { href: string; children: Rea
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "press inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-2 min-[420px]:px-3.5 text-[0.95rem] font-medium whitespace-nowrap text-ink/80 hover:bg-ink/5 hover:text-ink [&_svg]:size-[1.15rem]",
+        "press inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 min-[420px]:px-3.5 text-[0.95rem] font-medium whitespace-nowrap text-ink/80 hover:bg-ink/5 hover:text-ink [&_svg]:size-[1.15rem]",
         active && "bg-ink/[0.06] text-ink",
       )}
     >
       <span className="text-muted-foreground min-[420px]:hidden">{icon}</span>
       <span className="max-[419px]:sr-only">{children}</span>
     </Link>
+  );
+}
+
+/** One tap between light and dark (from "system", to the opposite of what shows now). */
+function ThemeButton({ label, light, dark }: { label: string; light: string; dark: string }) {
+  const { resolved } = useTheme();
+  const Icon = resolved === "dark" ? Sun : Moon;
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="hidden size-11 rounded-lg text-ink/80 sm:inline-flex"
+      aria-label={`${label}: ${resolved === "dark" ? dark : light}`}
+      title={resolved === "dark" ? light : dark}
+      onClick={() => setTheme(resolved === "dark" ? "light" : "dark")}
+    >
+      <Icon className="size-5" aria-hidden />
+    </Button>
+  );
+}
+
+function ThemeChoices({ labels }: { labels: Record<Theme, string> }) {
+  const { theme } = useTheme();
+  return (
+    <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as Theme)}>
+      {(["light", "dark", "system"] as const).map((t) => {
+        const Icon = THEME_ICONS[t];
+        return (
+          <DropdownMenuRadioItem key={t} value={t} className="h-10 rounded-lg" onSelect={(e) => e.preventDefault()}>
+            <Icon aria-hidden /> {labels[t]}
+          </DropdownMenuRadioItem>
+        );
+      })}
+    </DropdownMenuRadioGroup>
   );
 }
 

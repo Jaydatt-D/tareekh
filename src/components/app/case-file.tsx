@@ -38,12 +38,12 @@ export function CaseFile({
   const step = card.journey.index + 1;
 
   return (
-    <article lang={lang} className="overflow-hidden rounded-3xl border bg-card p-1.5 shadow-soft">
+    <article lang={lang} className="overflow-hidden rounded-xl border bg-card p-1.5 shadow-soft">
       {card.next ? (
         <CalendarLeaf date={card.next.date} bcp47={bcp47} weekday={card.next.weekday} relative={card.next.relative} daysAway={card.next.daysAway} label={l.nextDate} size={compact ? "md" : "lg"} />
       ) : card.disposed ? (
-        <div className="flex items-center gap-3.5 rounded-[1.25rem] bg-seal-soft px-5 py-5 text-seal">
-          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-seal text-white">
+        <div className="flex items-center gap-3.5 rounded-lg bg-seal-soft px-5 py-5 text-seal">
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-seal text-seal-foreground">
             <Scale className="size-6" aria-hidden />
           </span>
           <div>
@@ -152,7 +152,7 @@ export function CaseFile({
               type="button"
               onClick={() => setOrderOpen((o) => !o)}
               aria-expanded={orderOpen}
-              className="press inline-flex h-10 items-center gap-1 rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink"
+              className="press inline-flex h-10 items-center gap-1 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink"
             >
               {l.courtWords}
               <ChevronDown className={cn("size-4 transition-transform duration-200", orderOpen && "rotate-180")} aria-hidden />
@@ -172,17 +172,17 @@ export function CaseFile({
       {(onSay || showOpenLink) && (
         <footer className="flex flex-wrap gap-2 border-t px-3 pt-3.5 pb-2.5">
           {onSay && card.next && (
-            <Button onClick={() => onSay(l.remind)} className="h-11 rounded-full px-5">
+            <Button onClick={() => onSay(l.remind)} className="h-11 rounded-lg px-5">
               <Bell aria-hidden /> {l.remind}
             </Button>
           )}
           {onSay && (
-            <Button variant="secondary" onClick={() => onSay(l.legalHelp)} className="h-11 rounded-full bg-seal-soft px-5 text-seal hover:bg-seal/15">
+            <Button variant="secondary" onClick={() => onSay(l.legalHelp)} className="h-11 rounded-lg bg-seal-soft px-5 text-seal hover:bg-seal/15">
               <Phone aria-hidden /> {l.legalHelp}
             </Button>
           )}
           {showOpenLink && (
-            <Button asChild variant="ghost" className="h-11 rounded-full px-4 text-stamp">
+            <Button asChild variant="ghost" className="h-11 rounded-lg px-4 text-stamp">
               <Link href={`/case/${card.cnr}?lang=${lang}`}>
                 {l.openCase} <ArrowUpRight aria-hidden />
               </Link>
@@ -196,7 +196,7 @@ export function CaseFile({
 
 function Row({ icon, label, children }: { icon: React.ReactNode; label: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex gap-3 rounded-2xl bg-paper px-3.5 py-3">
+    <div className="flex gap-3 rounded-lg bg-paper px-3.5 py-3">
       <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-card text-stamp [&_svg]:size-4">{icon}</span>
       <div className="min-w-0">
         <h3 className="text-sm text-muted-foreground">{label}</h3>
@@ -212,7 +212,7 @@ function Section({ children }: { children: React.ReactNode }) {
 
 function SayButton({ onClick, children, className }: { onClick: () => void; children: React.ReactNode; className?: string }) {
   return (
-    <button type="button" onClick={onClick} className={cn("press mt-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-stamp-soft px-4 text-sm font-semibold text-stamp hover:bg-stamp/10", className)}>
+    <button type="button" onClick={onClick} className={cn("press mt-3 inline-flex h-10 items-center gap-1.5 rounded-lg bg-stamp-soft px-4 text-sm font-semibold text-stamp hover:bg-stamp/10", className)}>
       <Volume2 className="size-4" aria-hidden /> {children}
     </button>
   );

@@ -462,13 +462,13 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       <section aria-label="Conversation" className={cn("mx-auto flex w-full max-w-[46rem] min-w-0 flex-1 flex-col", !started && "lg:justify-center")}>
         <div ref={thread} className={cn("flex-1", !started && "lg:flex-none")} aria-live="polite">
           {claim && (
-            <div className="enter mt-6 rounded-3xl border bg-card p-5 shadow-soft" role="alertdialog" aria-label={l.tgContinue}>
+            <div className="enter mt-6 rounded-xl border bg-card p-5 shadow-soft" role="alertdialog" aria-label={l.tgContinue}>
               <p className="text-[1.05rem] text-ink">{l.tgClaimAsk}</p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button onClick={() => void answerClaim(true)} className="h-11 rounded-full px-6">
+                <Button onClick={() => void answerClaim(true)} className="h-11 rounded-lg px-6">
                   {l.tgClaimYes}
                 </Button>
-                <Button variant="ghost" onClick={() => void answerClaim(false)} className="h-11 rounded-full px-5">
+                <Button variant="ghost" onClick={() => void answerClaim(false)} className="h-11 rounded-lg px-5">
                   {l.no}
                 </Button>
               </div>
@@ -490,7 +490,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
           ) : (
             <div className="space-y-7 pt-6 pb-8">
               {earlier.length > 0 && (
-                <ol className="space-y-2 rounded-3xl bg-secondary/60 px-4 py-3" aria-label={l.tgLinked}>
+                <ol className="space-y-2 rounded-xl bg-secondary/60 px-4 py-3" aria-label={l.tgLinked}>
                   {earlier.map((m, i) => (
                     <li key={`${m.at}-${i}`} className={cn("max-w-[90%] text-[0.95rem] [overflow-wrap:anywhere]", m.who === "you" ? "ml-auto text-right text-ink/70" : "text-muted-foreground")}>
                       {m.text}
@@ -519,7 +519,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
                   </Message>
                 </div>
               ))}
-              {phase === "listening" && partial && <p className="enter ml-auto w-fit max-w-[85%] rounded-3xl rounded-br-lg border border-dashed px-4 py-2.5 text-[1.02rem] text-ink/60">{partial}</p>}
+              {phase === "listening" && partial && <p className="enter ml-auto w-fit max-w-[85%] rounded-xl rounded-br-sm border border-dashed px-4 py-2.5 text-[1.02rem] text-ink/60">{partial}</p>}
               {busy && (
                 <div className="flex items-center gap-3 pl-10 text-stamp" role="status" aria-label={l.thinking}>
                   <span className="flex gap-1.5">
@@ -537,7 +537,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         {/* The input bar stays at the bottom edge while the conversation scrolls. */}
         <div className="sticky bottom-0 z-20 -mx-1 bg-gradient-to-t from-paper from-70% to-transparent px-1 pt-6 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
           {!online && (
-            <p className="mb-2 flex items-center gap-2 rounded-2xl bg-tareekh/10 px-4 py-2.5 text-[0.95rem] text-tareekh" role="alert">
+            <p className="mb-2 flex items-center gap-2 rounded-lg bg-tareekh/10 px-4 py-2.5 text-[0.95rem] text-tareekh" role="alert">
               <WifiOff className="size-4" aria-hidden /> {l.offline}
             </p>
           )}

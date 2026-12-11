@@ -72,7 +72,7 @@ export function ResolveAssist({ id }: { id: number }) {
         aria-label="CNR"
         className="tnum h-9 w-48 rounded-lg"
       />
-      <Button type="submit" disabled={busy} className="h-9 rounded-lg bg-seal hover:bg-seal/90">
+      <Button type="submit" disabled={busy} className="h-9 rounded-lg bg-seal text-seal-foreground hover:bg-seal/90">
         Resolve
       </Button>
       <Button

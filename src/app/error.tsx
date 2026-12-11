@@ -19,7 +19,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
         </p>
         <p className="mt-3 text-muted-foreground">Try again. If it keeps happening, quote this reference to the team.</p>
         {error.digest && <p className="tnum mt-2 text-sm text-muted-foreground">Ref {error.digest}</p>}
-        <Button onClick={reset} className="mt-6 h-11 rounded-full px-5">
+        <Button onClick={reset} className="mt-6 h-11 rounded-lg px-5">
           <RotateCcw aria-hidden /> Try again
         </Button>
       </div>

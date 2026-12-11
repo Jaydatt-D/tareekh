@@ -15,12 +15,12 @@ export default function NotFound() {
         </p>
         <p className="mt-3 text-muted-foreground">Check the CNR number, or go back and ask about your case by voice.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <Button asChild className="h-11 rounded-full px-5">
+          <Button asChild className="h-11 rounded-lg px-5">
             <Link href="/">
               <Mic aria-hidden /> Ask about my case
             </Link>
           </Button>
-          <Button asChild variant="outline" className="h-11 rounded-full px-5">
+          <Button asChild variant="outline" className="h-11 rounded-lg px-5">
             <Link href="/cases">
               <FolderOpen aria-hidden /> My cases
             </Link>

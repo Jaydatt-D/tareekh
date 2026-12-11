@@ -43,16 +43,16 @@ export default function HelpPage() {
       </p>
 
       {/* The one thing to do first */}
-      <section className="relative mt-7 overflow-hidden rounded-3xl bg-seal p-6 text-white sm:p-7" aria-labelledby="call">
-        <span aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-60 rounded-full bg-white/[0.07]" />
-        <p lang="hi" className="relative text-sm text-white/80">
+      <section className="relative mt-7 overflow-hidden rounded-xl bg-seal p-6 text-seal-foreground ring-seal/30 sm:p-7 dark:bg-seal-soft dark:text-ink dark:ring-1" aria-labelledby="call">
+        <span aria-hidden className="pointer-events-none absolute -top-20 -right-16 size-60 rounded-full bg-white/[0.07] dark:bg-seal/[0.06]" />
+        <p lang="hi" className="relative text-sm text-seal-foreground/80 dark:text-seal">
           15100 पर कॉल कीजिए
         </p>
         <h2 id="call" className="relative mt-1 text-2xl font-semibold">
           Call <span className="tnum">15100</span>
         </h2>
-        <p className="relative mt-2 max-w-md text-white/85">The national legal services helpline. A trained person tells you if you can get a free lawyer, and where to go.</p>
-        <Button asChild size="lg" className="relative mt-5 h-12 rounded-full bg-white px-6 text-base text-seal hover:bg-white/90">
+        <p className="relative mt-2 max-w-md text-seal-foreground/85 dark:text-ink/80">The national legal services helpline. A trained person tells you if you can get a free lawyer, and where to go.</p>
+        <Button asChild size="lg" className="relative mt-5 h-12 rounded-lg bg-white px-6 text-base text-seal hover:bg-white/90 dark:bg-seal dark:text-seal-foreground dark:hover:bg-seal/90">
           <a href="tel:15100">
             <Phone aria-hidden /> Call <span className="tnum">15100</span>
           </a>
@@ -61,7 +61,7 @@ export default function HelpPage() {
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {OTHER_WAYS.map((w) => (
-          <section key={w.title} className="rounded-3xl border bg-card p-5 shadow-soft">
+          <section key={w.title} className="rounded-xl border bg-card p-5 shadow-soft">
             <span className="grid size-10 place-items-center rounded-xl bg-seal-soft text-seal">
               <w.icon className="size-5" aria-hidden />
             </span>
@@ -74,7 +74,7 @@ export default function HelpPage() {
         ))}
       </div>
 
-      <section className="mt-4 rounded-3xl border bg-card p-5 shadow-soft sm:p-6" aria-labelledby="who">
+      <section className="mt-4 rounded-xl border bg-card p-5 shadow-soft sm:p-6" aria-labelledby="who">
         <h2 id="who" className="text-lg font-semibold">
           Who can get a free lawyer
         </h2>
