@@ -27,14 +27,14 @@ test("case page shows Continue on Telegram with a 6-digit code", async ({ page }
   await page.goto(CASE);
   // No code exists until the person asks: a screenshot of the page carries none.
   await expect(page.getByRole("button", { name: "Continue on Telegram" })).toBeVisible();
-  await expect(page.getByText("123 456")).toBeHidden();
+  await expect(page.getByText("123456")).toBeHidden();
   expect(state.made).toBe(0);
   await page.getByRole("button", { name: "Continue on Telegram" }).click();
   const go = page.getByRole("link", { name: "Continue on Telegram" });
   await expect(go).toHaveAttribute("href", `https://t.me/${BOT}?start=tok`);
   await expect(go).toHaveAttribute("target", "_blank");
   await expect(page.getByText(`Or send this code to @${BOT}:`)).toBeVisible();
-  await expect(page.getByText("123 456")).toBeVisible();
+  await expect(page.getByText("123456")).toBeVisible();
   await expect(page.getByTestId("tg-qr")).toBeVisible(); // desktop width
 });
 
@@ -107,10 +107,10 @@ test("after the chat says yes, the app shows who is asking and links only on its
   });
   await page.goto(CASE);
   await page.getByRole("button", { name: "Continue on Telegram" }).click();
-  await expect(page.getByText("123 456")).toBeVisible();
+  await expect(page.getByText("123456")).toBeVisible();
   pending = true; // the chat tapped Yes
   await expect(page.getByText("Telegram @asha_k wants to link to this app. Say yes only if this is your Telegram.")).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText("123 456")).toBeHidden(); // the code is used up
+  await expect(page.getByText("123456")).toBeHidden(); // the code is used up
   await page.getByRole("button", { name: "Yes, link" }).click();
   await expect(page.getByText("Linked to Telegram ✓")).toBeVisible();
   expect(answered).toBe(true);

@@ -219,8 +219,9 @@ function LinkBody({ cnr, lang }: { cnr?: string; lang: Lang }) {
         </a>
         <p className="text-sm text-muted-foreground">
           {l.tgCode.replace("{bot}", code.bot)}{" "}
-          <span className="tnum font-semibold whitespace-nowrap text-ink">
-            {code.digits.slice(0, 3)} {code.digits.slice(3)}
+          {/* One unbroken number, as the bot expects; spaced by letter-spacing only, so a copy has no space. */}
+          <span className="tnum font-semibold tracking-[0.15em] whitespace-nowrap text-ink">
+            {code.digits}
           </span>
           <span className="block">{l.tgCodeHint}</span>
         </p>

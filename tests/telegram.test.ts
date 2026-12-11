@@ -456,6 +456,20 @@ describe("linking from the bot", () => {
     expect(await links.conversationFor("web-browser-0047")).toBe("tg-48");
   });
 
+  it("a code typed with a space or a dash, as people copy it, still matches", async () => {
+    const { linkCodes } = await import("@/platform/repositories/links");
+    for (const [chat, web, sep] of [[60, "web-browser-0060", " "], [61, "web-browser-0061", "-"]] as const) {
+      const { code } = await linkCodes.create("digits", web);
+      calls = [];
+      await send(text(`${code.slice(0, 3)}${sep}${code.slice(3)}`, chat));
+      expect(String(sent()[0].body.text)).toBe(phrases("en").linkConfirm);
+    }
+    calls = [];
+    const { code } = await linkCodes.create("digits", "web-browser-0062");
+    await send(text(`/link ${code.slice(0, 3)} ${code.slice(3)}`, 62));
+    expect(String(sent()[0].body.text)).toBe(phrases("en").linkConfirm);
+  });
+
   it("six digits with no code waiting are an ordinary message", async () => {
     await send(text("123456"));
     expect(String(sent()[0].body.text)).not.toBe(phrases("en").codeBad);
