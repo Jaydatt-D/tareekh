@@ -16,8 +16,12 @@ docker compose up --build
 | Ask by voice | Hear and see the answer | Operator console |
 |---|---|---|
 | ![Home](docs/img/home.png) | ![Answer](docs/img/answer.png) | ![Console](docs/img/console.png) |
+| **Get reminded** | **In your language** | **My cases** |
+| ![Reminder](docs/img/reminder.png) | ![A case in Tamil](docs/img/case-tamil.png) | ![My cases](docs/img/my-cases.png) |
 
-No `.env` and no keys are needed. Without keys the whole flow runs on the free floor: the browser's speech recognition and voice, rule-based understanding, and 13 fictional sample cases across 12 states and UTs (clearly labelled "Sample data"). Use Chrome or Edge for voice input; in any browser you can tap a sample sentence or type.
+No `.env` and no keys are needed. Without keys the whole flow runs on the free floor: the browser's speech recognition and voice, rule-based understanding, and 13 fictional sample cases across 12 states and UTs. Use Chrome or Edge for voice input; in any browser you can tap a sample sentence or type.
+
+The look is black and white with one bright yellow (the mic and the main buttons), in light and dark mode.
 
 ---
 
@@ -29,9 +33,10 @@ No `.env` and no keys are needed. Without keys the whole flow runs on the free f
 4. Ask for advice: *“kya main case jeetunga?”* → Tareekh does not answer; it offers free legal aid (15100).
 5. Say *“yaad dilao”* and a phone number → a reminder is queued. See it in **/console/outbox**.
 6. Try the Tamil, Bengali and Marathi samples, or say a CNR: *“B R P T zero one double zero one two three four two zero two three”*.
-7. **Update your case.** With a case open, say *“aaj gawahi ho gayi, agli tareekh 20 January mili”*. Tareekh reads it back and saves it only after “haan”. The progress bar moves on, marked “from your update”; the court record's own step stays marked, and if the two disagree on the next date both are shown. On the case page, **Update my case** has the same as a form that can fill itself in from your words; **Timeline** shows every date, yours marked “you told us”, and lets you tap a stage to read what it means.
+7. **Update your case.** With a case open, say *“aaj gawahi ho gayi, agli tareekh 20 January mili”*, or just *“update my case”* and Tareekh asks what happened and the new date (a bare “20 January” is enough). Tareekh reads it back and saves it only after “haan”. The progress bar moves on, marked “from your update”; the court record's own step stays marked, and if the two disagree on the next date both are shown. On the case page, **Update my case** has the same as a form that can fill itself in from your words; **Timeline** shows every date, yours marked “you told us”, and lets you tap a stage to read what it means.
 8. **Ask a general question:** *“tareekh pe tareekh kyon milti hai?”*, *“agar main tareekh pe nahi ja paya to?”*, *“order ki copy kaise milegi?”*. The answers are written by hand in every language; the case page lists them under **General rules**.
-9. Open **/how-it-works** for the architecture and the live provider status, and **/console** for the operator view.
+9. **Chats.** Every chat is kept on the phone. **Chats** lists them, **New chat** starts afresh, and each chat keeps to its own case. On a case page, **New question** opens that case's chat.
+10. Open **/how-it-works** for the architecture and the live provider status, and **/console** for the operator view.
 
 ## Architecture in one picture
 
@@ -77,7 +82,7 @@ src/
 │   ├── nlu/           Rule-based understanding + merge with the LLM
 │   ├── dialogue/      Dialogue policy (state machine)
 │   ├── grounding/     Fact ledger, templates, Fact Guard, Advice Firewall
-│   ├── i18n/          Phrases and UI labels in hi, en, mr, bn, ta
+│   ├── i18n/          Phrases and UI labels in ten languages
 │   └── speech/        Dates and numbers as they are spoken
 ├── ports/         Interfaces for speech, language model, court data, messaging
 ├── adapters/      Vendors: Wispr, Sarvam, Bhashini, ElevenLabs, Cloudflare Workers AI, Claude, Firecrawl/eCourts, Twilio, ffmpeg
@@ -131,7 +136,7 @@ At start-up Tareekh switches on row-level security for every table in `public`. 
 2. A case page shows **Continue on Telegram**: a one-tap link on a phone, a QR code on a computer, or a 6-digit code to send the bot. Telegram asks before linking, then the app asks too, naming the Telegram account, so someone who only saw the code can't link. From the bot, `/link` sends a link that opens the app, which also asks first.
 3. Once linked, the app and the chat share one conversation and one case file. A question can start in one and finish in the other. `/unlink` in the bot or **Disconnect** in the app undoes it.
 4. "My cases" (or `/history`) lists earlier cases. A case the court records don't have yet can be added from a photo of a paper or by saying "A vs B, the court": it is kept and marked as not checked with the court.
-5. Replies speak only when spoken to: a voice note gets a voice reply, typed text gets text (on the web, a **Listen** button). See `TELEGRAM_VOICE_REPLIES` and `WEB_VOICE_REPLIES`.
+5. Replies speak only when spoken to: a voice note gets a voice reply, typed text gets text (on the web, a **Listen** button). WhatsApp and phone calls always speak. See `TELEGRAM_VOICE_REPLIES` and `WEB_VOICE_REPLIES`. The mic sends nothing until it hears about a fifth of a second of voice, so a cough or a fan is not a message, and sound labels such as "(background noise)" are dropped from transcripts.
 
 ### Background jobs (Vercel and Supabase)
 
@@ -192,6 +197,6 @@ Errors use one envelope: `{ "error": { "code", "message", "requestId" } }`, and 
 
 ## Honest limits
 
-- **eCourts access.** eCourts has no open public API, and its searches by party name are behind a CAPTCHA. Tareekh looks cases up only by CNR (through Firecrawl's eCourts provider or a partner API) and never scrapes CAPTCHA-protected pages. Without a key, it uses 13 fictional sample cases, labelled everywhere. A litigant can always send a photo of the order instead.
+- **eCourts access.** eCourts has no open public API, and its searches by party name are behind a CAPTCHA. Tareekh looks cases up only by CNR (through Firecrawl's eCourts provider or a partner API) and never scrapes CAPTCHA-protected pages. Without a key, it uses 13 fictional sample cases. They are not marked as samples on screen (the console's System page names the source), so say so when demoing. A litigant can always send a photo of the order instead.
 - **Explain only.** Tareekh never advises or predicts outcomes; advice requests go to the Legal Services Authority (15100).
 - **Languages.** Hand-written phrases and stage explanations cover Hindi, English, Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam and Punjabi. Other Indian languages are understood and explained through Claude when its key is set.
