@@ -38,7 +38,9 @@ const SERVICES: Service[] = [
   { id: "bhashini", name: "Bhashini", what: "Government voice service (backup)", providers: ["bhashini"], check: () => dashboardOnly("BHASHINI_API_KEY", bhashiniConfigured(), DASHBOARDS.bhashini), optional: "BHASHINI_API_KEY" },
 ];
 
-const QUOTA = /402|insufficient|quota|credit|exceeded/i;
+// Out of credit or over a free allowance: 402, 429 ("used up your daily free
+// allocation", Cloudflare 4006), "insufficient", "quota", "no credits".
+const QUOTA = /\b(402|429|4006)\b|insufficient|quota|credit|exceeded|allocation|rate.?limit|too many requests/i;
 const LIVE_MS = 60_000;
 let cached: { at: number; checks: LiveCheck[] } | undefined;
 

@@ -22,7 +22,32 @@ const MONTHS: string[][] = [
   ["december", "dec", "दिसंबर", "दिसम्बर", "डिसेंबर", "ডিসেম্বর", "டிசம்பர்"],
 ];
 
+// Every language's own month and weekday names, as the app's dates are written
+// (Intl, the same source the ledger uses), on top of the spellings above.
+const LOCALES = ["hi-IN", "en-IN", "mr-IN", "bn-IN", "ta-IN", "te-IN", "gu-IN", "kn-IN", "ml-IN", "pa-IN"];
+const intlNames = (opts: Intl.DateTimeFormatOptions, dates: Date[]): string[][] =>
+  dates.map((d) => {
+    const out = new Set<string>();
+    for (const l of LOCALES) {
+      try {
+        const name = new Intl.DateTimeFormat(l, { ...opts, timeZone: "UTC" }).format(d).toLowerCase().replace(/[.॰ঃ]$/u, "");
+        if (name.length >= 2) out.add(name);
+      } catch {
+        // A runtime without this locale keeps the spellings above.
+      }
+    }
+    return [...out];
+  });
+intlNames({ month: "long" }, Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2026, i, 15)))).forEach((names, i) => {
+  for (const n of names) if (!MONTHS[i].includes(n)) MONTHS[i].push(n);
+});
+/** Weekday names, Sunday first, in all ten languages. */
+const WEEKDAYS: string[][] = intlNames({ weekday: "long" }, Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 10, 1 + i))));
+
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const isLatin = (n: string) => /^[a-z]+$/.test(n);
+/** A whole word in any script: "मे" (May in Marathi) is not the "मे" inside "में". */
+const wholeWord = (n: string) => new RegExp(`(?<![\\p{L}\\p{M}])${esc(n)}(?![\\p{L}\\p{M}])`, "u");
 
 /**
  * Months mentioned as dates. A month name only counts next to a number
@@ -33,13 +58,60 @@ function monthsIn(text: string): Set<number> {
   const out = new Set<number>();
   MONTHS.forEach((names, i) => {
     for (const n of names) {
-      const name = /^[a-z]+$/.test(n) ? `\\b${esc(n)}\\b` : esc(n);
-      if (new RegExp(`\\d{1,2}(st|nd|rd|th)?[\\s,.-]*${name}|${name}[\\s,.-]*\\d{1,2}`).test(t)) {
+      const name = isLatin(n) ? `\\b${esc(n)}\\b` : esc(n);
+      // A month in an Indian script counts wherever it is ("बीस जनवरी" has no digits);
+      // an English one only next to a number, so "the judge may decide" is not May.
+      const hit = isLatin(n) ? new RegExp(`\\d{1,2}(st|nd|rd|th)?[\\s,.-]*${name}|${name}[\\s,.-]*\\d{1,2}`).test(t) : wholeWord(n).test(t);
+      if (hit) {
         out.add(i + 1);
         break;
       }
     }
   });
+  return out;
+}
+
+/** Day-and-month pairs ("13 December", "December 13", "13 दिसंबर"), as "13-12". */
+function datesIn(text: string): Set<string> {
+  const t = asciiDigits(text.toLowerCase());
+  const out = new Set<string>();
+  MONTHS.forEach((names, i) => {
+    for (const n of names) {
+      const name = isLatin(n) ? `\\b${esc(n)}\\b` : esc(n);
+      for (const re of [new RegExp(`(\\d{1,2})(?:st|nd|rd|th)?[\\s,.-]*${name}`, "g"), new RegExp(`${name}[\\s,.-]*(\\d{1,2})(?!\\d)`, "g")]) {
+        for (const m of t.matchAll(re)) {
+          const d = Number(m[1]);
+          if (d >= 1 && d <= 31) out.add(`${d}-${i + 1}`);
+        }
+      }
+    }
+  });
+  return out;
+}
+
+/** Weekdays named in a text, 0 = Sunday. */
+function weekdaysIn(text: string): Set<number> {
+  const t = text.toLowerCase();
+  const out = new Set<number>();
+  WEEKDAYS.forEach((names, i) => {
+    if (names.some((n) => (isLatin(n) ? new RegExp(`\\b${esc(n)}\\b`).test(t) : wholeWord(n).test(t)))) out.add(i);
+  });
+  return out;
+}
+
+/**
+ * Names after a title ("Judge Sharma", "Adv. Mehta", "जज शर्मा") and the word
+ * before "court" ("Saket court"): each must appear in the sources.
+ */
+const TITLED = /(?:\b(?:[Jj]udge|[Jj]ustice|[Aa]dv\.?|[Aa]dvocate|M[Rr]s?\.?|M[Ss]\.?|[Ss]hri|[Ss]mt\.?|D[Rr]\.?)\s+([A-Z][A-Za-z.]+))|(?:(?:जज|न्यायाधीश|वकील|श्री|श्रीमती)\s+([\u0900-\u097F]+))/g;
+const COURT_OF = /\b([A-Z][a-z]+)\s+[Cc]ourt\b/g;
+const GENERIC_COURT = new Set(["civil", "district", "family", "sessions", "criminal", "high", "supreme", "the", "this", "that", "your", "magistrate", "consumer", "labour", "city", "local", "same"]);
+function namesIn(text: string): string[] {
+  const out: string[] = [];
+  for (const m of [...text.matchAll(TITLED), ...text.matchAll(COURT_OF)]) {
+    const name = (m[1] ?? m[2] ?? "").replace(/\.$/, "");
+    if (name && !GENERIC_COURT.has(name.toLowerCase())) out.push(name);
+  }
   return out;
 }
 
@@ -96,6 +168,13 @@ export function checkReply(text: string, sources: string[]): GuardResult {
   }
   for (const n of numbersIn(text)) if (!allowedNumbers.has(n)) reasons.push(`number ${n} is not in the case record or the chat`);
   for (const m of monthsIn(text)) if (!allowedMonths.has(m)) reasons.push(`month ${m} is not in the case record or the chat`);
+  // A real day and a real month can still make a wrong date: each date must be one of the sources' dates.
+  const allowedDates = new Set(sources.flatMap((src) => [...datesIn(src)]));
+  for (const d of datesIn(text)) if (!allowedDates.has(d)) reasons.push(`date ${d} is not in the case record or the chat`);
+  const allowedDays = new Set(sources.flatMap((src) => [...weekdaysIn(src)]));
+  for (const w of weekdaysIn(text)) if (!allowedDays.has(w)) reasons.push(`weekday ${w} is not in the case record or the chat`);
+  const said = sources.join(" ").toLowerCase();
+  for (const n of namesIn(text)) if (!said.includes(n.toLowerCase())) reasons.push(`name "${n}" is not in the case record or the chat`);
   const never = predictionIn(text);
   if (never) reasons.push(`predicts or picks a lawyer: "${never}"`);
   return { ok: reasons.length === 0, reasons: [...new Set(reasons)] };

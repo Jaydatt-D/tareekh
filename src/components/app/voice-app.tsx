@@ -392,7 +392,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       if (input.choice) form.set("choice", input.choice);
       // The case this chat is about; or, for a new chat's first question, a clean start.
       const about = input.cnr ?? chatCnr.current;
-      if (about) form.set("cnr", about);
+      if (about && !about.startsWith("PAPER-")) form.set("cnr", about);
       else if (!chatBegun.current) form.set("fresh", "1");
       chatBegun.current = true;
       if (input.audio) form.set("audio", input.audio, "speech.wav");
@@ -564,7 +564,10 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       leaveChat();
       chatId.current = c.id;
       chatCnr.current = c.cnr;
-      chatBegun.current = true;
+      // A chat with no court case (none yet, or one kept from a paper, which the
+      // server cannot open by its id) starts clean on the server, so it never
+      // answers about the case another chat left open.
+      chatBegun.current = Boolean(c.cnr && !c.cnr.startsWith("PAPER-"));
       skipSave.current = true;
       nextId.current = Math.max(0, ...c.messages.map((m) => m.id)) + 1;
       setChatsOpen(false);

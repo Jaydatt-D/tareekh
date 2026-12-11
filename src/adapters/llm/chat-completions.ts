@@ -114,13 +114,16 @@ function ask<S extends z.ZodObject>(ep: ChatEndpoint, job: keyof typeof LIMIT_MS
     let next = 0;
     let running = 0;
     let done = false;
+    // The last model's error goes with the failure, so the usage page can say
+    // why (a 429 "daily free allocation used up" is out of credit, not a bug).
+    let lastError = "";
     let timer: ReturnType<typeof setTimeout> | undefined;
     const launch = () => {
       clearTimeout(timer);
       if (done) return;
       const model = signal.aborted ? undefined : models[next++];
       if (!model) {
-        if (!running) reject(new Error(`${ep.name}: no usable answer for ${job}`));
+        if (!running) reject(new Error(`${ep.name}: no usable answer for ${job}${lastError ? ` (${lastError})` : ""}`));
         return;
       }
       running += 1;
@@ -138,6 +141,7 @@ function ask<S extends z.ZodObject>(ep: ChatEndpoint, job: keyof typeof LIMIT_MS
         (err) => {
           if (done) return;
           running -= 1;
+          lastError = err instanceof Error ? err.message.slice(0, 240) : String(err).slice(0, 240);
           logger.warn(`${job}: model failed`, { provider: ep.id, model, ms: Date.now() - started, err });
           launch();
         },

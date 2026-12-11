@@ -11,8 +11,13 @@ import type { TurnKind, TurnResult } from "@/services/turn-service";
 import type { Lang } from "@/core/domain/types";
 import type { Remembered } from "@/core/dialogue/memory";
 
-/** Replies that carry facts the model did not have in call 1: call 2 words them. */
-export const NEW_FACT_KINDS: TurnKind[] = ["confirm", "choose", "answer", "not_found", "partial_cnr", "reminder_set", "reminders_stopped", "confirm_stop", "confirm_phone", "ask_phone", "assist_queued", "case_saved", "diary_confirm", "diary_saved", "no_case"];
+/**
+ * Replies that carry what the app decided or found, which the model did not
+ * have in call 1: call 2 words them from the app's sentence, so a question
+ * the app asks ("send this to a volunteer?") or a set answer (a meaning, a
+ * rule, the hearing-day list) is never swapped for the model's own reply.
+ */
+export const NEW_FACT_KINDS: TurnKind[] = ["confirm", "choose", "answer", "not_found", "partial_cnr", "reminder_set", "reminders_stopped", "confirm_stop", "confirm_phone", "ask_phone", "assist_queued", "case_saved", "diary_confirm", "diary_saved", "no_case", "assist_offer", "meaning", "rule", "follow_up", "hearing_day", "ask_language"];
 
 /**
  * Replies built from the case record. Their facts may come only from the
