@@ -44,6 +44,7 @@ import { languageCommand, namesLanguage, startOverCommand } from "@/core/nlu/com
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { mergeUnderstanding, understandByRules } from "@/core/nlu/rules";
+import { remember } from "@/core/dialogue/memory";
 import { matchCases, resolve } from "@/core/resolve/matcher";
 import { shortDate, todayIst } from "@/core/speech/format";
 import { splitForSpeech } from "@/core/speech/parts";
@@ -974,6 +975,10 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   timings.total = Date.now() - started;
 
   session.lastReply = final.text;
+  if (!input.silent) {
+    remember(session, "person", text);
+    remember(session, "tareekh", final.text);
+  }
   await sessions.save(session);
 
   const result: TurnResult = {
