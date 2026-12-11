@@ -26,6 +26,32 @@ export default defineConfig({
     // never the Supabase project that .env points at.
     // CONSOLE_PASSWORD too: a local .env may set one, and the console test
     // checks the open console a fresh checkout has.
-    env: { DATA_DIR: "./data-e2e", DATABASE_URL: "", CONSOLE_PASSWORD: "", NODE_NO_WARNINGS: "1", LOG_LEVEL: "warn" },
+    // Every paid key is blanked too: `next start` reads .env by itself, and a
+    // blank value wins over it, so browser tests never spend model, voice or
+    // messaging credits. PUBLIC_BASE_URL is blanked so the server knows it is
+    // local (a public URL keeps the console shut).
+    env: {
+      DATA_DIR: "./data-e2e",
+      DATABASE_URL: "",
+      CONSOLE_PASSWORD: "",
+      PUBLIC_BASE_URL: "",
+      CLOUDFLARE_ACCOUNT_ID: "",
+      CLOUDFLARE_API_TOKEN: "",
+      OPENROUTER_API_KEY: "",
+      ANTHROPIC_API_KEY: "",
+      SARVAM_API_KEY: "",
+      ELEVENLABS_API_KEY: "",
+      FIRECRAWL_API_KEY: "",
+      ECOURTS_API_KEY: "",
+      TWILIO_ACCOUNT_SID: "",
+      TWILIO_AUTH_TOKEN: "",
+      TWILIO_API_KEY_SID: "",
+      TWILIO_API_KEY_SECRET: "",
+      TELEGRAM_BOT_TOKEN: "",
+      TTS_ORDER: "browser",
+      STT_ORDER: "browser",
+      NODE_NO_WARNINGS: "1",
+      LOG_LEVEL: "warn",
+    },
   },
 });
