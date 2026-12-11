@@ -156,7 +156,7 @@ export function composeOrderText(text: string, lang: Lang, dateSpoken?: string, 
   const lines = points.map((p) =>
     p.kind === "cost" ? o.cost(p.amount!, p.payee) : p.kind === "maintenance" ? o.maintenance(p.amount!) : p.kind === "compensation" ? o.compensation(p.amount!) : p.kind === "decree_money" ? o.decree_money(p.amount!) : p.kind === "interest" ? o.interest(p.percent!) : o[p.kind],
   );
-  return { text: [dateSpoken ? o.intro(dateSpoken) : "", ...lines, more ? o.more : ""].filter(Boolean).join(" "), recognised: true };
+  return { text: [dateSpoken ? o.intro(dateSpoken) : "", ...lines, more ? o.more : o.mainPoints].filter(Boolean).join(" "), recognised: true };
 }
 
 /** "What does the order say?" for the latest order on record. */

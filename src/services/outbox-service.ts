@@ -8,6 +8,7 @@ import { config } from "@/platform/config";
 import { log, maskContact } from "@/platform/logger";
 import { chatIdOf } from "@/adapters/messaging/telegram";
 import { cases } from "@/platform/repositories/cases";
+import { caseService } from "@/services/case-service";
 import { people } from "@/platform/repositories/people";
 import { outbox, subscriptions, type DeliveryChannel, type OutboxItem, type Relation } from "@/platform/repositories/outbox";
 import type { CaseRecord, Lang } from "@/core/domain/types";
@@ -107,6 +108,19 @@ export const outboxService = {
   },
 
   async deliver(item: OutboxItem): Promise<OutboxItem | undefined> {
+    // Case Watch checks every few hours; the court may have moved the date
+    // since. Check once more just before a reminder goes out: if the date
+    // changed or the case was decided, this one is cancelled, the right ones
+    // are planned, and the person is told the news instead.
+    if (item.kind === "reminder") {
+      const res = await caseService.get(item.cnr, { fresh: true }).catch(() => null);
+      if (res?.changes.some((c) => c.type === "next_date_changed" || c.type === "disposed")) {
+        await outboxService.onCaseChanged(res.record, { notify: true });
+        await outbox.finish(item.id, { status: "cancelled", error: "the court changed the date; re-planned" });
+        logger.info("stale reminder replaced", { id: item.id, cnr: item.cnr });
+        return await outbox.get(item.id);
+      }
+    }
     try {
       // Telegram: a voice note only for someone whose last message was one
       // (or TELEGRAM_VOICE_REPLIES=always). Calls and WhatsApp keep their voice.

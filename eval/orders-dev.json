@@ -20,9 +20,11 @@
   "id": 3,
   "text": "This order shall dispose of the application of the deft. seeking recall of order dt. 11.09.2023 vide which his right to file WS was closed. For the reasons stated therein, the application is allowed and the said order is recalled, subject to cost of Rs. 2,000/- to be paid to the plaintiff. WS filed alongwith the application is taken on record. Copy supplied.",
   "true": [
-   "cost:2,000:filer"
+   "cost:2,000:filer",
+   "reply_filed"
   ],
-  "other": true
+  "other": true,
+  "corrected": "11 Dec 2026: label fixed, WS filed with the application was taken on record"
  },
  {
   "id": 4,
@@ -61,9 +63,11 @@
   "id": 8,
   "text": "Bail application u/s 483 BNSS of applicant/accused Farid Lakhera taken up. Reply filed by IO. Arguments of Ld. counsel and Ld. APP heard. Considering the gravity of allegations, the fact that recovery is yet to be effected and that a co-accused who was earlier enlarged on bail is absconding, no ground is made out. Application stands dismissed.",
   "true": [
-   "bail_refused"
+   "bail_refused",
+   "reply_filed"
   ],
-  "other": false
+  "other": false,
+  "corrected": "11 Dec 2026: label fixed, reply filed by IO"
  },
  {
   "id": 9,
@@ -167,9 +171,11 @@
   "id": 20,
   "text": "CC No. 4471/2021 u/s 138 NI Act. It is 3:40 pm. None has appeared for the complainant since morning nor on the last three dates. It appears that complainant is not interested in pursuing the matter. Complaint is dismissed for non-prosecution and the accused stands acquitted u/s 256 Cr.P.C.",
   "true": [
-   "dismissed"
+   "dismissed",
+   "acquitted"
   ],
-  "other": true
+  "other": true,
+  "corrected": "11 Dec 2026: label fixed, dismissal u/s 256 CrPC acquits the accused"
  },
  {
   "id": 21,
@@ -196,8 +202,11 @@
  {
   "id": 24,
   "text": "Accused submits that he does not want to contest and pleads guilty voluntarily, though on 03.02.2022 he had claimed trial. Consequences explained. He is convicted u/s 279 IPC and sentenced to fine of Rs. 1,000/-, in default SI for 5 days. Fine paid, receipt issued.",
-  "true": [],
-  "other": true
+  "true": [
+   "convicted"
+  ],
+  "other": true,
+  "corrected": "11 Dec 2026: label fixed, pleaded guilty and convicted"
  },
  {
   "id": 25,
@@ -442,9 +451,11 @@
   "id": 56,
   "text": "Matter taken up on joint request. Accused has handed over DD of Rs. 1,10,000/- to complainant in full and final settlement. Complainant has no objection to compounding. Statement recorded. Complaint is dismissed as compounded and accused is acquitted. Surety discharged.",
   "true": [
-   "dismissed"
+   "dismissed",
+   "acquitted"
   ],
-  "other": true
+  "other": true,
+  "corrected": "11 Dec 2026: label fixed, compounding acquits the accused"
  },
  {
   "id": 57,

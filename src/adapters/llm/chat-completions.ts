@@ -4,6 +4,7 @@
 // limit, and an answer counts only if it matches the job's schema.
 
 import { z } from "zod";
+import { disagreements } from "@/core/photo/agree";
 import { withTimeout } from "@/adapters/abort";
 import { log } from "@/platform/logger";
 import type { LlmProvider } from "@/ports";
@@ -43,9 +44,21 @@ export type ChatEndpoint = {
 /** The JSON object in a reply, which small models may wrap in a code fence or a sentence. */
 export function jsonIn(text: string): unknown {
   const from = text.indexOf("{");
-  const to = text.lastIndexOf("}");
-  if (from === -1 || to <= from) throw new Error("no JSON in the reply");
-  return JSON.parse(text.slice(from, to + 1));
+  if (from === -1) throw new Error("no JSON in the reply");
+  // The first whole object: a model sometimes adds a note, or a second
+  // object, after it ("Unexpected non-whitespace character after JSON").
+  let depth = 0;
+  let quoted = false;
+  for (let i = from; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === "\\") i++;
+      else if (c === '"') quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === "{") depth++;
+    else if (c === "}" && --depth === 0) return JSON.parse(text.slice(from, i + 1));
+  }
+  throw new Error("no whole JSON object in the reply");
 }
 
 async function askModel<S extends z.ZodObject>(ep: ChatEndpoint, model: string, schema: S, system: string, content: Content, signal: AbortSignal): Promise<z.infer<S>> {
@@ -122,6 +135,50 @@ function ask<S extends z.ZodObject>(ep: ChatEndpoint, job: keyof typeof LIMIT_MS
   });
 }
 
+/** How long to wait for the second read once the first is in. */
+export const SECOND_READ_GRACE_MS = 6_000;
+
+/**
+ * Two reads at once, on the first two models, for jobs where a slip matters
+ * (a photo of a court paper). Returns the first usable answer, and the second
+ * if it comes within the grace period. With one model, it is asked twice.
+ */
+function askTwice<S extends z.ZodObject>(ep: ChatEndpoint, job: keyof typeof LIMIT_MS, schema: S, system: string, content: Content): Promise<{ first: z.infer<S>; second?: z.infer<S> }> {
+  const models = ep.models();
+  const pair = [models[0], models[1] ?? models[0]].filter(Boolean);
+  const stop = new AbortController();
+  const signal = withTimeout(LIMIT_MS[job], stop.signal);
+  return new Promise((resolve, reject) => {
+    const got: z.infer<S>[] = [];
+    let settled = 0;
+    let grace: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      clearTimeout(grace);
+      stop.abort();
+      if (got.length) resolve({ first: got[0], second: got[1] });
+      else reject(new Error(`${ep.name}: no usable answer for ${job}`));
+    };
+    for (const model of pair) {
+      const started = Date.now();
+      askModel(ep, model, schema, system, content, signal).then(
+        (out) => {
+          got.push(out);
+          logger.info(`${job} ok`, { provider: ep.id, model, ms: Date.now() - started, read: got.length });
+          if (got.length === 2) finish();
+          else if (settled + got.length < pair.length) grace = setTimeout(finish, SECOND_READ_GRACE_MS);
+          else finish();
+        },
+        (err) => {
+          settled += 1;
+          logger.warn(`${job}: model failed`, { provider: ep.id, model, ms: Date.now() - started, err });
+          if (settled + got.length === pair.length) finish();
+        },
+      );
+    }
+    if (!pair.length) reject(new Error(`${ep.name}: no models`));
+  });
+}
+
 export function chatCompletionsLlm(ep: ChatEndpoint): LlmProvider {
   return {
     id: ep.id,
@@ -134,12 +191,14 @@ export function chatCompletionsLlm(ep: ChatEndpoint): LlmProvider {
       const url = `data:${imageType(image.mediaType)};base64,${image.data.toString("base64")}`;
       // The photo comes first: with the instruction first, Gemma 4 dropped a
       // word from the order every time ("maintain quo" for "status quo").
-      return toNotice(
-        await ask(ep, "readNotice", NoticeSchema, NOTICE_SYSTEM, [
-          { type: "image_url", image_url: { url } },
-          { type: "text", text: NOTICE_REQUEST },
-        ]),
-      );
+      // Read twice and compare: see core/photo/agree.ts.
+      const { first, second } = await askTwice(ep, "readNotice", NoticeSchema, NOTICE_SYSTEM, [
+        { type: "image_url", image_url: { url } },
+        { type: "text", text: NOTICE_REQUEST },
+      ]);
+      const a = toNotice(first);
+      if (!second) return { ...a, check: "single" };
+      return { ...a, check: disagreements(a, toNotice(second)).length ? "disagreed" : "agreed" };
     },
 
     async explain(input) {

@@ -113,7 +113,7 @@ export type CaseRecord = {
   source: CaseSource;
 };
 
-export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer" | "stop_offer";
+export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer" | "stop_offer" | "confirm_phone";
 
 export type Session = {
   id: string;
@@ -134,6 +134,8 @@ export type Session = {
   phone?: string;
   /** Whose number Tareekh is waiting for at await_phone. */
   phoneFor?: "self" | "family";
+  /** A number said for reminders, read back and waiting for a yes. */
+  pendingPhone?: string;
   /** Last thing Tareekh said, for "say that again". */
   lastReply?: string;
   /** Last description of the case, handed to a volunteer if needed. */

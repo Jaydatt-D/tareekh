@@ -98,13 +98,15 @@ type Rule = { kind: OrderPointKind; re: RegExp; unless?: RegExp; about?: RegExp 
 const RULES: Rule[] = [
   { kind: "reserved", re: /\breserved\s+for\s+(judg(e)?ment|orders?)\b|\b(judg(e)?ment|orders?)\s+(is\s+)?reserved\b|(फैसला|फ़ैसला|निर्णय) सुरक्षित/i, unless: /\bde-?reserved\b/i },
   { kind: "reply_closed", re: /\b(right|opportunity|chance)\b.*\b(written statement|WS|reply)\b.*\b(closed|forfeited|struck\s+off)\b|जवाब[^।]*(अवसर|अधिकार)[^।]*(समाप्त|बन्द|बंद)\s+(किया|कर)/i, unless: /\b(set\s+aside|recalled|recall|not\s+closed)\b/i, about: /(समाप्त|बन्द|बंद) किया जाता/ },
-  { kind: "last_chance", re: /\b(last|final)\s+(and\s+final\s+)?(opportunity|chance)\b|अंतिम अवसर|आखिरी मौका|आख़िरी मौक़ा/i, unless: REFUSED },
+  // "Despite last opportunity, … failed": that chance has gone by, not been given.
+  { kind: "last_chance", re: /\b(last|final)\s+(and\s+final\s+)?(opportunity|chance)\b|अंतिम अवसर|आखिरी मौका|आख़िरी मौक़ा/i, unless: new RegExp(`${REFUSED.source}|\\b(despite|in\\s+spite\\s+of|notwithstanding)\\b|बावजूद`, "i") },
   { kind: "status_quo", re: /\bstatus\s*quo\b|यथास्थिति/i, unless: any(REFUSED, UNDONE, /समाप्त/), about: /\b(continues?|continued|extended)\b|बढ़ाया|बढाया/i },
   { kind: "stay", re: /\binterim\s+order\b.*\b(extended|continued?s?)\b|\b(stay|injunction)\b.*\b(granted|allowed|operative|continues?|continued|extended)\b|\b(is|are|be|stands?)\s+(hereby\s+)?restrained\b|स्थगन आदेश[^।]*(जारी|दिया|बढ़ाया|बढाया|प्रभावी)/i, unless: any(REFUSED, UNDONE, /नहीं/), about: /\b(continues?|continued|extended)\b|बढ़ाया|बढाया/i },
   { kind: "appear", re: /\b(personal appearance|present in person|appear in person|personally present)\b|स्वयं उपस्थित/i, unless: /\b(exempt(ed|ion)?|dispensed|not\s+required)\b/i },
   { kind: "not_guilty", re: /\b(pleaded|pleads?)\s+not\s+guilty\b|\bclaim(ed|s)\s+trial\b|दोष स्वीकार नहीं|(आरोप|अपराध|जुर्म)[^।]*(इन्कार|इनकार)/i, unless: /\d[./-]\d{1,2}[./-]\d{2,4}/ },
   { kind: "bail", re: /\bbail\b.*\b(granted|allowed)\b|\b(admitted\s+to|released\s+on|enlarged\s+on)\s+bail\b|(जमानत|ज़मानत)(?!ी)[^।]*(स्वीकार|मंजूर|मंज़ूर)/i, unless: any(REFUSED, UNDONE) },
-  { kind: "bail_refused", re: /\bbail\b.*\b(rejected|refused|declined|dismissed|cancelled|not\s+granted)\b|(जमानत|ज़मानत)(?!ी)[^।]*(खारिज|ख़ारिज|निरस्त|नामंजूर|अस्वीकार)/i },
+  // "Bail bonds cancelled, sureties discharged" closes a finished case: not bail refused.
+  { kind: "bail_refused", re: /\bbail\b.*\b(rejected|refused|declined|dismissed|cancelled|not\s+granted)\b|(जमानत|ज़मानत)(?!ी)[^।]*(खारिज|ख़ारिज|निरस्त|नामंजूर|अस्वीकार)/i, unless: /\bsureties?\s+(are\s+|stand\s+)?discharged\b|\bacquitt/i },
   { kind: "warrant_recalled", re: /\b(warrants?|NBWs?|BWs?)\b.*\b(recalled|cancelled|canceled|withdrawn)\b|(?:वारंट|वारण्ट|वारन्ट)[^।]*(निरस्त|रद्द|वापस)/i, about: /\b(is|are|stands?|be)\s+(hereby\s+)?(recalled|cancelled|canceled|withdrawn)\b/i },
   { kind: "warrant", re: /\b(issue|issued)\b.*\b(warrants?|NBWs?|BWs?)\b|\b(warrants?|NBWs?|BWs?)\b.*\b(be\s+issued|issued|issue)\b|(?:वारंट|वारण्ट|वारन्ट)[^।]*जारी/i, unless: UNDONE },
   { kind: "notice", re: /\b(issue|issued)\s+(fresh\s+|suit\s+)?(notice|summons)\b|\b(notice|summons)\b.*\b(be\s+issued|issued)\b|\bbe\s+summoned\b|(नोटिस|समन|सम्मन)[^।]*(जारी|तलब)/i, unless: UNDONE },
@@ -114,8 +116,8 @@ const RULES: Rule[] = [
   { kind: "custody_extended", re: /\b(JC|judicial\s+custody|police\s+custody|PC|remand)\b.*\b(extended|extension)\b|\bremanded\s+to\s+(judicial\s+custody|JC)\b|(न्यायिक|पुलिस)\s+(अभिरक्षा|हिरासत)[^।]*(बढ़ा|बढा|विस्तारित)|रिमांड[^।]*(बढ़ा|बढा)/i },
   { kind: "issues_framed", re: /\bissues?\s+(are\s+|is\s+|have\s+been\s+)?(framed|settled)\b|\bframed\s+(the\s+)?(following\s+)?issues\b|वाद\s*(बिन्दु|बिंदु|प्रश्न)[^।]*(विरचित|निर्मित|तय)\s+(किये|किए|किया|कर)/i, unless: /\b(to\s+be|be)\s+framed\b|\bfor\s+framing\b/i },
   { kind: "reply_filed", re: /\b(WS|written\s+statement|reply|counter|objections?|replication|rejoinder)\b[^.]*\b(filed|taken\s+on\s+record|placed\s+on\s+record|received)\b|\bfiles?\s+(the\s+|his\s+|her\s+|its\s+|their\s+)?(WS|written\s+statement|reply|counter|objections?|replication|rejoinder)\b|(जवाब|जवाबदावा|आपत्ति|प्रतिउत्तर)[^।]*(प्रस्तुत|पेश|दाखिल)\s+(किया|की|किए|किये|हुआ|हुई)/i, unless: /^no\b|\bno\s+(WS|written|reply|objections?)\b|\bnot\s+(been\s+)?(filed|received)\b|\byet\s+to\s+be\b|\b(to\s+be|be)\s+filed\b|\bto\s+file\b|\bwithout\b|नहीं/i },
-  { kind: "mediation", re: /\b(referred|sent|refer)\b.*\bmediation\b|मध्यस्थता[^।]*(भेजा|भेजे|संदर्भित)/i, unless: /\b(failed|failure|unsuccessful)\b|विफल|असफल/i },
-  { kind: "counselling", re: /\b(referred|sent|refer|directed|appear)\b.*\bcounsell?(ing|ors?)\b|परामर्श[^।]*(भेजा|भेजे)/i, unless: /\b(failed|failure|unsuccessful)\b|विफल|असफल/i },
+  { kind: "mediation", re: /\b(referred|sent|refer)\b.*\bmediation\b|मध्यस्थता[^।]*(भेजा|भेजे|संदर्भित)/i, unless: /\b(failed|failure|unsuccessful|not\s+possible|had\s+been|was\s+referred)\b|विफल|असफल|संभव\s+नहीं|गया\s+था|भेजे\s+गए\s+थे/i },
+  { kind: "counselling", re: /\b(referred|sent|refer|directed|appear)\b.*\bcounsell?(ing|ors?)\b|परामर्श[^।]*(भेजा|भेजे)/i, unless: /\b(failed|failure|unsuccessful|not\s+possible|had\s+been|was\s+referred)\b|विफल|असफल|संभव\s+नहीं|गया\s+था|भेजे\s+गए\s+थे/i },
 ];
 
 const PARTY = "(?:the |both |all )?(?:learned |Ld )?(?:counsels?|advocates?|parties|sides|plaintiffs?|petitioners?|complainants?|applicants?|defendants?|respondents?|accused)(?: (?:for|of) (?:the |both )?\\w+)?";
@@ -245,11 +247,13 @@ export function readOrderFully(text: string, opts: { dateKnown?: boolean } = {})
 
     for (const rule of RULES) if (rule.re.test(s) && !rule.unless?.test(s) && (now || rule.about?.test(s))) found.push({ kind: rule.kind });
 
-    if (now && REFUSED.test(s) && !BAIL.test(s) && !UNDONE.test(s.replace(/निरस्त|\bvacated\b|\b(suit|complaint|petition|appeal)\s+is\s+dismissed\s+as\s+withdrawn\b/gi, ""))) {
+    // "वारंट निरस्तीकरण प्रार्थना पत्र" is an application for cancelling, not a refusal.
+    const refusedIn = s.replace(/निरस्तीकरण/g, "");
+    if (now && REFUSED.test(refusedIn) && !BAIL.test(s) && !UNDONE.test(s.replace(/निरस्त|\bvacated\b|\b(suit|complaint|petition|appeal)\s+is\s+dismissed\s+as\s+withdrawn\b/gi, ""))) {
       // An application turned down is not the case turned down.
       const same = /^(the\s+)?same\b/i.test(s) && APPLICATION.test(sentences[i - 1] ?? "");
       if (APPLICATION.test(s) || same) {
-        if (!TIME.test(s) && /\b(rejected|refused|declined|disallowed|dismissed)\b|खारिज|ख़ारिज|निरस्त|नामंजूर|अस्वीकार/i.test(s) && !/\bprayer\b|\brequest\b/i.test(s)) {
+        if (!TIME.test(s) && /\b(rejected|refused|declined|disallowed|dismissed)\b|खारिज|ख़ारिज|निरस्त|नामंजूर|अस्वीकार/i.test(refusedIn) && !/\bprayer\b|\brequest\b/i.test(s)) {
           // "Application stands dismissed" means the one spoken of just before.
           const bare = same || /^(the\s+|this\s+)?application\s+(is|stands?|be)\b|^(अतः\s+)?प्रार्थना[- ]?पत्र\s+(खारिज|ख़ारिज|निरस्त|अस्वीकार)/i.test(s);
           const last = bare ? before.filter((b) => APPLICATION.test(b)).pop() : undefined;
@@ -273,7 +277,7 @@ export function readOrderFully(text: string, opts: { dateKnown?: boolean } = {})
     }
 
     const dueHindi = /साक्ष्य[^।]*(प्रस्तुत|पेश) कर(े|ें)(?![\p{L}\p{M}])/u.test(s);
-    if (now && (dueHindi || EVIDENCE_DUE.test(s)) && !/\b(filed|closed|tendered|recorded|wishes)\b/i.test(s)) {
+    if (now && (dueHindi || EVIDENCE_DUE.test(s)) && !/\b(filed|closed|tendered|recorded|wishes|failed|despite)\b/i.test(s)) {
       const side = sideIn(s);
       if (side === "other") found.push({ kind: "evidence_other" });
       if (side === "filer") found.push({ kind: /\baffidavit\b|शपथ/i.test(s) ? "evidence_affidavit" : "evidence_filer" });

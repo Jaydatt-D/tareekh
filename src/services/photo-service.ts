@@ -63,6 +63,9 @@ export async function readPhoto(image: { data: Buffer; mediaType: string } | und
   reading.set(hash, job);
   const r = await job;
   if (!r) return null;
+  // Not kept when the two reads differ: a clearer photo, or the same one sent
+  // again, is read afresh.
+  if (r.check === "disagreed") return { reading: r };
   try {
     const plain: Reading = { ...r };
     delete plain.provider;

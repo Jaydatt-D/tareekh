@@ -116,7 +116,7 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   // else can claim the turn: missing one is the costliest mistake.
   const cue = intentFromCues(text, Boolean(termAsked(text)));
   if (cue === "advice") return pick("advice", 0.9);
-  const asked = stage === "confirm" || stage === "advice_offer" || stage === "assist_offer" || stage === "remind_offer";
+  const asked = stage === "confirm" || stage === "advice_offer" || stage === "assist_offer" || stage === "remind_offer" || stage === "stop_offer" || stage === "confirm_phone";
   if (asked && shortAnswer(text)) {
     if (isYes(text)) return pick("yes", 0.9);
     if (isNo(text)) return pick("no", 0.9);

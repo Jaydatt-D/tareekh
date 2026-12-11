@@ -13,6 +13,8 @@ export type OrderPhrases = Record<Fixed, string> & {
   unclear: string;
   /** Added when part of the order was not explained. */
   more: string;
+  /** When nothing was flagged as left out: the summary still never claims to be all of it. */
+  mainPoints: string;
   /** After explaining an order from a photo: the case it seems to belong to. */
   yours: (petitioner: string, respondent: string, court: string) => string;
   cost: (amount: string, payee?: Payee) => string;
@@ -63,6 +65,7 @@ export const ORDER_PHRASES: Record<Lang, OrderPhrases> = {
     issues_framed: "The court has written down the points to be decided in the case.",
     reply_filed: "A written reply was filed in court.",
     more: "The order says more than I have explained. Please have someone read you all of it, or call 15100 for free help.",
+    mainPoints: "These are the main points of the order.",
     yours: (p, r, c) => `Is this your case: ${p} versus ${r}, ${c}?`,
     label: "Explain this order",
     say: "Explain the order in simple words",
@@ -104,6 +107,7 @@ export const ORDER_PHRASES: Record<Lang, OrderPhrases> = {
     issues_framed: "कोर्ट ने तय कर दिया कि इस केस में किन बातों का फ़ैसला होना है।",
     reply_filed: "कोर्ट में लिखित जवाब दाखिल हो गया।",
     more: "इस आदेश में और भी बातें हैं जो मैंने नहीं बताईं। पूरा आदेश किसी से पढ़वा लीजिए, या मुफ़्त मदद के लिए 15100 पर फ़ोन कीजिए।",
+    mainPoints: "ये इस आदेश की मुख्य बातें हैं।",
     yours: (p, r, c) => `क्या यह आपका केस है: ${p} बनाम ${r}, ${c}?`,
     label: "यह आदेश समझाइए",
     say: "आदेश आसान शब्दों में समझाइए",
@@ -145,6 +149,7 @@ export const ORDER_PHRASES: Record<Lang, OrderPhrases> = {
     issues_framed: "या केसमध्ये कोणत्या मुद्द्यांवर निर्णय व्हायचा आहे ते कोर्टाने ठरवले.",
     reply_filed: "कोर्टात लेखी उत्तर दाखल झाले.",
     more: "या आदेशात मी सांगितले त्यापेक्षा आणखी गोष्टी आहेत. पूर्ण आदेश कोणाकडून तरी वाचून घ्या, किंवा मोफत मदतीसाठी 15100 वर फोन करा.",
+    mainPoints: "या आदेशातील या मुख्य गोष्टी आहेत.",
     yours: (p, r, c) => `ही तुमची केस आहे का: ${p} विरुद्ध ${r}, ${c}?`,
     label: "हा आदेश समजावा",
     say: "आदेश सोप्या शब्दांत समजावून सांगा",
@@ -186,6 +191,7 @@ export const ORDER_PHRASES: Record<Lang, OrderPhrases> = {
     issues_framed: "এই মামলায় কোন কোন বিষয়ে সিদ্ধান্ত হবে, আদালত তা ঠিক করেছে।",
     reply_filed: "আদালতে লিখিত জবাব জমা পড়েছে।",
     more: "এই আদেশে আরও কথা আছে যা আমি বলিনি। পুরো আদেশ কাউকে দিয়ে পড়িয়ে নিন, অথবা বিনামূল্যে সাহায্যের জন্য 15100 নম্বরে ফোন করুন।",
+    mainPoints: "এগুলো এই আদেশের মূল কথা।",
     yours: (p, r, c) => `এটা কি আপনার মামলা: ${p} বনাম ${r}, ${c}?`,
     label: "এই আদেশ বুঝিয়ে দিন",
     say: "আদেশ সহজ ভাষায় বুঝিয়ে বলুন",
@@ -227,6 +233,7 @@ export const ORDER_PHRASES: Record<Lang, OrderPhrases> = {
     issues_framed: "இந்த வழக்கில் எந்த விஷயங்களில் முடிவு எடுக்க வேண்டும் என்பதை நீதிமன்றம் வரையறுத்தது.",
     reply_filed: "நீதிமன்றத்தில் எழுத்துப்பூர்வ பதில் தாக்கல் செய்யப்பட்டது.",
     more: "இந்த உத்தரவில் நான் சொல்லாத விஷயங்களும் உள்ளன. முழு உத்தரவையும் யாரையாவது படித்துக் காட்டச் சொல்லுங்கள், அல்லது இலவச உதவிக்கு 15100 அழையுங்கள்.",
+    mainPoints: "இவை இந்த உத்தரவின் முக்கிய விஷயங்கள்.",
     yours: (p, r, c) => `இது உங்கள் வழக்கா: ${p} எதிர் ${r}, ${c}?`,
     label: "இந்த உத்தரவை விளக்கு",
     say: "உத்தரவு என்ன சொல்கிறது, எளிதாக விளக்குங்கள்",
@@ -268,6 +275,7 @@ export const ORDER_PHRASES: Record<Lang, OrderPhrases> = {
     issues_framed: "ఈ కేసులో ఏ అంశాలపై తీర్పు ఇవ్వాలో కోర్టు నిర్ణయించింది.",
     reply_filed: "కోర్టులో రాతపూర్వక జవాబు దాఖలైంది.",
     more: "ఈ ఉత్తర్వులో నేను చెప్పని విషయాలు ఇంకా ఉన్నాయి. మొత్తం ఉత్తర్వును ఎవరితోనైనా చదివించుకోండి, లేదా ఉచిత సహాయం కోసం 15100 కు కాల్ చేయండి.",
+    mainPoints: "ఇవి ఈ ఉత్తర్వులోని ముఖ్యమైన విషయాలు.",
     yours: (p, r, c) => `ఇది మీ కేసేనా: ${p} వర్సెస్ ${r}, ${c}?`,
     label: "ఈ ఉత్తర్వును వివరించండి",
     say: "ఉత్తర్వు ఏం చెబుతోంది, సులభంగా చెప్పండి",
@@ -309,6 +317,7 @@ export const ORDER_PHRASES: Record<Lang, OrderPhrases> = {
     issues_framed: "આ કેસમાં કયા મુદ્દાઓ પર નિર્ણય થવાનો છે તે કોર્ટે નક્કી કર્યું.",
     reply_filed: "કોર્ટમાં લેખિત જવાબ રજૂ થયો.",
     more: "આ હુકમમાં મેં કહ્યું તેના કરતાં વધુ વાતો છે. આખો હુકમ કોઈની પાસે વંચાવી લો, અથવા મફત મદદ માટે 15100 પર ફોન કરો.",
+    mainPoints: "આ હુકમની મુખ્ય વાતો છે.",
     yours: (p, r, c) => `શું આ તમારો કેસ છે: ${p} વિરુદ્ધ ${r}, ${c}?`,
     label: "આ હુકમ સમજાવો",
     say: "હુકમ સરળ શબ્દોમાં સમજાવો",
@@ -350,6 +359,7 @@ export const ORDER_PHRASES: Record<Lang, OrderPhrases> = {
     issues_framed: "ಈ ಕೇಸಿನಲ್ಲಿ ಯಾವ ವಿಷಯಗಳ ಬಗ್ಗೆ ತೀರ್ಮಾನ ಆಗಬೇಕು ಎಂದು ಕೋರ್ಟ್ ನಿಗದಿ ಮಾಡಿತು.",
     reply_filed: "ಕೋರ್ಟ್‌ನಲ್ಲಿ ಲಿಖಿತ ಉತ್ತರ ಸಲ್ಲಿಕೆಯಾಯಿತು.",
     more: "ಈ ಆದೇಶದಲ್ಲಿ ನಾನು ಹೇಳದ ಇನ್ನೂ ವಿಷಯಗಳಿವೆ. ಪೂರ್ತಿ ಆದೇಶವನ್ನು ಯಾರಿಂದಾದರೂ ಓದಿಸಿಕೊಳ್ಳಿ, ಅಥವಾ ಉಚಿತ ನೆರವಿಗೆ 15100 ಗೆ ಕರೆ ಮಾಡಿ.",
+    mainPoints: "ಇವು ಈ ಆದೇಶದ ಮುಖ್ಯ ವಿಷಯಗಳು.",
     yours: (p, r, c) => `ಇದು ನಿಮ್ಮ ಕೇಸೇ: ${p} ವಿರುದ್ಧ ${r}, ${c}?`,
     label: "ಈ ಆದೇಶವನ್ನು ವಿವರಿಸಿ",
     say: "ಆದೇಶ ಏನು ಹೇಳುತ್ತದೆ, ಸರಳವಾಗಿ ಹೇಳಿ",
@@ -391,6 +401,7 @@ export const ORDER_PHRASES: Record<Lang, OrderPhrases> = {
     issues_framed: "ഈ കേസിൽ ഏതൊക്കെ കാര്യങ്ങളിലാണ് തീരുമാനം വേണ്ടതെന്ന് കോടതി നിശ്ചയിച്ചു.",
     reply_filed: "കോടതിയിൽ രേഖാമൂലമുള്ള മറുപടി ഫയൽ ചെയ്തു.",
     more: "ഈ ഉത്തരവിൽ ഞാൻ പറയാത്ത കാര്യങ്ങളും ഉണ്ട്. മുഴുവൻ ഉത്തരവും ആരെക്കൊണ്ടെങ്കിലും വായിപ്പിക്കൂ, അല്ലെങ്കിൽ സൗജന്യ സഹായത്തിന് 15100 ൽ വിളിക്കൂ.",
+    mainPoints: "ഇവയാണ് ഈ ഉത്തരവിലെ പ്രധാന കാര്യങ്ങൾ.",
     yours: (p, r, c) => `ഇത് നിങ്ങളുടെ കേസാണോ: ${p} എതിരെ ${r}, ${c}?`,
     label: "ഈ ഉത്തരവ് വിശദീകരിക്കൂ",
     say: "ഈ ഉത്തരവ് ലളിതമായി വിശദീകരിക്കൂ",
@@ -432,6 +443,7 @@ export const ORDER_PHRASES: Record<Lang, OrderPhrases> = {
     issues_framed: "ਕੋਰਟ ਨੇ ਤੈਅ ਕੀਤਾ ਕਿ ਇਸ ਕੇਸ ਵਿੱਚ ਕਿਹੜੀਆਂ ਗੱਲਾਂ ਦਾ ਫ਼ੈਸਲਾ ਹੋਣਾ ਹੈ।",
     reply_filed: "ਕੋਰਟ ਵਿੱਚ ਲਿਖਤੀ ਜਵਾਬ ਦਾਖ਼ਲ ਹੋ ਗਿਆ।",
     more: "ਇਸ ਹੁਕਮ ਵਿੱਚ ਹੋਰ ਵੀ ਗੱਲਾਂ ਹਨ ਜੋ ਮੈਂ ਨਹੀਂ ਦੱਸੀਆਂ। ਪੂਰਾ ਹੁਕਮ ਕਿਸੇ ਤੋਂ ਪੜ੍ਹਵਾ ਲਓ, ਜਾਂ ਮੁਫ਼ਤ ਮਦਦ ਲਈ 15100 ਉੱਤੇ ਫ਼ੋਨ ਕਰੋ।",
+    mainPoints: "ਇਹ ਇਸ ਹੁਕਮ ਦੀਆਂ ਮੁੱਖ ਗੱਲਾਂ ਹਨ।",
     yours: (p, r, c) => `ਕੀ ਇਹ ਤੁਹਾਡਾ ਕੇਸ ਹੈ: ${p} ਬਨਾਮ ${r}, ${c}?`,
     label: "ਇਹ ਹੁਕਮ ਸਮਝਾਓ",
     say: "ਹੁਕਮ ਸੌਖੇ ਸ਼ਬਦਾਂ ਵਿੱਚ ਸਮਝਾਓ",

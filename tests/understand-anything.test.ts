@@ -189,3 +189,16 @@ describe("stopping reminders heard only by the model asks first", () => {
     expect(await subscriptions.all()).toHaveLength(1);
   });
 });
+
+describe("yes and no without the model", () => {
+  it("a plain 'haan' confirms stopping reminders when the model is down", async () => {
+    await subscriptions.upsert({ cnr: CNR, contact: PHONE, channel: "whatsapp", lang: "hi" });
+    const wa = `wa-${PHONE.slice(1)}`;
+    model(heard("stop_reminders"));
+    await runTurn({ sessionId: wa, channel: "whatsapp", phone: PHONE, text: "ab ye sab bhejna rehne do bhai", lang: "hi" });
+    const fn = model(null);
+    const yes = await runTurn({ sessionId: wa, channel: "whatsapp", phone: PHONE, text: "haan", lang: "hi" });
+    expect(fn).not.toHaveBeenCalled();
+    expect(yes.text).toBe(phrases("hi").remindStopped);
+  });
+});

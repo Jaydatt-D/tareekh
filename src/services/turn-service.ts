@@ -96,6 +96,7 @@ export type TurnKind =
   | "reminders_stopped"
   | "ask_language"
   | "confirm_stop"
+  | "confirm_phone"
   | "assist_offer"
   | "assist_queued"
   | "case_saved"
@@ -516,6 +517,17 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       return say("ask_phone", p.badPhone, true);
 
     case "subscribe": {
+      // A number heard or typed is read back first: one misheard digit would
+      // send someone's court dates to a stranger. Not their own WhatsApp or
+      // call number, nor one they already confirmed.
+      const known = decision.phone === session.phone || decision.phone === ownContact(session.id, session.phone, channel);
+      if (!decision.confirmed && !known) {
+        session.pendingPhone = decision.phone;
+        session.phoneFor = decision.family ? "family" : "self";
+        session.stage = "confirm_phone";
+        return say("confirm_phone", p.phoneReadBack(spokenPhone(decision.phone)), true);
+      }
+      session.pendingPhone = undefined;
       const res = await lookup(decision.cnr, true);
       session.stage = "idle";
       session.phoneFor = undefined;
@@ -596,6 +608,12 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
   }
 }
 
+/** "98765 43210": the last ten digits in two groups, clear when spoken. */
+function spokenPhone(phone: string): string {
+  const d = phone.replace(/\D/g, "").slice(-10);
+  return d.length === 10 ? `${d.slice(0, 5)} ${d.slice(5)}` : phone;
+}
+
 /** "Tamil mein bolo", "नया केस": begin again, in the language asked for (kept). */
 function startAfresh(session: Session, switchTo?: Lang): void {
   if (switchTo) {
@@ -665,11 +683,15 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     if (got && "limited" in got) draft = say("photo_unavailable", phrases(session.lang).photoLimit, true);
     else if (!reading) draft = say("photo_unavailable", llm.available("photo") ? phrases(session.lang).photoFailed : phrases(session.lang).photoKeyNotSet, true);
     else if (!reading.legible) draft = say("blurry", phrases(session.lang).blurry, true);
+    // Two reads of the photo differ on a number or on what the order says: don't guess.
+    else if (reading.check === "disagreed") draft = say("blurry", phrases(session.lang).photoUnsure, true);
     else if (reading.kind === "order" && reading.orderText) {
       // A photographed order: explain it in the person's language. The paper's
       // language (often English) does not change the conversation language.
       providers.understand = `${reading.provider ?? "llm"} (vision)`;
       draft = { ...(await explainPhotographedOrder(reading.orderText, session.lang, timings, providers)), orderText: reading.orderText };
+      // Read only once (the second read was late): ask them to check the numbers.
+      if (reading.check === "single") draft = { ...draft, text: `${draft.text} ${phrases(session.lang).photoCheckNumbers}` };
       const record = await caseOnPaper(reading);
       if (record) {
         // One photo leads to the whole case: "yes" gives the next date.
@@ -762,6 +784,7 @@ export async function runTurn(input: TurnInput): Promise<TurnResult> {
     // The reminder offer stands for one reply only: "yes" later means something else.
     if (draft.kind !== "answer" && session.stage === "remind_offer") session.stage = "idle";
     if (draft.kind !== "confirm_stop" && session.stage === "stop_offer") session.stage = "idle";
+    if (draft.kind !== "confirm_phone" && session.stage === "confirm_phone") session.pendingPhone = undefined;
   }
   const final = draft ?? say("retry", phrases(session.lang).retry, true);
 
