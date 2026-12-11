@@ -103,17 +103,19 @@ function NavLink({ href, children, icon, active }: { href: string; children: Rea
 /** The footer, left off the home screen, where the input bar sits at the bottom. */
 export function SiteFooter() {
   const path = usePathname();
+  const lang = useAppLang();
+  const l = ui(lang);
   if (path === "/") return null;
   return (
-    <footer className="border-t py-6 text-sm text-muted-foreground">
+    <footer className="border-t py-6 text-sm text-muted-foreground" lang={lang}>
       <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-3 px-5">
-        <p>Tareekh explains what has happened in a case. It does not give legal advice.</p>
+        <p>{l.disclaimer}</p>
         <p>
-          Free legal help:{" "}
+          {l.legalHelp}:{" "}
           <a href="tel:15100" className="tnum font-semibold text-seal hover:underline">
             15100
           </a>{" "}
-          (Legal Services Authority)
+          ({l.lsa})
         </p>
       </div>
     </footer>

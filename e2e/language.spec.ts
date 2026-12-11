@@ -25,3 +25,26 @@ test("?lang=en opens the home screen in English", async ({ page }) => {
   await expect(page.getByText(EN_GREET)).toBeVisible();
   await expect(page.locator("form textarea")).toHaveAttribute("placeholder", /Ram Prasad vs Shyam Lal/);
 });
+
+test("a Hindi case page has no English left in the reminder form or footer", async ({ page }) => {
+  await page.goto("/case/BRPT010012342023?lang=hi");
+  await expect(page.getByRole("radio", { name: "फ़ोन कॉल" })).toBeVisible();
+  await expect(page.locator("footer")).toContainText("यह क़ानूनी सलाह नहीं देता");
+  await expect(page.locator("footer")).toContainText("क़ानूनी सेवा प्राधिकरण");
+  await expect(page.getByText("Phone call")).toHaveCount(0);
+});
+
+test("My cases follows the chosen language, not the language a case was looked up in", async ({ page }) => {
+  await page.goto("/cases");
+  await page.evaluate(() => {
+    localStorage.setItem("tareekh.lang", "en");
+    localStorage.setItem(
+      "tareekh.cases",
+      JSON.stringify([{ cnr: "BRPT010012342023", title: "राम प्रसाद – श्याम लाल", court: "पटना सिविल कोर्ट", lang: "hi", sample: true, savedAt: new Date().toISOString() }]),
+    );
+  });
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "My cases" })).toBeVisible();
+  await expect(page.getByText("Sample data")).toBeVisible();
+  await expect(page.getByRole("link", { name: /राम प्रसाद/ })).toHaveAttribute("href", "/case/BRPT010012342023?lang=en");
+});

@@ -564,7 +564,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
           />
           <p className={cn("mt-2 text-center text-xs font-medium", phase === "listening" ? "text-tareekh" : "text-muted-foreground")} aria-live="polite">
             {phase === "listening" ? l.listening : phase === "speaking" ? l.speaking : phase === "thinking" ? l.thinking : l.tapToSpeak}
-            <span className="hidden text-muted-foreground/80 sm:inline"> · Tareekh explains the court record. It does not give legal advice.</span>
+            <span className="hidden text-muted-foreground/80 sm:inline"> · {l.disclaimer}</span>
           </p>
           <input ref={fileInput} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPhoto} />
         </div>

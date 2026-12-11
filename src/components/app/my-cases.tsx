@@ -14,6 +14,7 @@ import { DocLang } from "@/components/app/doc-lang";
 import { DateTile } from "@/components/app/date-tile";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Lang } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
 import { displayCnr } from "@/core/cnr/cnr";
@@ -38,11 +39,15 @@ export function MyCases() {
   const [server, setServer] = useState<ServerCase[]>([]);
   // Today in India, for "tomorrow" highlighting; set after hydration.
   const [today, setToday] = useState("");
+  // The language the person picked on the home screen (none: Automatic).
+  const [chosen, setChosen] = useState<Lang | null>(null);
   useEffect(() => {
     // localStorage is only readable in the browser, after hydration.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setList(recentCases());
     setToday(new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10));
+    const saved = localStorage.getItem("tareekh.lang");
+    if (saved && saved in LANGS) setChosen(saved as Lang);
     let live = true;
     fetch("/api/v1/cases/mine", { headers: { "X-Session-Id": sessionId() } })
       .then((r) => (r.ok ? r.json() : { cases: [] }))
@@ -56,7 +61,8 @@ export function MyCases() {
       live = false;
     };
   }, []);
-  const lang = list?.[0]?.lang ?? "hi";
+  // The chosen language; on Automatic, the language of the latest lookup.
+  const lang: Lang = chosen ?? list?.[0]?.lang ?? "hi";
   const l = ui(lang);
 
   return (
@@ -94,20 +100,19 @@ export function MyCases() {
       ) : (
         <ul className="mt-6 grid gap-2.5">
           {list.map((c) => {
-            const cl = ui(c.lang);
+            const cl = l;
             const days = c.nextDate && today ? Math.round((Date.parse(c.nextDate) - Date.parse(today)) / 86_400_000) : undefined;
             return (
               <li key={c.cnr} className="group flex min-w-0 items-center gap-1 rounded-3xl border bg-card p-2 shadow-soft transition-colors hover:border-stamp/35">
                 <Link
                   // A kept case has no court page yet: it opens the conversation instead.
-                  href={c.kept ? "/" : `/case/${c.cnr}?lang=${c.lang}`}
-                  lang={c.lang}
+                  href={c.kept ? "/" : `/case/${c.cnr}?lang=${chosen ?? c.lang}`}
                   className="press flex min-w-0 flex-1 items-center gap-3.5 rounded-2xl pr-1"
                 >
-                  <DateTile date={c.nextDate} bcp47={LANGS[c.lang].bcp47} soon={days !== undefined && days >= 0 && days <= 1} />
+                  <DateTile date={c.nextDate} bcp47={LANGS[lang].bcp47} soon={days !== undefined && days >= 0 && days <= 1} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[1.05rem] font-semibold text-ink">{c.title}</span>
-                    <span className="block truncate text-sm text-muted-foreground">{c.court}</span>
+                    <span lang={c.lang} className="block truncate text-[1.05rem] font-semibold text-ink">{c.title}</span>
+                    <span lang={c.lang} className="block truncate text-sm text-muted-foreground">{c.court}</span>
                     <span className="mt-1 flex flex-wrap gap-1.5">
                       {c.kept ? (
                         <Pill tone="amber">{c.kept === "paper" ? cl.fromPaper : cl.asTold}</Pill>
@@ -130,7 +135,7 @@ export function MyCases() {
                       body: JSON.stringify({ cnr: c.cnr }),
                     }).catch(() => undefined);
                     setList(merge(recentCases(), server).filter((x) => x.cnr !== c.cnr));
-                    toast(`Removed: ${c.title}`);
+                    toast(`${ui(lang).removed}: ${c.title}`);
                   }}
                   className="press grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-tareekh/10 hover:text-tareekh"
                 >

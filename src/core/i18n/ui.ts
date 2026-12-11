@@ -61,6 +61,10 @@ export type UiLabels = {
   courtWords: string;
   whySays: string;
   remindHint: string;
+  disclaimer: string;
+  phoneCall: string;
+  removed: string;
+  lsa: string;
   days: (n: number) => string;
   pending: string;
   hearings: string;
@@ -141,6 +145,10 @@ const BASE: Record<BaseLang, UiLabels> = {
     courtWords: "कोर्ट के शब्द",
     whySays: "तारीख़ यह क्यों कह रहा है",
     remindHint: "हर सुनवाई से दो दिन पहले। तारीख़ बदले तो नई तारीख़ बताएँगे।",
+    disclaimer: "तारीख़ कोर्ट का रिकॉर्ड समझाता है। यह क़ानूनी सलाह नहीं देता।",
+    phoneCall: "फ़ोन कॉल",
+    removed: "हटाया गया",
+    lsa: "क़ानूनी सेवा प्राधिकरण",
     days: (n) => `${n} दिन`,
     pending: "केस चलते हुए",
     hearings: "सुनवाइयाँ",
@@ -223,6 +231,10 @@ const BASE: Record<BaseLang, UiLabels> = {
     courtWords: "Court's words",
     whySays: "Why Tareekh says this",
     remindHint: "Two days before each hearing. If the date changes, you'll hear the new one.",
+    disclaimer: "Tareekh explains the court record. It does not give legal advice.",
+    phoneCall: "Phone call",
+    removed: "Removed",
+    lsa: "Legal Services Authority",
     days: (n) => `${n} days`,
     pending: "Pending for",
     hearings: "Hearings",
@@ -305,6 +317,10 @@ const BASE: Record<BaseLang, UiLabels> = {
     courtWords: "कोर्टाचे शब्द",
     whySays: "तारीख़ हे का सांगते",
     remindHint: "प्रत्येक सुनावणीच्या दोन दिवस आधी. तारीख बदलली तर नवी तारीख कळवू.",
+    disclaimer: "तारीख़ कोर्टाचा रेकॉर्ड समजावते. ते कायदेशीर सल्ला देत नाही.",
+    phoneCall: "फोन कॉल",
+    removed: "काढले",
+    lsa: "विधी सेवा प्राधिकरण",
     days: (n) => `${n} दिवस`,
     pending: "केस चालू",
     hearings: "सुनावण्या",
@@ -387,6 +403,10 @@ const BASE: Record<BaseLang, UiLabels> = {
     courtWords: "কোর্টের ভাষা",
     whySays: "তারিখ কেন এটা বলছে",
     remindHint: "প্রতিটি শুনানির দুদিন আগে। তারিখ বদলালে নতুন তারিখ জানাব।",
+    disclaimer: "তারিখ কোর্টের রেকর্ড বুঝিয়ে দেয়। এটি আইনি পরামর্শ দেয় না।",
+    phoneCall: "ফোন কল",
+    removed: "সরানো হয়েছে",
+    lsa: "আইনি পরিষেবা কর্তৃপক্ষ",
     days: (n) => `${n} দিন`,
     pending: "মামলা চলছে",
     hearings: "শুনানি",
@@ -469,6 +489,10 @@ const BASE: Record<BaseLang, UiLabels> = {
     courtWords: "நீதிமன்ற வார்த்தைகள்",
     whySays: "தாரீக் இதை ஏன் சொல்கிறது",
     remindHint: "ஒவ்வொரு விசாரணைக்கும் இரண்டு நாள் முன். தேதி மாறினால் புதிய தேதியைச் சொல்வோம்.",
+    disclaimer: "தாரீக் நீதிமன்றப் பதிவை விளக்குகிறது. இது சட்ட ஆலோசனை தராது.",
+    phoneCall: "தொலைபேசி அழைப்பு",
+    removed: "நீக்கப்பட்டது",
+    lsa: "சட்ட சேவைகள் ஆணையம்",
     days: (n) => `${n} நாட்கள்`,
     pending: "நிலுவையில்",
     hearings: "விசாரணைகள்",

@@ -8,6 +8,7 @@ import { Bell, Loader2, Send, Volume2 } from "lucide-react";
 import type { Lang } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
+import { phrases } from "@/core/i18n/phrases";
 import { speak, stopSpeaking } from "@/components/app/voice-io";
 import { cn } from "@/lib/utils";
 import { LINK_EVENT, sessionId, type LinkEventDetail } from "@/components/app/session";
@@ -72,10 +73,15 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
         body: JSON.stringify(onTelegram ? { sessionId: sessionId(), channel: "telegram", lang } : { phone, channel, lang, relation: family ? "family" : "self" }),
       });
       const body = await res.json();
-      if (!res.ok) setState({ kind: "error", message: body?.error?.message ?? "Could not set the reminder." });
+      if (!res.ok) {
+        // The server's message is English; the person sees their own language.
+        const code = body?.error?.code;
+        const p = phrases(lang);
+        setState({ kind: "error", message: code === "RATE_LIMITED" ? p.rateLimited : code === "INVALID_INPUT" && !onTelegram ? p.badPhone : p.error });
+      }
       else setState({ kind: "ok", message: body.message });
     } catch {
-      setState({ kind: "error", message: "Network error. Check your connection and try again." });
+      setState({ kind: "error", message: l.offline });
     }
   };
 
@@ -116,7 +122,7 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
             onClick={() => setChannel(c)}
             className={cn("press h-9 rounded-full px-3 font-medium", channel === c ? "bg-card text-ink shadow-soft" : "text-muted-foreground hover:text-ink")}
           >
-            {c === "whatsapp" ? "WhatsApp" : "Phone call"}
+            {c === "whatsapp" ? "WhatsApp" : l.phoneCall}
           </button>
         ))}
       </div>
