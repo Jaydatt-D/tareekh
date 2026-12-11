@@ -12,6 +12,7 @@ import { caseService } from "@/services/case-service";
 import { CaseFile } from "@/components/app/case-file";
 import { ListenButton, RemindForm } from "@/components/app/case-actions";
 import { TelegramLink } from "@/components/app/telegram-link";
+import { DocLang } from "@/components/app/doc-lang";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +56,7 @@ export default async function CasePage({ params, searchParams }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-16 sm:px-6" lang={lang}>
+      <DocLang lang={lang} />
       <Link href="/" className="press -ml-2 inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink">
         <ArrowLeft className="size-4" aria-hidden /> {l.newQuestion}
       </Link>
