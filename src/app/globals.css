@@ -166,54 +166,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/*
-  Anek's width axis carries the voice of the type: wide and heavy for the
-  date, a little wide for display lines, narrow for small labels.
-  Negative tracking only for Latin; Indic conjuncts must never be spaced.
-*/
-.display {
-  font-stretch: 110%;
-  font-weight: 620;
-  line-height: 1.15;
-  text-wrap: balance;
-}
-.display:lang(en) {
-  letter-spacing: -0.015em;
-}
-.label {
-  font-stretch: 88%;
-  font-weight: 600;
-}
-
-/* The hearing date numeral: Anek at its widest and heaviest. */
-.date-numeral {
-  font-stretch: 125%;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 0.8;
-  font-variant-numeric: tabular-nums lining-nums;
-}
-
-/*
-  The station board: a peacock-teal plate with a white border set a few
-  pixels inside its edge. Used for the hearing date and the header, and
-  nowhere else, so it always means "this is the tareekh".
-*/
-.board {
-  background: var(--board);
-  color: var(--board-ink);
-  outline: 2.5px solid var(--board-ink);
-  outline-offset: -7px;
-}
-
-/* Raised surfaces: shadows are tinted from the ink, never a fixed grey. */
-.lift {
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent), 0 18px 40px -26px color-mix(in srgb, var(--ink) 45%, transparent);
-}
-.lift-sm {
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 7%, transparent);
-}
-
 /* Selected text and the caret carry the palette too. */
 ::selection {
   background: var(--board);
@@ -230,19 +182,6 @@ textarea {
 }
 .press:active:not(:disabled) {
   transform: scale(0.97);
-}
-
-/* Floating dock: a translucent layer; content fades under its top edge. */
-.dock {
-  background: color-mix(in srgb, var(--paper) 90%, transparent);
-  backdrop-filter: blur(18px) saturate(170%);
-}
-.dock::before {
-  content: "";
-  position: absolute;
-  inset: -1.5rem 0 100% 0;
-  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--paper) 80%, transparent));
-  pointer-events: none;
 }
 
 /* New lines of the conversation settle in; interruptible, no keyframes. */
@@ -283,32 +222,6 @@ textarea {
 .think-dot:nth-child(2) { animation-delay: 0.18s; }
 .think-dot:nth-child(3) { animation-delay: 0.36s; }
 
-/* Bottom sheet: slides from the edge it lives on, faster out than in. */
-.sheet-scrim {
-  transition: opacity 240ms ease;
-}
-.sheet-panel {
-  transition: transform 240ms var(--ease-out);
-  overscroll-behavior: contain;
-}
-.sheet[data-open="true"] .sheet-scrim {
-  transition-duration: 320ms;
-}
-.sheet[data-open="true"] .sheet-panel {
-  transition: transform 420ms var(--ease-drawer);
-}
-/* Once closed, the sheet leaves the page entirely (after its exit). */
-.sheet[data-open="false"] {
-  visibility: hidden;
-  transition: visibility 0s linear 240ms;
-}
-.sheet[data-open="false"] .sheet-scrim {
-  opacity: 0;
-}
-.sheet[data-open="false"] .sheet-panel {
-  transform: translateY(100%);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .think-dot {
     animation: none;
@@ -317,17 +230,11 @@ textarea {
     animation: fade 200ms ease both;
   }
   .enter,
-  .press,
-  .sheet-panel,
-  .sheet[data-open="true"] .sheet-panel {
+  .press {
     transition: opacity 200ms ease;
   }
-  .press:active:not(:disabled),
-  .sheet[data-open="false"] .sheet-panel {
+  .press:active:not(:disabled) {
     transform: none;
-  }
-  .sheet[data-open="false"] .sheet-panel {
-    opacity: 0;
   }
   .mic-level {
     transition: none;
@@ -335,10 +242,4 @@ textarea {
 }
 @keyframes fade {
   from { opacity: 0; }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .dock {
-    background: var(--paper);
-    backdrop-filter: none;
-  }
 }
