@@ -17,7 +17,7 @@ import { phrases } from "@/core/i18n/phrases";
 import { MORE } from "@/core/diary/words-more";
 import { myCase } from "@/services/my-case";
 import { outboxService } from "@/services/outbox-service";
-import { isWebSessionId } from "@/core/session-ids";
+import { isWebSessionId, ownsContact } from "@/core/session-ids";
 import { links } from "@/platform/repositories/links";
 
 export const runtime = "nodejs";
@@ -50,8 +50,9 @@ export const POST = route<{ params: Promise<{ cnr: string }> }>("subscribe", asy
   // to flood someone with reminders. (Next step: confirm the number by OTP.)
   enforce(`sub-phone:${phone}`, { capacity: 3, perMinute: 3 / 60 });
   enforce(`sub-case:${cnr}:${clientIp(req)}`, { capacity: 10, perMinute: 10 / 60 });
-  // Whose reminder it is (X-Session-Id): it follows the case as they know it,
-  // their own date included, and changes when they update the case.
+  // Whose reminder it is (X-Session-Id). It follows their own updates only
+  // when the number is provably theirs (their linked chat); a typed number
+  // follows the court record.
   const sid = req.headers.get("x-session-id") ?? body.sessionId;
   const owner = isWebSessionId(sid) ? await links.conversationFor(sid) : undefined;
   const res = await myCase(owner, cnr, { track: true });
@@ -59,14 +60,14 @@ export const POST = route<{ params: Promise<{ cnr: string }> }>("subscribe", asy
   // A case someone added carries their own words (names, court): its
   // reminders go only to their linked chat, never to a number typed here.
   // That chat must be the case owner's own: the owner is the linked chat itself (tg-<id>).
-  if (res.own && !(body.channel === "telegram" && owner?.startsWith("tg-") && phone === `tg:${owner.slice(3)}`)) throw new AppError("INVALID_INPUT", MORE[body.lang].ownRemind);
-  const { reminder } = await outboxService.subscribe(res.record, phone, body.channel, body.lang, body.relation, { ownerId: owner });
+  if (res.own && !ownsContact(owner, phone)) throw new AppError("INVALID_INPUT", MORE[body.lang].ownRemind);
+  const { reminder, record } = await outboxService.subscribe(res.base, phone, body.channel, body.lang, body.relation, { ownerId: owner });
   if (reminder) after(() => outboxService.sendDueFor(phone).catch(() => undefined));
-  const next = res.record.nextHearing;
+  const next = record.status.disposed ? undefined : record.nextHearing;
   const p = phrases(body.lang);
   return Response.json({
     ok: true,
-    message: next && !res.record.status.disposed ? (body.relation === "family" ? p.familySet : p.remindSet)(shortDate(next.date, phraseLang(body.lang))) : p.remindNoDate,
+    message: next ? (body.relation === "family" ? p.familySet : p.remindSet)(shortDate(next.date, phraseLang(body.lang))) : p.remindNoDate,
     reminder: reminder ? { sendAt: reminder.scheduledFor, channel: reminder.channel, status: reminder.status } : null,
   });
 });

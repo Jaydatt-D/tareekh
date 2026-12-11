@@ -94,10 +94,11 @@ export const subscriptions = {
     const now = nowIso();
     await (await store()).run(
       `INSERT INTO subscriptions (cnr, contact, channel, lang, relation, owner_id, consent_at, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
-       -- Whose updates the reminder follows is set once, at sign-up: a later
-       -- sign-up of the same number (unverified on the web) never takes it over.
+       -- Whose updates the reminder follows: only an owner proven to own the
+       -- contact is ever passed in, so a proven sign-up sets it and an
+       -- unproven one (a number typed on the web) leaves it as it was.
        ON CONFLICT(cnr, contact) DO UPDATE SET channel = excluded.channel, lang = excluded.lang, relation = excluded.relation,
-         owner_id = subscriptions.owner_id, active = 1`,
+         owner_id = COALESCE(excluded.owner_id, subscriptions.owner_id), active = 1`,
       input.cnr,
       input.contact,
       input.channel,

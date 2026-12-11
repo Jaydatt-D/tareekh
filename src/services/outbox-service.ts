@@ -16,6 +16,7 @@ import { withDiary } from "@/core/diary/overlay";
 import { caseDiary } from "@/platform/repositories/case-diary";
 import { composeDayOf, composeReminder, composeUpdate } from "@/core/grounding/templates";
 import { isValidCnr } from "@/core/cnr/cnr";
+import { ownsContact } from "@/core/session-ids";
 import { addDays, todayIst } from "@/core/speech/format";
 import { isRecipientError } from "@/platform/registry";
 
@@ -137,15 +138,25 @@ export const outboxService = {
   /** Subscribe a phone number to a case and queue its next reminder. */
   /** track: false for a case the court records don't have (one kept from a paper). */
   /** record: the case as this person knows it (their updates applied); ownerId: whose reminder it is. */
-  async subscribe(record: CaseRecord, contact: string, channel: DeliveryChannel, lang: Lang, relation: Relation = "self", opts: { track?: boolean; ownerId?: string } = {}) {
-    const sub = await subscriptions.upsert({ cnr: record.cnr, contact, channel, lang, relation, ownerId: opts.ownerId });
+  /**
+   * Sign a contact up for a case. `base` is the court record (or the case the
+   * owner added). The reminder follows someone's own updates only when the
+   * contact is provably theirs; otherwise it follows whoever proved it before,
+   * or the court record: a number typed on the web can't be sent another
+   * person's dates, nor take over reminders that follow someone else's.
+   */
+  async subscribe(base: CaseRecord, contact: string, channel: DeliveryChannel, lang: Lang, relation: Relation = "self", opts: { track?: boolean; ownerId?: string } = {}) {
+    const ownerId = ownsContact(opts.ownerId, contact) ? opts.ownerId : undefined;
+    const sub = await subscriptions.upsert({ cnr: base.cnr, contact, channel, lang, relation, ownerId });
+    const entries = sub.ownerId ? await caseDiary.list(sub.ownerId, base.cnr).catch(() => []) : [];
+    const record = entries.length ? withDiary(base, entries).record : base;
     // This contact's reminders follow this record's date from now on.
     await outbox.cancelPendingFor(record.cnr, contact, "reminder", record.status.disposed ? undefined : record.nextHearing?.date);
     if (opts.track !== false) await cases.setTracked(record.cnr, true);
     const reminder = await queueReminder(record, contact, channel, lang, relation);
     await queueDayOf(record, contact, channel, lang, relation);
     logger.info("subscribed", { cnr: record.cnr, contact: maskContact(contact), channel, relation, reminderAt: reminder?.scheduledFor });
-    return { subscription: sub, reminder };
+    return { subscription: sub, reminder, record };
   },
 
   /** One subscriber's reminders, re-planned for the case as they know it (their date, or none if decided). */

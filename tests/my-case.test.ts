@@ -111,19 +111,33 @@ describe("moving a date either way", () => {
 });
 
 describe("reminders follow the person's case", () => {
-  it("a later sign-up of the same number can't take over whose updates it follows", async () => {
+  it("a number typed on the web never follows the typist's dates, nor takes over someone's reminders", async () => {
     const { subscriptions } = await import("@/platform/repositories/outbox");
     const phone = "+919800000004";
-    await subscriptions.upsert({ cnr: LUCKNOW, contact: phone, channel: "whatsapp", lang: "en", relation: "self", ownerId: "web-first-owner" });
-    await subscriptions.upsert({ cnr: LUCKNOW, contact: phone, channel: "whatsapp", lang: "en", relation: "self", ownerId: "web-someone-else" });
-    expect((await subscriptions.find(LUCKNOW, phone))?.ownerId).toBe("web-first-owner");
+    const pending = async () => (await outbox.list({ status: "pending" })).filter((i) => i.kind === "reminder" && i.contact === phone);
+    // Someone else puts a wrong date on the case, then types this number on the web.
+    const stranger = sid();
+    const theirs = (await addUpdate(stranger, LUCKNOW, { happenedOn: todayIst(), nextDate: inDays(3) }, "typed")).mc!;
+    const first = await outboxService.subscribe(theirs.base, phone, "whatsapp", "en", "self", { ownerId: stranger });
+    expect(first.subscription.ownerId).toBeUndefined();
+    expect((await pending()).every((i) => i.dedupeKey?.endsWith(inDays(23)))).toBe(true);
+    // The number's own WhatsApp chat signs up: now it follows that person's updates.
+    const own = "wa-919800000004";
+    await addUpdate(own, LUCKNOW, { happenedOn: todayIst(), nextDate: inDays(30) }, "said");
+    await outboxService.subscribe(theirs.base, phone, "whatsapp", "en", "self", { ownerId: own });
+    // A stranger typing it again changes neither the owner nor the dates.
+    await outboxService.subscribe(theirs.base, phone, "whatsapp", "en", "self", { ownerId: stranger });
+    expect((await subscriptions.find(LUCKNOW, phone))?.ownerId).toBe(own);
+    const after = await pending();
+    expect(after).not.toHaveLength(0);
+    expect(after.every((i) => i.dedupeKey?.endsWith(inDays(30)))).toBe(true);
   });
 
   it("re-planned for their new date, and stopped when it is decided", async () => {
-    const owner = sid();
+    const owner = "wa-919800000002";
     const phone = "+919800000002";
     const mc = await myCase(owner, LUCKNOW);
-    await outboxService.subscribe(mc!.record, phone, "whatsapp", "en", "self", { ownerId: owner });
+    await outboxService.subscribe(mc!.base, phone, "whatsapp", "en", "self", { ownerId: owner });
     const pending = async () => (await outbox.list({ status: "pending" })).filter((i) => i.kind === "reminder" && i.contact === phone);
     expect((await pending()).every((i) => i.dedupeKey?.endsWith(inDays(23)))).toBe(true);
     expect(await pending()).not.toHaveLength(0);

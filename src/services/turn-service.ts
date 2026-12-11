@@ -14,7 +14,7 @@ import { log, setSessionInContext } from "@/platform/logger";
 import { assist } from "@/platform/repositories/assist";
 import { deliveryChannelFor, subscriptions } from "@/platform/repositories/outbox";
 import { sessions } from "@/platform/repositories/sessions";
-import { isContactSessionId } from "@/core/session-ids";
+import { isContactSessionId, ownsContact } from "@/core/session-ids";
 import { partiesFrom } from "@/core/nlu/parties";
 import { caseFile } from "@/platform/repositories/case-file";
 import { links } from "@/platform/repositories/links";
@@ -268,12 +268,7 @@ async function caseOnPaper(reading: NoticeReading): Promise<CaseRecord | null> {
 
 /** The session's own contact, when the channel proves it: tg-42 ↔ tg:42, wa-/call-<digits> ↔ +<digits>. */
 function ownContact(sessionId: string, phone: string | undefined, channel: Channel): string | undefined {
-  if (!phone || channel === "web") return undefined;
-  const m = /^(tg|wa|call)-(\d+)$/i.exec(sessionId);
-  if (!m) return undefined;
-  const digits = phone.replace(/\D/g, "");
-  if (m[1].toLowerCase() === "tg") return phone === `tg:${m[2]}` ? phone : undefined;
-  return digits.length >= 10 && m[2].length >= 10 && digits.slice(-10) === m[2].slice(-10) ? phone : undefined;
+  return channel !== "web" && ownsContact(sessionId, phone) ? phone : undefined;
 }
 
 /** An update read back: "on 11 Dec, evidence was recorded; the next date is 15 Jan". */
@@ -372,7 +367,7 @@ async function keepUnmatched(session: Session, channel: Channel, paper: NoticeRe
   // web, since the reminder carries what the person wrote.
   const contact = ownContact(session.id, session.phone, channel);
   if (mc && nextDate && contact) {
-    const { reminder: r } = await outboxService.subscribe(mc.record, contact, deliveryChannelFor(session.channel, contact), session.lang, "self", { track: false, ownerId: session.id });
+    const { reminder: r } = await outboxService.subscribe(mc.base, contact, deliveryChannelFor(session.channel, contact), session.lang, "self", { track: false, ownerId: session.id });
     const label = shortDate(nextDate, phraseLang(session.lang));
     if (r) reminder = { hearingDate: nextDate, label, sendAt: r.scheduledFor, channel: r.channel };
   }
@@ -505,7 +500,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       let reminder: Draft["reminder"];
       const proven = channel === "web" ? undefined : session.phone;
       if (proven && res.record.nextHearing && remindable && !askTelegram) {
-        const { reminder: r } = await outboxService.subscribe(res.record, proven, deliveryChannelFor(session.channel, proven), session.lang, "self", { ownerId: session.id });
+        const { reminder: r } = await outboxService.subscribe(res.base, proven, deliveryChannelFor(session.channel, proven), session.lang, "self", { ownerId: session.id });
         if (r) reminder = { hearingDate: res.record.nextHearing.date, label: shortDate(res.record.nextHearing.date, phraseLang(session.lang)), sendAt: r.scheduledFor, channel: r.channel };
       }
       // On the web the number is not known: offer the reminder out loud.
@@ -642,10 +637,12 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       // A case they added carries their own words: reminders only to the chat or number this message came from.
       if (res.own && decision.phone !== ownContact(session.id, session.phone, channel)) return say("reminder_set", MORE[session.lang].ownRemind, false);
       const relation = decision.family ? "family" : "self";
-      const { reminder } = await outboxService.subscribe(res.record, decision.phone, deliveryChannelFor(session.channel, decision.phone), session.lang, relation, { ownerId: session.id });
-      const label = shortDate(res.record.nextHearing.date, phraseLang(session.lang));
+      const { reminder, record: planned } = await outboxService.subscribe(res.base, decision.phone, deliveryChannelFor(session.channel, decision.phone), session.lang, relation, { ownerId: session.id });
+      // The dates it was planned from: the person's own only if this number is provably theirs.
+      if (!planned.nextHearing || planned.status.disposed) return say("reminder_set", p.remindNoDate, false);
+      const label = shortDate(planned.nextHearing.date, phraseLang(session.lang));
       return say("reminder_set", decision.family ? p.familySet(label) : p.remindSet(label), false, {
-        reminder: reminder ? { hearingDate: res.record.nextHearing.date, label, sendAt: reminder.scheduledFor, channel: reminder.channel } : undefined,
+        reminder: reminder ? { hearingDate: planned.nextHearing.date, label, sendAt: reminder.scheduledFor, channel: reminder.channel } : undefined,
         card: await cardFor(res),
       });
     }
