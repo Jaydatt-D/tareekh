@@ -1,13 +1,13 @@
 "use client";
 
-// The case card. The hearing date leads as a station board (the one bold
-// thing on screen); below it the case, what happens next and last time, the
-// route of the case with its current stop, hearing-day help and the court's
-// own words.
+// The full case file. The hearing date leads (the one bold panel); then
+// which case this is, what happens next and what happened last time, the
+// route of the case, hearing-day help and the court's own words. Every
+// section has the same shape: a small muted heading, then plain text.
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bell, Briefcase, ChevronDown, FileText, Hourglass, Landmark, Phone, Scale, Volume2 } from "lucide-react";
+import { ArrowUpRight, Bell, Briefcase, CalendarClock, ChevronDown, FileText, History, Hourglass, Landmark, Phone, Scale, Volume2 } from "lucide-react";
 import { ORDER_PHRASES } from "@/core/orders/phrases";
 import type { CaseCard } from "@/services/case-card";
 import type { Lang } from "@/core/domain/types";
@@ -16,6 +16,7 @@ import { ui } from "@/core/i18n/ui";
 import { CalendarLeaf } from "@/components/app/calendar-leaf";
 import { Journey } from "@/components/app/journey";
 import { SourceStamp } from "@/components/app/source-stamp";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export function CaseFile({
@@ -37,16 +38,16 @@ export function CaseFile({
   const step = card.journey.index + 1;
 
   return (
-    <article lang={lang} className="overflow-hidden rounded-[1.75rem] bg-card p-1.5 lift">
+    <article lang={lang} className="overflow-hidden rounded-3xl border bg-card p-1.5 shadow-soft">
       {card.next ? (
         <CalendarLeaf date={card.next.date} bcp47={bcp47} weekday={card.next.weekday} relative={card.next.relative} daysAway={card.next.daysAway} label={l.nextDate} size={compact ? "md" : "lg"} />
       ) : card.disposed ? (
-        <div className="flex items-center gap-3.5 rounded-[1.4rem] bg-seal-soft px-5 py-5 text-seal">
+        <div className="flex items-center gap-3.5 rounded-[1.25rem] bg-seal-soft px-5 py-5 text-seal">
           <span className="grid size-12 shrink-0 place-items-center rounded-full bg-seal text-white">
             <Scale className="size-6" aria-hidden />
           </span>
           <div>
-            <p className="display text-2xl">{l.disposedOn}</p>
+            <p className="text-xl font-bold">{l.disposedOn}</p>
             {card.disposed.label && <p className="tnum text-lg font-semibold text-ink">{card.disposed.label}</p>}
             {card.disposed.nature && <p className="text-sm text-muted-foreground">{card.disposed.nature}</p>}
           </div>
@@ -54,144 +55,165 @@ export function CaseFile({
       ) : null}
 
       {/* Which case this is, and where the information came from */}
-      <header className="flex items-start justify-between gap-3 px-3.5 pt-4 pb-1 sm:px-4">
-        <div className="min-w-0">
-          <h2 className="display text-[1.4rem] text-ink sm:text-[1.55rem]">{card.title}</h2>
-          <p className="mt-1 flex items-center gap-1.5 text-[0.95rem] text-muted-foreground">
-            <Landmark className="size-4 shrink-0" aria-hidden />
-            <span className="truncate">{card.court}</span>
-          </p>
-          <p className="tnum mt-0.5 text-sm text-muted-foreground">
-            {card.caseType}
-            {card.caseNumber ? ` ${card.caseNumber}` : ""}
-            <span className="ml-2 whitespace-nowrap">CNR {card.displayCnr}</span>
-          </p>
-        </div>
-        <SourceStamp kind={card.source.kind} observedAt={card.source.observedAt} bcp47={bcp47} outdated={card.outdated} labels={l} className="mt-1 shrink-0" />
+      <header className="px-4 pt-4 pb-1">
+        <SourceStamp kind={card.source.kind} observedAt={card.source.observedAt} bcp47={bcp47} outdated={card.outdated} labels={l} />
+        <h2 className="mt-2.5 text-[1.35rem] leading-tight font-semibold text-ink [overflow-wrap:anywhere]">{card.title}</h2>
+        <p className="mt-1 flex items-center gap-1.5 text-[0.95rem] text-muted-foreground">
+          <Landmark className="size-4 shrink-0" aria-hidden />
+          <span className="truncate">{card.court}</span>
+        </p>
+        <p className="tnum mt-0.5 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+          {card.caseType}
+          {card.caseNumber ? ` ${card.caseNumber}` : ""}
+          <span className="ml-2 whitespace-nowrap">CNR {card.displayCnr}</span>
+        </p>
       </header>
 
-      <div>
-        <div className="grid gap-5 px-3.5 py-4 sm:px-4">
-          {card.next && (
-            <div>
-              <h3 className="label text-sm text-muted-foreground">{l.nextTime}</h3>
-              <p className="display mt-0.5 text-xl text-ink">{card.next.what}</p>
-              <p className="mt-1 text-sm text-muted-foreground">“{card.next.purposeRaw}”</p>
-            </div>
-          )}
-          {card.last && (
-            <div>
-              <h3 className="label text-sm text-muted-foreground">
+      <div className="grid gap-2 px-2.5 pt-3 pb-1">
+        {card.next && (
+          <Row icon={<CalendarClock aria-hidden />} label={l.nextTime}>
+            <p className="text-[1.08rem] leading-snug font-semibold text-ink">{card.next.what}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">“{card.next.purposeRaw}”</p>
+          </Row>
+        )}
+        {card.last && (
+          <Row
+            icon={<History aria-hidden />}
+            label={
+              <>
                 {l.lastHearing} <span className="tnum font-normal">({card.last.label})</span>
-              </h3>
-              <p className="mt-0.5 text-[1.05rem] leading-snug text-ink">{card.last.what}</p>
-            </div>
-          )}
-          <dl className="tnum grid grid-cols-2 gap-2">
-            {card.stats.daysPending !== undefined && (
-              <div className="rounded-xl bg-paper px-3 py-2.5">
-                <dt className="label text-xs text-muted-foreground">{l.pending}</dt>
-                <dd className="display text-lg text-ink">{l.days(card.stats.daysPending)}</dd>
-              </div>
-            )}
-            <div className="rounded-xl bg-paper px-3 py-2.5">
-              <dt className="label text-xs text-muted-foreground">{l.hearings}</dt>
-              <dd className="display text-lg text-ink">{card.stats.hearings}</dd>
-            </div>
-          </dl>
-        </div>
+              </>
+            }
+          >
+            <p className="text-[1rem] leading-snug text-ink">{card.last.what}</p>
+          </Row>
+        )}
+      </div>
 
-        <div className="border-t px-3.5 py-5 sm:px-4">
-          <Journey
-            steps={card.journey.steps}
-            index={card.journey.index}
-            done={card.journey.done}
-            detour={card.journey.detour}
-            label={l.journey}
-            stepOf={card.journey.done ? l.disposedOn : l.stepOf(step, card.journey.steps.length)}
-          />
-          {card.journey.typical && !compact && (
-            <p className="mt-3 flex gap-2 text-sm leading-snug text-ink/80">
-              <Hourglass className="mt-0.5 size-4 shrink-0 text-stamp" aria-hidden />
-              {card.journey.typical}
-            </p>
-          )}
-        </div>
-
-        {card.hearingDay && !compact && (
-          <div className="border-t px-3.5 py-5 sm:px-4">
-            <h3 className="label flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Briefcase className="size-4" aria-hidden /> {card.hearingDay.title}
-            </h3>
-            <ul className="mt-2.5 space-y-2">
-              {card.hearingDay.lines.map((line) => (
-                <li key={line} className="flex gap-2.5 text-[1rem] leading-snug text-ink">
-                  <span className="mt-2 size-1.5 shrink-0 rounded-full bg-route" aria-hidden />
-                  {line}
-                </li>
-              ))}
-            </ul>
-            {onSay && (
-              <button type="button" onClick={() => onSay(card.hearingDay!.ask)} className="press mt-3 inline-flex h-11 items-center gap-1.5 rounded-full border bg-card px-4 text-sm font-semibold text-stamp hover:border-stamp/50">
-                <Volume2 className="size-4" aria-hidden /> {card.hearingDay.title}
-              </button>
-            )}
+      <dl className="tnum flex flex-wrap gap-x-5 gap-y-1 px-4 pt-2 pb-4 text-sm">
+        {card.stats.daysPending !== undefined && (
+          <div className="flex gap-1.5">
+            <dt className="text-muted-foreground">{l.pending}</dt>
+            <dd className="font-semibold text-ink">{l.days(card.stats.daysPending)}</dd>
           </div>
         )}
+        <div className="flex gap-1.5">
+          <dt className="text-muted-foreground">{l.hearings}</dt>
+          <dd className="font-semibold text-ink">{card.stats.hearings}</dd>
+        </div>
+      </dl>
 
-        {card.latestOrder && (
-          <div className="border-t px-3.5 py-4 sm:px-4">
+      <Section>
+        <Journey
+          steps={card.journey.steps}
+          index={card.journey.index}
+          done={card.journey.done}
+          detour={card.journey.detour}
+          label={l.journey}
+          stepOf={card.journey.done ? l.disposedOn : l.stepOf(step, card.journey.steps.length)}
+        />
+        {card.journey.typical && !compact && (
+          <p className="mt-4 flex gap-2 rounded-xl bg-paper px-3 py-2.5 text-sm leading-snug text-ink/80">
+            <Hourglass className="mt-0.5 size-4 shrink-0 text-stamp" aria-hidden />
+            {card.journey.typical}
+          </p>
+        )}
+      </Section>
+
+      {card.hearingDay && !compact && (
+        <Section>
+          <h3 className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+            <Briefcase className="size-4" aria-hidden /> {card.hearingDay.title}
+          </h3>
+          <ul className="mt-2.5 space-y-2">
+            {card.hearingDay.lines.map((line) => (
+              <li key={line} className="flex gap-2.5 text-[1rem] leading-snug text-ink">
+                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-stamp" aria-hidden />
+                {line}
+              </li>
+            ))}
+          </ul>
+          {onSay && (
+            <SayButton onClick={() => onSay(card.hearingDay!.ask)}>{card.hearingDay.title}</SayButton>
+          )}
+        </Section>
+      )}
+
+      {card.latestOrder && (
+        <Section>
+          <h3 className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+            <FileText className="size-4" aria-hidden />
+            {l.latestOrder} <span className="tnum font-normal">({card.latestOrder.label})</span>
+          </h3>
+          {card.latestOrder.plain && <p className="mt-1.5 text-[1rem] leading-relaxed text-ink">{card.latestOrder.plain}</p>}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {onSay && <SayButton onClick={() => onSay(ORDER_PHRASES[lang].say)} className="mt-0">{ORDER_PHRASES[lang].label}</SayButton>}
             <button
               type="button"
               onClick={() => setOrderOpen((o) => !o)}
-              className="flex min-h-11 w-full items-center justify-between gap-2 text-left"
               aria-expanded={orderOpen}
+              className="press inline-flex h-10 items-center gap-1 rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink"
             >
-              <span className="label flex items-center gap-1.5 text-sm text-muted-foreground">
-                <FileText className="size-4" aria-hidden />
-                {l.latestOrder} <span className="tnum font-normal">({card.latestOrder.label})</span>
-              </span>
-              <ChevronDown className={cn("size-5 text-muted-foreground transition-transform duration-200", orderOpen && "rotate-180")} aria-hidden />
+              {l.courtWords}
+              <ChevronDown className={cn("size-4 transition-transform duration-200", orderOpen && "rotate-180")} aria-hidden />
             </button>
-            {card.latestOrder.plain && <p className="mt-1 text-[1rem] leading-relaxed text-ink">{card.latestOrder.plain}</p>}
-            {onSay && (
-              <button
-                type="button"
-                onClick={() => onSay(ORDER_PHRASES[lang].say)}
-                className="press mt-3 inline-flex h-11 items-center gap-1.5 rounded-full border bg-card px-4 text-sm font-semibold text-stamp hover:border-stamp/50"
-              >
-                <Volume2 className="size-4" aria-hidden /> {ORDER_PHRASES[lang].label}
-              </button>
-            )}
-            {orderOpen && (
-              <div className="enter mt-3 rounded-xl bg-paper px-4 py-3">
-                <p lang="en" className="text-[0.95rem] leading-relaxed text-ink/90">
-                  {card.latestOrder.text}
-                </p>
-                <p className="mt-2 text-xs text-muted-foreground">{l.courtOrderNote}</p>
-              </div>
-            )}
           </div>
-        )}
+          {orderOpen && (
+            <div className="enter mt-3 rounded-xl bg-paper px-4 py-3">
+              <p lang="en" className="text-[0.95rem] leading-relaxed text-ink/90">
+                {card.latestOrder.text}
+              </p>
+              <p className="mt-2 text-xs text-muted-foreground">{l.courtOrderNote}</p>
+            </div>
+          )}
+        </Section>
+      )}
 
-        {onSay && (
-          <footer className="flex flex-wrap gap-2 border-t px-3.5 py-4 sm:px-4">
-            {card.next && (
-              <button type="button" onClick={() => onSay(l.remind)} className="press inline-flex h-12 items-center gap-2 rounded-full bg-stamp px-5 font-semibold text-white hover:bg-stamp/90">
-                <Bell className="size-4" aria-hidden /> {l.remind}
-              </button>
-            )}
-            <button type="button" onClick={() => onSay(l.legalHelp)} className="press inline-flex h-12 items-center gap-2 rounded-full bg-seal-soft px-5 font-semibold text-seal hover:bg-seal/15">
-              <Phone className="size-4" aria-hidden /> {l.legalHelp}
-            </button>
-            {showOpenLink && (
-              <Link href={`/case/${card.cnr}?lang=${lang}`} className="press inline-flex h-12 items-center rounded-full px-3 font-medium text-stamp underline-offset-4 hover:underline">
-                {l.openCase}
+      {(onSay || showOpenLink) && (
+        <footer className="flex flex-wrap gap-2 border-t px-3 pt-3.5 pb-2.5">
+          {onSay && card.next && (
+            <Button onClick={() => onSay(l.remind)} className="h-11 rounded-full px-5">
+              <Bell aria-hidden /> {l.remind}
+            </Button>
+          )}
+          {onSay && (
+            <Button variant="secondary" onClick={() => onSay(l.legalHelp)} className="h-11 rounded-full bg-seal-soft px-5 text-seal hover:bg-seal/15">
+              <Phone aria-hidden /> {l.legalHelp}
+            </Button>
+          )}
+          {showOpenLink && (
+            <Button asChild variant="ghost" className="h-11 rounded-full px-4 text-stamp">
+              <Link href={`/case/${card.cnr}?lang=${lang}`}>
+                {l.openCase} <ArrowUpRight aria-hidden />
               </Link>
-            )}
-          </footer>
-        )}
-      </div>
+            </Button>
+          )}
+        </footer>
+      )}
     </article>
+  );
+}
+
+function Row({ icon, label, children }: { icon: React.ReactNode; label: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-3 rounded-2xl bg-paper px-3.5 py-3">
+      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-card text-stamp [&_svg]:size-4">{icon}</span>
+      <div className="min-w-0">
+        <h3 className="text-sm text-muted-foreground">{label}</h3>
+        <div className="mt-0.5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function Section({ children }: { children: React.ReactNode }) {
+  return <div className="border-t px-4 py-5">{children}</div>;
+}
+
+function SayButton({ onClick, children, className }: { onClick: () => void; children: React.ReactNode; className?: string }) {
+  return (
+    <button type="button" onClick={onClick} className={cn("press mt-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-stamp-soft px-4 text-sm font-semibold text-stamp hover:bg-stamp/10", className)}>
+      <Volume2 className="size-4" aria-hidden /> {children}
+    </button>
   );
 }

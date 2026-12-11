@@ -58,6 +58,9 @@ export type UiLabels = {
   sampleOrder: string;
   savedAnswer: string;
   courtOrderNote: string;
+  courtWords: string;
+  whySays: string;
+  remindHint: string;
   days: (n: number) => string;
   pending: string;
   hearings: string;
@@ -135,6 +138,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     sampleOrder: "नमूना कोर्ट आदेश आज़माइए",
     savedAnswer: "इंटरनेट नहीं है: यह आज का सहेजा हुआ जवाब है।",
     courtOrderNote: "यह कोर्ट की मूल भाषा है। ऊपर आसान शब्दों में समझाया गया है।",
+    courtWords: "कोर्ट के शब्द",
+    whySays: "तारीख़ यह क्यों कह रहा है",
+    remindHint: "हर सुनवाई से दो दिन पहले। तारीख़ बदले तो नई तारीख़ बताएँगे।",
     days: (n) => `${n} दिन`,
     pending: "केस चलते हुए",
     hearings: "सुनवाइयाँ",
@@ -214,6 +220,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     sampleOrder: "Try a sample court order",
     savedAnswer: "No internet: this is a saved answer from today.",
     courtOrderNote: "This is the court's original wording. The plain explanation is above.",
+    courtWords: "Court's words",
+    whySays: "Why Tareekh says this",
+    remindHint: "Two days before each hearing. If the date changes, you'll hear the new one.",
     days: (n) => `${n} days`,
     pending: "Pending for",
     hearings: "Hearings",
@@ -293,6 +302,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     sampleOrder: "नमुना कोर्ट आदेश वापरून पाहा",
     savedAnswer: "इंटरनेट नाही: हे आजचे जतन केलेले उत्तर आहे.",
     courtOrderNote: "हे कोर्टाचे मूळ शब्द आहेत. वर सोप्या भाषेत समजावले आहे.",
+    courtWords: "कोर्टाचे शब्द",
+    whySays: "तारीख़ हे का सांगते",
+    remindHint: "प्रत्येक सुनावणीच्या दोन दिवस आधी. तारीख बदलली तर नवी तारीख कळवू.",
     days: (n) => `${n} दिवस`,
     pending: "केस चालू",
     hearings: "सुनावण्या",
@@ -372,6 +384,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     sampleOrder: "একটি নমুনা আদালতের আদেশ দেখুন",
     savedAnswer: "ইন্টারনেট নেই: এটি আজকের সংরক্ষিত উত্তর।",
     courtOrderNote: "এটি কোর্টের মূল ভাষা। উপরে সহজ করে বোঝানো হয়েছে।",
+    courtWords: "কোর্টের ভাষা",
+    whySays: "তারিখ কেন এটা বলছে",
+    remindHint: "প্রতিটি শুনানির দুদিন আগে। তারিখ বদলালে নতুন তারিখ জানাব।",
     days: (n) => `${n} দিন`,
     pending: "মামলা চলছে",
     hearings: "শুনানি",
@@ -451,6 +466,9 @@ const BASE: Record<BaseLang, UiLabels> = {
     sampleOrder: "மாதிரி நீதிமன்ற உத்தரவை முயலுங்கள்",
     savedAnswer: "இணையம் இல்லை: இது இன்று சேமித்த பதில்.",
     courtOrderNote: "இது நீதிமன்றத்தின் மூல வார்த்தைகள். மேலே எளிமையாக விளக்கப்பட்டுள்ளது.",
+    courtWords: "நீதிமன்ற வார்த்தைகள்",
+    whySays: "தாரீக் இதை ஏன் சொல்கிறது",
+    remindHint: "ஒவ்வொரு விசாரணைக்கும் இரண்டு நாள் முன். தேதி மாறினால் புதிய தேதியைச் சொல்வோம்.",
     days: (n) => `${n} நாட்கள்`,
     pending: "நிலுவையில்",
     hearings: "விசாரணைகள்",
