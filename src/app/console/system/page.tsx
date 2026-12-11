@@ -14,7 +14,7 @@ const KEYS: { key: keyof ReturnType<typeof keyStatus>; env: string; what: string
   { key: "sarvam", env: "SARVAM_API_KEY", what: "Indian-language speech to text and voices" },
   { key: "bhashini", env: "BHASHINI_USER_ID + BHASHINI_API_KEY", what: "Free government speech to text and voices" },
   { key: "elevenlabs", env: "ELEVENLABS_API_KEY", what: "Voices; backup speech to text" },
-  { key: "openrouter", env: "OPENROUTER_API_KEY", what: "Photos of court papers (free models)" },
+  { key: "cloudflare", env: "CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN", what: "Photos of court papers (free models on Workers AI)" },
   { key: "anthropic", env: "ANTHROPIC_API_KEY", what: "Understanding, notice photos, explanations" },
   { key: "firecrawl", env: "FIRECRAWL_API_KEY", what: "Live eCourts case records by CNR" },
   { key: "ecourts", env: "ECOURTS_API_URL", what: "eCourts partner API" },

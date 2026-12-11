@@ -60,11 +60,19 @@ const Schema = z.object({
   BHASHINI_PIPELINE_ID: z.string().optional().default("64392f96daac500b55c543cd"),
   BHASHINI_TTS_GENDER: z.enum(["female", "male"]).optional().default("female"),
 
-  OPENROUTER_API_KEY: optional,
-  /** Tried in order. Each must be able to read images. */
-  OPENROUTER_MODELS: z.string().optional().default("nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free,google/gemma-4-31b-it:free"),
-  /** Jobs it may do: photo, understand, explain. */
-  OPENROUTER_USE: z.string().optional().default("photo"),
+  CLOUDFLARE_ACCOUNT_ID: optional,
+  /** API token with Account > Workers AI > Read. */
+  CLOUDFLARE_API_TOKEN: optional,
+  /**
+   * Workers AI models, tried in order. For photos each must read images, and
+   * none may be a thinking model: thinking is slow, and is turned off anyway.
+   */
+  // Gemma 4 is listed twice on purpose: about one photo in ten took 29 s, so a
+  // second request starts if the first is silent after a third of the time
+  // limit, and the first answer wins. It costs Neurons only when one is slow.
+  CLOUDFLARE_AI_MODELS: z.string().optional().default("@cf/google/gemma-4-26b-a4b-it,@cf/google/gemma-4-26b-a4b-it"),
+  /** Jobs they may do: photo, understand, explain. */
+  CLOUDFLARE_AI_USE: z.string().optional().default("photo"),
 
   ANTHROPIC_API_KEY: optional,
   ANTHROPIC_MODEL: z.string().optional().default("claude-opus-5-5"),
@@ -236,15 +244,21 @@ export const config = {
       return load().BHASHINI_TTS_GENDER;
     },
   },
-  openrouter: {
-    get apiKey() {
-      return load().OPENROUTER_API_KEY;
+  cloudflare: {
+    get accountId() {
+      return load().CLOUDFLARE_ACCOUNT_ID;
+    },
+    get apiToken() {
+      return load().CLOUDFLARE_API_TOKEN;
+    },
+    get configured() {
+      return Boolean(load().CLOUDFLARE_ACCOUNT_ID && load().CLOUDFLARE_API_TOKEN);
     },
     get models() {
-      return list(load().OPENROUTER_MODELS);
+      return list(load().CLOUDFLARE_AI_MODELS);
     },
     get use() {
-      return list(load().OPENROUTER_USE);
+      return list(load().CLOUDFLARE_AI_USE);
     },
   },
   anthropic: {
@@ -370,7 +384,7 @@ export function keyStatus() {
     elevenlabs: Boolean(config.elevenlabs.apiKey),
     sarvam: Boolean(config.sarvam.apiKey),
     bhashini: Boolean(config.bhashini.userId && config.bhashini.apiKey),
-    openrouter: Boolean(config.openrouter.apiKey),
+    cloudflare: config.cloudflare.configured,
     anthropic: Boolean(config.anthropic.apiKey),
     twilioWhatsapp: twilio && Boolean(config.twilio.whatsappFrom),
     twilioVoice: twilio && Boolean(config.twilio.voiceFrom),
