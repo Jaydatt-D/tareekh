@@ -940,6 +940,9 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
     if (draft.kind !== "confirm_stop" && session.stage === "stop_offer") session.stage = "idle";
     if (draft.kind !== "confirm_phone" && session.stage === "confirm_phone") session.pendingPhone = undefined;
   }
+  // "This was on your photo" only matters while "is this your case?" is open:
+  // a later "no" (to legal help, say) is a plain no.
+  if (session.stage !== "confirm") session.confirmFromPhoto = undefined;
   const final = draft ?? say("retry", phrases(session.lang).retry, true);
 
   // 4. Speak, but on the web and Telegram only when spoken to: a typed
