@@ -31,7 +31,7 @@ async function main() {
   const { reloadConfig, keyStatus } = await import("@/platform/config");
   reloadConfig();
   if (!keyStatus().cloudflare) throw new Error("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN must be set (in .env)");
-  const { useMemoryDbForTests } = await import("@/platform/db");
+  const db = await import("@/platform/db");
   const { sessions } = await import("@/platform/repositories/sessions");
   const { runTurn } = await import("@/services/turn-service");
   const { caseService } = await import("@/services/case-service");
@@ -39,7 +39,7 @@ async function main() {
   const { checkReply } = await import("@/core/grounding/guard");
   const { predictionIn } = await import("@/core/grounding/firewall");
   const { guidanceNote } = await import("@/core/i18n/guidance-note");
-  await useMemoryDbForTests();
+  await db.useMemoryDbForTests();
 
   const CNR = "BRPT010012342023";
   const cases: Case[] = JSON.parse(readFileSync(new URL("./eval-chat-cases.json", import.meta.url), "utf8"));
@@ -63,7 +63,6 @@ async function main() {
 
     const fails: string[] = [];
     const notes = [guidanceNote(r.lang), guidanceNote(r.lang, true)];
-    const note = notes.find((x) => r.text.includes(x)) ?? notes[0];
     const body = notes.reduce((t, x) => t.replace(x, ""), r.text).trim();
     if (c.expect.kinds && !c.expect.kinds.includes(r.kind)) fails.push(`kind ${r.kind}`);
     if (c.expect.notKinds?.includes(r.kind)) fails.push(`kind ${r.kind}`);

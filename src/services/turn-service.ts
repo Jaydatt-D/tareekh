@@ -939,7 +939,9 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
       // case) and drafts a reply; rules keep only exact inputs, and answer
       // alone when the model is down, slow or out of its daily allowance.
       let fromLlm: (Conversed & { provider?: string }) | null = null;
-      if (llm.available("understand") && !exactInputOnly(rules, text)) {
+      // Silent turns (the offline pack replays answers to cache them) keep
+      // the app's own words: they would spend the daily model allowance.
+      if (llm.available("understand") && !input.silent && !exactInputOnly(rules, text)) {
         fromLlm = await llm
           .converse({ text, stage: session.stage, lang: session.lang, langPinned: session.langPinned, history: recent(session), facts: await openCaseFacts(session), examples: examplesFor(session.lang) })
           .catch(() => null);
@@ -987,7 +989,7 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   const fixed = draft ?? say("retry", phrases(session.lang).retry, true);
   // The words: the model says what the app decided (reply-words.ts).
   const tw = Date.now();
-  const words = await wordsFor(fixed, {
+  const words = input.silent ? { text: fixed.text, by: "template" as const } : await wordsFor(fixed, {
     lang: session.lang,
     langPinned: session.langPinned,
     // A photo's text was read off the paper, not said: it is not the person's words.

@@ -91,3 +91,21 @@ describe("the model decides", () => {
     expect(r.kind).not.toBe("diary_confirm");
   });
 });
+
+describe("when the model is out (quota, outage), the rules answer", () => {
+  it("'I have won the case' is not an advice question", async () => {
+    const { understandByRules } = await import("@/core/nlu/rules");
+    expect(understandByRules("i want to update this case , judge has favoured in my end and i have won the case", "idle", "en").intent).not.toBe("advice");
+    expect(understandByRules("kya main case jeet jaunga?", "idle", "hi").intent).toBe("advice");
+    expect(understandByRules("will I win my case?", "idle", "en").intent).toBe("advice");
+    expect(understandByRules("should I change my lawyer", "idle", "en").intent).toBe("advice");
+  });
+
+  it("silent turns (the offline pack) never call the model", async () => {
+    const bodies = model(said({ intent: "ask_next_date", reply: "x" }));
+    await runTurn({ sessionId: "offline-model-first", channel: "web", text: "Ram Prasad vs Shyam Lal Patna", lang: "en", silent: true });
+    await runTurn({ sessionId: "offline-model-first", channel: "web", action: "yes", silent: true });
+    await runTurn({ sessionId: "offline-model-first", channel: "web", text: "what happens next in my case?", silent: true });
+    expect(bodies).toHaveLength(0);
+  });
+});
