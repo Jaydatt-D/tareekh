@@ -192,10 +192,25 @@ export function hearingDayLines(record: CaseRecord, lang: Lang): string[] | unde
  * next and the stage's hearing tip), then what holds for every case, then the
  * note that a free lawyer can check it. Without a case, the general part only.
  */
+/** After a decision: no more hearings to attend; the judgment and an appeal are what matter. */
+const AFTER_DECISION: Record<Lang, string> = {
+  en: "Get a certified copy of the judgment from the court's copying section. If the decision went against you, talk to a lawyer soon about an appeal: there is a time limit for it.",
+  hi: "कोर्ट के नकल विभाग से फ़ैसले की प्रमाणित कॉपी ले लीजिए। अगर फ़ैसला आपके ख़िलाफ़ गया है, तो अपील के बारे में जल्दी वकील से बात कीजिए: इसकी एक समय-सीमा होती है।",
+  mr: "कोर्टाच्या नक्कल विभागातून निकालाची प्रमाणित प्रत घ्या. निकाल तुमच्या विरोधात गेला असेल, तर अपीलबद्दल लवकर वकिलांशी बोला: त्याला वेळेची मर्यादा असते.",
+  bn: "আদালতের নকল বিভাগ থেকে রায়ের সার্টিফায়েড কপি নিন। রায় আপনার বিপক্ষে গেলে, আপিলের ব্যাপারে তাড়াতাড়ি উকিলের সঙ্গে কথা বলুন: এর একটা সময়সীমা আছে।",
+  ta: "நீதிமன்றத்தின் நகல் பிரிவில் தீர்ப்பின் சான்றிட்ட நகலைப் பெறுங்கள். தீர்ப்பு உங்களுக்கு எதிராக இருந்தால், மேல்முறையீடு பற்றி விரைவில் வழக்கறிஞரிடம் பேசுங்கள்: அதற்கு கால வரம்பு உண்டு.",
+  te: "కోర్టు నకలు విభాగం నుండి తీర్పు సర్టిఫైడ్ కాపీ తీసుకోండి. తీర్పు మీకు వ్యతిరేకంగా వస్తే, అప్పీల్ గురించి త్వరగా న్యాయవాదితో మాట్లాడండి: దానికి గడువు ఉంటుంది.",
+  gu: "કોર્ટના નકલ વિભાગમાંથી ચુકાદાની પ્રમાણિત નકલ લઈ લો. ચુકાદો તમારી વિરુદ્ધ ગયો હોય, તો અપીલ વિશે જલદી વકીલ સાથે વાત કરો: તેની સમય-મર્યાદા હોય છે.",
+  kn: "ನ್ಯಾಯಾಲಯದ ನಕಲು ವಿಭಾಗದಿಂದ ತೀರ್ಪಿನ ದೃಢೀಕೃತ ಪ್ರತಿ ಪಡೆಯಿರಿ. ತೀರ್ಪು ನಿಮ್ಮ ವಿರುದ್ಧ ಬಂದಿದ್ದರೆ, ಮೇಲ್ಮನವಿ ಬಗ್ಗೆ ಬೇಗ ವಕೀಲರೊಂದಿಗೆ ಮಾತನಾಡಿ: ಅದಕ್ಕೆ ಕಾಲಮಿತಿ ಇದೆ.",
+  ml: "കോടതിയുടെ പകർപ്പ് വിഭാഗത്തിൽ നിന്ന് വിധിയുടെ സാക്ഷ്യപ്പെടുത്തിയ പകർപ്പ് വാങ്ങുക. വിധി നിങ്ങൾക്ക് എതിരാണെങ്കിൽ, അപ്പീലിനെക്കുറിച്ച് വേഗം അഭിഭാഷകനോട് സംസാരിക്കുക: അതിന് സമയപരിധിയുണ്ട്.",
+  pa: "ਕੋਰਟ ਦੇ ਨਕਲ ਵਿਭਾਗ ਤੋਂ ਫ਼ੈਸਲੇ ਦੀ ਤਸਦੀਕਸ਼ੁਦਾ ਕਾਪੀ ਲੈ ਲਓ। ਜੇ ਫ਼ੈਸਲਾ ਤੁਹਾਡੇ ਖ਼ਿਲਾਫ਼ ਗਿਆ ਹੈ, ਤਾਂ ਅਪੀਲ ਬਾਰੇ ਜਲਦੀ ਵਕੀਲ ਨਾਲ ਗੱਲ ਕਰੋ: ਇਸ ਦੀ ਸਮਾਂ-ਸੀਮਾ ਹੁੰਦੀ ਹੈ।",
+};
+
 export function composeAdvice(record: CaseRecord | undefined, lang: Lang, now?: Date): string {
   const a = ADVICE[lang] ?? ADVICE.en;
   const note = guidanceNote(lang);
   if (!record) return [a.noCase, a.tips, note].join(" ");
+  if (record.status.disposed) return [a.lead, composeNextStep(record, lang, now).text, AFTER_DECISION[lang] ?? AFTER_DECISION.en, note].filter(Boolean).join(" ");
   const next = composeNextStep(record, lang, now).text;
   const tip = hearingDayPlan(record)?.tip;
   return [a.lead, next, ...(tip ? [HEARING_DAY[lang].tip[tip]] : []), a.tips, note].filter(Boolean).join(" ");

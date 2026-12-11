@@ -26,6 +26,11 @@ export const caseFile = {
     );
   },
 
+  /** The next date shown in My cases, after the person changed it (null: none, or decided). */
+  async setNext(ownerId: string, cnr: string, nextDate: string | null): Promise<void> {
+    await (await store()).run("UPDATE case_file SET next_date = ? WHERE owner_id = ? AND cnr = ?", nextDate, ownerId, cnr);
+  },
+
   async remove(ownerId: string, cnr: string): Promise<void> {
     await (await store()).run("DELETE FROM case_file WHERE owner_id = ? AND cnr = ?", ownerId, cnr);
   },

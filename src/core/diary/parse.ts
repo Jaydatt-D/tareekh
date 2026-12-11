@@ -8,7 +8,7 @@ import { asciiDigits } from "@/core/cnr/cnr";
 import type { StageCode } from "@/core/domain/types";
 import { classifyPurpose, TERM_WORDS } from "@/core/lexicon/stages";
 import { daysBetween, todayIst } from "@/core/speech/format";
-import type { DiaryDraft } from "@/core/diary/overlay";
+import type { DiaryDraft, Outcome } from "@/core/diary/overlay";
 
 /** Month names people say or type, in the ten languages and in Hinglish. */
 export const MONTH_NAMES: string[][] = [
@@ -43,6 +43,49 @@ const GOT = /\b(mil[ai]|mil\s+gay[ai]|di\s+gay[ai]|given|got|received)\b|मि�
 
 /** A hearing that took place: "bahas hui", "evidence was recorded". */
 const HAPPENED = /\b(hu[iy]|hua|huyi|ho\s+gay[ai]|ho\s+gai|ho\s+chuk[ai]|happened|was|were|done|completed|finished|took\s+place)\b|हुई|हुआ|हो\s+गय[ाी]|हो\s+गई|झाली|झाला|হয়েছে|হল|নিয়েছে|நடந்தது|முடிந்தது|జరిగింది|ముగిసింది|થઈ|ಆಯಿತು|ನಡೆಯಿತು|നടന്നു|കഴിഞ്ഞു|ਹੋ\s+ਗਈ|ਹੋਈ/iu;
+
+/** A decision still ahead ("judgment reserved", "next date for judgment"): not a decided case. */
+const DECISION_AHEAD = /\breserved\b|\bfor\s+(the\s+)?(judg(e)?ment|order|verdict|decision|faisla)\b|\b(judg(e)?ment|faisla|order|verdict)\s+(will|on|date|ki\s+tareekh|ke\s+liye)\b|\bwill\s+(be\s+)?(pass|give|pronounce|deliver|announce)|फ़?ैसले\s+के\s+लिए|फ़?ैसला\s+(सुरक्षित|आएगा)/iu;
+
+/** The case itself, not a side matter. */
+const CASE_ITSELF = /\b(case|judg(e)?ment|faisla|verdict|mukadma|mukadama|suit|matter)\b|केस|फ़?ैसला|मुक़?दमा/iu;
+
+/** A side application decided, not the case: "bail rejected", "IA dismissed". */
+const SIDE_MATTER = /\b(bail|application|i\.?\s?a\.?|adjournment|stay|petition\s+for|zamanat|jamanat)\b|ज़?मानत|अर्जी|आवेदन/iu;
+
+const WON = /\b(we|i|hum|ham|humne|hamne)\s+(have\s+)?(won|jeet|jeete|jite|jit)(?!['’]t)\w*|\bwon\s+(the|our|my)\s+case\b|\bin\s+(our|my)\s+favou?r\b|\b(jeet|jit)\s+gay[ae]\b|\b(hamare|humare|mere)\s+(paksh|haq|hak|favour|favor)\s+(mein|me|main)\b|जीत\s+ग[एयई]|(हमारे|मेरे)\s+(पक्ष|हक़|हक)\s+में|जिंकलो|জিতে(ছি|\s+গেছি)|வெற்றி\s+பெற்றோம்|గెలిచా(ం|ము)|જીતી\s+ગયા|ಗೆದ್ದೆ(ವು|ವೆ)|ജയിച്ചു|ਜਿੱਤ\s+ਗਏ/iu;
+const LOST = /\b(we|i|hum|ham)\s+(have\s+)?(lost|haar|har)\w*\s*(the\s+case|case|gay[ae])?\b|\blost\s+(the|our|my)\s+case\b|\b(haar|har)\s+gay[ae]\b|\b(went|ruled|decided|judg(e)?ment|order|faisla|verdict)\b[^.]{0,30}\bagainst\s+(us|me)\b|हार\s+ग[एयई]|(हमारे|मेरे)\s+ख़?िलाफ़?\s+(फ़?ैसला|निर्णय)|हरलो|হেরে\s+গেছি|தோற்றோம்|ఓడిపోయా(ం|ము)|હારી\s+ગયા|ಸೋತೆ(ವು|ವೆ)|തോറ്റു|ਹਾਰ\s+ਗਏ/iu;
+const SETTLED = /\b(settled|settlement|compromise[d]?|samjhauta|samjhota|raazinama|razinama|rajinama)\b|समझौता|राजीनामा|आपसी\s+सहमति|আপস|சமரசம்|రాజీ|સમાધાન|ರಾಜಿ|ഒത്തുതീർപ്പ്|ਸਮਝੌਤਾ/iu;
+const WITHDRAWN = /\b(withdr[ae]w\w*|withdrawn|wapas\s+le\s+liya|wapas\s+liya|wapas\s+le\s+li)\b|वापस\s+ले\s+लि(या|ी)|मागे\s+घेतला|প্রত্যাহার|வாபஸ்|ఉపసంహరించు|પાછો\s+ખેંચ|ಹಿಂಪಡೆ|പിൻവലി|ਵਾਪਸ\s+ਲੈ\s+ਲਿਆ/iu;
+const DISMISSED = /\b(dismissed|kharij|khaarij|thrown\s+out)\b|ख़?ारिज|फेटाळ|খারিজ|தள்ளுபடி|కొట్టివే|રદ\s+કર|ವಜಾ|തള്ളി|ਖਾਰਜ/iu;
+const DECIDED =
+  /\b(judg(e)?ment|faisla|faisala|verdict|decision|final\s+order)\s+(was\s+|has\s+been\s+|is\s+|got\s+)?(passed|given|pronounced|delivered|announced|came|out|aa\s+gaya|ho\s+gaya|hua|sunaya|suna\s+diya|de\s+diya)\b|\b(passed|gave|pronounced|delivered|announced|given)\s+(the\s+|a\s+|his\s+|her\s+|its\s+|final\s+)*(judg(e)?ment|verdict|decision|final\s+order)\b|\b(case|matter|mukadma|mukadama|mukadmaa)\s+(is\s+|was\s+|has\s+been\s+|got\s+)?(disposed|decided|over|closed|finished|ended|khatam|khatm|samapt|nipat)\w*|\bdisposed\s+of\b|\bdisposed\b|फ़?ैसला\s+(हो\s+गया|आ\s+गया|सुना\s+दिया|सुनाया|हुआ)|निर्णय\s+(हो\s+गया|आ\s+गया|दिया)|(केस|मुकदमा|मुक़दमा)\s+(ख़?त्म|समाप्त|निपट)\S*\s+(हो\s+गया|हो\s+चुका|हुआ)|निकाल\s+(लागला|दिला)|রায়\s+(হয়েছে|দিয়েছে)|மামলা\s+முடிந்தது|தீர்ப்பு\s+(வந்தது|வழங்கப்பட்டது)|తీర్పు\s+(వచ్చింది|ఇచ్చారు)|ચુકાદો\s+(આવ્યો|આપ્યો)|ತೀರ್ಪು\s+(ಬಂದಿದೆ|ನೀಡಿದ)|വിധി\s+(വന്നു|പറഞ്ഞു)|ਫ਼?ੈਸਲਾ\s+(ਹੋ\s+ਗਿਆ|ਆ\s+ਗਿਆ)/iu;
+
+/** "There is no next date", "tareekh nahi mili": none was given. */
+const NO_NEXT =
+  /\bno\s+(next\s+|new\s+)?(date|tareekh|tarikh|hearing\s+date)\b|\b(next\s+|new\s+)?(date|tareekh|tarikh)\s+(is\s+|was\s+|has\s+)?(not|nahi|nahin|nhi)\s+(been\s+)?(given|mili|fixed|di|diya|lagi|aayi|yet|decided)\b|\bnot\s+(been\s+)?given\s+(a|any)\s+(next\s+|new\s+)?date\b|\bkoi\s+(agli\s+|nayi\s+)?(tareekh|tarikh|date)\s+(nahi|nahin|nhi)\b|(अगली\s+|नई\s+)?(तारीख़?|डेट)\s+नहीं\s+(मिली|दी|लगी|है|आई)|कोई\s+(अगली\s+|नई\s+)?(तारीख़?|डेट)\s+नहीं/iu;
+
+/** Still ahead: "how long until the case ends", "case khatam hone mein kitna time". */
+const ENDING_AHEAD = /होने\s+में|होने\s+तक|कितना\s+(टाइम|समय|वक़?्त)|कब\s+तक|\bhone\s+(m(e|ein|ai)n?|tak)\b|\bkitna\s+(time|samay|waqt)\b|\bkab\s+tak\b|\bhow\s+long\b|\bwhen\s+will\b/iu;
+
+/** How the case ended, if the words say it did (and not that a decision is still ahead). */
+export function outcomeIn(text: string): Outcome | undefined {
+  if (QUESTION.test(text) || DECISION_AHEAD.test(text) || ENDING_AHEAD.test(text)) return undefined;
+  // "Bail granted in our favour", "IA dismissed": a side matter, unless the case itself is named.
+  if (SIDE_MATTER.test(text) && !CASE_ITSELF.test(text)) return undefined;
+  if (WON.test(text)) return "won";
+  if (LOST.test(text)) return "lost";
+  if (WITHDRAWN.test(text)) return "withdrawn";
+  if (DISMISSED.test(text)) return "dismissed";
+  if (SETTLED.test(text) && /\b(ho\s+gaya|hua|done|reached|settled|compromised)\b|हो\s+गया|हुआ/iu.test(text)) return "settled";
+  if (DECIDED.test(text)) return "decided";
+  return undefined;
+}
+
+/** "No next date" said. */
+export function saysNoNext(text: string): boolean {
+  return !QUESTION.test(text) && NO_NEXT.test(text);
+}
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -126,12 +169,13 @@ export function wantsToUpdate(text: string): boolean {
 
 /** After "tell me what happened": a date, a stage or a past event answers it ("20 January", "gawahi hui"). */
 export function answersUpdate(text: string): boolean {
-  return !QUESTION.test(text) && (datesIn(text).length > 0 || Boolean(stageIn(text)) || TOLD.test(text));
+  return !QUESTION.test(text) && (datesIn(text).length > 0 || Boolean(stageIn(text)) || TOLD.test(text) || Boolean(outcomeIn(text)) || saysNoNext(text));
 }
 
 /** Does this sound like telling Tareekh what happened, not asking? */
 export function soundsLikeUpdate(text: string): boolean {
   if (QUESTION.test(text)) return false;
+  if (outcomeIn(text) || saysNoNext(text)) return true;
   const nextDate = NEXT_CUE.test(text) && datesIn(text).length > 0;
   return nextDate || (TOLD.test(text) && Boolean(stageIn(text) || datesIn(text).length));
 }
@@ -174,8 +218,16 @@ export function draftFromWords(text: string, now: Date = new Date()): DiaryDraft
   const stage = stageIn(before);
   const nextStage = after ? stageIn(after.slice(cue![0].length)) : undefined;
   const draft: DiaryDraft = { happenedOn, note: words.slice(0, 200) };
+  const outcome = outcomeIn(words);
   if (stage) draft.stage = stage;
+  if (outcome) {
+    // Decided: there is no next date to give.
+    draft.outcome = outcome;
+    draft.stage ??= "judgment";
+    return draft;
+  }
   if (nextDate) draft.nextDate = nextDate;
+  else if (saysNoNext(words)) draft.noNext = true;
   if (nextStage) draft.nextStage = nextStage;
-  return draft.stage || draft.nextDate ? draft : { happenedOn, note: draft.note };
+  return draft.stage || draft.nextDate || draft.noNext ? draft : { happenedOn, note: draft.note };
 }

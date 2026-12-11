@@ -30,7 +30,8 @@ const Fields = z.object({
   choice: z.string().regex(/^(?:[A-Z]{4}\d{12}|PAPER-[A-F0-9]{10})$/).optional(),
   source: z.enum(["browser", "typed", "sample"]).optional(),
   // The case this chat is about (16-character CNR), and whether it is a new chat.
-  cnr: z.string().regex(/^[A-Z]{4}\d{12}$/).optional(),
+  // A CNR, or a case the person added themselves (PAPER-…).
+  cnr: z.string().regex(/^(?:[A-Z]{4}\d{12}|PAPER-[A-F0-9]{10})$/).optional(),
   fresh: z.literal("1").optional(),
 }).refine((f) => f.action !== "open_case" || f.cnr, "open_case needs a cnr");
 

@@ -12,8 +12,11 @@ import { caseService } from "@/services/case-service";
 import { people } from "@/platform/repositories/people";
 import { outbox, subscriptions, type DeliveryChannel, type OutboxItem, type Relation } from "@/platform/repositories/outbox";
 import type { CaseRecord, Lang } from "@/core/domain/types";
+import { withDiary } from "@/core/diary/overlay";
+import { caseDiary } from "@/platform/repositories/case-diary";
 import { composeDayOf, composeReminder, composeUpdate } from "@/core/grounding/templates";
 import { isValidCnr } from "@/core/cnr/cnr";
+import { ownsContact } from "@/core/session-ids";
 import { addDays, todayIst } from "@/core/speech/format";
 import { isRecipientError } from "@/platform/registry";
 
@@ -108,7 +111,15 @@ async function staleReason(item: OutboxItem): Promise<string | null> {
   const res = await caseService.get(item.cnr, { fresh: true }).catch(() => null);
   // No answer: send what we have. Sample cases' dates move with today, so they would always look changed.
   if (!res || res.record.source.kind === "sample") return null;
-  if (!res.record.status.disposed && res.record.nextHearing?.date === date) return null;
+  // Someone's own reminder follows the date they told us, unless the court has news since.
+  const sub = await subscriptions.find(item.cnr, item.contact).catch(() => undefined);
+  const known = sub?.ownerId ? withDiary(res.record, await caseDiary.list(sub.ownerId, item.cnr).catch(() => [])) : null;
+  const record = known?.record ?? res.record;
+  if (!record.status.disposed && record.nextHearing?.date === date) return null;
+  if (known?.youNewer) {
+    await outboxService.replanFor(record, sub!);
+    return "the date they told us changed; re-planned";
+  }
   await outboxService.onCaseChanged(res.record, { notify: true });
   return "the court changed the date; re-planned";
 }
@@ -126,23 +137,52 @@ async function deliverSafely(item: OutboxItem): Promise<void> {
 export const outboxService = {
   /** Subscribe a phone number to a case and queue its next reminder. */
   /** track: false for a case the court records don't have (one kept from a paper). */
-  async subscribe(record: CaseRecord, contact: string, channel: DeliveryChannel, lang: Lang, relation: Relation = "self", opts: { track?: boolean } = {}) {
-    const sub = await subscriptions.upsert({ cnr: record.cnr, contact, channel, lang, relation });
+  /** record: the case as this person knows it (their updates applied); ownerId: whose reminder it is. */
+  /**
+   * Sign a contact up for a case. `base` is the court record (or the case the
+   * owner added). The reminder follows someone's own updates only when the
+   * contact is provably theirs; otherwise it follows whoever proved it before,
+   * or the court record: a number typed on the web can't be sent another
+   * person's dates, nor take over reminders that follow someone else's.
+   */
+  async subscribe(base: CaseRecord, contact: string, channel: DeliveryChannel, lang: Lang, relation: Relation = "self", opts: { track?: boolean; ownerId?: string } = {}) {
+    const ownerId = ownsContact(opts.ownerId, contact) ? opts.ownerId : undefined;
+    const sub = await subscriptions.upsert({ cnr: base.cnr, contact, channel, lang, relation, ownerId });
+    const entries = sub.ownerId ? await caseDiary.list(sub.ownerId, base.cnr).catch(() => []) : [];
+    const record = entries.length ? withDiary(base, entries).record : base;
+    // This contact's reminders follow this record's date from now on.
+    await outbox.cancelPendingFor(record.cnr, contact, "reminder", record.status.disposed ? undefined : record.nextHearing?.date);
     if (opts.track !== false) await cases.setTracked(record.cnr, true);
     const reminder = await queueReminder(record, contact, channel, lang, relation);
     await queueDayOf(record, contact, channel, lang, relation);
     logger.info("subscribed", { cnr: record.cnr, contact: maskContact(contact), channel, relation, reminderAt: reminder?.scheduledFor });
-    return { subscription: sub, reminder };
+    // Only the proven owner sees dates from their own updates; anyone else is answered from the court record.
+    return { subscription: sub, reminder, record: ownerId && sub.ownerId === ownerId ? record : base };
   },
 
-  /** The case changed: re-plan reminders and tell every subscriber. */
+  /** One subscriber's reminders, re-planned for the case as they know it (their date, or none if decided). */
+  async replanFor(record: CaseRecord, s: { contact: string; channel: DeliveryChannel; lang: Lang; relation: Relation }): Promise<void> {
+    const open = !record.status.disposed && record.nextHearing;
+    await outbox.cancelPendingFor(record.cnr, s.contact, "reminder", open ? record.nextHearing!.date : undefined);
+    if (!open) return;
+    await queueReminder(record, s.contact, s.channel, s.lang, s.relation);
+    await queueDayOf(record, s.contact, s.channel, s.lang, s.relation);
+  },
+
+  /** The court record changed: re-plan reminders and tell every subscriber. */
   async onCaseChanged(record: CaseRecord, opts: { notify: boolean }): Promise<number> {
     const subs = await subscriptions.forCase(record.cnr);
     if (!subs.length) return 0;
-    // Reminders already written for the current date stay: their dedupe keys
-    // would stop them being queued again below.
-    await outbox.cancelPending(record.cnr, "reminder", record.status.disposed ? undefined : record.nextHearing?.date);
     for (const s of subs) {
+      // Someone whose own newer update still stands keeps their date, and is not told of a court change it overrides.
+      const known = s.ownerId ? withDiary(record, await caseDiary.list(s.ownerId, record.cnr).catch(() => [])) : null;
+      if (known?.youNewer) {
+        await outboxService.replanFor(known.record, s);
+        continue;
+      }
+      // Reminders already written for the current date stay: their dedupe keys
+      // would stop them being queued again below.
+      await outbox.cancelPendingFor(record.cnr, s.contact, "reminder", record.status.disposed ? undefined : record.nextHearing?.date);
       await queueReminder(record, s.contact, s.channel, s.lang, s.relation);
       await queueDayOf(record, s.contact, s.channel, s.lang, s.relation);
       if (opts.notify) {

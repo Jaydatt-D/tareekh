@@ -20,6 +20,7 @@ import { nowIso, num, store, type Store } from "@/platform/db";
 import { assist } from "@/platform/repositories/assist";
 import { caseDiary, isStageCode } from "@/platform/repositories/case-diary";
 import { caseService } from "@/services/case-service";
+import { afterChange } from "@/services/case-updates";
 
 export type Lawyer = { id: string; name: string; enrolment: string; phone?: string; hasPassword: boolean; createdAt: string };
 export type LinkStatus = "active" | "removed";
@@ -285,7 +286,11 @@ export const clientSide = {
     if (req.status !== "pending") throw new AppError("INVALID_INPUT", "This update was already answered or has expired.");
     const link = await db.get<LinkRow>("SELECT * FROM lawyer_clients WHERE id = ? AND status = 'active'", req.linkId);
     if (!link) throw new AppError("INVALID_INPUT", "This lawyer no longer follows your case.");
-    if (accept) await caseDiary.add(ownerId, req.cnr, req.draft, "lawyer", now);
+    if (accept) {
+      await caseDiary.add(ownerId, req.cnr, req.draft, "lawyer", now);
+      // As for their own update: reminders follow the new date, My cases shows it.
+      await afterChange(ownerId, req.cnr).catch(() => undefined);
+    }
     await db.run("UPDATE case_update_requests SET status = ?, decided_at = ? WHERE id = ?", accept ? "accepted" : "declined", now, requestId);
     return { ...req, status: accept ? "accepted" : "declined", decidedAt: now };
   },

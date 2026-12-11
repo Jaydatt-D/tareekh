@@ -3,8 +3,9 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 import type { CaseRecord } from "@/core/domain/types";
-import { draftProblem, withDiary, type DiaryEntry } from "@/core/diary/overlay";
-import { datesIn, draftFromWords, soundsLikeUpdate } from "@/core/diary/parse";
+import { draftProblem, withDiary, type DiaryEntry, type DiaryView } from "@/core/diary/overlay";
+import { journeyPosition, stepIndex } from "@/core/lexicon/journeys";
+import { datesIn, draftFromWords, outcomeIn, soundsLikeUpdate } from "@/core/diary/parse";
 import { useMemoryDbForTests } from "@/platform/db";
 import { caseDiary } from "@/platform/repositories/case-diary";
 import { caseCard } from "@/services/case-card";
@@ -31,10 +32,12 @@ function record(over: Partial<CaseRecord> = {}): CaseRecord {
   };
 }
 
+const stepOf = (v: DiaryView, stage: Parameters<typeof stepIndex>[1]) => stepIndex(journeyPosition(v.record).steps, stage);
+
 let nextId = 1;
 const entry = (e: Partial<DiaryEntry>): DiaryEntry => ({ id: nextId++, cnr: "BRPT010012342023", createdAt: "2026-12-11T07:00:00Z", happenedOn: "2026-12-11", by: "typed", ...e });
 
-describe("laying the diary over the court record", () => {
+describe("laying the diary over the court record: the newest information wins", () => {
   it("no entries: the court record as it is", () => {
     const v = withDiary(record(), [], NOW);
     expect(v.nextBy).toBe("court");
@@ -49,53 +52,87 @@ describe("laying the diary over the court record", () => {
     expect(v.indexByYou).toBe(true);
     expect(v.index).toBeGreaterThan(v.courtIndex);
     expect(v.record.hearings.at(-1)).toMatchObject({ date: "2026-12-11", stage: "plaintiff_evidence", by: "you" });
-    expect(v.conflict).toBeUndefined();
   });
 
-  it("the court record already has a later date: the court wins, and a different date is flagged", () => {
+  it("the court record lists another date: the person's newer date is used, and the court's is named beside it", () => {
     const court = record({ nextHearing: { date: "2027-01-20", purposeRaw: "P.E.", stage: "plaintiff_evidence" } });
     const v = withDiary(court, [entry({ nextDate: "2027-01-15" })], NOW);
-    expect(v.record.nextHearing?.date).toBe("2027-01-20");
-    expect(v.nextBy).toBe("court");
+    expect(v.record.nextHearing).toMatchObject({ date: "2027-01-15", by: "you" });
+    expect(v.nextBy).toBe("you");
     expect(v.conflict).toEqual({ court: "2027-01-20", you: "2027-01-15" });
   });
 
-  it("the court still lists an older next date: both dates are flagged, and the step they report still moves the bar", () => {
+  it("an earlier date than the court's is fine too (a date brought forward)", () => {
+    const court = record({ nextHearing: { date: "2027-02-20", purposeRaw: "P.E.", stage: "plaintiff_evidence" } });
+    expect(withDiary(court, [entry({ nextDate: "2026-12-20" })], NOW).record.nextHearing?.date).toBe("2026-12-20");
+  });
+
+  it("the court still lists an older next date: the person's date and step are used", () => {
     // Court: next 13 Dec for W.S. Person: today evidence was heard, next 20 Jan.
     const court = record({ nextHearing: { date: "2026-12-13", purposeRaw: "For W.S.", stage: "written_statement" } });
     const v = withDiary(court, [entry({ stage: "evidence", nextDate: "2027-01-20" })], NOW);
+    expect(v.record.nextHearing?.date).toBe("2027-01-20");
     expect(v.conflict).toEqual({ court: "2026-12-13", you: "2027-01-20" });
-    expect(v.record.nextHearing?.date).toBe("2026-12-13");
     expect(v.indexByYou).toBe(true);
     expect(v.index).toBeGreaterThan(v.courtIndex);
   });
 
-  it("a court hearing after the day they report on: their older step does not move the bar", () => {
+  it("the court record has a hearing after the person's update: the court has caught up, and it is used", () => {
     const court = record({
       hearings: [...record().hearings, { date: "2026-12-05", purposeRaw: "W.S.", stage: "written_statement" }],
       nextHearing: { date: "2027-01-20", purposeRaw: "W.S.", stage: "written_statement" },
     });
-    const v = withDiary(court, [entry({ happenedOn: "2026-11-20", stage: "plaintiff_evidence" })], NOW);
+    const v = withDiary(court, [entry({ happenedOn: "2026-11-20", stage: "plaintiff_evidence", nextDate: "2026-12-30" })], NOW);
+    expect(v.record.nextHearing?.date).toBe("2027-01-20");
+    expect(v.nextBy).toBe("court");
     expect(v.indexByYou).toBe(false);
-    expect(v.index).toBe(v.courtIndex);
+    expect(v.conflict).toBeUndefined();
   });
 
-  it("the same date from both: no conflict", () => {
+  it("the same date from both: nothing to name", () => {
     const court = record({ nextHearing: { date: "2027-01-15", purposeRaw: "P.E.", stage: "plaintiff_evidence" } });
     expect(withDiary(court, [entry({ nextDate: "2027-01-15" })], NOW).conflict).toBeUndefined();
   });
 
-  it("never moves the case back from where the court record puts it", () => {
+  it("the step can go back: a case returned to an earlier stage shows there", () => {
     const v = withDiary(record(), [entry({ stage: "notice" })], NOW);
-    expect(v.index).toBe(v.courtIndex);
-    expect(v.indexByYou).toBe(false);
+    expect(v.indexByYou).toBe(true);
+    expect(v.index).toBeLessThan(v.courtIndex);
+    // Today's hearing is the one they report on: no next date is known yet.
+    expect(v.record.nextHearing).toBeUndefined();
   });
 
-  it("a decided case stays decided; the person's notes still show", () => {
-    const v = withDiary(record({ status: { disposed: true, decisionDate: "2026-12-01" } }), [entry({ stage: "arguments", nextDate: "2027-01-15", note: "judge said order soon" })], NOW);
-    expect(v.record.nextHearing?.date).toBe("2026-12-11");
-    expect(v.indexByYou).toBe(false);
-    expect(v.record.hearings.some((h) => h.note === "judge said order soon")).toBe(true);
+  it("decided, as the person tells it: no next date, the journey is done, the outcome is kept", () => {
+    const court = record({ nextHearing: { date: "2027-01-03", purposeRaw: "Evidence", stage: "evidence" } });
+    const v = withDiary(court, [entry({ stage: "judgment", outcome: "won" })], NOW);
+    expect(v.record.status).toMatchObject({ disposed: true, decisionDate: "2026-12-11", nature: "won" });
+    expect(v.record.nextHearing).toBeUndefined();
+    expect(v.decidedBy).toBe("you");
+    expect(v.conflict).toBeUndefined();
+  });
+
+  it("a case decided in the court record opens again when the person tells of a later hearing", () => {
+    const v = withDiary(record({ status: { disposed: true, decisionDate: "2026-12-01" }, nextHearing: undefined }), [entry({ stage: "arguments", nextDate: "2027-01-15" })], NOW);
+    expect(v.record.status.disposed).toBe(false);
+    expect(v.record.nextHearing?.date).toBe("2027-01-15");
+  });
+
+  it("'no next date yet': the court's old date is not shown as the next date", () => {
+    const court = record({ nextHearing: { date: "2027-01-03", purposeRaw: "Evidence", stage: "evidence" } });
+    const v = withDiary(court, [entry({ noNext: true })], NOW);
+    expect(v.record.nextHearing).toBeUndefined();
+    expect(v.nextBy).toBeUndefined();
+  });
+
+  it("an update with only what happened keeps a court date still ahead", () => {
+    const court = record({ nextHearing: { date: "2027-01-03", purposeRaw: "Evidence", stage: "evidence" } });
+    expect(withDiary(court, [entry({ stage: "issues" })], NOW).record.nextHearing?.date).toBe("2027-01-03");
+  });
+
+  it("the newest day counts, not the newest typed: an older day added later does not move the case", () => {
+    const v = withDiary(record(), [entry({ happenedOn: "2026-12-10", stage: "arguments", nextDate: "2027-01-15", createdAt: "2026-12-10T07:00:00Z" }), entry({ happenedOn: "2026-11-20", stage: "notice", createdAt: "2026-12-11T07:00:00Z" })], NOW);
+    expect(v.record.nextHearing?.date).toBe("2027-01-15");
+    expect(v.index).toBe(stepOf(v, "arguments"));
   });
 
   it("a note on a day the court record has rides on that day, not a second one", () => {
@@ -121,6 +158,8 @@ describe("laying the diary over the court record", () => {
     expect(draftProblem({ happenedOn: "2026-12-12", stage: "arguments" }, NOW)).toBe("future_day");
     expect(draftProblem({ happenedOn: "2026-12-11", nextDate: "2026-12-10" }, NOW)).toBe("past_next");
     expect(draftProblem({ happenedOn: "2026-12-11", nextDate: "2027-01-15" }, NOW)).toBeNull();
+    expect(draftProblem({ happenedOn: "2026-12-11", outcome: "won" }, NOW)).toBeNull();
+    expect(draftProblem({ happenedOn: "2026-12-11", noNext: true }, NOW)).toBeNull();
   });
 });
 
@@ -185,6 +224,51 @@ describe("reading an update from loose words", () => {
   });
 });
 
+describe("reading how a case ended, and 'no next date'", () => {
+  it("asking how long until the case ends is a question, not an ending", () => {
+    for (const t of ["केस ख़त्म होने में कितना टाइम लगेगा", "case khatam hone mein kitna time lagega", "how long until my case is over", "when will the case be decided"]) expect(outcomeIn(t), t).toBeUndefined();
+    expect(outcomeIn("केस ख़त्म हो गया")).toBe("decided");
+  });
+
+  const read = (w: string) => draftFromWords(w, NOW);
+  it("won, lost, settled, withdrawn, dismissed, or just decided", () => {
+    expect(read("judge passed the judgement in our favour and we won the case")).toMatchObject({ stage: "judgment", outcome: "won" });
+    expect(read("faisla ho gaya, hum jeet gaye")).toMatchObject({ outcome: "won" });
+    expect(read("फैसला हो गया, हम जीत गए")).toMatchObject({ outcome: "won" });
+    expect(read("we lost the case")).toMatchObject({ outcome: "lost" });
+    expect(read("case haar gaye")).toMatchObject({ outcome: "lost" });
+    expect(read("compromise ho gaya dono party mein")).toMatchObject({ outcome: "settled" });
+    expect(read("the case was dismissed")).toMatchObject({ outcome: "dismissed" });
+    expect(read("we withdrew the case")).toMatchObject({ outcome: "withdrawn" });
+    expect(read("judgment passed, case disposed")).toMatchObject({ outcome: "decided" });
+    expect(read("case khatam ho gaya")).toMatchObject({ outcome: "decided" });
+  });
+
+  it("a judgment ahead is not a decided case", () => {
+    expect(read("next date 5 January for judgment")?.outcome).toBeUndefined();
+    expect(read("judgment reserved, next date 5 January")?.outcome).toBeUndefined();
+    expect(soundsLikeUpdate("will we win the case?")).toBe(false);
+  });
+
+  it("a side matter decided is not the case decided", () => {
+    expect(read("bail granted in our favour")?.outcome).toBeUndefined();
+    expect(read("stay order in our favour")?.outcome).toBeUndefined();
+    expect(read("bail application dismissed")?.outcome).toBeUndefined();
+  });
+
+  it("no next date, in a few ways", () => {
+    expect(read("there is no next date")).toMatchObject({ noNext: true });
+    expect(read("koi agli tareekh nahi mili")).toMatchObject({ noNext: true });
+    expect(read("next date not given yet")).toMatchObject({ noNext: true });
+    expect(read("अगली तारीख नहीं मिली")).toMatchObject({ noNext: true });
+  });
+
+  it("an outcome or 'no next date' sounds like an update, so it is read back, not asked for again", () => {
+    expect(soundsLikeUpdate("can you update this case, judge passed the judgement in our favour and we won the case")).toBe(true);
+    expect(soundsLikeUpdate("there is no next date")).toBe(true);
+  });
+});
+
 describe("the diary on the case card", () => {
   beforeEach(() => useMemoryDbForTests());
 
@@ -202,8 +286,8 @@ describe("the diary on the case card", () => {
     expect(card.timeline.find((t) => t.date === "2026-12-11")).toMatchObject({ by: "you", entryId: a.id });
     expect(card.timeline.find((t) => t.date === "2026-10-15")?.gapDays).toBe(44);
     expect(card.diary).toHaveLength(1);
-    // The spoken facts stay the court record's.
-    expect(card.facts.find((f) => f.key === "next_date")?.spoken).not.toContain("15");
+    // The facts are the case as the person knows it: their newer date is the one spoken.
+    expect(card.facts.find((f) => f.key === "next_date")?.spoken).toContain("15");
 
     expect(await caseDiary.remove("web-b", a.id)).toBe(false);
     expect(await caseDiary.remove("web-a", a.id)).toBe(true);

@@ -5,9 +5,10 @@
 // case follows a known route, so the person sees where they are and what
 // comes next. Any stop can be tapped to read what it means.
 //
-// When the person's own update moved the case further than the court record
-// shows, the bar says so: the court record's place is marked, and the step
-// they moved it to is labelled as theirs.
+// When the person's own update moved the case (either way) from where the
+// court record puts it, the bar says so: the court record's place is marked,
+// and the step they moved it to is labelled as theirs. With onSetStage, any
+// step can be picked as "where my case is now".
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
@@ -25,6 +26,8 @@ export function Journey({
   courtIndex,
   byYou = false,
   words,
+  onSetStage,
+  setHereLabel,
 }: {
   steps: Step[];
   index: number;
@@ -36,10 +39,15 @@ export function Journey({
   courtIndex?: number;
   byYou?: boolean;
   words?: { here: string; movedByYou: string; courtRecord: string; tapStep: string };
+  onSetStage?: (stage: string) => void;
+  setHereLabel?: string;
 }) {
   const [open, setOpen] = useState<number | null>(null);
   const progress = done ? 1 : steps.length > 1 ? index / (steps.length - 1) : 0;
   const courtProgress = byYou && courtIndex !== undefined && steps.length > 1 ? courtIndex / (steps.length - 1) : undefined;
+  // Moved ahead of the court record: the extra part is striped. Moved back: the bar simply ends sooner.
+  const ahead = courtProgress !== undefined && progress > courtProgress;
+  const solid = ahead ? courtProgress : progress;
   return (
     <section aria-label={label}>
       <div className="flex items-baseline justify-between gap-3">
@@ -47,14 +55,14 @@ export function Journey({
         <span className="tnum text-sm font-semibold text-stamp">{stepOf}</span>
       </div>
       <div className="relative mt-2 h-1.5 rounded-full bg-route-todo" aria-hidden>
-        {courtProgress !== undefined && (
+        {ahead && (
           // The part only the person's update covers: striped, not solid.
           <div
             className="absolute inset-y-0 left-0 rounded-full bg-[repeating-linear-gradient(135deg,var(--stamp)_0_4px,transparent_4px_8px)] opacity-60 transition-[width] duration-700"
             style={{ width: `${Math.max(progress * 100, 4)}%` }}
           />
         )}
-        <div className="absolute inset-y-0 left-0 rounded-full bg-stamp transition-[width] duration-700" style={{ width: `${Math.max((courtProgress ?? progress) * 100, 4)}%` }} />
+        <div className="absolute inset-y-0 left-0 rounded-full bg-stamp transition-[width] duration-700" style={{ width: `${Math.max(solid * 100, 4)}%` }} />
       </div>
       {words && <p className="mt-2 text-xs text-muted-foreground">{words.tapStep}</p>}
       <ol className="mt-3">
@@ -107,6 +115,15 @@ export function Journey({
                   <div>
                     <p className="pb-2 text-[0.95rem] leading-relaxed text-ink/75">{s.means}</p>
                     {state === "current" && detour && <p className="mb-2 inline-block rounded-lg bg-amber-soft px-2 py-0.5 text-sm text-amber-ink">{detour}</p>}
+                    {onSetStage && setHereLabel && (state !== "current" || done) && (
+                      <button
+                        type="button"
+                        onClick={() => onSetStage(s.stage)}
+                        className="press mb-2 inline-flex h-9 items-center rounded-lg border border-stamp/30 bg-card px-3 text-sm font-medium text-stamp hover:bg-stamp-soft"
+                      >
+                        {setHereLabel}
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

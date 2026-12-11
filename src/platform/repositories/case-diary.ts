@@ -2,7 +2,7 @@
 // today, next date 15 January"). Separate from the court record on purpose.
 
 import { STAGE_CODES, type StageCode } from "@/core/domain/types";
-import type { DiaryBy, DiaryDraft, DiaryEntry } from "@/core/diary/overlay";
+import { isOutcome, type DiaryBy, type DiaryDraft, type DiaryEntry } from "@/core/diary/overlay";
 import { nowIso, store } from "@/platform/db";
 
 /** At most this many entries per case: older ones are dropped. */
@@ -16,6 +16,8 @@ type Row = {
   next_date: string | null;
   next_stage: string | null;
   note: string | null;
+  outcome?: string | null;
+  no_next?: number | string | null;
   by_kind: string;
   created_at: string;
 };
@@ -33,6 +35,8 @@ function toEntry(r: Row): DiaryEntry {
     ...(r.next_date ? { nextDate: r.next_date } : {}),
     ...(stageOf(r.next_stage) ? { nextStage: stageOf(r.next_stage) } : {}),
     ...(r.note ? { note: r.note } : {}),
+    ...(isOutcome(r.outcome) ? { outcome: r.outcome } : {}),
+    ...(Number(r.no_next) === 1 ? { noNext: true } : {}),
     by: r.by_kind === "said" || r.by_kind === "paper" || r.by_kind === "lawyer" ? r.by_kind : "typed",
   };
 }
@@ -41,8 +45,8 @@ export const caseDiary = {
   async add(ownerId: string, cnr: string, d: DiaryDraft, by: DiaryBy, now = nowIso()): Promise<DiaryEntry> {
     const db = await store();
     const row = await db.get<{ id: number | string }>(
-      `INSERT INTO case_diary (owner_id, cnr, happened_on, stage, next_date, next_stage, note, by_kind, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      `INSERT INTO case_diary (owner_id, cnr, happened_on, stage, next_date, next_stage, note, outcome, no_next, by_kind, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
       ownerId,
       cnr,
       d.happenedOn,
@@ -50,6 +54,8 @@ export const caseDiary = {
       d.nextDate ?? null,
       d.nextStage ?? null,
       d.note?.trim().slice(0, 200) || null,
+      d.outcome ?? null,
+      d.noNext ? 1 : 0,
       by,
       now,
     );
@@ -63,7 +69,31 @@ export const caseDiary = {
       cnr,
       DIARY_MAX,
     );
-    return toEntry({ id: row!.id, cnr, happened_on: d.happenedOn, stage: d.stage ?? null, next_date: d.nextDate ?? null, next_stage: d.nextStage ?? null, note: d.note?.trim().slice(0, 200) || null, by_kind: by, created_at: now });
+    return toEntry({ id: row!.id, cnr, happened_on: d.happenedOn, stage: d.stage ?? null, next_date: d.nextDate ?? null, next_stage: d.nextStage ?? null, note: d.note?.trim().slice(0, 200) || null, outcome: d.outcome ?? null, no_next: d.noNext ? 1 : 0, by_kind: by, created_at: now });
+  },
+
+  /** One of the owner's own entries. */
+  async get(ownerId: string, id: number): Promise<DiaryEntry | undefined> {
+    const row = await (await store()).get<Row>("SELECT * FROM case_diary WHERE owner_id = ? AND id = ?", ownerId, id);
+    return row ? toEntry(row) : undefined;
+  },
+
+  /** Change one of the owner's own entries. Resolves to the entry as saved, or undefined if it isn't theirs. */
+  async update(ownerId: string, id: number, d: DiaryDraft): Promise<DiaryEntry | undefined> {
+    const db = await store();
+    const changed = await db.run(
+      `UPDATE case_diary SET happened_on = ?, stage = ?, next_date = ?, next_stage = ?, note = ?, outcome = ?, no_next = ? WHERE owner_id = ? AND id = ?`,
+      d.happenedOn,
+      d.stage ?? null,
+      d.nextDate ?? null,
+      d.nextStage ?? null,
+      d.note?.trim().slice(0, 200) || null,
+      d.outcome ?? null,
+      d.noNext ? 1 : 0,
+      ownerId,
+      id,
+    );
+    return changed > 0 ? caseDiary.get(ownerId, id) : undefined;
   },
 
   /** Oldest first. */

@@ -42,7 +42,9 @@ describe("turn service (no keys)", () => {
     expect(t4.kind).toBe("advice");
     expect(t4.expectsReply).toBe(false);
     expect(t4.text).toContain("सलाह");
-    expect(t4.text).toContain("15100");
+    // The general-advice note is a footnote under the reply, not in it.
+    expect(t4.text).not.toContain("15100");
+    expect(t4.footnote).toContain("15100");
   });
 
   it("finds a case from a spoken CNR, in English", async () => {

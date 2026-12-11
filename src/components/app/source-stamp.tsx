@@ -11,14 +11,15 @@ export function SourceStamp({
   outdated,
   className,
 }: {
-  kind: "live" | "cache" | "sample";
+  kind: "live" | "cache" | "sample" | "mine";
   observedAt: string;
   bcp47: string;
   labels: { liveData: string; savedCopy: string; checked: string };
   outdated?: boolean;
   className?: string;
 }) {
-  if (kind === "sample") return null;
+  // Sample cases carry no stamp; a case the person added shows "added by you" elsewhere.
+  if (kind === "sample" || kind === "mine") return null;
   const when = new Intl.DateTimeFormat(bcp47, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(observedAt));
   const label = kind === "live" && !outdated ? labels.liveData : labels.savedCopy;
   const tone = outdated ? "bg-tareekh/10 text-tareekh" : "bg-seal-soft text-seal";

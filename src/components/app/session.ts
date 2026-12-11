@@ -9,7 +9,14 @@ export function sessionId(): string {
     id = crypto.randomUUID();
     localStorage.setItem(KEY, id);
   }
+  shareWithPages(id);
   return id;
+}
+
+/** The same id as a cookie, so a case page opened from here shows this person's own updates. */
+function shareWithPages(id: string): void {
+  if (document.cookie.includes(`tareekh_sid=${id}`)) return;
+  document.cookie = `tareekh_sid=${id}; path=/; max-age=31536000; samesite=lax${location.protocol === "https:" ? "; secure" : ""}`;
 }
 
 /**
@@ -17,7 +24,9 @@ export function sessionId(): string {
  * server's case file and any Telegram link stay with the previous one.
  */
 export function newSession(): void {
-  localStorage.setItem(KEY, crypto.randomUUID());
+  const id = crypto.randomUUID();
+  localStorage.setItem(KEY, id);
+  shareWithPages(id);
 }
 
 /** Fired on window when this browser is linked to Telegram or unlinked. */

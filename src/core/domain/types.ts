@@ -80,7 +80,8 @@ export type Order = {
   text?: string;
 };
 
-export type CaseSourceKind = "live" | "cache" | "sample";
+/** mine: a case the person added themselves (from a paper or typed), private to them. */
+export type CaseSourceKind = "live" | "cache" | "sample" | "mine";
 
 export type CaseSource = {
   kind: CaseSourceKind;
