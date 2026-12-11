@@ -17,6 +17,10 @@ const NOTE: Record<Lang, string> = {
   pa: "(ਇਹ ਆਮ ਜਾਣਕਾਰੀ ਹੈ, ਗ਼ਲਤ ਵੀ ਹੋ ਸਕਦੀ ਹੈ। ਆਪਣੇ ਕੇਸ ਲਈ ਮੁਫ਼ਤ ਕਾਨੂੰਨੀ ਮਦਦ: 15100)",
 };
 
-export function guidanceNote(lang: Lang): string {
+/** For a reply written in Roman letters: Hindi gets Roman Hindi, others English. */
+const ROMAN_HI = "(Yeh aam jaankari hai, galat bhi ho sakti hai. Apne case ke liye muft kanooni madad: 15100)";
+
+export function guidanceNote(lang: Lang, roman = false): string {
+  if (roman && lang !== "en") return lang === "hi" ? ROMAN_HI : NOTE.en;
   return NOTE[lang] ?? NOTE.en;
 }

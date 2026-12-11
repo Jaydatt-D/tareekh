@@ -13,6 +13,7 @@
     "test:pg": "cross-env TAREEKH_TEST_DB=pglite vitest run --maxWorkers=50%",
     "test:e2e": "playwright test",
     "eval": "vitest run --config vitest.eval.config.ts",
+    "eval:chat": "node --env-file-if-exists=.env node_modules/tsx/dist/cli.mjs scripts/eval-chat.ts",
     "db:copy": "tsx scripts/copy-sqlite-to-postgres.ts",
     "telegram:webhook": "node --env-file-if-exists=.env.local scripts/telegram-webhook.mjs",
     "supabase:cron": "tsx scripts/supabase-cron.ts",

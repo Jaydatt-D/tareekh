@@ -66,7 +66,8 @@ function sourcesFor(kind: TurnKind, template: string, ctx: WordsContext): string
 
 /** The note goes after guidance, once. */
 function withNote(text: string, guided: boolean, lang: Lang): string {
-  const note = guidanceNote(lang);
+  const roman = (text.match(/[A-Za-z]/g) ?? []).length > (text.match(/[\u0900-\u0DFF]/g) ?? []).length;
+  const note = guidanceNote(lang, roman);
   return (guided || guidanceIn(text)) && !text.includes(note) ? `${text} ${note}` : text;
 }
 

@@ -3,7 +3,7 @@
 // Each vendor adapter only sends the request.
 
 import { z } from "zod";
-import { LANG_CODES, type Intent, type Understanding } from "@/core/domain/types";
+import { LANG_CODES, type Intent, type Lang, type Understanding } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
 import { RULE_TOPICS } from "@/core/rules/topics";
 import type { Conversed, ExplainOutput, LlmProvider, NoticeReading } from "@/ports";
@@ -147,18 +147,27 @@ You are given a list of FACTS (each with an id and a spoken form). Rules:
 export const NOTICE_REQUEST = "Read the case details off this court paper.";
 
 /** Someone is waiting: the first two have a rule/template floor, so they get a short limit. */
-export const LIMIT_MS = { understand: 6_000, explain: 8_000, readNotice: 28_000, converse: 6_000, speak: 6_000 } as const;
+export const LIMIT_MS = { understand: 6_000, explain: 8_000, readNotice: 28_000, converse: 8_000, speak: 6_000 } as const;
 
 export const SpeakSchema = z.object({ text: z.string() });
 
 type Chat = { who: "person" | "tareekh"; text: string }[];
+
+/** Which script they wrote in, said plainly: the model follows a Devanagari DRAFT otherwise. */
+export function scriptLine(message: string, lang: Lang): string {
+  const latin = (message.match(/[A-Za-z]/g) ?? []).length;
+  const other = (message.match(/[\u0900-\u0DFF]/g) ?? []).length;
+  if (!message.trim() || lang === "en") return "";
+  if (latin > other) return `They wrote ${LANGS[lang].english} in Roman letters: reply in ${LANGS[lang].english} written in Roman letters (like "aapki agli tareekh 13 December hai"), not in ${LANGS[lang].english} script, even if DRAFT or the chat uses it.`;
+  return `They wrote in ${LANGS[lang].english} script: reply in that script.`;
+}
 const chatLines = (h: Chat) => h.map((m) => `${m.who === "person" ? "Person" : "Tareekh"}: ${m.text}`).join("\n");
 const factLines = (f?: { key: string; spoken: string }[]) => (f?.length ? f.map((x) => `- ${x.key}: ${x.spoken}`).join("\n") : "(no case open)");
 
 export function converseRequest(input: Parameters<LlmProvider["converse"]>[0]): string {
   return [
     `Stage: ${input.stage}.`,
-    `Person's language: ${LANGS[input.lang].english}${input.langPinned ? " (fixed: always reply in it)" : " (so far; follow what they use)"}.`,
+    `Person's language: ${LANGS[input.lang].english}${input.langPinned ? " (fixed: always reply in it)" : " (so far; follow what they use)"}. ${scriptLine(input.text, input.lang)}`.trim(),
     `CASE FACTS:\n${factLines(input.facts)}`,
     `EXAMPLES:\n${input.examples.map((e) => `- ${e}`).join("\n")}`,
     `CHAT SO FAR:\n${input.history.length ? chatLines(input.history) : "(new conversation)"}`,
@@ -168,7 +177,7 @@ export function converseRequest(input: Parameters<LlmProvider["converse"]>[0]): 
 
 export function speakRequest(input: Parameters<LlmProvider["speak"]>[0]): string {
   return [
-    `Person's language: ${LANGS[input.lang].english}${input.langPinned ? " (fixed: always reply in it)" : " (follow the script they use)"}.`,
+    `Person's language: ${LANGS[input.lang].english}${input.langPinned ? " (fixed: always reply in it)" : " (follow the script they use)"}. ${scriptLine(input.message, input.lang)}`.trim(),
     `CASE FACTS:\n${factLines(input.facts)}`,
     `CHAT SO FAR:\n${input.history.length ? chatLines(input.history) : "(new conversation)"}`,
     `THEIR MESSAGE: """${input.message.slice(0, 1000)}"""`,

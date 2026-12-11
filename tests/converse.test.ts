@@ -78,3 +78,12 @@ describe("converse", () => {
     expect(out?.guidance).toBe(false);
   });
 });
+
+describe("script", () => {
+  it("tells the model to answer Roman Hindi in Roman letters", async () => {
+    const { scriptLine } = await import("@/adapters/llm/jobs");
+    expect(scriptLine("agli tareekh kab hai", "hi")).toContain("Roman letters");
+    expect(scriptLine("अगली तारीख कब है", "hi")).not.toContain("Roman letters");
+    expect(scriptLine("when is it", "en")).toBe("");
+  });
+});

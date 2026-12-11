@@ -110,3 +110,12 @@ describe("guidanceNote", () => {
     }
   });
 });
+
+describe("the note follows the reply's script", () => {
+  it("a Roman Hindi reply gets the note in Roman Hindi", async () => {
+    vi.spyOn(llm, "available").mockReturnValue(true);
+    const out = await wordsFor(draft("advice", "x"), { ...base, lang: "hi", message: "kya main jeet jaunga", drafted: { reply: "Yeh koi nahi bata sakta, faisla judge karte hain.", guidance: true } });
+    expect(out.text).toContain("15100");
+    expect(out.text).not.toMatch(/[ऀ-ॿ]/);
+  });
+});
