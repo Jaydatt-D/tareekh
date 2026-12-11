@@ -51,6 +51,17 @@ describe("wordsFor", () => {
     expect(out.by).toBe("template");
   });
 
+  it("gives call 2 one deadline for the whole turn, shared by every try", async () => {
+    vi.spyOn(llm, "available").mockReturnValue(true);
+    const speak = vi.spyOn(llm, "speak").mockResolvedValue(null);
+    const before = Date.now();
+    await wordsFor(draft("answer", "Your next date is 13 December."), { ...base, drafted: null, spentMs: 5_000 });
+    const deadline = (speak.mock.calls[0][0] as { deadline: number }).deadline;
+    // 8 s for the turn, 5 s already spent: about 3 s left, not a fresh 6 s.
+    expect(deadline - before).toBeGreaterThan(2_500);
+    expect(deadline - before).toBeLessThanOrEqual(3_100);
+  });
+
   it("never rewords an explained court order (the Order Reader's words stand)", async () => {
     vi.spyOn(llm, "available").mockReturnValue(true);
     const speak = vi.spyOn(llm, "speak");
@@ -68,4 +79,14 @@ describe("capWords", () => {
     expect(out.endsWith(".")).toBe(true);
   });
   it("leaves a short reply alone", () => expect(capWords("Hi there.")).toBe("Hi there."));
+});
+
+describe("limitFor", () => {
+  it("cuts a job's time limit to the turn's deadline, never below 300 ms", async () => {
+    const { limitFor, LIMIT_MS } = await import("@/adapters/llm/jobs");
+    expect(limitFor("speak")).toBe(LIMIT_MS.speak);
+    expect(limitFor("speak", Date.now() + 60_000)).toBe(LIMIT_MS.speak);
+    expect(limitFor("speak", Date.now() + 2_000)).toBeLessThanOrEqual(2_000);
+    expect(limitFor("speak", Date.now() - 1_000)).toBe(300);
+  });
 });

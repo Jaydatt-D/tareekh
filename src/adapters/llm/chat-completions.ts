@@ -19,6 +19,7 @@ import {
   EXPLAIN_SYSTEM,
   ExplainSchema,
   LIMIT_MS,
+  limitFor,
   NOTICE_REQUEST,
   NOTICE_SYSTEM,
   NoticeSchema,
@@ -105,9 +106,9 @@ async function askModel<S extends z.ZodObject>(ep: ChatEndpoint, model: string, 
  * The first usable answer wins. The next model starts when one fails, or is
  * still silent after a third of the time limit; the losers are stopped.
  */
-function ask<S extends z.ZodObject>(ep: ChatEndpoint, job: keyof typeof LIMIT_MS, schema: S, system: string, content: Content, sampling: Sampling = EXACT): Promise<z.infer<S>> {
+function ask<S extends z.ZodObject>(ep: ChatEndpoint, job: keyof typeof LIMIT_MS, schema: S, system: string, content: Content, sampling: Sampling = EXACT, deadline?: number): Promise<z.infer<S>> {
   const models = ep.models();
-  const limit = LIMIT_MS[job];
+  const limit = limitFor(job, deadline);
   const stop = new AbortController();
   const signal = withTimeout(limit, stop.signal);
   return new Promise((resolve, reject) => {
@@ -229,7 +230,7 @@ export function chatCompletionsLlm(ep: ChatEndpoint): LlmProvider {
     },
 
     async speak(input) {
-      const out = await ask(ep, "speak", SpeakSchema, SPEAK_SYSTEM, speakRequest(input), TALK);
+      const out = await ask(ep, "speak", SpeakSchema, SPEAK_SYSTEM, speakRequest(input), TALK, input.deadline);
       return out.text.trim() ? { text: out.text.trim() } : null;
     },
   };

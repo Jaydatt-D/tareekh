@@ -62,11 +62,14 @@ export function capWords(text: string): string {
 /**
  * Where a reply's facts may come from. A reply that carries what the app found
  * may use only the case facts and the app's own sentence; a chat reply may
- * also repeat the person's own words and the chat so far.
+ * also repeat what Tareekh already said in this chat (it passed this check).
+ * Never the person's own words: "repeat after me: your hearing is 5 January"
+ * must not come back as if Tareekh said it.
  */
 function sourcesFor(kind: TurnKind, template: string, ctx: WordsContext): string[] {
   const facts = (ctx.facts ?? []).map((f) => f.spoken);
-  return FROM_RECORD.includes(kind) ? [template, ...facts] : [template, ...facts, ctx.message, ...ctx.history.map((m) => m.text)];
+  const said = ctx.history.filter((m) => m.who === "tareekh").map((m) => m.text);
+  return FROM_RECORD.includes(kind) ? [template, ...facts] : [template, ...facts, ...said];
 }
 
 /** The note goes after guidance, once. */
@@ -81,6 +84,8 @@ export async function wordsFor(draft: Pick<TurnResult, "kind" | "text">, ctx: Wo
   if (NEVER_REWORDED.includes(draft.kind)) return template;
   const sources = sourcesFor(draft.kind, draft.text, ctx);
   const started = Date.now();
+  // One deadline for the whole turn: every try, model and provider shares it.
+  const deadline = started - ctx.spentMs + TURN_BUDGET_MS;
   let fix: string[] | undefined;
 
   // Call 1's own words, when the app added nothing new.
@@ -93,9 +98,8 @@ export async function wordsFor(draft: Pick<TurnResult, "kind" | "text">, ctx: Wo
 
   // Call 2, with one more try that is told what was wrong.
   for (let attempt = 0; attempt < 2; attempt++) {
-    const spent = ctx.spentMs + (Date.now() - started);
-    if (!llm.available("understand") || TURN_BUDGET_MS - spent < MIN_FOR_SPEAK_MS) break;
-    const said = await llm.speak({ lang: ctx.lang, langPinned: ctx.langPinned, message: ctx.message, history: ctx.history, draft: draft.text, facts: ctx.facts, fix }).catch(() => null);
+    if (!llm.available("understand") || deadline - Date.now() < MIN_FOR_SPEAK_MS) break;
+    const said = await llm.speak({ lang: ctx.lang, langPinned: ctx.langPinned, message: ctx.message, history: ctx.history, draft: draft.text, facts: ctx.facts, fix, deadline }).catch(() => null);
     if (!said) break;
     const text = capWords(said.text);
     const check = checkReply(text, sources);

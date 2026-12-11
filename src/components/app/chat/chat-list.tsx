@@ -3,6 +3,7 @@
 // Older chats on this device, newest first: tap one to go back to it, or
 // start a new one. Each chat keeps to its own case.
 
+import { useEffect, useState } from "react";
 import { Briefcase, MessageSquare, SquarePen, Trash2 } from "lucide-react";
 import type { SavedChat } from "@/components/app/chats";
 import type { UiLabels } from "@/core/i18n/ui";
@@ -33,6 +34,19 @@ export function ChatList({
   onNew: () => void;
   onDelete: (id: string) => void;
 }) {
+  // Deleting takes two taps: the first asks, the second deletes. The question
+  // goes away by itself after a few seconds, or with Escape.
+  const [asking, setAsking] = useState<string | null>(null);
+  useEffect(() => {
+    if (!asking) return;
+    const timer = setTimeout(() => setAsking(null), 4000);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setAsking(null);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [asking]);
   return (
     <div className="space-y-3 pb-2">
       <button
@@ -60,14 +74,30 @@ export function ChatList({
                   <span className="block text-xs text-muted-foreground">{when(c.updatedAt, bcp47)}</span>
                 </span>
               </button>
-              <button
-                type="button"
-                onClick={() => onDelete(c.id)}
-                aria-label={`${labels.deleteChat}: ${c.title}`}
-                className="press grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-tareekh/10 hover:text-tareekh"
-              >
-                <Trash2 className="size-4" aria-hidden />
-              </button>
+              {asking === c.id ? (
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => {
+                    setAsking(null);
+                    onDelete(c.id);
+                  }}
+                  onBlur={() => setAsking(null)}
+                  aria-label={`${labels.deleteChat}? ${c.title}`}
+                  className="press flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-tareekh px-3 text-sm font-semibold text-tareekh-foreground hover:bg-tareekh/90"
+                >
+                  <Trash2 className="size-4" aria-hidden /> {labels.deleteChat}?
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAsking(c.id)}
+                  aria-label={`${labels.deleteChat}: ${c.title}`}
+                  className="press grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-tareekh/10 hover:text-tareekh"
+                >
+                  <Trash2 className="size-4" aria-hidden />
+                </button>
+              )}
             </li>
           ))}
         </ul>
