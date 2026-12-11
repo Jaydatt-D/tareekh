@@ -37,7 +37,7 @@ function toEntry(r: Row): DiaryEntry {
     ...(r.note ? { note: r.note } : {}),
     ...(isOutcome(r.outcome) ? { outcome: r.outcome } : {}),
     ...(Number(r.no_next) === 1 ? { noNext: true } : {}),
-    by: r.by_kind === "said" || r.by_kind === "paper" ? r.by_kind : "typed",
+    by: r.by_kind === "said" || r.by_kind === "paper" || r.by_kind === "lawyer" ? r.by_kind : "typed",
   };
 }
 

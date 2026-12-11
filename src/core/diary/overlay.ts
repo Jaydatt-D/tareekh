@@ -17,7 +17,7 @@ import type { CaseRecord, Hearing, StageCode } from "@/core/domain/types";
 import { journeyPosition, stepIndex } from "@/core/lexicon/journeys";
 import { todayIst } from "@/core/speech/format";
 
-export type DiaryBy = "typed" | "said" | "paper";
+export type DiaryBy = "typed" | "said" | "paper" | "lawyer";
 
 /** How a case ended, as the person tells it. */
 export const OUTCOMES = ["won", "lost", "settled", "withdrawn", "dismissed", "decided"] as const;

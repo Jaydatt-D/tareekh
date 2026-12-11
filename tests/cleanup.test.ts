@@ -180,6 +180,8 @@ describe("cleanup", () => {
     // Migration 11's columns and table, so the database is as it was at 4.
     for (const c of ["case_diary DROP COLUMN outcome", "case_diary DROP COLUMN no_next", "subscriptions DROP COLUMN owner_id"]) await s.exec(`ALTER TABLE ${c}`);
     await s.exec("DROP TABLE my_cases");
+    // Migration 12's column.
+    await s.exec("ALTER TABLE assist_requests DROP COLUMN claimed_by");
     await s.run("DELETE FROM schema_migrations WHERE version >= 5");
     for (const t of ["people", "session_links", "link_codes", "case_file", "usage_daily"]) await s.exec(`DROP TABLE ${t}`);
     await s.run("INSERT INTO audio_cache (id, mime, data, created_at) VALUES (?, ?, ?, ?)", "o".repeat(40), "audio/mpeg", new Uint8Array([1]), "2026-12-01T10:00:00.000Z");
