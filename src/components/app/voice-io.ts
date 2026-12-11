@@ -5,12 +5,15 @@
 // Listening, two ways:
 //   - recordUtterance(): MediaRecorder with echo cancellation, noise
 //     suppression and auto gain; stops by itself after the speaker goes quiet
-//     (voice-activity detection against the measured background noise), and
-//     encodes 16 kHz mono WAV on the device for the server's speech-to-text.
+//     (voice-detect.ts: a voice, not a cough or a fan; nothing is sent when
+//     no one spoke), and encodes 16 kHz mono WAV on the device for the
+//     server's speech-to-text.
 //   - browserRecognize(): the browser's own speech recognition, used when no
 //     speech key is set on the server (the free floor of the ladder).
 //
 // Speaking: play server audio when there is a URL, else the browser's voice.
+
+import { voiceDetector } from "@/components/app/voice-detect";
 
 export type Utterance = { wav?: Blob; text?: string; heardSpeech: boolean; durationMs: number };
 export type ListenHandle = { stop: () => void; done: Promise<Utterance> };
@@ -28,7 +31,17 @@ function meter(stream: MediaStream, onLevel: Level | undefined) {
   const ctx = new AudioCtx();
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 1024;
-  ctx.createMediaStreamSource(stream).connect(analyser);
+  // Measured in the band of a voice: a fan's rumble and a hiss don't count as
+  // speaking. (Only the measuring is filtered; the recording is not.)
+  const band = (type: BiquadFilterType, hz: number) => {
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = hz;
+    return f;
+  };
+  const rumble = band("highpass", 120);
+  const hiss = band("lowpass", 4000);
+  ctx.createMediaStreamSource(stream).connect(rumble).connect(hiss).connect(analyser);
   const buf = new Float32Array(analyser.fftSize);
   const rms = () => {
     analyser.getFloatTimeDomainData(buf);
@@ -54,11 +67,8 @@ export async function recordUtterance(opts: { onLevel?: Level; maxMs?: number } 
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
 
   const started = performance.now();
-  const maxMs = opts.maxMs ?? 20_000;
-  let noise = 0;
-  let samples = 0;
+  const voice = voiceDetector(started, { maxMs: opts.maxMs ?? 20_000 });
   let heard = false;
-  let lastVoice = started;
   let raf = 0;
   let stopped = false;
 
@@ -70,18 +80,9 @@ export async function recordUtterance(opts: { onLevel?: Level; maxMs?: number } 
   };
 
   const tick = () => {
-    const r = rms();
-    const now = performance.now();
-    if (now - started < 400) {
-      noise = (noise * samples + r) / (samples + 1);
-      samples++;
-    } else {
-      if (r > Math.max(0.015, noise * 2.5)) {
-        heard = true;
-        lastVoice = now;
-      }
-      if ((heard && now - lastVoice > 1400) || (!heard && now - started > 7000) || now - started > maxMs) return stop();
-    }
+    const next = voice.push(rms(), performance.now());
+    heard = voice.heard;
+    if (next === "stop") return stop();
     raf = requestAnimationFrame(tick);
   };
 
