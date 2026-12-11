@@ -21,7 +21,7 @@ test("a case's chat, an update from the chat, a new chat, and back to the old on
   await box.press("Enter");
   await expect(latest).toContainText(/20 January.*save/i);
   await latest.getByRole("button", { name: /yes/i }).click();
-  await expect(latest).toContainText(/Saved in your case diary/i);
+  await expect(latest).toContainText(/Saved\. Your next date is now 20 January/i);
 
   // A new chat forgets that case.
   await page.getByRole("button", { name: /new chat/i }).first().click();
@@ -34,5 +34,5 @@ test("a case's chat, an update from the chat, a new chat, and back to the old on
   const list = page.getByRole("dialog");
   await expect(list.getByRole("listitem")).toHaveCount(2);
   await list.getByRole("button", { name: /^Ram Prasad/ }).click();
-  await expect(page.locator("[data-message]").last()).toContainText(/Saved in your case diary/i);
+  await expect(page.locator("[data-message]").last()).toContainText(/Saved\. Your next date is now 20 January/i);
 });
