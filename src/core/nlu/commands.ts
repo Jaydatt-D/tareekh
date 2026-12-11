@@ -31,6 +31,12 @@ const PLACE = /\bnadu\b|नाडु|நாடு|\bsahib\b|\bcourt\b|कोर�
 
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean);
 
+/** Does the text name this language ("Tamil", "தமிழ்", "angrezi")? */
+export function namesLanguage(text: string, lang: Lang): boolean {
+  const t = text.toLowerCase();
+  return NAMES[lang].some((name) => t.includes(name));
+}
+
 /** The language someone asked to switch to, if this is such a request. */
 export function languageCommand(text: string): Lang | null {
   const t = text.toLowerCase().replace(/[.,!?।]+/g, " ").trim();
@@ -43,6 +49,24 @@ export function languageCommand(text: string): Lang | null {
 }
 
 const START_OVER = /^(start\s+(again|over)|new\s+case|another\s+case|naya\s+case|dusra\s+case|shuru\s+se|नया\s+केस|दूसरा\s+केस|शुरू\s+से|फिर\s+से\s+शुरू|नवीन\s+केस|নতুন\s+মামলা|புதிய\s+வழக்கு|కొత్త\s+కేసు|નવો\s+કેસ|ಹೊಸ\s+ಪ್ರಕರಣ|പുതിയ\s+കേസ്|ਨਵਾਂ\s+ਕੇਸ)(?=\s|$)/iu;
+
+/** A word for a reminder, in the ten languages. */
+const REMINDER = /^(remind\S*|reminders?|yaad|yad|याद|रिमाइंडर|आठवण|রিমাইন্ডার|நினைவூட்ட\S*|గుర్తు|రిమైండర్|યાદ|ರಿಮೈಂಡರ್|ನೆನಪಿಸ\S*|ഓർമ്മിപ്പി\S*|റിമൈൻഡർ|ਯਾਦ|ਰਿਮਾਈਂਡਰ)$/iu;
+/** A word asking to stop. Not "na": "bhej do na" means please send. */
+const STOP = /^(stop|band|bandh|mat|cancel|off|unsubscribe|nako|बंद|मत|नको|থামাও|বন্ধ|நிறுத்து\S*|வேண்டாம்|ఆపు|వద్దు|બંધ|ನಿಲ್ಲಿಸಿ|ಬೇಡ|നിർത്ത\S*|വേണ്ട|ਬੰਦ|ਮਤ)$/iu;
+
+/**
+ * "Reminder band karo" / "याद मत दिलाना": no more reminders. The stop word
+ * must be within two words of the reminder word, so "yaad rakhna, date mat
+ * bhoolna" is not a stop.
+ */
+export function stopRemindersCommand(text: string): boolean {
+  const t = words(text.toLowerCase().replace(/[.,!?।]+/g, " ").trim());
+  if (t.length > 10) return false;
+  const at = (re: RegExp) => t.flatMap((w, i) => (re.test(w) ? [i] : []));
+  const stops = at(STOP);
+  return at(REMINDER).some((r) => stops.some((s) => Math.abs(s - r) <= 2));
+}
 
 /** "Start again" / "नया केस": forget the case in hand and begin a new one. */
 export function startOverCommand(text: string): boolean {

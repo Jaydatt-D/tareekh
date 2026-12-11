@@ -71,8 +71,12 @@ const Schema = z.object({
   // second request starts if the first is silent after a third of the time
   // limit, and the first answer wins. It costs Neurons only when one is slow.
   CLOUDFLARE_AI_MODELS: z.string().optional().default("@cf/google/gemma-4-26b-a4b-it,@cf/google/gemma-4-26b-a4b-it"),
-  /** Jobs they may do: photo, understand, explain. */
-  CLOUDFLARE_AI_USE: z.string().optional().default("photo"),
+  /**
+   * Jobs they may do: photo, understand, explain. Understanding is on, so loose
+   * speech works; rules still decide exact things (CNRs, numbers, yes/no).
+   * Explain stays off: a free model once said the wrong side would be paid.
+   */
+  CLOUDFLARE_AI_USE: z.string().optional().default("photo,understand"),
 
   ANTHROPIC_API_KEY: optional,
   ANTHROPIC_MODEL: z.string().optional().default("claude-opus-5-5"),

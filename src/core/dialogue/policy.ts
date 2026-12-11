@@ -33,7 +33,11 @@ export type Decision =
   | { do: "assist_create" }
   | { do: "repeat" }
   | { do: "history" }
-  | { do: "no_case_yet" };
+  | { do: "no_case_yet" }
+  | { do: "stop_reminders" }
+  | { do: "confirm_stop" }
+  | { do: "stop_kept" }
+  | { do: "ask_language" };
 
 const FOLLOW_UPS: Partial<Record<Understanding["intent"], FollowUp>> = {
   ask_next_date: "next_date",
@@ -100,6 +104,11 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
     if (u.intent === "no") return { do: "remind_declined" };
   }
 
+  if (stage === "stop_offer") {
+    if (u.intent === "yes" || u.intent === "stop_reminders") return { do: "stop_reminders" };
+    if (u.intent === "no") return { do: "stop_kept" };
+  }
+
   if (stage === "assist_offer") {
     if (u.intent === "yes") return { do: "assist_create" };
     if (u.intent === "no") return { do: "say_no" };
@@ -119,6 +128,15 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
       break;
     case "remind":
       return remind(session, u);
+    case "stop_reminders":
+      // A strict rule heard it ("reminder band karo"): stop. Only the model
+      // heard it: ask first, as stopping deletes them and a voice note can be misheard.
+      return u.by === "rules" ? { do: "stop_reminders" } : { do: "confirm_stop" };
+    case "change_language":
+      // Handled before the policy when a language was named; here it wasn't.
+      return { do: "ask_language" };
+    case "start_over":
+      return { do: "greet" };
     case "phone_number":
       if (session.lastCnr && u.slots.phone) return { do: "subscribe", cnr: session.lastCnr, phone: u.slots.phone };
       break;

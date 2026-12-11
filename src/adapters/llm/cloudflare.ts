@@ -3,8 +3,9 @@
 // Every Cloudflare account gets 10,000 free Neurons a day; on the free plan,
 // requests fail once they are used up, and the next provider takes over.
 // The default model, Gemma 4 26B, reads photos (including handwriting and
-// Indian scripts). CLOUDFLARE_AI_USE decides which jobs it gets: photos only by
-// default. In testing a free model named the wrong side as the one to be paid,
+// Indian scripts). CLOUDFLARE_AI_USE decides which jobs it gets: photos and
+// understanding loose speech by default, not explaining. In testing a free
+// model named the wrong side as the one to be paid,
 // which the Fact Guard cannot see, so the Order Reader explains what the photo
 // says, not the model.
 

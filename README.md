@@ -93,7 +93,7 @@ Copy `.env.example` to `.env` and fill in what you have. Each one is independent
 | `BHASHINI_USER_ID`, `BHASHINI_API_KEY` | [Bhashini](https://bhashini.gitbook.io/bhashini-apis) (Government of India, free) | Indian-language speech-to-text and voices |
 | `DATABASE_URL` | Postgres or Supabase | Shared storage for several web servers and a worker (default: SQLite, no setup). See "Use Supabase" below |
 | `ELEVENLABS_API_KEY` | ElevenLabs | Voices; backup speech-to-text |
-| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Free models on [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) | Photos of court papers (Gemma 4, 10,000 free Neurons a day); `CLOUDFLARE_AI_USE` can add messy speech and explanations |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Free models on [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) | Photos of court papers and loose speech ("Tamil mein samjhao na", "reminder band karo"), Gemma 4, 10,000 free Neurons a day; `CLOUDFLARE_AI_USE` sets the jobs |
 | `ANTHROPIC_API_KEY` | Claude (optional) | Messy speech, notice photos, richer explanations (guarded) |
 | `FIRECRAWL_API_KEY` | [Firecrawl](https://docs.firecrawl.dev) | Live eCourts case status by CNR |
 | `ECOURTS_API_URL` | Partner API | Alternative live case source |
