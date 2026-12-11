@@ -1,4 +1,5 @@
 // Scores eval/blind.json: lines written by someone who had not seen the rules.
+// With the model on (keys loaded), set EVAL_TIMEOUT_MS=3600000: each line asks it.
 // Only totals are printed. Set SHOW_MISSES=1 to list failures; once those have
 // been used to change the rules, this set is no longer blind: write a new one.
 
@@ -13,7 +14,7 @@ import { WANT } from "./utterances";
 
 const file = process.env.BLIND_FILE ?? "eval/blind.json";
 
-it("blind accuracy", { timeout: 300_000 }, async () => {
+it("blind accuracy", { timeout: Number(process.env.EVAL_TIMEOUT_MS ?? 300_000) }, async () => {
   for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^ECOURTS_/.test(k)) delete process.env[k];
   await useMemoryDbForTests();
   const set = JSON.parse(fs.readFileSync(file, "utf8")) as Record<Lang, Record<string, string[]>>;

@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { llm } from "@/adapters";
 import { jsonIn } from "@/adapters/llm/cloudflare";
+import { SECOND_READ_GRACE_MS } from "@/adapters/llm/chat-completions";
 import { phrases } from "@/core/i18n/phrases";
 import { config, keyStatus, reloadConfig } from "@/platform/config";
 import { useMemoryDbForTests } from "@/platform/db";
@@ -79,7 +80,7 @@ describe("Cloudflare Workers AI", () => {
     expect((await llm.readNotice(photo))?.district).toBe("Patna");
   });
 
-  it("starts the next model when the first is slow, and takes the first answer", async () => {
+  it("reads a photo twice at once, and goes on with one read if the other is late", async () => {
     process.env.CLOUDFLARE_AI_MODELS = "@cf/a/one,@cf/b/two";
     reloadConfig();
     vi.useFakeTimers();
@@ -90,24 +91,50 @@ describe("Cloudflare Workers AI", () => {
         return models.length === 1 ? new Promise(() => {}) : Promise.resolve(reply(JSON.stringify(notice)));
       });
       const out = llm.readNotice(photo);
-      await vi.advanceTimersByTimeAsync(5_000);
-      expect(models).toHaveLength(1);
-      await vi.advanceTimersByTimeAsync(5_000);
+      await vi.advanceTimersByTimeAsync(10);
       expect(models).toEqual(["@cf/a/one", "@cf/b/two"]);
-      expect((await out)?.petitioner).toBe("Ram Prasad");
+      await vi.advanceTimersByTimeAsync(SECOND_READ_GRACE_MS + 10);
+      const r = await out;
+      expect(r?.petitioner).toBe("Ram Prasad");
+      expect(r?.check).toBe("single");
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("reads an order with one request and explains it with the Order Reader, not the model", async () => {
+  it("reads an order twice and explains it with the Order Reader when the reads agree", async () => {
     const order = { ...notice, kind: "order", order_text: "Time allowed for W.S. subject to cost of Rs. 500/- to be paid to the plaintiff." };
-    const { fn } = mockFetch(reply(JSON.stringify(order)));
+    const { fn } = mockFetch(reply(JSON.stringify(order)), reply(JSON.stringify(order)));
     const t = await runTurn({ sessionId: `cf-${Math.random()}`, channel: "web", image: photo, lang: "hi" });
     expect(t.kind).toBe("order_explained");
     expect(t.meta.groundedBy).toBe("template");
     expect(t.text).toContain("₹500");
-    expect(fn).toHaveBeenCalledTimes(1);
+    expect(t.text).not.toContain(phrases("hi").photoCheckNumbers);
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not guess when the two reads differ on an amount", async () => {
+    const read = (amount: string) => reply(JSON.stringify({ ...notice, kind: "order", order_text: `Time allowed for W.S. subject to cost of Rs. ${amount}/- to be paid to the plaintiff.` }));
+    mockFetch(read("500"), read("5,000"));
+    const t = await runTurn({ sessionId: `cf-${Math.random()}`, channel: "web", image: photo, lang: "en" });
+    expect(t.kind).toBe("blurry");
+    expect(t.text).toBe(phrases("en").photoUnsure);
+    expect(t.text).not.toContain("500");
+  });
+
+  it("does not guess when the two reads differ on what the order says", async () => {
+    const read = (what: string) => reply(JSON.stringify({ ...notice, kind: "order", order_text: what }));
+    mockFetch(read("Parties to maintain status quo till next date."), read("Parties to maintain quo till next date."));
+    const t = await runTurn({ sessionId: `cf-${Math.random()}`, channel: "web", image: photo, lang: "en" });
+    expect(t.text).toBe(phrases("en").photoUnsure);
+  });
+
+  it("asks to check the numbers when the order was read only once", async () => {
+    const order = { ...notice, kind: "order", order_text: "Time allowed for W.S. subject to cost of Rs. 500/- to be paid to the plaintiff." };
+    mockFetch(reply(JSON.stringify(order)), busy(500));
+    const t = await runTurn({ sessionId: `cf-${Math.random()}`, channel: "web", image: photo, lang: "en" });
+    expect(t.kind).toBe("order_explained");
+    expect(t.text).toContain(phrases("en").photoCheckNumbers);
   });
 
   it("when its daily allowance is used up, the person is asked to try again, not told a key is missing", async () => {
@@ -139,6 +166,9 @@ describe("Cloudflare Workers AI", () => {
 
   it("finds JSON inside extra words and rejects replies without it", () => {
     expect(jsonIn('Here it is: {"a":{"b":1}} Done.')).toEqual({ a: { b: 1 } });
+    // Text, or a second object, after the answer; braces inside strings.
+    expect(jsonIn('{"a":1}\n\nNote: {"x":2}')).toEqual({ a: 1 });
+    expect(jsonIn('{"t":"a } b \\" {"}')).toEqual({ t: 'a } b " {' });
     expect(() => jsonIn("Sorry, I can't.")).toThrow();
   });
 });

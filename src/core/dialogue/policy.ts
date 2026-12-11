@@ -28,7 +28,7 @@ export type Decision =
   | { do: "legal_help" }
   | { do: "ask_phone"; family?: boolean }
   | { do: "bad_phone" }
-  | { do: "subscribe"; cnr: string; phone: string; family?: boolean }
+  | { do: "subscribe"; cnr: string; phone: string; family?: boolean; confirmed?: boolean }
   | { do: "assist_offer" }
   | { do: "assist_create" }
   | { do: "repeat" }
@@ -74,6 +74,14 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
     } else {
       return { do: "bad_phone" };
     }
+  }
+
+  // "Reminders will go to 98765 43210. Right?"
+  if (stage === "confirm_phone" && session.pendingPhone && session.lastCnr) {
+    const family = session.phoneFor === "family";
+    if (u.slots.phone && u.slots.phone !== session.pendingPhone) return { do: "subscribe", cnr: session.lastCnr, phone: u.slots.phone, family };
+    if (u.intent === "yes") return { do: "subscribe", cnr: session.lastCnr, phone: session.pendingPhone, family, confirmed: true };
+    if (u.intent === "no") return { do: "ask_phone", family };
   }
 
   if (stage === "await_cnr_rest" && session.partialCnr && u.intent !== "advice" && u.intent !== "legal_help") {

@@ -197,7 +197,7 @@ export const outbox = {
     return r ? toItem(r) : undefined;
   },
 
-  async finish(id: number, result: { status: "sent" | "simulated" | "failed" | "pending"; provider?: string; error?: string; retryAt?: string }): Promise<void> {
+  async finish(id: number, result: { status: "sent" | "simulated" | "failed" | "pending" | "cancelled"; provider?: string; error?: string; retryAt?: string }): Promise<void> {
     const done = result.status === "sent" || result.status === "simulated";
     await (await store()).run(
       `UPDATE outbox SET status = ?, provider = COALESCE(?, provider), error = ?, sent_at = COALESCE(?, sent_at),

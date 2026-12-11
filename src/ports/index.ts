@@ -38,6 +38,12 @@ export type NoticeReading = {
   district?: string;
   nextDate?: string;
   lang?: Lang;
+  /**
+   * Two reads compared: "agreed", "disagreed" (on a CNR, date, amount or
+   * what the order says), or "single" when only one came back in time.
+   * Absent when the provider reads once.
+   */
+  check?: "agreed" | "disagreed" | "single";
 };
 
 export type ExplainOutput = { sentences: { text: string; factIds: string[] }[] };

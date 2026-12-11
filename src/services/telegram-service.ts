@@ -85,7 +85,7 @@ function languageButtons(): TelegramButton[][] {
 export const CHOOSE_LANGUAGE = "भाषा चुनें · Choose your language · ভাষা বেছে নিন · மொழியைத் தேர்ந்தெடுக்கவும் · भाषा निवडा · భాషను ఎంచుకోండి · ભાષા પસંદ કરો · ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ · ഭാഷ തിരഞ്ഞെടുക്കുക · ਭਾਸ਼ਾ ਚੁਣੋ";
 
 /** Stages where the next thing Tareekh expects is a yes or a no. */
-const YES_NO_STAGES = new Set(["confirm", "remind_offer", "advice_offer", "assist_offer", "stop_offer"]);
+const YES_NO_STAGES = new Set(["confirm", "remind_offer", "advice_offer", "assist_offer", "stop_offer", "confirm_phone"]);
 
 async function buttonsFor(result: TurnResult, sessionId: string): Promise<TelegramButton[][] | undefined> {
   if (result.options?.length) return result.options.map((o, i) => [{ text: o.label, data: `c:${i}` }]);
@@ -104,7 +104,13 @@ export function telegramBody(result: TurnResult): string {
   if (result.card) {
     const head = result.card.next ? `📅 ${l.nextDate}: ${result.card.next.label}, ${result.card.next.weekday}\n\n` : "";
     body = `${head}${result.text}\n\n${phrases(result.lang).needsCheck}`;
-    if (result.card.source.kind === "sample") body += `\n(${l.sampleData})`;
+    const src = result.card.source;
+    if (src.kind === "sample") body += `\n(${l.sampleData})`;
+    else {
+      // Where the answer came from and when the court record was checked, as on the web.
+      const when = new Intl.DateTimeFormat(LANGS[result.lang].bcp47, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(src.observedAt));
+      body += `\n(${src.kind === "live" && !result.card.outdated ? l.liveData : l.savedCopy} · ${l.checked} ${when})`;
+    }
   }
   return body;
 }

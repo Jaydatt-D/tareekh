@@ -61,7 +61,12 @@ describe("family reminder by voice (no keys)", () => {
     expect(ask.kind).toBe("ask_phone");
     expect(ask.text).toBe(phrases("hi").askFamilyPhone);
 
-    const done = await runTurn({ sessionId: s, channel: "web", text: "98765 43210", source: "browser" });
+    // The number is read back before anything is sent to it.
+    const check = await runTurn({ sessionId: s, channel: "web", text: "98765 43210", source: "browser" });
+    expect(check.kind).toBe("confirm_phone");
+    expect(check.text).toBe(phrases("hi").phoneReadBack("98765 43210"));
+    expect(await subscriptions.find("BRPT010012342023", "+919876543210")).toBeFalsy();
+    const done = await runTurn({ sessionId: s, channel: "web", text: "haan", source: "browser" });
     expect(done.kind).toBe("reminder_set");
     expect(done.text).toContain("परिवार");
     const sub = await subscriptions.find("BRPT010012342023", "+919876543210");

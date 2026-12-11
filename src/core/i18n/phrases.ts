@@ -63,6 +63,12 @@ export type Phrases = {
   /** The model heard "stop reminders": ask first; or they said no. */
   stopConfirm: string;
   stopKept: string;
+  /** Two reads of a photo differed: ask for a clearer one. */
+  photoUnsure: string;
+  /** A photo read only once: check the numbers. */
+  photoCheckNumbers: string;
+  /** A number for reminders, read back before it is used. */
+  phoneReadBack: (number: string) => string;
   /** "No" to the case found on a photographed paper: ask for its CNR. */
   noPhoto: string;
   needsCheck: string;
@@ -138,6 +144,9 @@ const BASE: Record<BaseLang, Phrases> = {
     askLanguage: "किस भाषा में बात करूँ? भाषा का नाम बोलिए, जैसे हिंदी, तमिल या English।",
     stopConfirm: "क्या आपके सारे रिमाइंडर बंद कर दूँ? हाँ या ना बोलिए।",
     stopKept: "ठीक है, आपके रिमाइंडर चालू रहेंगे।",
+    photoUnsure: "इस काग़ज़ के कुछ अंक या शब्द साफ़ नहीं पढ़े गए, इसलिए अंदाज़ा नहीं लगाऊँगा। कृपया अच्छी रोशनी में, सीधे और पास से फ़ोटो भेजिए।",
+    photoCheckNumbers: "कृपया रकम और तारीख़ें अपने काग़ज़ से एक बार मिला लें।",
+    phoneReadBack: (n) => `रिमाइंडर इस नंबर पर जाएँगे: ${n}। सही है? हाँ या ना बोलिए।`,
     noPhoto: "ठीक है। कागज़ पर छपा CNR नंबर पढ़कर बताइए। इसमें 16 अक्षर और अंक होते हैं।",
     needsCheck: "कोई बात अलग लगे तो अपने कोर्ट नोटिस या कोर्ट ऑफ़िस से मिला लें।",
     next: (d, c) => `आपकी अगली तारीख़ ${d} है, ${c} में।`,
@@ -208,6 +217,9 @@ const BASE: Record<BaseLang, Phrases> = {
     askLanguage: "Which language should I speak? Say its name, like Hindi, Tamil or English.",
     stopConfirm: "Shall I stop all your reminders? Say yes or no.",
     stopKept: "Okay, your reminders stay on.",
+    photoUnsure: "Some numbers or words on this paper did not read clearly, so I won't guess. Please send a closer, straight photo in good light.",
+    photoCheckNumbers: "Please check the amounts and dates against your paper.",
+    phoneReadBack: (n) => `Reminders will go to ${n}. Is that right? Say yes or no.`,
     noPhoto: "Okay. Please read out the CNR number printed on the paper. It has 16 letters and numbers.",
     needsCheck: "If anything looks different, check your court notice or the court office.",
     next: (d, c) => `Your next date is ${d}, at ${c}.`,
@@ -278,6 +290,9 @@ const BASE: Record<BaseLang, Phrases> = {
     askLanguage: "कोणत्या भाषेत बोलू? भाषेचे नाव सांगा, जसे मराठी, हिंदी किंवा English.",
     stopConfirm: "तुमच्या सगळ्या आठवणी बंद करू का? हो किंवा नाही म्हणा.",
     stopKept: "ठीक आहे, तुमच्या आठवणी चालू राहतील.",
+    photoUnsure: "या कागदावरील काही आकडे किंवा शब्द स्पष्ट वाचता आले नाहीत, म्हणून अंदाज लावणार नाही. कृपया चांगल्या उजेडात, सरळ आणि जवळून फोटो पाठवा.",
+    photoCheckNumbers: "कृपया रक्कम आणि तारखा तुमच्या कागदाशी एकदा जुळवून पहा.",
+    phoneReadBack: (n) => `आठवण या नंबरवर जाईल: ${n}. बरोबर आहे का? हो किंवा नाही म्हणा.`,
     noPhoto: "ठीक आहे. कागदावर छापलेला CNR नंबर वाचून सांगा. त्यात 16 अक्षरे आणि अंक असतात.",
     needsCheck: "काही वेगळं वाटलं तर कोर्ट नोटीस किंवा कोर्ट ऑफिसमध्ये खात्री करा.",
     next: (d, c) => `तुमची पुढची तारीख ${d} आहे, ${c} मध्ये.`,
@@ -348,6 +363,9 @@ const BASE: Record<BaseLang, Phrases> = {
     askLanguage: "কোন ভাষায় কথা বলব? ভাষার নাম বলুন, যেমন বাংলা, হিন্দি বা English।",
     stopConfirm: "আপনার সব রিমাইন্ডার বন্ধ করে দেব? হ্যাঁ বা না বলুন।",
     stopKept: "ঠিক আছে, আপনার রিমাইন্ডার চালু থাকবে।",
+    photoUnsure: "এই কাগজের কিছু সংখ্যা বা শব্দ পরিষ্কার পড়া যায়নি, তাই আন্দাজ করব না। ভালো আলোয়, সোজা করে কাছ থেকে ছবি পাঠান।",
+    photoCheckNumbers: "টাকার অঙ্ক আর তারিখগুলো আপনার কাগজের সঙ্গে একবার মিলিয়ে নিন।",
+    phoneReadBack: (n) => `রিমাইন্ডার এই নম্বরে যাবে: ${n}। ঠিক আছে? হ্যাঁ বা না বলুন।`,
     noPhoto: "ঠিক আছে। কাগজে ছাপা CNR নম্বরটি পড়ে বলুন। এতে 16টি অক্ষর ও সংখ্যা থাকে।",
     needsCheck: "কিছু আলাদা মনে হলে কোর্টের নোটিস বা কোর্ট অফিসে মিলিয়ে নিন।",
     next: (d, c) => `আপনার পরের তারিখ ${d}, ${c}-এ।`,
@@ -418,6 +436,9 @@ const BASE: Record<BaseLang, Phrases> = {
     askLanguage: "எந்த மொழியில் பேசட்டும்? மொழியின் பெயரைச் சொல்லுங்கள், தமிழ், ஹிந்தி அல்லது English போல.",
     stopConfirm: "உங்கள் எல்லா நினைவூட்டல்களையும் நிறுத்தட்டுமா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
     stopKept: "சரி, உங்கள் நினைவூட்டல்கள் தொடரும்.",
+    photoUnsure: "இந்தத் தாளில் சில எண்கள் அல்லது சொற்கள் தெளிவாகப் படிக்க முடியவில்லை, அதனால் ஊகிக்க மாட்டேன். நல்ல வெளிச்சத்தில், நேராக, அருகில் இருந்து புகைப்படம் அனுப்புங்கள்.",
+    photoCheckNumbers: "தொகைகளையும் தேதிகளையும் உங்கள் தாளுடன் ஒருமுறை சரிபாருங்கள்.",
+    phoneReadBack: (n) => `நினைவூட்டல்கள் இந்த எண்ணுக்குச் செல்லும்: ${n}. சரியா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.`,
     noPhoto: "சரி. காகிதத்தில் அச்சிடப்பட்ட CNR எண்ணைப் படித்துச் சொல்லுங்கள். அதில் 16 எழுத்துகளும் எண்களும் இருக்கும்.",
     needsCheck: "ஏதாவது வேறுபாடு தெரிந்தால் நீதிமன்ற அறிவிப்பு அல்லது நீதிமன்ற அலுவலகத்தில் சரிபார்க்கவும்.",
     next: (d, c) => `உங்கள் அடுத்த விசாரணை தேதி ${d}, ${c}-இல்.`,
