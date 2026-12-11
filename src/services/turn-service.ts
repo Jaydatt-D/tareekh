@@ -148,7 +148,7 @@ export type TurnResult = {
   meta: { requestId?: string; understoodBy: string; groundedBy?: string; guardReasons?: string[]; providers: TurnProviders; timings: TurnTimings };
 };
 
-type Draft = Omit<TurnResult, "speech" | "meta" | "lang" | "transcript"> & { groundedBy?: string; guardReasons?: string[] };
+type Draft = Omit<TurnResult, "speech" | "meta" | "lang" | "transcript"> & { groundedBy?: string; guardReasons?: string[]; /** "Say that again": the same words, not reworded. */ verbatim?: boolean };
 
 const hashSession = sessionHash;
 
@@ -644,7 +644,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       return say("assist_queued", p.assistQueued, false);
 
     case "repeat":
-      return say("follow_up", session.lastReply ?? p.nothingToRepeat, false);
+      return say("follow_up", session.lastReply ?? p.nothingToRepeat, false, { verbatim: true });
 
     case "history": {
       // The person's case file, newest first; picking one is the usual choose path.
@@ -850,10 +850,13 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   // Which case this chat is about. A new chat starts with none; a chat about
   // a case keeps to it; "open_case" opens one as if they had said yes to it.
   const chatCnr = input.cnr ? normalizeCnr(input.cnr) : undefined;
+  // A different chat, or a different case: what was said about the other one
+  // goes too, so the model never sees it and its numbers are not "allowed".
   const forget = () => {
     session.stage = "idle";
     session.pendingCnr = undefined;
     session.candidates = undefined;
+    session.history = [];
   };
   if (input.fresh) {
     forget();
@@ -1024,7 +1027,7 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   const fixed = draft ?? say("retry", phrases(session.lang).retry, true);
   // The words: the model says what the app decided (reply-words.ts).
   const tw = Date.now();
-  const words = input.silent ? { text: fixed.text, by: "template" as const } : await wordsFor(fixed, {
+  const words = input.silent || fixed.verbatim ? { text: fixed.text, by: "template" as const } : await wordsFor(fixed, {
     lang: session.lang,
     langPinned: session.langPinned,
     // A photo's text was read off the paper, not said: it is not the person's words.
