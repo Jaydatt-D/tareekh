@@ -77,7 +77,9 @@ test("a typed message shows a Listen button and plays nothing by itself", async 
     (window as unknown as { __spoken: number }).__spoken = 0;
     const synth = window.speechSynthesis;
     const orig = synth?.speak.bind(synth);
-    if (synth && orig) synth.speak = (u) => ((window as unknown as { __spoken: number }).__spoken++, orig(u));
+    // Only words count: the silent, zero-volume utterance a tap uses to unlock
+    // speech on iPhones is not the app speaking.
+    if (synth && orig) synth.speak = (u) => (u.text.trim() && (window as unknown as { __spoken: number }).__spoken++, orig(u));
   });
   await page.goto("/");
   // Let the greeting finish before typing.
