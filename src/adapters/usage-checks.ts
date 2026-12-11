@@ -8,7 +8,7 @@ import path from "node:path";
 import { config } from "@/platform/config";
 import { store } from "@/platform/db";
 
-export type LiveCheck = { status: "ok" | "low" | "not_set" | "no_api" | "error"; headline: string; lines: string[]; dashboardUrl: string };
+export type LiveCheck = { status: "ok" | "low" | "not_set" | "not_used" | "no_api" | "error"; headline: string; lines: string[]; dashboardUrl: string };
 
 const TIMEOUT_MS = 5_000;
 /** Supabase's free plan: 500 MB of database. */

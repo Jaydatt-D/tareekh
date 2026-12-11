@@ -40,6 +40,8 @@ export type UiLabels = {
   remindTelegram: string;
   tgClaimAsk: string;
   tgClaimYes: string;
+  /** {name}: the Telegram account asking to link. */
+  tgConfirmAsk: string;
   fromPaper: string;
   asTold: string;
   liveData: string;
@@ -116,6 +118,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     remindTelegram: "Telegram पर याद दिलाएँ",
     tgClaimAsk: "क्या इस ऐप को अपनी Telegram चैट से जोड़ें? तभी हाँ कहें जब लिंक आपने ख़ुद खोला हो।",
     tgClaimYes: "हाँ, जोड़ें",
+    tgConfirmAsk: "Telegram पर {name} इस ऐप से जुड़ना चाहते हैं। हाँ तभी कहें जब यह आपका Telegram हो।",
     fromPaper: "आपके काग़ज़ से",
     asTold: "जैसा आपने बताया",
     liveData: "eCourts से",
@@ -194,6 +197,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     remindTelegram: "Remind me on Telegram",
     tgClaimAsk: "Link this app to your Telegram chat? Say yes only if you opened the link yourself.",
     tgClaimYes: "Yes, link",
+    tgConfirmAsk: "Telegram {name} wants to link to this app. Say yes only if this is your Telegram.",
     fromPaper: "From your paper",
     asTold: "As you told me",
     liveData: "From eCourts",
@@ -272,6 +276,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     remindTelegram: "Telegram वर आठवण करा",
     tgClaimAsk: "हे ॲप तुमच्या Telegram चॅटशी जोडायचे? लिंक तुम्ही स्वतः उघडली असेल तरच हो म्हणा.",
     tgClaimYes: "हो, जोडा",
+    tgConfirmAsk: "Telegram वरील {name} या ॲपशी जोडू इच्छितात. हे तुमचे Telegram असेल तरच हो म्हणा.",
     fromPaper: "तुमच्या कागदावरून",
     asTold: "तुम्ही सांगितल्याप्रमाणे",
     liveData: "eCourts वरून",
@@ -350,6 +355,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     remindTelegram: "Telegram-এ মনে করিয়ে দিন",
     tgClaimAsk: "এই অ্যাপটি আপনার Telegram চ্যাটের সঙ্গে যুক্ত করবেন? লিংকটি নিজে খুলে থাকলে তবেই হ্যাঁ বলুন।",
     tgClaimYes: "হ্যাঁ, যুক্ত করুন",
+    tgConfirmAsk: "Telegram-এর {name} এই অ্যাপের সঙ্গে যুক্ত হতে চান। এটি আপনার Telegram হলে তবেই হ্যাঁ বলুন।",
     fromPaper: "আপনার কাগজ থেকে",
     asTold: "আপনি যেমন বললেন",
     liveData: "eCourts থেকে",
@@ -428,6 +434,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     remindTelegram: "Telegram-இல் நினைவூட்டு",
     tgClaimAsk: "இந்தச் செயலியை உங்கள் Telegram அரட்டையுடன் இணைக்கவா? இணைப்பை நீங்களே திறந்திருந்தால் மட்டும் ஆம் சொல்லுங்கள்.",
     tgClaimYes: "ஆம், இணை",
+    tgConfirmAsk: "Telegram-இல் {name} இந்தச் செயலியுடன் இணைய விரும்புகிறார். இது உங்கள் Telegram என்றால் மட்டும் ஆம் சொல்லுங்கள்.",
     fromPaper: "உங்கள் காகிதத்திலிருந்து",
     asTold: "நீங்கள் சொன்னபடி",
     liveData: "eCourts இலிருந்து",

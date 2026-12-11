@@ -35,10 +35,12 @@ type TgMessage = {
   photo?: (TgFile & { width: number; height: number })[];
   document?: TgFile;
 };
+type TgUser = { id: number; language_code?: string; first_name?: string; username?: string };
+
 export type TelegramUpdate = {
   update_id: number;
   message?: TgMessage;
-  callback_query?: { id: string; from: { id: number; language_code?: string }; data?: string; message?: { message_id: number; chat: { id: number } } };
+  callback_query?: { id: string; from: TgUser; data?: string; message?: { message_id: number; chat: { id: number } } };
 };
 
 /** How long a tapped button stays used up. */
@@ -155,29 +157,61 @@ async function askToLink(chatId: number, lang: Lang, code: { ownerId: string; cn
   await telegram.sendText(String(chatId), p.linkConfirm, [[{ text: l.yes.split(/[,،]/)[0].trim(), data: `lk:${again.code}` }, { text: l.no, data: "lk:-" }]]);
 }
 
+/** How the browser is shown who is asking: @username, else the first name, never a link. */
+function nameOf(who: TgUser | undefined): string {
+  if (who?.username && /^[A-Za-z0-9_]{3,32}$/.test(who.username)) return `@${who.username}`;
+  const plain = (who?.first_name ?? "").replace(/\b(?:https?:\/\/|www\.)\S*/gi, " ").replace(/[<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+  return plain || "Telegram";
+}
+
 /**
- * A code from the app (/start <token>, /link 123456 or just the digits):
- * join that browser to this chat, then answer the case it was showing.
+ * Yes in the chat to a browser's code (/start <token>, /link 123456 or the
+ * digits). Whoever sees a code could send it, so the browser must say yes
+ * too: the chat waits, and the browser is shown who is asking.
  */
-async function linkFromApp(chatId: number, sessionId: string, base: Omit<TurnInput, "text">, lang: Lang, code: { ownerId: string; cnr?: string } | null): Promise<void> {
+async function offerLink(chatId: number, sessionId: string, lang: Lang, who: TgUser | undefined, code: { ownerId: string; cnr?: string } | null): Promise<void> {
   const p = phrases(lang);
   // Only a browser's code links here; one made by /link in a chat does not.
-  if (!code || /^(tg|wa|call)-/.test(code.ownerId)) {
+  if (!code || /^(tg|wa|call)-/.test(code.ownerId) || !(await linkCodes.offer(code.ownerId, sessionId, nameOf(who), { cnr: code.cnr, lang }))) {
     await telegram.sendText(String(chatId), p.codeBad);
     return;
   }
-  await linkService.join(code.ownerId, sessionId);
-  await telegram.sendText(String(chatId), p.linked);
-  logger.info("telegram linked to the app", { contact: maskContact(toTelegramContact(chatId)) });
-  if (!code.cnr) return;
+  await telegram.sendText(String(chatId), p.linkFinishInApp);
+}
+
+const chatOf = (conversationId: string) => Number(conversationId.replace(/^tg-/, ""));
+
+/** Yes in the browser: join it to the chat, then answer the case it was showing. False if nothing was waiting. */
+export async function finishLinkInApp(webOwnerId: string): Promise<boolean> {
+  const offer = await linkCodes.takeOffer(webOwnerId);
+  if (!offer) return false;
+  const sessionId = offer.conversationId;
+  const chatId = chatOf(sessionId);
+  const contact = toTelegramContact(chatId);
+  // The chat's own language, as it was when it said yes.
+  const lang = (await sessions.get(sessionId))?.lang ?? langOf(offer.lang) ?? "hi";
+  await linkService.join(webOwnerId, sessionId);
+  await telegram.sendText(String(chatId), phrases(lang).linked);
+  logger.info("telegram linked to the app", { contact: maskContact(contact) });
+  if (!offer.cnr) return true;
   // The person was looking at this case in the app: they have seen it is theirs.
-  const s = await sessions.getOrCreate(sessionId, "telegram", lang, toTelegramContact(chatId));
+  const s = await sessions.getOrCreate(sessionId, "telegram", lang, contact);
   s.stage = "confirm";
-  s.pendingCnr = code.cnr;
+  s.pendingCnr = offer.cnr;
   await sessions.save(s);
-  const result = await runTurn({ ...base, action: "yes" });
+  const result = await runTurn({ sessionId, channel: "telegram", phone: contact, source: "telegram", clientKey: contact, action: "yes" });
   await reply(chatId, sessionId, result);
-  if (result.reminder) await outboxService.sendDueFor(toTelegramContact(chatId));
+  if (result.reminder) await outboxService.sendDueFor(contact);
+  return true;
+}
+
+/** No in the browser: nothing is joined, and the chat is told. */
+export async function declineLinkInApp(webOwnerId: string): Promise<boolean> {
+  const offer = await linkCodes.takeOffer(webOwnerId);
+  if (!offer) return false;
+  const lang = (await sessions.get(offer.conversationId))?.lang ?? langOf(offer.lang) ?? "hi";
+  await telegram.sendText(String(chatOf(offer.conversationId)), phrases(lang).linkDeclined);
+  return true;
 }
 
 /** Handles one update from Telegram. Never throws: failures are logged. */
@@ -218,7 +252,7 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
       const data = tapped.data ?? "";
       if (data.startsWith("lk:")) {
         // The answer to "Link this chat to the app?"; No simply leaves it.
-        if (data !== "lk:-") await linkFromApp(chatId, sessionId, base, existing?.lang ?? base.defaultLang ?? "hi", await linkCodes.consume(data.slice(3), "token"));
+        if (data !== "lk:-") await offerLink(chatId, sessionId, existing?.lang ?? base.defaultLang ?? "hi", tapped.from, await linkCodes.consume(data.slice(3), "token"));
         return;
       }
       if (data === "yes" || data === "no") input = { ...base, action: data };

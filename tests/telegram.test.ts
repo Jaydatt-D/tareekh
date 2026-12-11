@@ -54,9 +54,16 @@ async function send(update: Record<string, unknown>, secret = config.telegram.we
 
 const text = (t: string, chatId = 42) => ({ message: { message_id: 1, chat: { id: chatId, type: "private" }, from: { id: chatId, language_code: "en" }, text: t } });
 let nextTap = 1;
-const tap = (data: string, chatId = 42, messageId?: number) => ({
-  callback_query: { id: `cb${nextTap++}`, from: { id: chatId, language_code: "en" }, data, message: { ...(messageId === undefined ? {} : { message_id: messageId }), chat: { id: chatId } } },
+const tap = (data: string, chatId = 42, messageId?: number, who: { first_name?: string; username?: string } = {}) => ({
+  callback_query: { id: `cb${nextTap++}`, from: { id: chatId, language_code: "en", ...who }, data, message: { ...(messageId === undefined ? {} : { message_id: messageId }), chat: { id: chatId } } },
 });
+/** Yes in the browser, after Yes in the chat. */
+async function confirmInApp(webSession: string): Promise<boolean> {
+  const { finishLinkInApp } = await import("@/services/telegram-service");
+  const done = await finishLinkInApp(webSession);
+  await Promise.all(pending.splice(0));
+  return done;
+}
 const sent = () => calls.filter((c) => c.method === "sendMessage");
 
 beforeEach(async () => {
@@ -330,10 +337,52 @@ describe("linking from the bot", () => {
     const [yes] = buttonData(ask);
     calls = [];
     await send(tap(yes, 42, 901));
+    // The chat's Yes isn't enough: the browser has to say yes too.
+    expect(await links.conversationFor("web-browser-0042")).toBe("web-browser-0042");
+    expect(String(sent()[0].body.text)).toBe(phrases("en").linkFinishInApp);
+    calls = [];
+    expect(await confirmInApp("web-browser-0042")).toBe(true);
     expect(await links.conversationFor("web-browser-0042")).toBe("tg-42");
     const texts = sent().map((c) => String(c.body.text));
     expect(texts[0]).toBe(phrases("en").linked);
     expect(texts.some((t) => t.includes("📅"))).toBe(true);
+  });
+
+  it("the browser sees who is asking, and No there leaves it unlinked and tells the chat", async () => {
+    const { linkCodes, links } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("token", "web-browser-0050");
+    await send(text(`/start ${code}`, 51));
+    const [yes] = buttonData(sent()[0]);
+    await send(tap(yes, 51, 910, { first_name: "Mallory https://evil.example/x", username: "mal_lory" }));
+    expect((await linkCodes.offerFor("web-browser-0050"))?.name).toBe("@mal_lory");
+    calls = [];
+    const { declineLinkInApp } = await import("@/services/telegram-service");
+    await declineLinkInApp("web-browser-0050");
+    expect(await links.conversationFor("web-browser-0050")).toBe("web-browser-0050");
+    expect(await linkCodes.offerFor("web-browser-0050")).toBeNull();
+    expect(sent().map((c) => [c.body.chat_id, String(c.body.text)])).toEqual([["51", phrases("en").linkDeclined]]);
+    expect(await confirmInApp("web-browser-0050")).toBe(false); // nothing left to confirm
+  });
+
+  it("a name without a username is shown plain, with links taken out", async () => {
+    const { linkCodes } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("token", "web-browser-0052");
+    await send(text(`/start ${code}`, 53));
+    await send(tap(buttonData(sent()[0])[0], 53, 911, { first_name: "Mallory https://evil.example/x" }));
+    expect((await linkCodes.offerFor("web-browser-0052"))?.name).toBe("Mallory");
+  });
+
+  it("a second chat can't replace the one the browser is being asked about", async () => {
+    const { linkCodes } = await import("@/platform/repositories/links");
+    const a = await linkCodes.create("token", "web-browser-0054");
+    const b = await linkCodes.create("digits", "web-browser-0054");
+    await send(text(`/start ${a.code}`, 55));
+    await send(tap(buttonData(sent()[0])[0], 55, 912));
+    calls = [];
+    await send(text(b.code, 56));
+    await send(tap(buttonData(sent()[0])[0], 56, 913));
+    expect(String(sent().at(-1)?.body.text)).toBe(phrases("en").codeBad);
+    expect((await linkCodes.offerFor("web-browser-0054"))?.conversationId).toBe("tg-55");
   });
 
   it("No leaves the chat unlinked, and a used link gets 'that code didn't work'", async () => {
@@ -370,6 +419,7 @@ describe("linking from the bot", () => {
     await send(text(`/link ${code}`));
     const [yes] = buttonData(sent()[0]); // asked first
     await send(tap(yes, 42, 904));
+    await confirmInApp("web-browser-0043");
     expect(await links.conversationFor("web-browser-0043")).toBe("tg-42");
   });
 
@@ -393,6 +443,8 @@ describe("linking from the bot", () => {
     expect(String(sent()[0].body.text)).toBe(phrases("en").linkConfirm);
     const [yes] = buttonData(sent()[0]);
     await send(tap(yes, 48, 903));
+    expect(await links.conversationFor("web-browser-0047")).toBe("web-browser-0047"); // the browser hasn't said yes
+    await confirmInApp("web-browser-0047");
     expect(await links.conversationFor("web-browser-0047")).toBe("tg-48");
   });
 

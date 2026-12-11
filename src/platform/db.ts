@@ -252,6 +252,17 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
     // the person described it. The last two aren't checked with the court.
     sql: `ALTER TABLE case_file ADD COLUMN source TEXT NOT NULL DEFAULT 'court';`,
   },
+  {
+    version: 8,
+    name: "the Telegram name a browser is asked to link to",
+    // A chat that said yes to a browser's code waits for the browser's yes;
+    // the browser is shown this name so it can tell whose chat it is, and
+    // the chat is answered in its own language.
+    sql: `
+      ALTER TABLE link_codes ADD COLUMN label TEXT;
+      ALTER TABLE link_codes ADD COLUMN lang TEXT;
+    `,
+  },
 ];
 
 /** SQLite DDL → Postgres DDL. The rest of the schema is portable as written. */

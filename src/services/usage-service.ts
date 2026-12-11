@@ -22,7 +22,8 @@ export type Totals = { calls: number; failures: number; units: number };
 export type ServiceUsage = { id: string; name: string; what: string; live: LiveCheck; today: Totals; week: Totals; quota: boolean; lastError?: string };
 export type UsageReport = { checkedAt: string; services: ServiceUsage[] };
 
-type Service = { id: string; name: string; what: string; providers: string[]; check: () => Promise<LiveCheck> };
+/** optional: a backup the app works without; with no key it is "not used", not missing. */
+type Service = { id: string; name: string; what: string; providers: string[]; check: () => Promise<LiveCheck>; optional?: string };
 
 /** In page order: the voice services first, then messaging and storage. */
 const SERVICES: Service[] = [
@@ -32,10 +33,10 @@ const SERVICES: Service[] = [
   { id: "twilio", name: "Twilio", what: "WhatsApp messages and phone calls", providers: ["twilio-whatsapp", "twilio-voice"], check: twilioCheck },
   { id: "telegram", name: "Telegram", what: "The Telegram bot", providers: ["telegram"], check: telegramCheck },
   { id: "database", name: "Supabase", what: "Database: cases, reminders, conversations", providers: [], check: databaseCheck },
-  { id: "firecrawl", name: "Firecrawl", what: "Looks up cases on eCourts by CNR", providers: ["firecrawl"], check: firecrawlCheck },
-  { id: "anthropic", name: "Anthropic", what: "Backup understanding", providers: ["anthropic"], check: () => dashboardOnly("ANTHROPIC_API_KEY", Boolean(config.anthropic.apiKey), DASHBOARDS.anthropic) },
-  { id: "wispr", name: "Wispr Flow", what: "Backup hearing", providers: ["wispr"], check: () => dashboardOnly("WISPR_API_KEY", Boolean(config.wispr.apiKey), DASHBOARDS.wispr) },
-  { id: "bhashini", name: "Bhashini", what: "Government voice service (backup)", providers: ["bhashini"], check: () => dashboardOnly("BHASHINI_API_KEY", bhashiniConfigured(), DASHBOARDS.bhashini) },
+  { id: "firecrawl", name: "Firecrawl", what: "Looks up cases on eCourts by CNR", providers: ["firecrawl"], check: firecrawlCheck, optional: "FIRECRAWL_API_KEY" },
+  { id: "anthropic", name: "Anthropic", what: "Backup understanding", providers: ["anthropic"], check: () => dashboardOnly("ANTHROPIC_API_KEY", Boolean(config.anthropic.apiKey), DASHBOARDS.anthropic), optional: "ANTHROPIC_API_KEY" },
+  { id: "wispr", name: "Wispr Flow", what: "Backup hearing", providers: ["wispr"], check: () => dashboardOnly("WISPR_API_KEY", Boolean(config.wispr.apiKey), DASHBOARDS.wispr), optional: "WISPR_API_KEY" },
+  { id: "bhashini", name: "Bhashini", what: "Government voice service (backup)", providers: ["bhashini"], check: () => dashboardOnly("BHASHINI_API_KEY", bhashiniConfigured(), DASHBOARDS.bhashini), optional: "BHASHINI_API_KEY" },
 ];
 
 const QUOTA = /402|insufficient|quota|credit|exceeded/i;
@@ -113,12 +114,16 @@ export async function usageReport({ fresh = false }: { fresh?: boolean } = {}): 
   const [today, week] = await Promise.all([1, 7].map((days) => withinTime(usage.summary(days), null).catch(() => null))).then((r) => r.map((x) => x ?? []));
   const services = SERVICES.map((s, i): ServiceUsage => {
     const t = totals(today, s.providers);
+    const live: LiveCheck =
+      s.optional && checks[i].status === "not_set"
+        ? { status: "not_used", headline: "Not used: an optional backup", lines: [`Add ${s.optional} to turn it on`], dashboardUrl: checks[i].dashboardUrl }
+        : checks[i];
     const w = totals(week, s.providers);
     return {
       id: s.id,
       name: s.name,
       what: s.what,
-      live: checks[i],
+      live,
       today: { calls: t.calls, failures: t.failures, units: t.units },
       week: { calls: w.calls, failures: w.failures, units: w.units },
       quota: Boolean(w.lastError && QUOTA.test(w.lastError)),

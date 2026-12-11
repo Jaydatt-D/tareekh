@@ -122,7 +122,7 @@ At start-up Tareekh switches on row-level security for every table in `public`. 
 ### Telegram and the app, together
 
 1. Create a bot with @BotFather, put its token in `TELEGRAM_BOT_TOKEN`, set `PUBLIC_BASE_URL`, and run `npm run telegram:webhook`. Run it again after updating the app: it also sets the bot's menu (`/history`, `/link`, `/unlink`).
-2. A case page shows **Continue on Telegram**: a one-tap link on a phone, a QR code on a computer, or a 6-digit code to send the bot. Telegram asks before linking. From the bot, `/link` sends a link that opens the app, which also asks first.
+2. A case page shows **Continue on Telegram**: a one-tap link on a phone, a QR code on a computer, or a 6-digit code to send the bot. Telegram asks before linking, then the app asks too, naming the Telegram account, so someone who only saw the code can't link. From the bot, `/link` sends a link that opens the app, which also asks first.
 3. Once linked, the app and the chat share one conversation and one case file. A question can start in one and finish in the other. `/unlink` in the bot or **Disconnect** in the app undoes it.
 4. "My cases" (or `/history`) lists earlier cases. A case the court records don't have yet can be added from a photo of a paper or by saying "A vs B, the court": it is kept and marked as not checked with the court.
 5. Replies speak only when spoken to: a voice note gets a voice reply, typed text gets text (on the web, a **Listen** button). See `TELEGRAM_VOICE_REPLIES` and `WEB_VOICE_REPLIES`.

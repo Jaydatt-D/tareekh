@@ -6,6 +6,7 @@ import { useMemoryDbForTests } from "@/platform/db";
 import { linkCodes, links } from "@/platform/repositories/links";
 import { GET, POST, DELETE } from "@/app/api/v1/link/route";
 import { POST as CLAIM } from "@/app/api/v1/link/claim/route";
+import { POST as CONFIRM } from "@/app/api/v1/link/confirm/route";
 
 const saved = { ...process.env };
 const SID = "web-route-000001";
@@ -107,5 +108,57 @@ describe("/api/v1/link", () => {
     const { code } = await linkCodes.create("token", "web-someone-else-1");
     const res = await CLAIM(new Request("http://x/api/v1/link/claim", { method: "POST", body: JSON.stringify({ sessionId: SID, token: code }) }), {});
     expect(res.status).toBe(410);
+  });
+});
+
+describe("/api/v1/link/confirm: the browser's yes after the chat's", () => {
+  const confirm = (body: unknown) => CONFIRM(new Request("http://x/api/v1/link/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), {});
+  const sentTo: string[] = [];
+  beforeEach(() => {
+    sentTo.length = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL, init?: RequestInit) => {
+        if (String(url).endsWith("/sendMessage")) sentTo.push(String(JSON.parse(String(init?.body)).chat_id));
+        return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { headers: { "Content-Type": "application/json" } });
+      }),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("GET tells the browser which Telegram is asking", async () => {
+    expect(await linkCodes.offer(SID, "tg-61", "@asha")).toBe(true);
+    const body = (await (await GET(req("GET", undefined, SID), {})).json()) as { linked: boolean; pending?: { name: string } };
+    expect(body).toMatchObject({ linked: false, pending: { name: "@asha" } });
+    expect(await links.conversationFor(SID)).toBe(SID);
+  });
+
+  it("yes links, carrying this browser's cases, and tells the chat", async () => {
+    await linkCodes.offer(SID, "tg-62", "@asha");
+    const res = await confirm({ sessionId: SID, yes: true });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ linked: true });
+    expect(await links.conversationFor(SID)).toBe("tg-62");
+    expect(sentTo).toEqual(["62"]);
+  });
+
+  it("no leaves it unlinked and tells the chat; nothing waiting is refused", async () => {
+    await linkCodes.offer(SID, "tg-63", "@asha");
+    expect(await (await confirm({ sessionId: SID, yes: false })).json()).toEqual({ linked: false });
+    expect(await links.conversationFor(SID)).toBe(SID);
+    expect(sentTo).toEqual(["63"]);
+    expect((await confirm({ sessionId: SID, yes: true })).status).toBe(410);
+    expect((await confirm({ sessionId: "x", yes: true })).status).toBe(400);
+  });
+
+  it("an offer lasts 10 minutes", async () => {
+    await linkCodes.offer(SID, "tg-64", "@asha");
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 11 * 60_000 });
+    try {
+      expect(await linkCodes.offerFor(SID)).toBeNull();
+      expect((await confirm({ sessionId: SID, yes: true })).status).toBe(410);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -92,3 +92,40 @@ test("a typed message shows a Listen button and plays nothing by itself", async 
   expect(speakCalls).toBe(0);
   await expect(page.getByRole("button", { name: /^(Listen|सुनिए)$/ }).last()).toBeVisible();
 });
+
+test("after the chat says yes, the app shows who is asking and links only on its own yes", async ({ page }) => {
+  let pending = false;
+  let answered: boolean | undefined;
+  await page.route("**/api/v1/link/confirm", async (r) => {
+    answered = (r.request().postDataJSON() as { yes: boolean }).yes;
+    pending = false;
+    return r.fulfill({ json: { linked: answered } });
+  });
+  await page.route("**/api/v1/link", (r) => {
+    if (r.request().method() === "GET") return r.fulfill({ json: { linked: false, bot: BOT, ...(pending ? { pending: { name: "@asha_k" } } : {}) } });
+    return r.fulfill({ json: { token: "tok", digits: "123456", bot: BOT, botUrl: `https://t.me/${BOT}?start=tok`, expiresAt: new Date(Date.now() + 600_000).toISOString() } });
+  });
+  await page.goto(CASE);
+  await page.getByRole("button", { name: "Continue on Telegram" }).click();
+  await expect(page.getByText("123 456")).toBeVisible();
+  pending = true; // the chat tapped Yes
+  await expect(page.getByText("Telegram @asha_k wants to link to this app. Say yes only if this is your Telegram.")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("123 456")).toBeHidden(); // the code is used up
+  await page.getByRole("button", { name: "Yes, link" }).click();
+  await expect(page.getByText("Linked to Telegram ✓")).toBeVisible();
+  expect(answered).toBe(true);
+});
+
+test("No in the app doesn't link and goes back to the button", async ({ page }) => {
+  let answered: boolean | undefined;
+  await page.route("**/api/v1/link/confirm", async (r) => {
+    answered = (r.request().postDataJSON() as { yes: boolean }).yes;
+    return r.fulfill({ json: { linked: false } });
+  });
+  await page.route("**/api/v1/link", (r) => r.fulfill({ json: { linked: false, bot: BOT, ...(answered === undefined ? { pending: { name: "Mallory" } } : {}) } }));
+  await page.goto(CASE); // a reload while a chat waits still asks
+  await expect(page.getByText(/Telegram Mallory wants to link/)).toBeVisible();
+  await page.getByRole("button", { name: "No", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Continue on Telegram" })).toBeVisible();
+  expect(answered).toBe(false);
+});

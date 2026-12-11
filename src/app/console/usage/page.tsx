@@ -14,6 +14,7 @@ const BADGE: Record<LiveCheck["status"] | "quota", { label: string; style: strin
   error: { label: "Can't check", style: "bg-tareekh/10 text-tareekh" },
   no_api: { label: "See dashboard", style: "bg-stamp-soft text-stamp" },
   not_set: { label: "Not set", style: "bg-muted text-muted-foreground" },
+  not_used: { label: "Not used", style: "bg-muted text-muted-foreground" },
 };
 
 function badgeOf(s: ServiceUsage) {

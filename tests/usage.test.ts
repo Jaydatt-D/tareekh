@@ -202,6 +202,19 @@ describe("the report", () => {
     expect(report.services.map((s) => s.id).slice(0, 6)).toEqual(["sarvam", "elevenlabs", "openrouter", "twilio", "telegram", "database"]);
   });
 
+  it("an optional backup with no key says it isn't used, not that something is missing", async () => {
+    setKeys({});
+    const report = await usageReport({ fresh: true });
+    const status = Object.fromEntries(report.services.map((s) => [s.id, s.live.status]));
+    expect(status).toMatchObject({ firecrawl: "not_used", anthropic: "not_used", wispr: "not_used", bhashini: "not_used" });
+    expect(status).toMatchObject({ sarvam: "not_set", openrouter: "not_set", elevenlabs: "not_set", twilio: "not_set", telegram: "not_set" });
+    const wispr = report.services.find((s) => s.id === "wispr")!;
+    expect(wispr.live.headline).toBe("Not used: an optional backup");
+    expect(wispr.live.lines).toEqual(["Add WISPR_API_KEY to turn it on"]);
+    // Out of the way, after the services the app needs.
+    expect(report.services.slice(-4).map((s) => s.live.status)).toEqual(["not_used", "not_used", "not_used", "not_used"]);
+  });
+
   it("live answers are kept for a minute unless asked fresh", async () => {
     setKeys({ OPENROUTER_API_KEY: KEYS.OPENROUTER_API_KEY });
     const fetcher = answer({ "openrouter.ai": () => json({ data: { usage: 1, limit: null, limit_remaining: null, is_free_tier: true } }) });

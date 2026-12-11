@@ -1,6 +1,6 @@
 // Linking this browser to the person's Telegram chat.
 //   POST   { sessionId, cnr? } → a one-tap t.me link and a 6-digit code (10 minutes, single use)
-//   GET    (X-Session-Id)     → { linked, bot? }
+//   GET    (X-Session-Id)     → { linked, bot?, pending?: { name } }
 //   DELETE { sessionId }       → unlinks this browser
 
 import { z } from "zod";
@@ -40,7 +40,9 @@ export const GET = route("link", async (req) => {
   if (!isWebSessionId(sessionId)) return Response.json({ error: "A valid sessionId is needed" }, { status: 400 });
   const linked = (await links.conversationFor(sessionId)) !== sessionId;
   const bot = await botUsername();
-  return Response.json({ linked, ...(bot ? { bot } : {}) });
+  // A chat said yes to this browser's code and waits for the browser's yes.
+  const offer = await linkCodes.offerFor(sessionId);
+  return Response.json({ linked, ...(bot ? { bot } : {}), ...(offer ? { pending: { name: offer.name } } : {}) });
 });
 
 export const DELETE = route("link", async (req) => {

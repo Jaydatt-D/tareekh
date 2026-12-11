@@ -41,6 +41,8 @@ export type Phrases = {
   /** Linking the app and the Telegram chat. */
   linkConfirm: string;
   linked: string;
+  linkFinishInApp: string;
+  linkDeclined: string;
   linkHere: (url: string) => string;
   unlinked: string;
   codeBad: string;
@@ -117,6 +119,8 @@ const BASE: Record<BaseLang, Phrases> = {
     historyEmpty: "अभी तक आपने कोई केस नहीं पूछा। पक्षों के नाम, CNR या कोर्ट के कागज़ की फ़ोटो भेजिए।",
     remindOfferTelegram: "क्या तारीख़ से दो दिन पहले आपके Telegram पर याद दिला दूँ? हाँ बोलिए, या कुछ और पूछिए।",
     linked: "Tareekh ऐप से जुड़ गया ✓ अब ऐप और यहाँ एक ही बातचीत चलेगी।",
+    linkFinishInApp: "बस एक क़दम: अब Tareekh ऐप में हाँ दबाइए, तभी जुड़ाव पूरा होगा।",
+    linkDeclined: "ऐप में मना किया गया, इसलिए यह चैट नहीं जुड़ी।",
     linkHere: (url) => `यह लिंक खोलिए, ऐप इसी बातचीत से जुड़ जाएगा (10 मिनट तक):\n${url}`,
     unlinked: "ऐप से जुड़ाव हटा दिया। यह चैट अब अलग चलेगी।",
     codeBad: "यह कोड काम नहीं किया। ऐप में नया कोड बनाइए।",
@@ -180,6 +184,8 @@ const BASE: Record<BaseLang, Phrases> = {
     historyEmpty: "You haven't asked about a case yet. Send the party names, the CNR, or a photo of a court paper.",
     remindOfferTelegram: "Shall I remind you on Telegram two days before the date? Say yes, or ask something else.",
     linked: "Linked to the Tareekh app ✓ The app and this chat are now one conversation.",
+    linkFinishInApp: "Almost done: now tap Yes in the Tareekh app to finish linking.",
+    linkDeclined: "The app said no, so this chat was not linked.",
     linkHere: (url) => `Open this link and the app joins this conversation (works for 10 minutes):\n${url}`,
     unlinked: "Unlinked from the app. This chat now runs on its own.",
     codeBad: "That code didn't work. Make a new one in the app.",
@@ -243,6 +249,8 @@ const BASE: Record<BaseLang, Phrases> = {
     historyEmpty: "तुम्ही अजून कोणताही केस विचारलेला नाही. पक्षांची नावे, CNR किंवा कोर्टाच्या कागदाचा फोटो पाठवा.",
     remindOfferTelegram: "तारखेच्या दोन दिवस आधी तुमच्या Telegram वर आठवण करून देऊ का? हो म्हणा, किंवा दुसरे काही विचारा.",
     linked: "Tareekh ॲपशी जोडले ✓ आता ॲप आणि हे चॅट एकच संवाद आहे.",
+    linkFinishInApp: "जवळजवळ झाले: आता Tareekh ॲपमध्ये हो दाबा, मगच जोडणी पूर्ण होईल.",
+    linkDeclined: "ॲपमध्ये नकार दिला, म्हणून हे चॅट जोडले नाही.",
     linkHere: (url) => `ही लिंक उघडा, ॲप याच संवादाशी जोडले जाईल (10 मिनिटे चालेल):\n${url}`,
     unlinked: "ॲपशी जोडणी काढली. हे चॅट आता वेगळे चालेल.",
     codeBad: "हा कोड चालला नाही. ॲपमध्ये नवीन कोड बनवा.",
@@ -306,6 +314,8 @@ const BASE: Record<BaseLang, Phrases> = {
     historyEmpty: "আপনি এখনও কোনো মামলা জিজ্ঞেস করেননি। পক্ষদের নাম, CNR বা আদালতের কাগজের ছবি পাঠান।",
     remindOfferTelegram: "তারিখের দুদিন আগে আপনার Telegram-এ মনে করিয়ে দেব? হ্যাঁ বলুন, অথবা অন্য কিছু জিজ্ঞেস করুন।",
     linked: "Tareekh অ্যাপের সঙ্গে যুক্ত হল ✓ এখন অ্যাপ আর এই চ্যাট একই কথোপকথন।",
+    linkFinishInApp: "প্রায় হয়ে গেছে: এবার Tareekh অ্যাপে হ্যাঁ চাপুন, তবেই যুক্ত হবে।",
+    linkDeclined: "অ্যাপে না বলা হয়েছে, তাই এই চ্যাট যুক্ত হয়নি।",
     linkHere: (url) => `এই লিংকটি খুলুন, অ্যাপ এই কথোপকথনে যুক্ত হবে (১০ মিনিট চলবে):\n${url}`,
     unlinked: "অ্যাপ থেকে আলাদা করা হল। এই চ্যাট এখন আলাদা চলবে।",
     codeBad: "কোডটি কাজ করেনি। অ্যাপে নতুন কোড বানান।",
@@ -369,6 +379,8 @@ const BASE: Record<BaseLang, Phrases> = {
     historyEmpty: "நீங்கள் இன்னும் எந்த வழக்கையும் கேட்கவில்லை. தரப்பினர் பெயர்கள், CNR அல்லது நீதிமன்றக் காகிதத்தின் புகைப்படத்தை அனுப்புங்கள்.",
     remindOfferTelegram: "தேதிக்கு இரண்டு நாள் முன்பு உங்கள் Telegram-இல் நினைவூட்டட்டுமா? ஆம் என்று சொல்லுங்கள், அல்லது வேறு ஏதாவது கேளுங்கள்.",
     linked: "Tareekh செயலியுடன் இணைந்தது ✓ இனி செயலியும் இந்த அரட்டையும் ஒரே உரையாடல்.",
+    linkFinishInApp: "கிட்டத்தட்ட முடிந்தது: இணைப்பை முடிக்க இப்போது Tareekh செயலியில் ஆம் அழுத்துங்கள்.",
+    linkDeclined: "செயலியில் வேண்டாம் என்று சொல்லப்பட்டது, அதனால் இந்த அரட்டை இணைக்கப்படவில்லை.",
     linkHere: (url) => `இந்த இணைப்பைத் திறந்தால் செயலி இந்த உரையாடலில் சேரும் (10 நிமிடம் வேலை செய்யும்):\n${url}`,
     unlinked: "செயலியிலிருந்து பிரிக்கப்பட்டது. இந்த அரட்டை இனி தனியாக இயங்கும்.",
     codeBad: "அந்தக் குறியீடு வேலை செய்யவில்லை. செயலியில் புதியது உருவாக்குங்கள்.",

@@ -1,8 +1,11 @@
 "use client";
 
 // Continue on Telegram: one tap on a phone (a t.me link), a QR code to scan
-// from a computer, or a 6-digit code to send the bot. Once linked, both
-// share one conversation and one case file, and this shows Disconnect.
+// from a computer, or a 6-digit code to send the bot. When a chat says yes
+// to the code, this asks once more, naming that Telegram account: whoever
+// glimpsed the code can't link without the person at this screen. Once
+// linked, both share one conversation and one case file, and this shows
+// Disconnect.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import qrcode from "qrcode-generator";
@@ -17,11 +20,21 @@ import {
 } from "@/components/app/session";
 
 type Code = { digits: string; bot: string; botUrl: string; expiresAt: string };
+type Status = { linked: boolean; bot?: string; pending?: { name: string } };
 type State =
   | { kind: "loading" }
   | { kind: "off" }
   | { kind: "linked" }
+  | { kind: "confirm"; name: string }
   | { kind: "unlinked"; code?: Code };
+
+/** How often the app looks for a chat's yes while a code is on screen. */
+const WATCH_MS = 3_000;
+
+const status = (): Promise<Status> =>
+  fetch("/api/v1/link", { headers: { "X-Session-Id": sessionId() } }).then(
+    (r) => (r.ok ? r.json() : { linked: false }),
+  );
 
 /** framed: in its own card with a heading, shown only when the bot is set up. */
 export function TelegramLink({
@@ -67,11 +80,11 @@ function LinkBody({ cnr, lang }: { cnr?: string; lang: Lang }) {
 
   useEffect(() => {
     let live = true;
-    fetch("/api/v1/link", { headers: { "X-Session-Id": sessionId() } })
-      .then((r) => (r.ok ? r.json() : { linked: false }))
-      .then((s: { linked: boolean; bot?: string }) => {
+    status()
+      .then((s) => {
         if (!live) return;
         if (s.linked) setState({ kind: "linked" });
+        else if (s.pending) setState({ kind: "confirm", name: s.pending.name });
         // No code until the person taps: a screenshot of the page carries none.
         else setState({ kind: s.bot ? "unlinked" : "off" });
       })
@@ -99,7 +112,61 @@ function LinkBody({ cnr, lang }: { cnr?: string; lang: Lang }) {
     return () => clearTimeout(t);
   }, [expiresAt]);
 
+  // While a code is on screen, watch for a chat that said yes to it.
+  const watching = state.kind === "unlinked" && Boolean(state.code);
+  useEffect(() => {
+    if (!watching) return;
+    const t = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      void status()
+        .then((s) => {
+          if (s.linked) setState({ kind: "linked" });
+          else if (s.pending)
+            setState({ kind: "confirm", name: s.pending.name });
+        })
+        .catch(() => undefined);
+    }, WATCH_MS);
+    return () => clearInterval(t);
+  }, [watching]);
+
+  const answer = async (yes: boolean) => {
+    const res = await fetch("/api/v1/link/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId: sessionId(), yes }),
+    }).catch(() => null);
+    const linked = yes && Boolean(res?.ok);
+    if (linked) announceLink(true);
+    setState(linked ? { kind: "linked" } : { kind: "unlinked" });
+  };
+
   if (state.kind === "loading" || state.kind === "off") return null;
+
+  if (state.kind === "confirm") {
+    return (
+      <div className="space-y-3" role="alert">
+        <p className="font-medium text-ink">
+          {l.tgConfirmAsk.replace("{name}", state.name)}
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => void answer(true)}
+            className="press inline-flex h-12 items-center gap-2 rounded-full bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87]"
+          >
+            <Send className="size-5" aria-hidden /> {l.tgClaimYes}
+          </button>
+          <button
+            type="button"
+            onClick={() => void answer(false)}
+            className="press inline-flex h-12 items-center rounded-full px-5 font-semibold text-muted-foreground ring-1 ring-border hover:text-tareekh"
+          >
+            {l.no}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (state.kind === "linked") {
     return (

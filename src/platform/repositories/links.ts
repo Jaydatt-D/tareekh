@@ -30,6 +30,14 @@ export const links = {
 };
 
 export type LinkKind = "token" | "digits";
+export type LinkOffer = { conversationId: string; name: string; lang?: string; cnr?: string };
+const offerHash = (webOwnerId: string) => hash(`offer:${webOwnerId}`);
+const toOffer = (row: { owner_id: string; cnr: string | null; label: string | null; lang: string | null }): LinkOffer => ({
+  conversationId: row.owner_id,
+  name: row.label ?? "",
+  ...(row.lang ? { lang: row.lang } : {}),
+  ...(row.cnr ? { cnr: row.cnr } : {}),
+});
 
 export const linkCodes = {
   async create(kind: LinkKind, ownerId: string, cnr?: string): Promise<{ code: string; expiresAt: string }> {
@@ -88,6 +96,49 @@ export const linkCodes = {
 
   async forgetDigitGuess(mark: string): Promise<void> {
     await (await store()).run("DELETE FROM leases WHERE name = ?", mark);
+  },
+
+  /**
+   * A chat said yes to this browser's code: it waits (10 minutes) for the
+   * browser's own yes. The first chat to ask holds it; another is refused,
+   * so nobody can swap their chat in while the browser is being asked.
+   */
+  async offer(webOwnerId: string, conversationId: string, name: string, { cnr, lang }: { cnr?: string; lang?: string } = {}): Promise<boolean> {
+    const db = await store();
+    await db.run("DELETE FROM link_codes WHERE code_hash = ? AND expires_at < ?", offerHash(webOwnerId), nowIso());
+    const added = await db.run(
+      `INSERT INTO link_codes (code_hash, kind, owner_id, cnr, expires_at, label, lang) VALUES (?, 'offer', ?, ?, ?, ?, ?) ON CONFLICT(code_hash) DO NOTHING`,
+      offerHash(webOwnerId),
+      conversationId,
+      cnr ?? null,
+      new Date(Date.now() + CODE_MS).toISOString(),
+      name,
+      lang ?? null,
+    );
+    return added > 0;
+  },
+
+  async offerFor(webOwnerId: string): Promise<LinkOffer | null> {
+    const row = await (await store()).get<{ owner_id: string; cnr: string | null; label: string | null; lang: string | null }>(
+      "SELECT owner_id, cnr, label, lang FROM link_codes WHERE code_hash = ? AND kind = 'offer' AND expires_at > ?",
+      offerHash(webOwnerId),
+      nowIso(),
+    );
+    return row ? toOffer(row) : null;
+  },
+
+  /** The browser answered: the offer is used up either way. */
+  async takeOffer(webOwnerId: string): Promise<LinkOffer | null> {
+    return (await store()).tx(async (t) => {
+      const row = await t.get<{ owner_id: string; cnr: string | null; label: string | null; lang: string | null; expires_at: string }>(
+        "SELECT owner_id, cnr, label, lang, expires_at FROM link_codes WHERE code_hash = ? AND kind = 'offer'",
+        offerHash(webOwnerId),
+      );
+      if (!row) return null;
+      const removed = await t.run("DELETE FROM link_codes WHERE code_hash = ?", offerHash(webOwnerId));
+      if (!removed || row.expires_at < nowIso()) return null;
+      return toOffer(row);
+    });
   },
 
   /** Whether any 6-digit code is waiting: only then is a bare "123456" a link code. */
