@@ -25,11 +25,16 @@ function stored(): Theme {
 function apply(theme: Theme = stored()) {
   const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   const html = document.documentElement;
+  if (html.classList.contains("dark") === dark) return;
+  // Every colour flips in the same frame: no element lags behind on its own hover transition.
+  html.classList.add("theme-switching");
   html.classList.toggle("dark", dark);
   html.style.colorScheme = dark ? "dark" : "light";
   // The browser bar follows the page, not only the device setting.
   const paper = getComputedStyle(html).getPropertyValue("--paper").trim();
   if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", paper));
+  void html.offsetHeight;
+  requestAnimationFrame(() => html.classList.remove("theme-switching"));
 }
 
 export function setTheme(theme: Theme) {

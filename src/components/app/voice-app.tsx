@@ -211,7 +211,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   useEffect(() => {
     if (messages.length < 2) return;
     const bubbles = thread.current?.querySelectorAll("[data-message]");
-    bubbles?.[bubbles.length - 1]?.scrollIntoView({ block: "start", behavior: "smooth" });
+    bubbles?.[bubbles.length - 1]?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, [messages]);
 
   // Short notices (offline answer, mic refused, a code that didn't work) pass as toasts.
@@ -521,7 +521,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
               ))}
               {phase === "listening" && partial && <p className="enter ml-auto w-fit max-w-[85%] rounded-xl rounded-br-sm border border-dashed px-4 py-2.5 text-[1.02rem] text-ink/60">{partial}</p>}
               {busy && (
-                <div className="flex items-center gap-3 pl-10 text-stamp" role="status" aria-label={l.thinking}>
+                <div className="enter flex items-center gap-3 pl-10 text-stamp" role="status" aria-label={l.thinking}>
                   <span className="flex gap-1.5">
                     <span className="think-dot size-2 rounded-full bg-current" />
                     <span className="think-dot size-2 rounded-full bg-current" />

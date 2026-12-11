@@ -84,7 +84,7 @@ export default async function CasePage({ params, searchParams }: Props) {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="hearings" className="rounded-xl border bg-card p-5 shadow-soft">
+          <TabsContent value="hearings" className="enter rounded-xl border bg-card p-5 shadow-soft">
             <ol className="relative space-y-4 before:absolute before:top-2 before:bottom-2 before:left-[0.3125rem] before:w-px before:bg-border">
               {card.timeline.map((h) => (
                 <li key={`${h.date}-${h.purposeRaw}`} className="relative grid grid-cols-[0.625rem_5.5rem_minmax(0,1fr)] gap-3 [overflow-wrap:anywhere]">
@@ -100,7 +100,7 @@ export default async function CasePage({ params, searchParams }: Props) {
             </ol>
           </TabsContent>
 
-          <TabsContent value="sources" className="rounded-xl border bg-card p-5 shadow-soft">
+          <TabsContent value="sources" className="enter rounded-xl border bg-card p-5 shadow-soft">
             <p className="text-sm text-muted-foreground">{fl.note}</p>
             <dl className="mt-4 divide-y text-sm [overflow-wrap:anywhere]">
               {facts.map((f) => (

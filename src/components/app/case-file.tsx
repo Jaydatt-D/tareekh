@@ -155,17 +155,19 @@ export function CaseFile({
               className="press inline-flex h-10 items-center gap-1 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink"
             >
               {l.courtWords}
-              <ChevronDown className={cn("size-4 transition-transform duration-200", orderOpen && "rotate-180")} aria-hidden />
+              <ChevronDown className={cn("size-4 transition-transform duration-200 ease-[var(--ease-out)]", orderOpen && "rotate-180")} aria-hidden />
             </button>
           </div>
-          {orderOpen && (
-            <div className="enter mt-3 rounded-xl bg-paper px-4 py-3">
-              <p lang="en" className="text-[0.95rem] leading-relaxed text-ink/90">
-                {card.latestOrder.text}
-              </p>
-              <p className="mt-2 text-xs text-muted-foreground">{l.courtOrderNote}</p>
+          <div className="expand" data-open={orderOpen} inert={!orderOpen}>
+            <div>
+              <div className="mt-3 rounded-xl bg-paper px-4 py-3">
+                <p lang="en" className="text-[0.95rem] leading-relaxed text-ink/90">
+                  {card.latestOrder.text}
+                </p>
+                <p className="mt-2 text-xs text-muted-foreground">{l.courtOrderNote}</p>
+              </div>
             </div>
-          )}
+          </div>
         </Section>
       )}
 

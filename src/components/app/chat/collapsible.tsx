@@ -15,9 +15,13 @@ export function Collapsible({ label, icon, children, className, defaultOpen = fa
           {icon}
           {label}
         </span>
-        <ChevronDown className={cn("text-muted-foreground transition-transform duration-200", open && "rotate-180")} aria-hidden />
+        <ChevronDown className={cn("text-muted-foreground transition-transform duration-200 ease-[var(--ease-out)]", open && "rotate-180")} aria-hidden />
       </button>
-      {open && <div className="enter border-t px-4 py-3 text-[0.95rem] leading-relaxed text-ink/85">{children}</div>}
+      <div className="expand" data-open={open} inert={!open}>
+        <div>
+          <div className="border-t px-4 py-3 text-[0.95rem] leading-relaxed text-ink/85">{children}</div>
+        </div>
+      </div>
     </div>
   );
 }

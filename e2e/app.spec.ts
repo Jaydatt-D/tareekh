@@ -31,7 +31,7 @@ test("follow-up chip and 'explain this order' button", async ({ page }) => {
   await page.getByRole("button", { name: "हाँ, सही है" }).first().click();
   await page.getByRole("button", { name: "पूरा केस देखें" }).last().click();
   await page.getByRole("button", { name: "यह आदेश समझाइए" }).click();
-  await expect(page.getByText(/आसान शब्दों में/).last()).toBeVisible();
+  await expect(page.getByText(/आसान शब्दों में/).filter({ visible: true }).last()).toBeVisible();
 });
 
 test("Telugu: pick the language and finish a conversation in it", async ({ page }) => {

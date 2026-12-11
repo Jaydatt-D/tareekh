@@ -146,7 +146,7 @@ function MicButton({ listening, level, disabled, onClick, label }: { listening: 
           listening ? "bg-tareekh text-tareekh-foreground" : "bg-ink text-signal shadow-[0_8px_20px_-8px_color-mix(in_srgb,var(--shadow-tint)_70%,transparent)] hover:bg-ink/90 dark:bg-signal dark:text-signal-ink dark:hover:bg-signal/90",
         )}
       >
-        {listening ? <Square className="size-5 fill-current" aria-hidden /> : <Mic className="size-6" aria-hidden />}
+        {listening ? <Square key="stop" className="swap-in size-5 fill-current" aria-hidden /> : <Mic key="mic" className="swap-in size-6" aria-hidden />}
       </button>
     </span>
   );

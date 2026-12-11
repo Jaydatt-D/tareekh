@@ -119,7 +119,7 @@ function ThemeButton({ label, light, dark }: { label: string; light: string; dar
       title={resolved === "dark" ? light : dark}
       onClick={() => setTheme(resolved === "dark" ? "light" : "dark")}
     >
-      <Icon className="size-5" aria-hidden />
+      <Icon key={resolved} className="swap-in size-5" aria-hidden />
     </Button>
   );
 }

@@ -37,6 +37,7 @@ function merge(local: RecentCase[], server: ServerCase[]): Row[] {
 export function MyCases() {
   const [list, setList] = useState<Row[] | null>(null);
   const [server, setServer] = useState<ServerCase[]>([]);
+  const [leaving, setLeaving] = useState<string[]>([]);
   // Today in India, for "tomorrow" highlighting; set after hydration.
   const [today, setToday] = useState("");
   // The language the person picked on the home screen (none: Automatic).
@@ -98,12 +99,15 @@ export function MyCases() {
           </Button>
         </div>
       ) : (
-        <ul className="mt-6 grid gap-2.5">
+        <ul className="mt-6 grid">
           {list.map((c) => {
             const cl = l;
             const days = c.nextDate && today ? Math.round((Date.parse(c.nextDate) - Date.parse(today)) / 86_400_000) : undefined;
             return (
-              <li key={c.cnr} className="group flex min-w-0 items-center gap-1 rounded-xl border bg-card p-2 shadow-soft transition-colors hover:border-stamp/35">
+              // A removed case folds away and the rest close the gap smoothly.
+              <li key={c.cnr} className="expand" data-open={!leaving.includes(c.cnr)}>
+                <div className="pb-2.5">
+                <div className="group flex min-w-0 items-center gap-1 rounded-xl border bg-card p-2 shadow-soft transition-colors hover:border-stamp/35">
                 <Link
                   // A kept case has no court page yet: it opens the conversation instead.
                   href={c.kept ? "/" : `/case/${c.cnr}?lang=${chosen ?? c.lang}`}
@@ -134,13 +138,19 @@ export function MyCases() {
                       headers: { "Content-Type": "application/json", "X-Session-Id": sessionId() },
                       body: JSON.stringify({ cnr: c.cnr }),
                     }).catch(() => undefined);
-                    setList(merge(recentCases(), server).filter((x) => x.cnr !== c.cnr));
+                    setLeaving((l) => [...l, c.cnr]);
                     toast(`${ui(lang).removed}: ${c.title}`);
+                    window.setTimeout(() => {
+                      setList(merge(recentCases(), server).filter((x) => x.cnr !== c.cnr));
+                      setLeaving((l) => l.filter((x) => x !== c.cnr));
+                    }, 240);
                   }}
                   className="press grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-tareekh/10 hover:text-tareekh"
                 >
                   <Trash2 className="size-[1.1rem]" aria-hidden />
                 </button>
+                </div>
+                </div>
               </li>
             );
           })}

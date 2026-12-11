@@ -197,6 +197,25 @@
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
+  /* Hover, selection and focus colours ease rather than snap. Colour only:
+     nothing moves, so it costs nothing and never feels slow. */
+  a,
+  button,
+  summary,
+  input,
+  textarea,
+  select,
+  [role="button"],
+  [role="tab"],
+  [role="radio"],
+  [role="checkbox"],
+  [role="switch"],
+  [role^="menuitem"],
+  [role="option"] {
+    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow, opacity;
+    transition-duration: 150ms;
+    transition-timing-function: ease;
+  }
   :focus-visible {
     outline: 3px solid color-mix(in srgb, var(--stamp) 55%, transparent);
     outline-offset: 2px;
@@ -262,6 +281,81 @@ textarea {
   }
 }
 
+/*
+  Show more / show less: the height eases open and shut (grid rows 0fr→1fr,
+  interruptible mid-way), the content fades in a beat behind it.
+*/
+.expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms var(--ease-out), visibility 0s 220ms;
+  visibility: hidden;
+}
+.expand > * {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.expand[data-open="true"] {
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 260ms var(--ease-out), visibility 0s;
+  visibility: visible;
+}
+.expand[data-open="true"] > * {
+  opacity: 1;
+  transition: opacity 200ms ease 60ms;
+}
+/* An icon that changes (sun ↔ moon, mic ↔ stop) swaps with a small turn and blur. */
+.swap-in {
+  transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out), filter 180ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.6) rotate(-45deg);
+    filter: blur(2px);
+  }
+}
+/* Menus, tooltips and popovers grow from their trigger with a strong ease-out,
+   and leave faster than they came. (Radix sets the transform origin.) */
+@layer base {
+  .animate-in {
+    --tw-ease: var(--ease-out);
+  }
+  .animate-out {
+    --tw-duration: 120ms;
+  }
+}
+/* While the theme flips, nothing transitions: every colour changes in the same frame. */
+.theme-switching,
+.theme-switching * {
+  transition: none !important;
+}
+
+/* Between pages: the old page leaves fast, the new one settles a beat later. */
+/* The header, footer and canvas don't fade: only the page content moves. */
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(.page-out) {
+  animation: 120ms ease-out both page-fade reverse;
+}
+::view-transition-new(.page-in) {
+  animation: 220ms var(--ease-out) 60ms both page-fade, 300ms var(--ease-out) 60ms both page-rise;
+}
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes page-rise {
+  from {
+    transform: translateY(6px);
+  }
+}
+
 /* Mic level ring: scaled from the live input level by the recorder. */
 .mic-level {
   transition: transform 90ms linear, opacity 160ms ease;
@@ -292,6 +386,21 @@ textarea {
   }
   .mic-level {
     transition: none;
+  }
+  .expand,
+  .expand[data-open="true"],
+  .swap-in {
+    transition-duration: 0s;
+  }
+  .expand > *,
+  .expand[data-open="true"] > * {
+    transition: opacity 150ms ease;
+  }
+  ::view-transition-new(.page-in) {
+    animation: 150ms ease both page-fade;
+  }
+  ::view-transition-old(.page-out) {
+    animation: 100ms ease both page-fade reverse;
   }
 }
 @keyframes fade {
