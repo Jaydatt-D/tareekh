@@ -148,7 +148,8 @@ export function RemindForm({
     try {
       const res = await fetch(`/api/v1/cases/${cnr}/subscribe`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        // Whose reminder it is: it follows their own updates to the case.
+        headers: { "Content-Type": "application/json", "X-Session-Id": sessionId() },
         body: JSON.stringify(
           onTelegram
             ? { sessionId: sessionId(), channel: "telegram", lang }

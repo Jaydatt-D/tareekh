@@ -44,9 +44,12 @@ describe("a paper whose case isn't in the records", () => {
 
     const mine = await runTurn({ sessionId: s, channel: "web", text: "my cases", source: "typed", lang: "en" });
     expect(mine.options?.[0].label).toContain("Zoya Fernandes vs Iqbal Qureshi");
+    // Now their own case: it opens like any other, with no "told by you" tags.
     const picked = await runTurn({ sessionId: s, channel: "web", action: "choose", choice: entry.cnr, lang: "en" });
-    expect(picked.text).toContain("Zoya Fernandes vs Iqbal Qureshi");
-    expect(picked.text).toContain(phrases("en").notCheckedYet);
+    expect(picked.kind).toBe("answer");
+    expect(picked.text).not.toMatch(/told/i);
+    expect(picked.card).toMatchObject({ title: "Zoya Fernandes – Iqbal Qureshi", addedByYou: true });
+    expect(picked.card?.next?.date).toBe(inDays(20));
   });
 
   it("a future date on the paper gets a reminder on Telegram", async () => {

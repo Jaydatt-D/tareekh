@@ -111,6 +111,8 @@ export function telegramBody(result: TurnResult): string {
       body += `\n(${src.kind === "live" && !result.card.outdated ? l.liveData : l.savedCopy} · ${l.checked} ${when})`;
     }
   }
+  // The general-advice note, last and set apart.
+  if (result.footnote) body += `\n\n* ${result.footnote}`;
   return body;
 }
 

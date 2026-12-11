@@ -43,11 +43,15 @@ export type CaseCard = {
   /** by: "you" when the date is one the person told us and the court record doesn't show yet. */
   next?: { date: string; label: string; weekday: string; relative: string; daysAway: number; what: string; purposeRaw: string; by: "court" | "you" };
   last?: { date: string; label: string; what: string; purposeRaw: string; by?: "you" };
-  /** The court record and the person's diary give different next dates. */
+  /** The person's next date is shown; the court record shows this other one. */
   conflict?: { court: string; you: string };
+  /** The person told us the case was decided (and how). */
+  decidedByYou?: boolean;
+  /** A case the person added themselves: not in the court records we reach. */
+  addedByYou?: boolean;
   /** index: where the case is, counting the person's updates; courtIndex: by the court record alone. */
   journey: { steps: { stage: StageCode; name: string; means: string }[]; index: number; courtIndex: number; byYou: boolean; done: boolean; detour?: string; typical?: string };
-  disposed?: { date?: string; label?: string; nature?: string };
+  disposed?: { date?: string; label?: string; nature?: string; byYou?: boolean };
   latestOrder?: { date: string; label: string; text: string; plain?: string };
   /** Hearing-day help: courtroom, rough time, what to bring. */
   hearingDay?: { title: string; lines: string[]; ask: string };
@@ -56,7 +60,7 @@ export type CaseCard = {
   /** What a person can say happened at a hearing: this case's route, and an adjournment. */
   updateStages: { stage: StageCode; name: string; also?: StageCode[] }[];
   /** The person's diary for this case, newest first. */
-  diary: { id: number; happenedOn: string; label: string; stageName?: string; nextDate?: string; nextLabel?: string; note?: string; by: DiaryEntry["by"] }[];
+  diary: { id: number; happenedOn: string; label: string; stage?: StageCode; stageName?: string; nextDate?: string; nextLabel?: string; nextStage?: StageCode; note?: string; outcome?: DiaryEntry["outcome"]; noNext?: boolean; by: DiaryEntry["by"] }[];
   stats: { daysPending?: number; hearings: number };
   source: { kind: CaseRecord["source"]["kind"]; provider: string; observedAt: string };
   outdated: boolean;
@@ -64,10 +68,10 @@ export type CaseCard = {
 };
 
 /**
- * The card. With diary entries, the person's own updates are laid over the
- * court record (see core/diary/overlay): marked as theirs, and never
- * overriding a later court date. The facts (and so the spoken answer) stay
- * the court record's alone.
+ * The card. With diary entries, the person's own updates are applied to the
+ * court record (see core/diary/overlay): the newest information wins, marked
+ * as theirs, and a different court date is named beside it. The facts are
+ * the case as the person knows it, the same ones the spoken answer uses.
  */
 export async function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?: boolean; now?: Date; diary?: DiaryEntry[] } = {}): Promise<CaseCard> {
   const pl = phraseLang(lang);
@@ -78,7 +82,7 @@ export async function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?
   record = view.record;
   const pos = journeyPosition(record);
   const last = [...record.hearings].reverse().find((h) => h.date <= today);
-  const ledger = buildLedger(court, pl, now);
+  const ledger = buildLedger(record, pl, now);
   const order = record.orders.at(-1);
   const petitioner = partyName(record.petitioners[0], pl);
   const respondent = partyName(record.respondents[0], pl);
@@ -112,6 +116,8 @@ export async function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?
         : undefined,
     last: last ? { date: last.date, label: shortDate(last.date, pl), what: stageText(last.stage, pl).last, purposeRaw: last.purposeRaw, ...(last.by ? { by: last.by } : {}) } : undefined,
     conflict: view.conflict ? { court: shortDate(view.conflict.court, pl), you: shortDate(view.conflict.you, pl) } : undefined,
+    ...(view.decidedBy ? { decidedByYou: true } : {}),
+    ...(court.source.kind === "mine" ? { addedByYou: true } : {}),
     journey: {
       steps: pos.steps.map((s) => ({ stage: s.stage, name: stageText(s.stage, pl).name, means: stageText(s.stage, pl).means })),
       index: view.index,
@@ -124,7 +130,7 @@ export async function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?
       typical: durationSentence(record, pl, await insights.typical(record)),
     },
     disposed: record.status.disposed
-      ? { date: record.status.decisionDate, label: record.status.decisionDate ? shortDate(record.status.decisionDate, pl) : undefined, nature: record.status.nature }
+      ? { date: record.status.decisionDate, label: record.status.decisionDate ? shortDate(record.status.decisionDate, pl) : undefined, nature: record.status.nature, ...(view.decidedBy ? { byYou: true } : {}) }
       : undefined,
     hearingDay: hearingDay(record, pl),
     latestOrder: order?.text ? { date: order.date, label: shortDate(order.date, pl), text: order.text, plain: plainOrder(order.text, pl) } : undefined,
@@ -139,6 +145,10 @@ export async function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?
       ...(e.stage ? { stageName: stageText(e.stage, pl).name } : {}),
       ...(e.nextDate ? { nextDate: e.nextDate, nextLabel: shortDate(e.nextDate, pl) } : {}),
       ...(e.note ? { note: e.note } : {}),
+      ...(e.outcome ? { outcome: e.outcome } : {}),
+      ...(e.noNext ? { noNext: true } : {}),
+      ...(e.nextStage ? { nextStage: e.nextStage } : {}),
+      ...(e.stage ? { stage: e.stage } : {}),
       by: e.by,
     })),
     stats: {

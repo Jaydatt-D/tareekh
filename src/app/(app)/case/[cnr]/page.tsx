@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { cookies, headers } from "next/headers";
+import { notFound, unstable_rethrow } from "next/navigation";
 import { ArrowLeft, Bell } from "lucide-react";
 import { speech } from "@/adapters";
-import { isValidCnr, normalizeCnr } from "@/core/cnr/cnr";
-import { composeAnswer } from "@/core/grounding/templates";
+import { isCaseId, normalizeCnr } from "@/core/cnr/cnr";
+import { MORE } from "@/core/diary/words-more";
 import { isLang } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
 import { caseCard } from "@/services/case-card";
-import { caseService } from "@/services/case-service";
+import { myCase, ownerOf, sessionFrom, summaryFor } from "@/services/my-case";
 import { CaseWorkspace } from "@/components/app/case-workspace";
 import { ListenButton, RemindForm } from "@/components/app/case-actions";
 import { TelegramLink } from "@/components/app/telegram-link";
@@ -22,15 +23,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Case ${normalizeCnr((await params).cnr)}` };
 }
 
+/** Whose page it is (the cookie the app sets): their updates, or the case they added. */
+async function pageSession(): Promise<string | undefined> {
+  try {
+    return sessionFrom(await headers(), (await cookies()).get("tareekh_sid")?.value);
+  } catch (err) {
+    unstable_rethrow(err);
+    // Drawn outside a request (a test): no one's own updates.
+    return undefined;
+  }
+}
+
 export default async function CasePage({ params, searchParams }: Props) {
   const cnr = normalizeCnr((await params).cnr);
   const { lang: langParam, tab } = await searchParams;
   const lang = isLang(langParam) ? langParam : "hi";
-  if (!isValidCnr(cnr)) notFound();
-  const res = await caseService.get(cnr);
+  if (!isCaseId(cnr)) notFound();
+  const res = await myCase(await ownerOf(await pageSession()), cnr);
   if (!res) notFound();
-  const card = await caseCard(res.record, lang, { outdated: res.outdated });
-  const summary = composeAnswer(res.record, lang, { outdated: res.outdated }).text;
+  const card = await caseCard(res.base, lang, { outdated: res.outdated, diary: res.entries });
+  const summary = summaryFor(res, lang);
   // Only a clip already stored (free). A new one is made when Listen is tapped.
   const audio = await speech.cached(summary, lang).catch(() => null);
   const l = ui(lang);
@@ -63,7 +75,7 @@ export default async function CasePage({ params, searchParams }: Props) {
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">{l.remindHint}</p>
             <div className="mt-4">
-              <RemindForm cnr={cnr} lang={lang} disabled={!card.next} />
+              {res.own ? <p className="text-sm text-ink/80">{MORE[lang].ownRemind}</p> : <RemindForm cnr={cnr} lang={lang} disabled={!card.next} />}
             </div>
           </section>
           <TelegramLink cnr={cnr} lang={lang} framed />

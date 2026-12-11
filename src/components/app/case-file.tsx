@@ -7,7 +7,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowUpRight, Bell, Briefcase, CalendarClock, ChevronDown, FileText, History, Hourglass, Landmark, ListOrdered, PencilLine, Phone, Scale, Volume2 } from "lucide-react";
+import { ArrowUpRight, Bell, Briefcase, CalendarClock, ChevronDown, FileText, History, Hourglass, Landmark, ListOrdered, PencilLine, Phone, Scale, Volume2 } from "lucide-react";
 import { ORDER_PHRASES } from "@/core/orders/phrases";
 import type { CaseCard } from "@/services/case-card";
 import type { Lang } from "@/core/domain/types";
@@ -17,6 +17,8 @@ import { CalendarLeaf } from "@/components/app/calendar-leaf";
 import { Journey } from "@/components/app/journey";
 import { CaseTimeline } from "@/components/app/case-timeline";
 import { DIARY } from "@/core/diary/words";
+import { MORE } from "@/core/diary/words-more";
+import { isOutcome } from "@/core/diary/overlay";
 import { SourceStamp } from "@/components/app/source-stamp";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -28,6 +30,7 @@ export function CaseFile({
   compact = false,
   showOpenLink = true,
   showTimeline = true,
+  onSetStage,
 }: {
   card: CaseCard;
   lang: Lang;
@@ -36,12 +39,16 @@ export function CaseFile({
   showOpenLink?: boolean;
   /** The case page shows the full timeline in its own tab. */
   showTimeline?: boolean;
+  /** The case page: a step on the progress can be picked as where the case is now. */
+  onSetStage?: (stage: string) => void;
 }) {
   const l = ui(lang);
   const bcp47 = LANGS[lang].bcp47;
   const [orderOpen, setOrderOpen] = useState(false);
   const step = card.journey.index + 1;
   const w = DIARY[lang];
+  const m = MORE[lang];
+  const own = card.cnr.startsWith("PAPER-");
 
   return (
     <article lang={lang} className="overflow-hidden rounded-xl border bg-card p-1.5 shadow-soft">
@@ -55,7 +62,7 @@ export function CaseFile({
           <div>
             <p className="text-xl font-semibold">{l.disposedOn}</p>
             {card.disposed.label && <p className="tnum text-lg font-semibold text-ink">{card.disposed.label}</p>}
-            {card.disposed.nature && <p className="text-sm text-muted-foreground">{card.disposed.nature}</p>}
+            {card.disposed.nature && <p className="text-sm text-muted-foreground">{isOutcome(card.disposed.nature) ? m.outcomes[card.disposed.nature] : card.disposed.nature}</p>}
           </div>
         </div>
       ) : null}
@@ -71,26 +78,17 @@ export function CaseFile({
         <p className="tnum mt-0.5 text-sm text-muted-foreground [overflow-wrap:anywhere]">
           {card.caseType}
           {card.caseNumber ? ` ${card.caseNumber}` : ""}
-          <span className="ml-2 whitespace-nowrap">CNR {card.displayCnr}</span>
+          {!own && <span className="ml-2 whitespace-nowrap">CNR {card.displayCnr}</span>}
         </p>
       </header>
 
       <div className="grid gap-2 px-2.5 pt-3 pb-1">
-        {card.conflict && (
-          // The court record and the person's update disagree on the date: say both.
-          <p role="note" className="flex gap-2 rounded-lg bg-amber-soft px-3.5 py-3 text-[0.95rem] leading-snug text-amber-ink">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-            {w.conflictNote(card.conflict.court, card.conflict.you)}
-          </p>
-        )}
         {card.next && (
           <Row icon={<CalendarClock aria-hidden />} label={l.nextTime}>
             <p className="text-[1.08rem] leading-snug font-semibold text-ink">{card.next.what}</p>
-            {card.next.by === "you" ? (
-              <p className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-amber-soft px-2 py-0.5 text-sm text-amber-ink">{w.aheadNote}</p>
-            ) : (
-              card.next.purposeRaw && <p className="mt-0.5 text-sm text-muted-foreground">“{card.next.purposeRaw}”</p>
-            )}
+            {card.next.by !== "you" && card.next.purposeRaw && <p className="mt-0.5 text-sm text-muted-foreground">“{card.next.purposeRaw}”</p>}
+            {/* The court record shows another date: one plain line, to check. */}
+            {card.conflict && <p className="tnum mt-1 text-sm text-muted-foreground">{m.courtShowsNote(card.conflict.court)}</p>}
           </Row>
         )}
         {card.last && (
@@ -129,8 +127,9 @@ export function CaseFile({
           label={l.journey}
           stepOf={card.journey.done ? l.disposedOn : l.stepOf(step, card.journey.steps.length)}
           courtIndex={card.journey.courtIndex}
-          byYou={card.journey.byYou}
-          words={{ here: w.here, movedByYou: w.movedByYou, courtRecord: w.courtRecord, tapStep: w.tapStep }}
+          words={{ here: w.here, movedByYou: w.here, courtRecord: w.courtRecord, tapStep: w.tapStep }}
+          onSetStage={onSetStage}
+          setHereLabel={m.setHere}
         />
         {card.journey.typical && !compact && (
           <p className="mt-4 flex gap-2 rounded-xl bg-paper px-3 py-2.5 text-sm leading-snug text-ink/80">

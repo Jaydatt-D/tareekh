@@ -9,6 +9,7 @@ import { stopRemindersCommand } from "@/core/nlu/commands";
 import { isNo, isYes, mergeUnderstanding, understandByRules } from "@/core/nlu/rules";
 import { RULES, RULE_TOPICS, ruleAsked } from "@/core/rules/topics";
 import { DIARY } from "@/core/diary/words";
+import { MORE } from "@/core/diary/words-more";
 import { SMALL_TALK } from "@/core/i18n/small-talk";
 import { LANG_CODES } from "@/core/domain/types";
 import { useMemoryDbForTests } from "@/platform/db";
@@ -44,7 +45,8 @@ describe("a case update by voice", () => {
 
     const saved = await runTurn({ sessionId: s, channel: "web", text: "haan", source: "browser" });
     expect(saved.kind).toBe("diary_saved");
-    expect(saved.text).toContain(DIARY.hi.saved);
+    // Saved, and the new date is the one reminders follow now.
+    expect(saved.text).toContain(MORE.hi.savedNext("15 जनवरी"));
     const entries = await caseDiary.list(s, "BRPT010012342023");
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ stage: "evidence", by: "said" });

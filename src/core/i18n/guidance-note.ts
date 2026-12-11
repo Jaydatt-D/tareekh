@@ -24,3 +24,19 @@ export function guidanceNote(lang: Lang, roman = false): string {
   if (roman && lang !== "en") return lang === "hi" ? ROMAN_HI : NOTE.en;
   return NOTE[lang] ?? NOTE.en;
 }
+
+const ALL = [...Object.values(NOTE), ROMAN_HI];
+
+/**
+ * The reply without the note, and the note on its own (no brackets), so it
+ * can be shown small under the reply. A reply without it comes back as is.
+ */
+export function splitNote(text: string): { text: string; note?: string } {
+  for (const n of ALL) {
+    const i = text.indexOf(n);
+    if (i < 0) continue;
+    const rest = `${text.slice(0, i)} ${text.slice(i + n.length)}`.replace(/[ \t]+\n/g, "\n").replace(/[ \t]{2,}/g, " ").trim();
+    return { text: rest, note: n.slice(1, -1) };
+  }
+  return { text };
+}

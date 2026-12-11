@@ -19,6 +19,8 @@ export type Subscription = {
   channel: DeliveryChannel;
   lang: Lang;
   relation: Relation;
+  /** Whose reminder it is (their conversation), so it follows the date they told us. */
+  ownerId?: string;
   consentAt: string;
   active: boolean;
   createdAt: string;
@@ -74,6 +76,7 @@ function mapSub(r: Row): Subscription {
     channel: r.channel as DeliveryChannel,
     lang: r.lang as Lang,
     relation: r.relation === "family" ? "family" : "self",
+    ...(r.owner_id ? { ownerId: String(r.owner_id) } : {}),
     consentAt: String(r.consent_at),
     active: Boolean(num(r.active)),
     createdAt: String(r.created_at),
@@ -87,20 +90,30 @@ export function deliveryChannelFor(channel: Channel, contact?: string): Delivery
 }
 
 export const subscriptions = {
-  async upsert(input: { cnr: string; contact: string; channel: DeliveryChannel; lang: Lang; relation?: Relation }): Promise<Subscription> {
+  async upsert(input: { cnr: string; contact: string; channel: DeliveryChannel; lang: Lang; relation?: Relation; ownerId?: string }): Promise<Subscription> {
     const now = nowIso();
     await (await store()).run(
-      `INSERT INTO subscriptions (cnr, contact, channel, lang, relation, consent_at, active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)
-       ON CONFLICT(cnr, contact) DO UPDATE SET channel = excluded.channel, lang = excluded.lang, relation = excluded.relation, active = 1`,
+      `INSERT INTO subscriptions (cnr, contact, channel, lang, relation, owner_id, consent_at, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+       -- Whose updates the reminder follows: only an owner proven to own the
+       -- contact is ever passed in, so a proven sign-up sets it and an
+       -- unproven one (a number typed on the web) leaves it as it was.
+       ON CONFLICT(cnr, contact) DO UPDATE SET channel = excluded.channel, lang = excluded.lang, relation = excluded.relation,
+         owner_id = COALESCE(excluded.owner_id, subscriptions.owner_id), active = 1`,
       input.cnr,
       input.contact,
       input.channel,
       input.lang,
       input.relation ?? "self",
+      input.ownerId ?? null,
       now,
       now,
     );
     return (await this.find(input.cnr, input.contact))!;
+  },
+
+  /** The reminders one person set up for one case. */
+  async forOwner(ownerId: string, cnr: string): Promise<Subscription[]> {
+    return (await (await store()).all("SELECT * FROM subscriptions WHERE owner_id = ? AND cnr = ? AND active = 1", ownerId, cnr)).map(mapSub);
   },
 
   async find(cnr: string, contact: string): Promise<Subscription | undefined> {
@@ -158,6 +171,15 @@ export const outbox = {
     );
     if (inserted) return this.get(num(inserted.id));
     if (!input.dedupeKey) return undefined;
+    // Cancelled when the date moved away, and now the date is back: plan it again.
+    await db.run(
+      "UPDATE outbox SET status = 'pending', text = ?, channel = ?, lang = ?, scheduled_for = ?, attempts = 0, error = NULL WHERE dedupe_key = ? AND status = 'cancelled'",
+      input.text,
+      input.channel,
+      input.lang,
+      input.scheduledFor,
+      input.dedupeKey,
+    );
     const existing = await db.get("SELECT * FROM outbox WHERE dedupe_key = ?", input.dedupeKey);
     return existing ? toItem(existing) : undefined;
   },
@@ -251,6 +273,19 @@ export const outbox = {
     return db.run(
       "UPDATE outbox SET status = 'cancelled' WHERE cnr = ? AND kind = ? AND status = 'pending' AND (dedupe_key IS NULL OR dedupe_key NOT LIKE ?)",
       cnr,
+      kind,
+      `%:${keepDate}`,
+    );
+  },
+
+  /** Like cancelPending, for one contact only (one person's reminders follow their own date). */
+  async cancelPendingFor(cnr: string, contact: string, kind: OutboxKind, keepDate?: string): Promise<number> {
+    const db = await store();
+    if (!keepDate) return db.run("UPDATE outbox SET status = 'cancelled' WHERE cnr = ? AND contact = ? AND kind = ? AND status = 'pending'", cnr, contact, kind);
+    return db.run(
+      "UPDATE outbox SET status = 'cancelled' WHERE cnr = ? AND contact = ? AND kind = ? AND status = 'pending' AND (dedupe_key IS NULL OR dedupe_key NOT LIKE ?)",
+      cnr,
+      contact,
       kind,
       `%:${keepDate}`,
     );

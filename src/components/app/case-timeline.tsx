@@ -1,18 +1,16 @@
 "use client";
 
 // Every date in the case, newest first: the court record's hearings and the
-// days the person told us about, told apart at a glance (a solid dot is the
-// court's, a dashed ring is theirs). Between dates, how long they waited.
+// person's own updates, in one list. Between dates, how long they waited.
 // Tap a date to read what that stage means and the court's own words.
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { ChevronDown, Trash2 } from "lucide-react";
 import type { CaseCard } from "@/services/case-card";
 import type { DiaryWords } from "@/core/diary/words";
 import { cn } from "@/lib/utils";
 
 type Item = CaseCard["timeline"][number];
-type Filter = "all" | "court" | "you";
 
 export function CaseTimeline({
   items,
@@ -29,30 +27,13 @@ export function CaseTimeline({
   onRemove?: (entryId: number) => void;
   moreLabel?: string;
 }) {
-  const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(!limit);
-  const hasYours = items.some((t) => t.by === "you" || t.note);
-  const shown = useMemo(() => items.filter((t) => filter === "all" || (filter === "you" ? t.by === "you" || Boolean(t.note) : t.by !== "you")), [items, filter]);
+  const shown = items;
   const visible = all || !limit ? shown : shown.slice(0, limit);
 
   return (
     <div>
-      {hasYours && (
-        <div role="group" className="mb-4 flex flex-wrap gap-1.5">
-          {(["all", "court", "you"] as const).map((f) => (
-            <button
-              key={f}
-              type="button"
-              aria-pressed={filter === f}
-              onClick={() => setFilter(f)}
-              className={cn("press h-9 rounded-full px-3.5 text-sm font-medium", filter === f ? "bg-stamp text-white" : "bg-paper text-ink/80 hover:bg-ink/5")}
-            >
-              {f === "all" ? words.all : f === "court" ? words.courtRecord : words.yours}
-            </button>
-          ))}
-        </div>
-      )}
       <ol className="relative">
         {visible.map((h, i) => {
           const key = `${h.date}-${h.by ?? "court"}-${h.entryId ?? i}`;
@@ -66,13 +47,12 @@ export function CaseTimeline({
                   aria-hidden
                   className={cn(
                     "relative mt-1.5 size-2.5 rounded-full ring-4 ring-card",
-                    yours ? "border-2 border-dashed border-amber bg-card" : h.future ? "bg-stamp" : "bg-route-todo",
+                    h.future ? "bg-stamp" : "bg-route-todo",
                   )}
                 />
                 <span className={cn("tnum text-sm font-semibold", h.future ? "text-stamp" : "text-ink")}>{h.label}</span>
                 <span className="min-w-0 [overflow-wrap:anywhere]">
                   <span className="font-medium">{h.stageName}</span>
-                  {yours && <span className="ml-2 inline-block rounded-md bg-amber-soft px-1.5 py-0.5 align-middle text-xs font-medium text-amber-ink">{words.youTold}</span>}
                   {h.gapDays !== undefined && h.gapDays > 0 && <span className="tnum block text-xs text-muted-foreground">{words.later(h.gapDays)}</span>}
                 </span>
                 <ChevronDown className={cn("mt-1 size-4 text-muted-foreground transition-transform duration-200", isOpen && "rotate-180")} aria-hidden />
@@ -87,11 +67,7 @@ export function CaseTimeline({
                       </p>
                     )}
                     {h.business && <p className="text-sm text-muted-foreground">{h.business}</p>}
-                    {h.note && (
-                      <p className="text-sm text-amber">
-                        {words.youTold}: “{h.note}”
-                      </p>
-                    )}
+                    {h.note && <p className="text-sm text-muted-foreground">“{h.note}”</p>}
                     {onRemove && h.entryId && (
                       <button type="button" onClick={() => onRemove(h.entryId!)} className="press inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink">
                         <Trash2 className="size-4" aria-hidden /> {words.remove}
