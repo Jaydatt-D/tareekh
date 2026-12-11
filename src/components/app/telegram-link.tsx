@@ -58,7 +58,7 @@ function Frame({ children }: { children: React.ReactNode }) {
       aria-label="Telegram"
     >
       <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
-        <Send className="size-[1.05rem] text-[#17679A]" aria-hidden /> Telegram
+        <Send className="size-[1.05rem]" aria-hidden /> Telegram
       </h2>
       <div>{children}</div>
     </section>
@@ -155,7 +155,7 @@ function LinkBody({ cnr, lang }: { cnr?: string; lang: Lang }) {
           <button
             type="button"
             onClick={() => void answer(true)}
-            className="press inline-flex h-11 items-center gap-2 rounded-lg bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87]"
+            className="press inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90"
           >
             <Send className="size-4" aria-hidden /> {l.tgClaimYes}
           </button>
@@ -203,7 +203,7 @@ function LinkBody({ cnr, lang }: { cnr?: string; lang: Lang }) {
       <button
         type="button"
         onClick={() => void newCode()}
-        className="press inline-flex h-11 items-center gap-2 rounded-lg bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87]"
+        className="press inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90"
       >
         <Send className="size-4" aria-hidden /> {l.tgContinue}
       </button>
@@ -216,7 +216,7 @@ function LinkBody({ cnr, lang }: { cnr?: string; lang: Lang }) {
           href={code.botUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="press inline-flex h-11 items-center gap-2 rounded-lg bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87]"
+          className="press inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90"
         >
           <Send className="size-4" aria-hidden /> {l.tgContinue}
         </a>

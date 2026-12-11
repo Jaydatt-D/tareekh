@@ -105,8 +105,7 @@ export function telegramBody(result: TurnResult): string {
     const head = result.card.next ? `📅 ${l.nextDate}: ${result.card.next.label}, ${result.card.next.weekday}\n\n` : "";
     body = `${head}${result.text}\n\n${phrases(result.lang).needsCheck}`;
     const src = result.card.source;
-    if (src.kind === "sample") body += `\n(${l.sampleData})`;
-    else {
+    if (src.kind !== "sample") {
       // Where the answer came from and when the court record was checked, as on the web.
       const when = new Intl.DateTimeFormat(LANGS[result.lang].bcp47, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(src.observedAt));
       body += `\n(${src.kind === "live" && !result.card.outdated ? l.liveData : l.savedCopy} · ${l.checked} ${when})`;

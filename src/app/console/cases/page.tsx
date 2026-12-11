@@ -75,7 +75,6 @@ export default async function ConsoleCases() {
     { label: "cases", n: rows.length },
     { label: "tracked", n: rows.filter((x) => x.tracked).length },
     { label: "hearings in 7 days", n: rows.filter((x) => x.r.nextHearing && !x.r.status.disposed && daysBetween(today, x.r.nextHearing.date) >= 0 && daysBetween(today, x.r.nextHearing.date) <= 7).length },
-    { label: "from sample data", n: rows.filter((x) => x.r.source.kind === "sample").length },
   ];
 
   return (
@@ -124,7 +123,7 @@ export default async function ConsoleCases() {
                         <Steps index={pos.index} total={pos.steps.length} done={pos.done} />
                       </div>
                       <div className="mt-1.5 xl:hidden">
-                        <Pill value={r.source.kind} />
+                        {r.source.kind !== "sample" && <Pill value={r.source.kind} />}
                       </div>
                     </td>
                     <td className={cn(td, "hidden w-52 lg:table-cell")}>
@@ -140,8 +139,8 @@ export default async function ConsoleCases() {
                       <Subscribers tracked={tracked} n={n} />
                     </td>
                     <td className={cn(td, "hidden w-48 xl:table-cell")}>
-                      <Pill value={r.source.kind} />
-                      <div className="mt-1 text-[0.8125rem] text-muted-foreground">{r.source.provider}</div>
+                      {r.source.kind !== "sample" && <Pill value={r.source.kind} />}
+                      {r.source.kind !== "sample" && <div className="mt-1 text-[0.8125rem] text-muted-foreground">{r.source.provider}</div>}
                       <div className="tnum text-[0.8125rem] whitespace-nowrap text-muted-foreground">checked {fmtTime(r.source.observedAt)}</div>
                     </td>
                   </tr>
@@ -157,7 +156,7 @@ export default async function ConsoleCases() {
                     <Link href={`/case/${r.cnr}?lang=en`} className="min-w-0 font-semibold hover:text-stamp hover:underline">
                       {title}
                     </Link>
-                    <Pill value={r.source.kind} />
+                    {r.source.kind !== "sample" && <Pill value={r.source.kind} />}
                   </div>
                   <p className="mt-0.5 text-sm text-muted-foreground">{r.court.name}</p>
                   <p className="text-[0.8125rem] text-muted-foreground">

@@ -142,7 +142,7 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
             type="button"
             disabled={disabled || state.kind === "busy"}
             onClick={(e) => void submit(e, true)}
-            className="press inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#17679A] px-5 font-semibold text-white hover:bg-[#135a87] disabled:opacity-50"
+            className="press inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
           >
             <Send className="size-4" aria-hidden /> {l.remindTelegram}
           </button>

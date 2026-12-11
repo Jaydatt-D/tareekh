@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { todayIst } from "@/core/speech/format";
-import { ArrowRight, BellRing, CircleCheck, Database, FolderOpen, HandHelping, MessagesSquare, Radar, ShieldCheck, Sparkles, Timer, TriangleAlert } from "lucide-react";
+import { ArrowRight, BellRing, CircleCheck, FolderOpen, HandHelping, MessagesSquare, Radar, ShieldCheck, Sparkles, Timer, TriangleAlert } from "lucide-react";
 import { LADDER_ORDER } from "@/adapters";
 import { ladderStatus, type ProviderStatus } from "@/platform/registry";
 import { cases } from "@/platform/repositories/cases";
@@ -75,17 +75,8 @@ export default async function ConsoleOverview() {
       href: "/console/system",
       cta: "See logs",
     });
-  const courts = serving(ladder.courts);
-  if (ladder.courts.find((p) => p.state === "ready" && !STAND_IN.has(p.id) && p.id !== "cache") === undefined)
-    attention.push({
-      tone: "warn",
-      icon: <Database />,
-      text: "Case records come from the sample data",
-      detail: "No live court source is set, so answers use fictional sample cases. Set an eCourts or Firecrawl key for real records.",
-      href: "/console/system",
-      cta: "See setup",
-    });
 
+  const courts = serving(ladder.courts);
   return (
     <>
       <PageTitle
@@ -108,9 +99,9 @@ export default async function ConsoleOverview() {
 
       {/* Needs attention */}
       <section aria-labelledby="attention-h" className={cn("mt-6 overflow-hidden rounded-xl border shadow-soft", attention.length ? "border-signal/60 bg-card" : "bg-card")}>
-        <div className={cn("flex items-center gap-2.5 px-5 py-3", attention.length && "border-b border-signal/40 bg-signal/15")}>
+        <div className={cn("flex items-center gap-2.5 px-5 py-3", attention.length && "border-b border-signal bg-amber-soft text-amber-ink")}>
           {attention.length ? (
-            <span className="size-2.5 rounded-full bg-signal" aria-hidden />
+            <span className="size-2.5 rounded-full bg-amber-ink" aria-hidden />
           ) : (
             <CircleCheck className="size-5 text-seal" aria-hidden />
           )}
@@ -122,7 +113,7 @@ export default async function ConsoleOverview() {
           <ul className="divide-y">
             {attention.map((a) => (
               <li key={a.href + a.text} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
-                <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg [&_svg]:size-[1.15rem]", a.tone === "bad" ? "bg-tareekh/10 text-tareekh" : "bg-amber-soft text-amber")} aria-hidden>
+                <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg [&_svg]:size-[1.15rem]", a.tone === "bad" ? "bg-tareekh/10 text-tareekh" : "bg-amber-soft text-amber-ink")} aria-hidden>
                   {a.icon}
                 </span>
                 <div className="min-w-0 flex-1 basis-64">
@@ -152,7 +143,7 @@ export default async function ConsoleOverview() {
                 const soon = daysBetween(today, date) <= 2;
                 return (
                   <li key={r.cnr} className="flex gap-4 px-5 py-3.5">
-                    <div className={cn("tnum flex w-14 shrink-0 flex-col items-center rounded-lg border py-1.5 leading-none", soon ? "border-signal bg-signal/15" : "bg-muted/50")}>
+                    <div className={cn("tnum flex w-14 shrink-0 flex-col items-center rounded-lg border py-1.5 leading-none", soon ? "border-transparent bg-amber-soft [&>span]:text-amber-ink" : "bg-muted/50")}>
                       <span className="text-[0.8125rem] font-medium text-muted-foreground">{d.toLocaleDateString("en-IN", { month: "short", timeZone: "Asia/Kolkata" })}</span>
                       <span className="mt-1 text-xl font-semibold text-ink">{d.toLocaleDateString("en-IN", { day: "numeric", timeZone: "Asia/Kolkata" })}</span>
                       <span className="mt-1 text-[0.8125rem] text-muted-foreground">{d.toLocaleDateString("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" })}</span>
@@ -170,7 +161,7 @@ export default async function ConsoleOverview() {
                       </p>
                     </div>
                     <div className="hidden shrink-0 sm:block">
-                      <Pill value={r.source.kind} />
+                      {r.source.kind !== "sample" && <Pill value={r.source.kind} />}
                     </div>
                   </li>
                 );

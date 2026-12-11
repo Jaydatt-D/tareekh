@@ -78,7 +78,7 @@ export function CaseFile({
       <div className="grid gap-2 px-2.5 pt-3 pb-1">
         {card.conflict && (
           // The court record and the person's update disagree on the date: say both.
-          <p role="note" className="flex gap-2 rounded-lg bg-amber-soft px-3.5 py-3 text-[0.95rem] leading-snug text-amber">
+          <p role="note" className="flex gap-2 rounded-lg bg-amber-soft px-3.5 py-3 text-[0.95rem] leading-snug text-amber-ink">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
             {w.conflictNote(card.conflict.court, card.conflict.you)}
           </p>
@@ -87,7 +87,7 @@ export function CaseFile({
           <Row icon={<CalendarClock aria-hidden />} label={l.nextTime}>
             <p className="text-[1.08rem] leading-snug font-semibold text-ink">{card.next.what}</p>
             {card.next.by === "you" ? (
-              <p className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-amber-soft px-2 py-0.5 text-sm text-amber">{w.aheadNote}</p>
+              <p className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-amber-soft px-2 py-0.5 text-sm text-amber-ink">{w.aheadNote}</p>
             ) : (
               card.next.purposeRaw && <p className="mt-0.5 text-sm text-muted-foreground">“{card.next.purposeRaw}”</p>
             )}

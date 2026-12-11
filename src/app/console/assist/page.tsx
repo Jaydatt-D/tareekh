@@ -18,7 +18,7 @@ export default async function ConsoleAssist() {
   const item = (a: (typeof list)[number]) => (
     <li key={a.id} className={cn("grid gap-4 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_auto]", a.status === "open" && "border-l-[3px] border-l-signal")}>
       <div className="flex min-w-0 gap-3">
-        <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", a.status === "open" ? "bg-amber-soft text-amber" : "bg-muted text-muted-foreground")} aria-hidden>
+        <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", a.status === "open" ? "bg-amber-soft text-amber-ink" : "bg-muted text-muted-foreground")} aria-hidden>
           {a.kind === "find_case" ? <HandHelping className="size-[1.1rem]" /> : <Scale className="size-[1.1rem]" />}
         </span>
         <div className="min-w-0">

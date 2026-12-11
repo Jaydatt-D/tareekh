@@ -15,7 +15,7 @@ const CAP_LABEL: Record<Capability, { title: string; why: string }> = {
 
 const STATE: Record<ProviderStatus["state"], { label: string; cls: string }> = {
   ready: { label: "Ready", cls: "bg-seal-soft text-seal" },
-  degraded: { label: "Recent errors", cls: "bg-amber-soft text-amber" },
+  degraded: { label: "Recent errors", cls: "bg-amber-soft text-amber-ink" },
   circuit_open: { label: "Paused (circuit open)", cls: "bg-tareekh/10 text-tareekh" },
   key_not_set: { label: "Key not set", cls: "bg-muted text-muted-foreground" },
 };
@@ -72,7 +72,7 @@ export function LadderView({ ladder, compact = false }: { ladder: Record<Capabil
 
 const DOT: Record<ProviderStatus["state"], { label: string; cls: string }> = {
   ready: { label: "Ready", cls: "bg-seal" },
-  degraded: { label: "Recent errors", cls: "bg-amber" },
+  degraded: { label: "Recent errors", cls: "bg-signal" },
   circuit_open: { label: "Paused", cls: "bg-tareekh" },
   key_not_set: { label: "Not set", cls: "border-[1.5px] border-muted-foreground bg-transparent" },
 };

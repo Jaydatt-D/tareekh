@@ -5,13 +5,15 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  Tareekh design tokens. Three colours carry the whole product:
-  - Navy, the base. In light mode it is the ink and the strong surfaces
-    (buttons, your own words, the date); in dark mode it is the canvas
-    itself. The same navy in both modes, so the product never changes face.
-  - Ivory and ink, the text. Warm paper with ink in light; ivory on navy in dark.
-  - Marigold, the accent, with one job: "act here, this matters now"
-    (the mic, the next date's "in two days", the step the case is on).
+  Tareekh design tokens. Black and white carry the whole product, with no
+  tint of any hue:
+  - Ink, the base. In light mode it is the text and the strong surfaces
+    (buttons, your own words, the date) on white; in dark mode the canvas
+    is a dark grey-black (not jet black) and the strong surfaces are white
+    or a lifted grey.
+  - Yellow, the one colour, with two jobs: "act here, this matters now"
+    (the mic, the next date's "in two days", the step the case is on), and
+    "look at this" (warnings, running low). Text on yellow is always dark.
   Green and red only say done and wrong. One family, Noto Sans, for all
   ten scripts and every size; body text is 17px.
 */
@@ -49,6 +51,8 @@
   --color-seal-foreground: var(--seal-foreground);
   --color-amber: var(--amber);
   --color-amber-soft: var(--amber-soft);
+  /* Text on a yellow chip or banner: dark in both themes. */
+  --color-amber-ink: #1a1a1a;
 
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -81,8 +85,8 @@
   /* Shadows are tinted from --shadow-tint (ink in light, black in dark), never from text colour. */
   --shadow-soft: 0 1px 2px color-mix(in srgb, var(--shadow-tint) 6%, transparent), 0 6px 16px -10px color-mix(in srgb, var(--shadow-tint) 22%, transparent);
   --shadow-float: 0 1px 2px color-mix(in srgb, var(--shadow-tint) 7%, transparent), 0 20px 40px -24px color-mix(in srgb, var(--shadow-tint) 34%, transparent);
-  /* Text on marigold: dark in both themes. */
-  --color-signal-ink: #1c1606;
+  /* Text on yellow: dark in both themes. */
+  --color-signal-ink: #141414;
 
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.75);
@@ -95,26 +99,27 @@
 
 :root {
   color-scheme: light;
-  /* Navy base, ivory paper, marigold accent. Every text pair passes WCAG AA. */
-  --paper: #f6f4ef;
-  --ink: #141a29;
-  --stamp: #1f3a68;
-  --stamp-soft: #e7ebf3;
+  /* Neutral black and white, one yellow. Every text pair passes WCAG AA. */
+  --paper: #f6f6f6;
+  --ink: #141414;
+  --stamp: #141414;
+  --stamp-soft: #ececec;
   --stamp-foreground: #ffffff;
   --tareekh: #b3261e;
   --tareekh-foreground: #ffffff;
-  --board: #1b2d52;
-  /* Text on the board (navy surfaces). */
+  --board: #141414;
+  /* Text on the board (the strong surfaces). */
   --board-ink: #ffffff;
-  --signal: #f0a73c;
-  --route: #2f4f86;
-  --route-todo: #dcdfe6;
+  --signal: #facc15;
+  --route: #3a3a3a;
+  --route-todo: #dedede;
   --seal: #2d6a3e;
   --seal-soft: #e1efe4;
   --seal-foreground: #ffffff;
-  --amber: #8a5600;
-  --amber-soft: #f7ebd3;
-  --shadow-tint: #141a29;
+  /* Warning text on its own (5.1:1 on white); chips and banners use amber-soft with amber-ink. */
+  --amber: #8f6400;
+  --amber-soft: #fde047;
+  --shadow-tint: #000000;
 
   /* Motion: strong ease-out for responses, an iOS-like curve for sheets. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -129,23 +134,23 @@
   --popover-foreground: var(--ink);
   --primary: var(--stamp);
   --primary-foreground: var(--stamp-foreground);
-  --secondary: #eeebe4;
+  --secondary: #efefef;
   --secondary-foreground: var(--ink);
-  --muted: #eeebe4;
-  --muted-foreground: #565d6e;
+  --muted: #efefef;
+  --muted-foreground: #5c5c5c;
   --accent: var(--stamp-soft);
   --accent-foreground: var(--stamp);
   --destructive: var(--tareekh);
-  --border: #e5e1d8;
-  --input: #d5d1c6;
+  --border: #e3e3e3;
+  --input: #d2d2d2;
   --ring: var(--stamp);
   /* Cards 15px, rows and buttons 10px, badges 7px. */
   --radius: 0.625rem;
 
-  --sidebar: #f1eee7;
+  --sidebar: #f0f0f0;
   --sidebar-foreground: var(--ink);
-  --sidebar-border: #e5e1d8;
-  --sidebar-accent: #e6e2d8;
+  --sidebar-border: #e3e3e3;
+  --sidebar-accent: #e5e5e5;
   --sidebar-accent-foreground: var(--ink);
   --sidebar-primary: var(--stamp);
   --sidebar-primary-foreground: var(--stamp-foreground);
@@ -153,42 +158,43 @@
 }
 
 /*
-  Dark: the navy base becomes the canvas, text turns ivory. Links and
-  actions use a lighter navy-blue; marigold keeps its one job. Contrast
-  against the card (#16203a): muted text 7.4:1, link blue 8.1:1.
+  Dark: a dark grey-black canvas (not jet black), cards a step lighter,
+  text off-white. Buttons turn white with dark text; your own words and the
+  date sit on a lifted grey. Yellow keeps its jobs. Contrast against the
+  card (#1e1e1e): muted text 7.3:1, warning yellow 13:1.
 */
 .dark {
   color-scheme: dark;
-  --paper: #0e1628;
-  --ink: #ece8df;
-  --stamp: #a9bff0;
-  --stamp-soft: #1d2b4b;
-  --stamp-foreground: #0e1628;
+  --paper: #161616;
+  --ink: #ececec;
+  --stamp: #f2f2f2;
+  --stamp-soft: #2a2a2a;
+  --stamp-foreground: #161616;
   --tareekh: #ff8a7a;
   --tareekh-foreground: #3a0a05;
-  --board: #223a6a;
+  --board: #2e2e2e;
   --board-ink: #ffffff;
-  --signal: #f2b24c;
-  --route: #7f9ad6;
-  --route-todo: #2a3654;
+  --signal: #facc15;
+  --route: #cfcfcf;
+  --route-todo: #333333;
   --seal: #7fcf94;
-  --seal-soft: #142a22;
+  --seal-soft: #142a1c;
   --seal-foreground: #072511;
-  --amber: #f0b45a;
-  --amber-soft: #2c2414;
+  --amber: #fde047;
+  --amber-soft: #facc15;
   --shadow-tint: #000000;
 
-  --card: #16203a;
-  --popover: #1a2643;
-  --secondary: #1c2846;
-  --muted: #1c2846;
-  --muted-foreground: #a7afc2;
-  --border: #26324f;
-  --input: #34426a;
+  --card: #1e1e1e;
+  --popover: #232323;
+  --secondary: #262626;
+  --muted: #262626;
+  --muted-foreground: #a6a6a6;
+  --border: #2d2d2d;
+  --input: #3d3d3d;
 
-  --sidebar: #111a30;
-  --sidebar-border: #222d49;
-  --sidebar-accent: #1c2846;
+  --sidebar: #121212;
+  --sidebar-border: #262626;
+  --sidebar-accent: #262626;
 }
 
 @layer base {
@@ -262,8 +268,8 @@
 
 /* Selected text and the caret carry the palette too. */
 ::selection {
-  background: var(--board);
-  color: var(--board-ink);
+  background: var(--stamp);
+  color: var(--stamp-foreground);
 }
 input,
 textarea {

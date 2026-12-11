@@ -26,7 +26,7 @@ const STEPS = [
 const TRUST = [
   { icon: FileSearch, title: "Only the court record", line: "A date or number that isn’t in the record is stopped before it is spoken." },
   { icon: Scale, title: "Never advice", line: "It explains; it never predicts or recommends. What to do goes to free legal aid.", help: true },
-  { icon: Stamp, title: "Shows its source", line: "Where each answer came from and when it was checked. Sample data is always marked." },
+  { icon: Stamp, title: "Shows its source", line: "Where each answer came from and when it was checked." },
   { icon: CheckCheck, title: "Reads back first", line: "Nothing is answered until you say yes." },
 ];
 

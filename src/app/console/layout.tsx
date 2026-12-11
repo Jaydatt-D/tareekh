@@ -15,7 +15,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
     <ConsoleShell
       banner={
         !consoleLocked() && (
-          <p className="border-b bg-amber-soft px-4 py-2 text-sm text-amber sm:px-8">
+          <p className="border-b bg-amber-soft px-4 py-2 text-sm text-amber-ink sm:px-8">
             Demo mode: the console is open to anyone. Set <code className="font-semibold">CONSOLE_PASSWORD</code> to require a password.
           </p>
         )

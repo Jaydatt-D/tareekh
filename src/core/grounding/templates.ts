@@ -116,7 +116,7 @@ export function durationSentence(record: CaseRecord, lang: Lang, typical: (Typic
   const s = span(typical.days);
   const spanText = s.unit === "weeks" ? d.weeks(s.n) : d.months(s.n);
   const step = stageText(pos.steps[pos.index].stage, lang).name;
-  const k = d.cases(typical.cases, Boolean(typical.sample));
+  const k = d.cases(typical.cases);
   return `${typical.scope === "court" ? d.court(step, spanText, courtName(record, lang), k) : d.all(step, spanText, k)} ${d.notPromise}`;
 }
 

@@ -25,8 +25,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   // The browser bar matches the page; the theme switch keeps it in step.
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f7f7" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b1112" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f6f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#161616" },
   ],
 };
 

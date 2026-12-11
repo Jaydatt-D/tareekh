@@ -45,7 +45,8 @@ test("My cases follows the chosen language, not the language a case was looked u
   });
   await page.reload();
   await expect(page.getByRole("heading", { name: "My cases" })).toBeVisible();
-  await expect(page.getByText("Sample data")).toBeVisible();
+  // Sample (demo) cases carry no "Sample data" tag.
+  await expect(page.getByText("Sample data")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /राम प्रसाद/ })).toHaveAttribute("href", "/case/BRPT010012342023?lang=en");
 });
 

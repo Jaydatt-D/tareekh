@@ -1,4 +1,4 @@
-// The Tareekh mark and wordmark. The mark is a calendar leaf in peacock with
+// The Tareekh mark and wordmark. The mark is a calendar leaf in ink with
 // the date "11" on it: the hearing date is the product. The wordmark is the
 // name in Devanagari with the Latin name beside it, quieter.
 

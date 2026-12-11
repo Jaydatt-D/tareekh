@@ -106,7 +106,7 @@ export function Journey({
                 <div className="expand" data-open={shown} inert={!shown}>
                   <div>
                     <p className="pb-2 text-[0.95rem] leading-relaxed text-ink/75">{s.means}</p>
-                    {state === "current" && detour && <p className="mb-2 inline-block rounded-lg bg-amber-soft px-2 py-0.5 text-sm text-amber">{detour}</p>}
+                    {state === "current" && detour && <p className="mb-2 inline-block rounded-lg bg-amber-soft px-2 py-0.5 text-sm text-amber-ink">{detour}</p>}
                   </div>
                 </div>
               </div>

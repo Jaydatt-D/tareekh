@@ -126,7 +126,7 @@ export function UpdateCase({ card, lang, onCard }: { card: CaseCard; lang: Lang;
       </div>
 
       {problem && (
-        <p role="alert" className="rounded-lg bg-amber-soft px-3 py-2 text-sm text-amber">
+        <p role="alert" className="rounded-lg bg-amber-soft px-3 py-2 text-sm text-amber-ink">
           {w.problem[problem]}
         </p>
       )}

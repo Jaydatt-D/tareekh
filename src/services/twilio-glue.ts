@@ -17,7 +17,6 @@ export function whatsappBody(result: TurnResult): string {
   if (result.card) {
     const head = result.card.next ? `*${l.nextDate}: ${result.card.next.label}, ${result.card.next.weekday}*\n` : "";
     body = `${head}${result.text}\n\n_${phrases(result.lang).needsCheck}_`;
-    if (result.card.source.kind === "sample") body += `\n(${l.sampleData})`;
   }
   return body;
 }

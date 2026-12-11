@@ -184,7 +184,7 @@ export default async function ConsoleOutbox() {
         actions={<ActionButton url="/api/v1/console/watch" label="Run Case Watch now" variant="quiet" />}
       />
       {!live && (
-        <p className="mb-5 flex gap-2.5 rounded-lg border border-amber/30 bg-amber-soft px-4 py-3 text-sm text-amber">
+        <p className="mb-5 flex gap-2.5 rounded-lg border border-amber-ink/15 bg-amber-soft px-4 py-3 text-sm text-amber-ink">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
             Twilio keys are not set, so WhatsApp messages and calls are marked “simulated” instead of being sent. Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_WHATSAPP_FROM to deliver them.

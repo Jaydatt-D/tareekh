@@ -102,7 +102,8 @@ describe("in conversation (sample mode)", () => {
     const s = `dur-${Math.random()}`;
     await runTurn({ sessionId: s, channel: "web", text: "Ram Prasad versus Shyam Lal, Patna", source: "browser" });
     const answer = await runTurn({ sessionId: s, channel: "web", text: "haan", source: "browser" });
-    expect(answer.card?.journey.typical).toContain("नमूना");
+    expect(answer.card?.journey.typical).toContain("निपटे केसों");
+    expect(answer.card?.journey.typical).not.toContain("नमूना");
     const t = await runTurn({ sessionId: s, channel: "web", text: "kitna bacha hai, kis stage pe hai?", source: "browser" });
     expect(t.kind).toBe("follow_up");
     expect(t.text).toContain("महीने");

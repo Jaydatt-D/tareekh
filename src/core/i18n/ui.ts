@@ -30,7 +30,6 @@ export type UiLabels = {
   nextTime: string;
   journey: string;
   stepOf: (s: number, t: number) => string;
-  sampleData: string;
   /** Continue on Telegram; {bot} is the bot's @username. */
   tgContinue: string;
   tgLinked: string;
@@ -140,7 +139,6 @@ const BASE: Record<BaseLang, UiLabels> = {
     nextTime: "अगली बार",
     journey: "केस का सफ़र",
     stepOf: (s, t) => `${t} में से ${s}वाँ पड़ाव`,
-    sampleData: "नमूना डेटा",
     tgContinue: "Telegram पर जारी रखें",
     tgLinked: "Telegram से जुड़ा ✓",
     tgDisconnect: "हटाएँ",
@@ -245,7 +243,6 @@ const BASE: Record<BaseLang, UiLabels> = {
     nextTime: "Next time",
     journey: "Case journey",
     stepOf: (s, t) => `Step ${s} of ${t}`,
-    sampleData: "Sample data",
     tgContinue: "Continue on Telegram",
     tgLinked: "Linked to Telegram ✓",
     tgDisconnect: "Disconnect",
@@ -350,7 +347,6 @@ const BASE: Record<BaseLang, UiLabels> = {
     nextTime: "पुढच्या वेळी",
     journey: "केसचा प्रवास",
     stepOf: (s, t) => `${t} पैकी ${s}वा टप्पा`,
-    sampleData: "नमुना डेटा",
     tgContinue: "Telegram वर पुढे चला",
     tgLinked: "Telegram शी जोडले ✓",
     tgDisconnect: "काढा",
@@ -455,7 +451,6 @@ const BASE: Record<BaseLang, UiLabels> = {
     nextTime: "পরের বার",
     journey: "মামলার যাত্রা",
     stepOf: (s, t) => `${t}টির মধ্যে ${s} নম্বর ধাপ`,
-    sampleData: "নমুনা তথ্য",
     tgContinue: "Telegram-এ চালিয়ে যান",
     tgLinked: "Telegram-এর সঙ্গে যুক্ত ✓",
     tgDisconnect: "বিচ্ছিন্ন করুন",
@@ -560,7 +555,6 @@ const BASE: Record<BaseLang, UiLabels> = {
     nextTime: "அடுத்த முறை",
     journey: "வழக்கின் பயணம்",
     stepOf: (s, t) => `${t} கட்டங்களில் ${s}-வது`,
-    sampleData: "மாதிரி தரவு",
     tgContinue: "Telegram-இல் தொடருங்கள்",
     tgLinked: "Telegram உடன் இணைந்தது ✓",
     tgDisconnect: "துண்டி",
