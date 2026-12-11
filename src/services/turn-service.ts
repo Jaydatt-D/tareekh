@@ -45,6 +45,7 @@ import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { mergeModelFirst, understandByRules } from "@/core/nlu/rules";
 import { recent, remember } from "@/core/dialogue/memory";
+import { wordsFor } from "@/services/reply-words";
 import { buildLedger } from "@/core/grounding/ledger";
 import type { Conversed } from "@/ports";
 import { matchCases, resolve } from "@/core/resolve/matcher";
@@ -983,7 +984,24 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   // "This was on your photo" only matters while "is this your case?" is open:
   // a later "no" (to legal help, say) is a plain no.
   if (session.stage !== "confirm") session.confirmFromPhoto = undefined;
-  const final = draft ?? say("retry", phrases(session.lang).retry, true);
+  const fixed = draft ?? say("retry", phrases(session.lang).retry, true);
+  // The words: the model says what the app decided (reply-words.ts).
+  const tw = Date.now();
+  const words = await wordsFor(fixed, {
+    lang: session.lang,
+    langPinned: session.langPinned,
+    message: text,
+    history: recent(session),
+    drafted,
+    facts: await openCaseFacts(session),
+    // Reading a photo is not conversation time: its reply may still be worded.
+    spentMs: photo ? 0 : (timings.understand ?? 0),
+  });
+  if (words.by === "model") {
+    timings.compose = Date.now() - tw;
+    providers.compose = providers.compose ?? "llm";
+  }
+  const final: Draft = { ...fixed, text: words.text, ...(words.guardReasons ? { guardReasons: words.guardReasons } : {}) };
 
   // 4. Speak, but on the web and Telegram only when spoken to: a typed
   // message or a tap gets text (and a Listen button), so no paid clip is made

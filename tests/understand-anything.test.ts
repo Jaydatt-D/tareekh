@@ -23,6 +23,9 @@ function heard(intent: string, extra: Record<string, unknown> = {}) {
   return { intent, language: "hi", cnr: null, petitioner: null, respondent: null, court: null, district: null, case_type: null, phone: null, switch_to: null, confidence: 0.9, ...extra };
 }
 
+/** Calls that asked the model what a message means (call 1), not how to word a reply (call 2). */
+const heardCalls = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.filter((c) => String((c[1] as { body?: string } | undefined)?.body ?? "").includes("NEW MESSAGE:")).length;
+
 function model(answer: object | null) {
   const fn = vi.fn(async () =>
     answer ? new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(answer) } }] }), { status: 200 }) : new Response("{}", { status: 429 }),
@@ -63,7 +66,7 @@ describe("loose speech, understood by the model", () => {
   it("switches language when asked loosely, and keeps it", async () => {
     const fn = model(heard("change_language", { switch_to: "ta" }));
     const r = await runTurn({ sessionId: "s-lang", channel: "web", text: "mere papa ko sirf Tamil hi samajh aati hai unke liye bolo", source: "typed" });
-    expect(fn).toHaveBeenCalledTimes(1);
+    expect(heardCalls(fn)).toBe(1);
     expect(r.lang).toBe("ta");
     const s = await sessions.get("s-lang");
     expect(s).toMatchObject({ lang: "ta", langPinned: true, stage: "idle" });
@@ -78,7 +81,7 @@ describe("loose speech, understood by the model", () => {
 
     fn.mockClear();
     const next = await runTurn({ sessionId: "s-lang2", channel: "web", text: "Tamil", source: "typed" });
-    expect(fn).not.toHaveBeenCalled(); // a bare language name is a rule, no model call
+    expect(heardCalls(fn)).toBe(0); // a bare language name is a rule: the model only words the reply
     expect(next.lang).toBe("ta");
     expect((await sessions.get("s-lang2"))?.langPinned).toBe(true);
   });
@@ -198,7 +201,7 @@ describe("yes and no without the model", () => {
     await runTurn({ sessionId: wa, channel: "whatsapp", phone: PHONE, text: "ab ye sab bhejna rehne do bhai", lang: "hi" });
     const fn = model(null);
     const yes = await runTurn({ sessionId: wa, channel: "whatsapp", phone: PHONE, text: "haan", lang: "hi" });
-    expect(fn).not.toHaveBeenCalled();
+    expect(heardCalls(fn)).toBe(0);
     expect(yes.text).toBe(phrases("hi").remindStopped);
   });
 });
