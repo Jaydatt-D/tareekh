@@ -8,7 +8,7 @@ import { consoleAllowed } from "@/app/console/guard";
 
 export const dynamic = "force-dynamic";
 
-// One quiet table. Colour only where something needs doing: a red dot for a
+// Quiet cards, one per key. Colour only where something needs doing: a red dot for a
 // key that fails or is out of credit, the app's yellow for one running low.
 // Everything else is ink and grey. Keys not in use are folded away.
 
@@ -31,88 +31,71 @@ const DOT: Record<Tone, string> = {
 
 const statusOf = (s: ServiceUsage) => (s.quota ? STATUS.quota : STATUS[s.live.status]);
 const counted = (s: ServiceUsage) => s.id !== "database" && s.id !== "telegram";
-const COLS = "md:grid-cols-[minmax(0,1.1fr)_9.5rem_minmax(0,1.6fr)_5.5rem_5.5rem_2.5rem]";
-
-function Calls({ t, units, label }: { t: Totals; units?: string; label: string }) {
+function Calls({ t, label }: { t: Totals; label: string }) {
   return (
-    <span className="tnum text-sm">
-      <span className="text-muted-foreground md:hidden">{label} </span>
-      {t.calls.toLocaleString("en-IN")}
-      {t.failures > 0 && <span className="text-tareekh"> · {t.failures.toLocaleString("en-IN")} failed</span>}
-      {units && t.units > 0 && <span className="block text-xs text-muted-foreground">{t.units.toLocaleString("en-IN")} {units}</span>}
-    </span>
+    <div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="tnum mt-0.5 text-lg font-semibold">
+        {t.calls.toLocaleString("en-IN")}
+        {t.failures > 0 && <span className="ml-1.5 text-xs font-normal text-tareekh">{t.failures.toLocaleString("en-IN")} failed</span>}
+      </dd>
+    </div>
   );
 }
 
-function Row({ s }: { s: ServiceUsage }) {
+function ServiceCard({ s }: { s: ServiceUsage }) {
   const status = statusOf(s);
-  const units = s.id === "sarvam" || s.id === "elevenlabs" ? "characters" : undefined;
+  const spoken = (s.id === "sarvam" || s.id === "elevenlabs") && s.week.units > 0;
   return (
-    <li className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 px-4 py-3.5", COLS)}>
-      <div className="min-w-0">
-        <p className="font-medium">{s.name}</p>
-        <p className="truncate text-sm text-muted-foreground" title={s.what}>
-          {s.what}
-        </p>
+    <section className="flex min-w-0 flex-col rounded-xl border bg-card p-4" aria-labelledby={`svc-${s.id}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id={`svc-${s.id}`} className="font-semibold">
+            {s.name}
+          </h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            {s.what}
+          </p>
+        </div>
+        <a
+          href={s.live.dashboardUrl}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Open ${s.name}'s dashboard`}
+          title={`Open ${s.name}'s dashboard`}
+          className="press -mt-1 -mr-1 grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-ink/5 hover:text-ink"
+        >
+          <ArrowUpRight className="size-4" aria-hidden />
+        </a>
       </div>
-      <p className="flex items-center gap-2 text-sm md:pt-0.5">
+      <p className="mt-3 flex items-center gap-2 text-sm font-medium">
         <span className={cn("size-2 shrink-0 rounded-full", DOT[status.tone])} aria-hidden />
         {status.label}
       </p>
-      <div className="col-span-2 min-w-0 text-sm md:col-span-1 md:pt-0.5">
-        <p className={cn("break-words", status.tone === "idle" && "text-muted-foreground")}>{s.live.headline}</p>
-        {s.live.lines.map((line) => (
-          <p key={line} className="text-muted-foreground">
-            {line}
-          </p>
-        ))}
-        {s.lastError && <p className="mt-1 break-words text-xs text-muted-foreground">Last error: {s.lastError}</p>}
-      </div>
-      {counted(s) ? (
-        <>
-          <span className="md:pt-0.5">
-            <Calls t={s.today} units={units} label="Today" />
-          </span>
-          <span className="md:pt-0.5">
-            <Calls t={s.week} label="7 days" />
-          </span>
-        </>
-      ) : (
-        <>
-          <span className="hidden text-sm text-muted-foreground md:block md:pt-0.5">–</span>
-          <span className="hidden text-sm text-muted-foreground md:block md:pt-0.5">–</span>
-        </>
+      <p className={cn("mt-1 text-sm break-words", status.tone === "idle" ? "text-muted-foreground" : "text-ink/80")}>{s.live.headline}</p>
+      {s.live.lines.map((line) => (
+        <p key={line} className="text-sm text-muted-foreground">
+          {line}
+        </p>
+      ))}
+      {s.lastError && <p className="mt-1 line-clamp-2 text-xs break-words text-muted-foreground">Last error: {s.lastError}</p>}
+      {counted(s) && (
+        <dl className="mt-auto grid grid-cols-2 gap-3 pt-4">
+          <Calls t={s.today} label="Calls today" />
+          <Calls t={s.week} label="Last 7 days" />
+          {spoken && <p className="col-span-2 -mt-2 text-xs text-muted-foreground">{s.week.units.toLocaleString("en-IN")} characters spoken this week</p>}
+        </dl>
       )}
-      <a
-        href={s.live.dashboardUrl}
-        target="_blank"
-        rel="noreferrer"
-        aria-label={`Open ${s.name}'s dashboard`}
-        title={`Open ${s.name}'s dashboard`}
-        className="press col-start-2 row-start-1 grid size-9 place-items-center justify-self-end rounded-lg text-muted-foreground hover:bg-ink/5 hover:text-ink md:col-start-auto md:row-start-auto md:-mt-1.5"
-      >
-        <ArrowUpRight className="size-4" aria-hidden />
-      </a>
-    </li>
+    </section>
   );
 }
 
-function Table({ services }: { services: ServiceUsage[] }) {
+function Grid({ services }: { services: ServiceUsage[] }) {
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
-      <div className={cn("hidden gap-x-4 border-b px-4 py-2.5 text-xs font-medium text-muted-foreground md:grid", COLS)} aria-hidden>
-        <span>Service</span>
-        <span>Status</span>
-        <span>Details</span>
-        <span>Today</span>
-        <span>7 days</span>
-        <span />
-      </div>
-      <ul className="divide-y">
-        {services.map((s) => (
-          <Row key={s.id} s={s} />
-        ))}
-      </ul>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {services.map((s) => (
+        <ServiceCard key={s.id} s={s} />
+      ))}
     </div>
   );
 }
@@ -161,7 +144,7 @@ export default async function ConsoleUsage({ searchParams }: { searchParams: Pro
         )}
         {broken.length === 0 && low.length === 0 && report.services.length > 0 && <p className="text-muted-foreground">No key is failing, out of credit or running low.</p>}
       </div>
-      <Table services={inUse} />
+      <Grid services={inUse} />
       {unused.length > 0 && (
         <details className="group mt-4">
           <summary className="press inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg py-1.5 text-sm text-muted-foreground hover:text-ink [&::-webkit-details-marker]:hidden">
@@ -169,7 +152,7 @@ export default async function ConsoleUsage({ searchParams }: { searchParams: Pro
             {unused.length} not in use: {names(unused)}
           </summary>
           <div className="mt-2">
-            <Table services={unused} />
+            <Grid services={unused} />
           </div>
         </details>
       )}
