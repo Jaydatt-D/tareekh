@@ -119,7 +119,7 @@ export type CaseRecord = {
   source: CaseSource;
 };
 
-export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer" | "stop_offer" | "confirm_phone" | "diary_offer";
+export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer" | "stop_offer" | "confirm_phone" | "diary_offer" | "diary_ask";
 
 export type Session = {
   id: string;

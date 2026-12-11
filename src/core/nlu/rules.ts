@@ -10,7 +10,7 @@ import { TERM_WORDS } from "@/core/lexicon/stages";
 import type { StageCode } from "@/core/domain/types";
 import { intentFromCues, mentionsRelative, normalize as norm, withoutNames } from "@/core/nlu/cues";
 import { stopRemindersCommand } from "@/core/nlu/commands";
-import { soundsLikeUpdate } from "@/core/diary/parse";
+import { soundsLikeUpdate, wantsToUpdate } from "@/core/diary/parse";
 import { ruleAsked } from "@/core/rules/topics";
 
 function has(text: string, phrases: string[]): boolean {
@@ -146,6 +146,8 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   // Telling what happened at their hearing ("aaj gawahi ho gayi, agli
   // tareekh 15 January mili"): an update for their case diary, not a question.
   if (soundsLikeUpdate(text)) return pick("update_case", 0.85);
+  // Asking to update, details still to come: the update asks for them.
+  if (wantsToUpdate(text)) return pick("update_case", 0.85);
   // A general question about how courts work: a hand-written answer.
   const rule = ruleAsked(text);
   if (rule) {

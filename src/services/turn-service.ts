@@ -23,7 +23,7 @@ import { enforce, LIMITS } from "@/platform/rate-limit";
 import type { CaseRecord, Channel, Lang, Session, Understanding } from "@/core/domain/types";
 import { answersStage, decide, type Decision } from "@/core/dialogue/policy";
 import { withDiary, draftProblem, type DiaryDraft, type DiaryEntry } from "@/core/diary/overlay";
-import { asksSomething, draftFromWords } from "@/core/diary/parse";
+import { asksSomething, draftFromWords, soundsLikeUpdate, wantsToUpdate } from "@/core/diary/parse";
 import { DIARY } from "@/core/diary/words";
 import { RULES } from "@/core/rules/topics";
 import { SMALL_TALK } from "@/core/i18n/small-talk";
@@ -679,10 +679,12 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       // "Aaj gawahi ho gayi, agli tareekh 15 January mili": read it back and
       // ask before keeping it. Nothing is saved on a guess.
       const w = DIARY[session.lang];
-      const d = draftFromWords(text);
+      // "Update my case": nothing told yet, so ask for it rather than note those words.
+      const d = wantsToUpdate(text) && !soundsLikeUpdate(text) ? null : draftFromWords(text);
       const problem = d ? draftProblem(d) : "empty";
       if (!d || problem === "empty" || problem === "bad_date") {
-        session.stage = "idle";
+        // Asked for: what they say next is read as the update.
+        session.stage = session.lastCnr ? "diary_ask" : "idle";
         return say("diary_confirm", w.unclear, true);
       }
       if (problem === "past_next" || problem === "future_day") {
