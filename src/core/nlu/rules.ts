@@ -186,6 +186,18 @@ function isHistory(text: string): boolean {
   return words.length <= 4 && HISTORY_SHORT.test(text);
 }
 
+/**
+ * The model decides what a message means. Rules win only for exact inputs
+ * whose digits they read themselves: a full CNR, part of one, a phone number,
+ * a numbered choice. Their exact slots always override the model's.
+ */
+export function mergeModelFirst(rules: Understanding, model: Understanding | null): Understanding {
+  if (!model) return rules;
+  const exactInput = (rules.intent === "provide_cnr" && Boolean(rules.slots.cnr || rules.slots.partialCnr)) || (rules.intent === "phone_number" && Boolean(rules.slots.phone)) || (rules.intent === "choose" && rules.slots.choiceIndex !== undefined);
+  const merged = mergeUnderstanding(rules, model);
+  return { ...merged, intent: exactInput ? rules.intent : model.intent };
+}
+
 export function mergeUnderstanding(rules: Understanding, llm: Understanding | null): Understanding {
   if (!llm) return rules;
   const exact: Intent[] = ["provide_cnr", "phone_number", "choose", "yes", "no", "history", "advice", "legal_help", "ask_meaning", "explain_order", "hearing_day", "repeat", "update_case", "ask_rule"];

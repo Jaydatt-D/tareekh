@@ -114,7 +114,7 @@ describe("stop reminders without the model", () => {
     await subscriptions.upsert({ cnr: CNR, contact: PHONE, channel: "whatsapp", lang: "en" });
     const fn = model(null);
     const r = await runTurn({ sessionId: `wa-${PHONE.slice(1)}`, channel: "whatsapp", phone: PHONE, text: "reminder band karo", lang: "en" });
-    expect(fn).not.toHaveBeenCalled(); // a rule match is exact: no model call
+    expect(fn).toHaveBeenCalled(); // the model is asked first; when it fails, the rules still act
     expect(r.text).toBe(phrases("en").remindStopped);
     expect(await subscriptions.all()).toHaveLength(0);
 
