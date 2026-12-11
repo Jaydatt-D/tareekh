@@ -29,9 +29,15 @@ No `.env` and no keys are needed. Without keys the whole flow runs on the free f
 4. Ask for advice: *“kya main case jeetunga?”* → Tareekh does not answer; it offers free legal aid (15100).
 5. Say *“yaad dilao”* and a phone number → a reminder is queued. See it in **/console/outbox**.
 6. Try the Tamil, Bengali and Marathi samples, or say a CNR: *“B R P T zero one double zero one two three four two zero two three”*.
-7. Open **/how-it-works** for the architecture and the live provider status, and **/console** for the operator view.
+7. **Update your case.** With a case open, say *“aaj gawahi ho gayi, agli tareekh 20 January mili”*. Tareekh reads it back and saves it only after “haan”. The progress bar moves on, marked “from your update”; the court record's own step stays marked, and if the two disagree on the next date both are shown. On the case page, **Update my case** has the same as a form that can fill itself in from your words; **Timeline** shows every date, yours marked “you told us”, and lets you tap a stage to read what it means.
+8. **Ask a general question:** *“tareekh pe tareekh kyon milti hai?”*, *“agar main tareekh pe nahi ja paya to?”*, *“order ki copy kaise milegi?”*. The answers are written by hand in every language; the case page lists them under **General rules**.
+9. Open **/how-it-works** for the architecture and the live provider status, and **/console** for the operator view.
 
 ## Architecture in one picture
+
+![Tareekh system architecture](docs/architecture.svg)
+
+The same as a [PNG](docs/img/architecture.png) and in the [architecture PDF](docs/Tareekh-Architecture.pdf). The original text sketch:
 
 ```
  Web app (mic, camera)   WhatsApp voice notes   Phone line (IVR)
@@ -174,6 +180,10 @@ Requires Node 22.13+ (uses the built-in `node:sqlite`). The Docker image uses No
 | GET | `/api/v1/status` | Keys set (booleans) and the provider ladder |
 | GET | `/api/v1/cases/{cnr}?lang=hi` | Case card, journey, provenance |
 | POST | `/api/v1/cases/{cnr}/subscribe` | `{ phone, channel, lang }` reminders |
+| GET / POST / DELETE | `/api/v1/cases/{cnr}/diary?lang=hi` | The person's own updates (header `X-Session-Id`): GET the card with them laid over; POST `{ words }` for a draft, `{ entry }` to save; DELETE `{ id }` |
+| GET / POST / DELETE | `/api/v1/cases/mine` | "My cases" (header `X-Session-Id`) |
+| POST | `/api/telegram` | Telegram webhook (secret-token header) |
+| POST | `/api/cron/tick` | Due messages, then Case Watch (`Authorization: Bearer CRON_SECRET`) |
 | GET | `/api/health` | Liveness (used by the Docker health check) |
 | POST | `/api/twilio/whatsapp`, `/api/twilio/voice`, `/api/twilio/voice/reply` | Twilio webhooks |
 | GET/POST | `/api/v1/console/*` | Console data and actions |

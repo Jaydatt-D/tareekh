@@ -41,6 +41,8 @@ export type OutboxItem = {
   attempts: number;
   provider?: string;
   error?: string;
+  /** reminder:<cnr>:<contact>:<YYYY-MM-DD> or dayof:…: ends with the hearing date the message was written for. */
+  dedupeKey?: string;
   createdAt: string;
 };
 
@@ -59,6 +61,7 @@ function toItem(r: Row): OutboxItem {
     attempts: num(r.attempts),
     provider: (r.provider as string | null) ?? undefined,
     error: (r.error as string | null) ?? undefined,
+    dedupeKey: (r.dedupe_key as string | null) ?? undefined,
     createdAt: String(r.created_at),
   };
 }
@@ -169,9 +172,10 @@ export const outbox = {
     const db = await store();
     const lock = db.kind === "postgres" ? "FOR UPDATE SKIP LOCKED" : "";
     const rows = await db.all(
-      `UPDATE outbox SET status = 'sending', attempts = attempts + 1
+      `UPDATE outbox SET status = 'sending', attempts = attempts + 1, claimed_at = ?
        WHERE id IN (SELECT id FROM outbox WHERE status = 'pending' AND scheduled_for <= ? ORDER BY scheduled_for LIMIT ? ${lock})
        AND status = 'pending' RETURNING *`,
+      nowIso(),
       now,
       limit,
     );
@@ -181,7 +185,8 @@ export const outbox = {
   /** Claim the due rows for one contact (pending → sending), oldest first. */
   async claimDueFor(contact: string, now = nowIso()): Promise<OutboxItem[]> {
     const rows = await (await store()).all(
-      "UPDATE outbox SET status = 'sending', attempts = attempts + 1 WHERE contact = ? AND status = 'pending' AND scheduled_for <= ? RETURNING *",
+      "UPDATE outbox SET status = 'sending', attempts = attempts + 1, claimed_at = ? WHERE contact = ? AND status = 'pending' AND scheduled_for <= ? RETURNING *",
+      nowIso(),
       contact,
       now,
     );
@@ -191,10 +196,32 @@ export const outbox = {
   /** Claim one row regardless of schedule ("Send now" in the console). */
   async claim(id: number): Promise<OutboxItem | undefined> {
     const r = await (await store()).get(
-      "UPDATE outbox SET status = 'sending', attempts = attempts + 1 WHERE id = ? AND status IN ('pending', 'failed', 'simulated') RETURNING *",
+      "UPDATE outbox SET status = 'sending', attempts = attempts + 1, claimed_at = ? WHERE id = ? AND status IN ('pending', 'failed', 'simulated') RETURNING *",
+      nowIso(),
       id,
     );
     return r ? toItem(r) : undefined;
+  },
+
+  /** Hand back a claimed row that was never tried (the dispatcher ran out of time). */
+  async release(id: number): Promise<void> {
+    await (await store()).run("UPDATE outbox SET status = 'pending', attempts = attempts - 1, claimed_at = NULL WHERE id = ? AND status = 'sending'", id);
+  },
+
+  /**
+   * Rows left in 'sending' since before `claimedBefore`: the worker that
+   * claimed them was killed or crashed mid-send. Back to the queue, so the
+   * message still goes out (it may already have, once: better twice than
+   * never for a hearing date); after three tries, failed.
+   */
+  async requeueStuck(claimedBefore: string): Promise<number> {
+    // Rows claimed before claimed_at existed have none: their due time stands in.
+    return (await store()).run(
+      `UPDATE outbox SET status = CASE WHEN attempts >= 3 THEN 'failed' ELSE 'pending' END, claimed_at = NULL,
+       error = 'interrupted while sending'
+       WHERE status = 'sending' AND COALESCE(claimed_at, scheduled_for) < ?`,
+      claimedBefore,
+    );
   },
 
   async finish(id: number, result: { status: "sent" | "simulated" | "failed" | "pending" | "cancelled"; provider?: string; error?: string; retryAt?: string }): Promise<void> {
@@ -211,8 +238,22 @@ export const outbox = {
     );
   },
 
-  async cancelPending(cnr: string, kind: OutboxKind): Promise<number> {
-    return (await store()).run("UPDATE outbox SET status = 'cancelled' WHERE cnr = ? AND kind = ? AND status = 'pending'", cnr, kind);
+  /**
+   * Cancel what is still waiting to go out. `keepDate`: leave the ones written
+   * for that hearing date (they are right), so re-planning twice for the same
+   * new date (two subscribers' old reminders caught one after the other)
+   * doesn't cancel what the first re-plan queued: their dedupe keys would
+   * stop them being queued again.
+   */
+  async cancelPending(cnr: string, kind: OutboxKind, keepDate?: string): Promise<number> {
+    const db = await store();
+    if (!keepDate) return db.run("UPDATE outbox SET status = 'cancelled' WHERE cnr = ? AND kind = ? AND status = 'pending'", cnr, kind);
+    return db.run(
+      "UPDATE outbox SET status = 'cancelled' WHERE cnr = ? AND kind = ? AND status = 'pending' AND (dedupe_key IS NULL OR dedupe_key NOT LIKE ?)",
+      cnr,
+      kind,
+      `%:${keepDate}`,
+    );
   },
 
   async list(opts: { status?: OutboxStatus; cnr?: string; limit?: number } = {}): Promise<OutboxItem[]> {

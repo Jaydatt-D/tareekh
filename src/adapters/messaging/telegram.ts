@@ -5,6 +5,7 @@
 
 import { config } from "@/platform/config";
 import { AppError } from "@/platform/errors";
+import { RecipientError } from "@/platform/registry";
 
 /** Telegram's address; TELEGRAM_API_BASE points it at a stand-in for the live smoke test. */
 const apiBase = () => (process.env.TELEGRAM_API_BASE || "https://api.telegram.org").replace(/\/+$/, "");
@@ -35,9 +36,18 @@ async function api<T>(method: string, body: Record<string, unknown> | FormData):
     signal: AbortSignal.timeout(20_000),
   });
   const json = (await res.json().catch(() => ({ ok: false, description: `HTTP ${res.status}` }))) as ApiReply<T>;
-  // The description never contains the token; the URL (which does) is not included.
-  if (!json.ok) throw new Error(`Telegram ${method} failed: ${json.error_code ?? res.status} ${json.description ?? ""}`.trim());
+  if (!json.ok) {
+    // The description never contains the token; the URL (which does) is not included.
+    const message = `Telegram ${method} failed: ${json.error_code ?? res.status} ${json.description ?? ""}`.trim();
+    if (recipientProblem(json.error_code ?? res.status, json.description)) throw new RecipientError(message);
+    throw new Error(message);
+  }
   return json.result as T;
+}
+
+/** 403: the person blocked the bot or deleted their account. 400 "chat not found": no such chat. */
+function recipientProblem(code: number, description = ""): boolean {
+  return code === 403 || (code === 400 && /chat not found|user not found|PEER_ID_INVALID/i.test(description));
 }
 
 const keyboard = (rows?: TelegramButton[][]) =>

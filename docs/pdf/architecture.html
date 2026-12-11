@@ -8,6 +8,10 @@
   @font-face { font-family: "Anek"; src: url("../../node_modules/@fontsource-variable/anek-latin/files/anek-latin-latin-ext-standard-normal.woff2") format("woff2"); font-weight: 100 800; font-stretch: 75% 125%; unicode-range: U+0100-024F, U+1E00-1EFF, U+20A0-20CF; }
   @font-face { font-family: "Anek Deva"; src: url("../../node_modules/@fontsource-variable/anek-devanagari/files/anek-devanagari-devanagari-standard-normal.woff2") format("woff2"); font-weight: 100 800; }
   @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  @page wide { size: A4 landscape; margin: 9mm 10mm; }
+  .wide { page: wide; break-before: page; break-after: page; }
+  .wide .diagram { border: 0; width: auto; height: 160mm; display: block; margin: 0 auto; }
+  .wide h2 { margin-bottom: 2pt; }
   :root { --paper:#f6f7fa; --ink:#161c38; --stamp:#2d43a3; --red:#c0292b; --khaki:#cdbd92; --khaki-soft:#f3eddd; --seal:#1c7a4f; --muted:#565d7a; --line:#dde0ea; }
   * { box-sizing: border-box; }
   body { font-family: "Anek", "Anek Deva", "Segoe UI", sans-serif; color: var(--ink); font-size: 10.6pt; line-height: 1.5; margin: 0; }
@@ -49,11 +53,11 @@
 <div class="page cover">
   <div>
     <div style="display:flex; gap:12mm; align-items:flex-start;">
-      <div class="leaf"><div class="band">November</div><div class="num">30</div><div class="wd">Monday</div></div>
+      <div class="leaf"><div class="band">December</div><div class="num">13</div><div class="wd">Sunday</div></div>
       <div style="padding-top:4mm">
         <h1>Tareekh<br><span style="font-family:'Anek Deva'; font-size:24pt; color:#565d7a">तारीख़</span></h1>
         <p style="font-size:14pt; margin-top:6pt">Your court case, explained in your own language.</p>
-        <p class="muted">Architecture, moat and design decisions · v1.0 · India Runs on Voice (Scaler × Wispr Flow) · Civic services</p>
+        <p class="muted">Architecture, moat and design decisions · v1.1 (case updates) · India Runs on Voice (Scaler × Wispr Flow) · Civic services</p>
       </div>
     </div>
     <div class="docket" style="margin-top:14mm; font-size:11.5pt">
@@ -62,8 +66,8 @@
   </div>
   <div>
     <div class="kpi">
-      <div><b>3</b>channels: web, WhatsApp, phone</div>
-      <div><b>5</b>hand-written languages, 22 understood with keys</div>
+      <div><b>4</b>channels: web, Telegram, WhatsApp, phone</div>
+      <div><b>10</b>Indian languages, every reply written by hand</div>
       <div><b>26</b>court stages in the Legal Lexicon</div>
       <div><b>₹0</b>marginal cost on the free floor</div>
     </div>
@@ -75,31 +79,33 @@
   <h2>1. What the system must do</h2>
   <table>
     <tr><th>Requirement</th><th>How Tareekh meets it</th></tr>
-    <tr><td>Speak, don't type</td><td>Every flow works by voice: web mic, WhatsApp voice note, or a phone call. Text is optional.</td></tr>
+    <tr><td>Speak, don't type</td><td>Every flow works by voice: web mic, a Telegram or WhatsApp voice note, or a phone call. Text is optional.</td></tr>
     <tr><td>Find the right case from messy speech</td><td>Case Resolver: spoken CNR, a photo of the notice, or party names and court, then a read-back and a "yes" before any answer.</td></tr>
     <tr><td>Never wrong, never advice</td><td>Grounded Speech: answers are built from the record's facts; the Fact Guard and Advice Firewall check every reply.</td></tr>
-    <tr><td>Keep people informed</td><td>Case Watch and the outbox: reminders two days before each hearing; spoken updates when the date changes.</td></tr>
+    <tr><td>Keep people informed</td><td>Case Watch and the outbox: reminders two days before each hearing and on the morning, on Telegram, WhatsApp or a call; spoken updates when the date changes.</td></tr>
+    <tr><td>Let people keep their own case up to date</td><td>Case updates: "aaj gawahi hui, agli tareekh 15 January mili" is read back, saved on "yes" and shown on the same progress bar and timeline, marked as theirs, never mixed into the court record.</td></tr>
+    <tr><td>Answer the general questions too</td><td>General rules: adjournments, a missed date, free legal aid, order copies, Lok Adalat, appeals; written by hand in every language. The model only picks the topic.</td></tr>
     <tr><td>Start anywhere, without keys</td><td><code>docker compose up</code> → port 3000; every vendor is optional; free floor for every capability.</td></tr>
     <tr><td>Survive vendor failure or cost</td><td>Resilience Ladder: alternatives, circuit breakers, free floor; switch providers with one environment variable.</td></tr>
   </table>
 </section>
 
-<section>
+<section class="wide">
   <h2>2. System overview</h2>
   <img class="diagram" src="../architecture.svg" alt="Tareekh architecture diagram">
-  <p class="muted" style="margin-top:4pt">Hexagonal layout: the pure core never imports vendors or the framework; services depend on ports; the registry wires adapters into ordered ladders.</p>
+  <p class="muted" style="margin-top:2pt">Hexagonal layout: the pure core never imports vendors or the framework; services depend on ports; the registry wires adapters into ordered ladders. Amber: new in the case-updates release. Green: the free floor.</p>
 </section>
 
 <section class="page">
   <h2>3. One turn, end to end</h2>
   <table class="seq">
     <tr><th>Step</th><th>What happens (example: “Mera Patna civil court mein zameen ka case hai, umm, Ram Prasad versus Shyam Lal”)</th></tr>
-    <tr><td>1 Listen</td><td>Recorded 16 kHz WAV → Wispr Flow → Sarvam → ElevenLabs; or the browser's recognition when no key is set. Fillers dropped, Hinglish kept.</td></tr>
-    <tr><td>2 Understand</td><td>Rules (CNR, yes/no, phone, advice, follow-ups in five languages) run first; Claude extracts names and court from messy speech; rules win for exact things.</td></tr>
+    <tr><td>1 Listen</td><td>Recorded 16 kHz WAV → Wispr Flow → Sarvam → Bhashini → ElevenLabs (the next one is asked after a quiet spell); or the browser's recognition when no key is set. Fillers dropped, Hinglish kept.</td></tr>
+    <tr><td>2 Understand</td><td>Rules (CNR, yes/no, phone, advice, case updates, follow-ups in ten languages) run alongside Gemma 4 on Cloudflare Workers AI (Claude as backup), which reads names and court from messy speech; rules win for exact things.</td></tr>
     <tr><td>3 Decide</td><td>Pure dialogue policy: stage idle + case description → resolve. Stage confirm + "haan" → answer. Advice → legal aid.</td></tr>
     <tr><td>4 Resolve</td><td>Phonetic match across scripts: राम प्रसाद ≈ Ram Prashad. One clear match → read back: “आपने कहा: राम प्रसाद बनाम श्याम लाल, पटना सिविल कोर्ट। सही है?”</td></tr>
     <tr><td>5 Look up</td><td>eCourts partner → Firecrawl (eCourts by CNR) → saved copy (marked "may be out of date") → sample data. Snapshot stored; changes become events.</td></tr>
-    <tr><td>6 Ground</td><td>Fact Ledger: next date 30 Nov (Monday, day after tomorrow), last hearing 16 Nov (For W.S.), stage: written reply, step 3 of 8. Templates or Claude compose 3–4 sentences citing fact ids.</td></tr>
+    <tr><td>6 Ground</td><td>Fact Ledger: next date 30 Nov (Monday, day after tomorrow), last hearing 16 Nov (For W.S.), stage: written reply, step 3 of 8. Language templates compose 3–4 sentences citing fact ids.</td></tr>
     <tr><td>7 Guard</td><td>Every number and month in the reply must exist in the ledger; advice-like wording is rejected; failure falls back to templates and is logged with the reason.</td></tr>
     <tr><td>8 Speak + remember</td><td>Sarvam / ElevenLabs audio (cached by hash) or the browser's voice. Turn logged with transcript, intent, providers and per-step timings. Phone known → reminder queued.</td></tr>
   </table>
@@ -108,7 +114,7 @@
   <table class="moat">
     <tr><th>Component</th><th>Why it is defensible</th></tr>
     <tr><td>Case Resolver</td><td>Litigants rarely know their 16-character CNR. Decoding it from speech in many languages ("B for Bombay, double zero, ek do teen"), naming the court from its prefix, and matching names across scripts is domain work. Every resolved conversation improves the gazetteer and alias tables.</td></tr>
-    <tr><td>Legal Lexicon + Journeys</td><td>Courts write in shorthand that differs by district ("P.E.", "For W.S.", "S/R awaited", "313 Cr.P.C."). The lexicon maps it to 26 stages, explained in five languages, and places each case on its journey. It grows as new shorthand is seen.</td></tr>
+    <tr><td>Legal Lexicon + Journeys</td><td>Courts write in shorthand that differs by district ("P.E.", "For W.S.", "S/R awaited", "313 Cr.P.C."). The lexicon maps it to 26 stages, explained in ten languages, and places each case on its journey. It grows as new shorthand is seen.</td></tr>
     <tr><td>Grounded Speech</td><td>Fact Ledger + Fact Guard + Advice Firewall + provenance on every answer. This is what lets a DLSA, an NGO or a court deploy it: an LLM wrapper cannot promise it never invents a hearing date.</td></tr>
     <tr><td>Case Watch</td><td>Turns a one-off lookup into a relationship (reminders, change alerts). Its event history becomes process-timing knowledge per court.</td></tr>
     <tr><td>Resilience Ladder</td><td>Runs at ₹0 marginal cost on the free floor and survives any vendor failing or getting expensive.</td></tr>
@@ -120,17 +126,17 @@
   <h2>5. Resilience Ladder (dependencies and what happens if they fail or get costly)</h2>
   <table>
     <tr><th>Capability</th><th>Ladder (first healthy wins)</th><th>Free floor</th><th>If it gets costly</th></tr>
-    <tr><td>Listening</td><td>Wispr Flow → Sarvam Saaras → ElevenLabs Scribe</td><td>Browser speech; Twilio Gather; typing, chips</td><td>Reorder with <code>STT_ORDER</code>; Sarvam is the low-cost Indian option</td></tr>
-    <tr><td>Speaking</td><td>Sarvam Bulbul → ElevenLabs</td><td>Browser voice; Twilio Say; text</td><td>Audio cached by content hash; fixed phrases are synthesized once</td></tr>
-    <tr><td>Understanding</td><td>Claude (structured output)</td><td>Rules + Legal Lexicon templates</td><td>Most turns are decided by rules; switch model with <code>ANTHROPIC_MODEL</code></td></tr>
-    <tr><td>Case data</td><td>eCourts partner → Firecrawl eCourts (CNR)</td><td>Saved copy, sample data</td><td>Snapshots cached for 6 hours in conversation; daily refresh for tracked cases</td></tr>
-    <tr><td>Messaging</td><td>Twilio WhatsApp / voice</td><td>Outbox marks "simulated"</td><td>Indian telephony (Exotel, Plivo) fits the same port</td></tr>
+    <tr><td>Listening</td><td>Wispr Flow → Sarvam → Bhashini → ElevenLabs</td><td>Browser speech; Twilio Gather; typing, chips</td><td>Reorder with <code>STT_ORDER</code>; Sarvam and Bhashini are the low-cost Indian options</td></tr>
+    <tr><td>Speaking</td><td>Audio cache → Sarvam → Bhashini → ElevenLabs</td><td>Browser voice; Twilio Say; text</td><td>Audio cached by content hash; fixed phrases are synthesized once</td></tr>
+    <tr><td>Understanding, photos</td><td>Gemma 4 on Cloudflare Workers AI → Claude</td><td>Rules + Legal Lexicon templates</td><td>Gemma runs on Cloudflare's free daily allowance; most turns are decided by rules anyway</td></tr>
+    <tr><td>Case data</td><td>eCourts partner → Firecrawl eCourts (CNR)</td><td>Saved copy, sample data</td><td>Snapshots cached for 6 hours in conversation; Case Watch re-checks followed cases</td></tr>
+    <tr><td>Messaging</td><td>Telegram Bot API; Twilio WhatsApp / voice</td><td>Outbox marks "simulated"</td><td>Telegram is free; Indian telephony (Exotel, Plivo) fits the same port</td></tr>
   </table>
   <p>Circuit breakers open after three consecutive failures for 60 seconds, then allow one trial call. The console's System page shows every rung live: ready, key not set, or paused.</p>
 </section>
 
 <section class="page">
-  <h2>6. Data model (SQLite through node:sqlite, versioned migrations)</h2>
+  <h2>6. Data model (Supabase Postgres in production; node:sqlite with no .env; versioned migrations)</h2>
   <table>
     <tr><th>Table</th><th>Holds</th></tr>
     <tr><td>sessions</td><td>Dialogue state per conversation (stage, pending case, language, last reply)</td></tr>
@@ -138,25 +144,35 @@
     <tr><td>subscriptions · outbox</td><td>Who wants reminders for which case; every message, claimed atomically before sending (no double sends)</td></tr>
     <tr><td>turns</td><td>Conversation log: transcript, intent, reply, providers per step, per-step timings, request id</td></tr>
     <tr><td>assist_requests</td><td>Volunteer queue (find a case, legal aid)</td></tr>
+    <tr><td>people · session_links · link_codes · case_file</td><td>One person across the web and Telegram; "My cases"</td></tr>
+    <tr><td>case_diary</td><td>What the person tells us about their own case: day, what happened, next date, note, and whether typed, said or read from a paper. Laid over the court record on screen, never mixed into it</td></tr>
+    <tr><td>photo_readings · audio_cache · leases · usage_daily</td><td>Papers read once; voice clips; one worker at a time; free-quota meter</td></tr>
   </table>
 
-  <h2 style="margin-top:12pt">7. Security, privacy and observability</h2>
+  <h2 style="margin-top:12pt">7. Case updates and general rules</h2>
   <div class="grid2">
-    <div class="card"><h3>Security</h3><p>zod validation on every route; payload caps (audio 3 MB, photo 8 MB); token-bucket rate limits per session and IP; Twilio signature checks; console password with HMAC cookie; secrets only in env, status endpoints expose booleans only.</p></div>
+    <div class="card"><h3>Case updates</h3><p>Court sites lag by days. A person can say what happened ("aaj gawahi hui, agli tareekh 15 January mili") or fill the "Update my case" form, which can fill itself in from their words. By voice it is read back and saved only on "yes". The progress bar moves forward only and shows the court record's step beside theirs; the timeline marks their days "you told us". If the court record is newer it wins; if the two disagree on the next date, both are shown and said. Spoken answers are still checked against the court record only.</p></div>
+    <div class="card"><h3>General rules</h3><p>Six questions people ask most, answered in plain words written by hand in all ten languages: how many adjournments a side may take, what happens after a missed date, free legal aid (15100), getting an order copy, Lok Adalat, and appeals. The model only recognises which one was asked; it never writes the answer. Never advice about the person's own case.</p></div>
+  </div>
+
+  <h2 style="margin-top:12pt">8. Security, privacy and observability</h2>
+  <div class="grid2">
+    <div class="card"><h3>Security</h3><p>zod validation on every route; payload caps (audio 3 MB, photo 8 MB); token-bucket rate limits per session and IP; Twilio signature and Telegram secret-token checks; console password with HMAC cookie; secrets only in env, status endpoints expose booleans only.</p></div>
     <div class="card"><h3>Privacy</h3><p>Phone numbers masked in logs and the console; session ids hashed in the turn log; consent asked before saving a number; sample data labelled everywhere; no CAPTCHA scraping.</p></div>
     <div class="card"><h3>Logging</h3><p>Structured JSON in production with request id and hashed session id; redaction of phone numbers, keys and tokens; last 500 entries viewable in the console.</p></div>
     <div class="card"><h3>Errors</h3><p>Typed codes (CASE_NOT_FOUND, RATE_LIMITED, STT_FAILED…) map to HTTP status and spoken, localized messages; one JSON envelope with the request id.</p></div>
   </div>
 
-  <h2 style="margin-top:12pt">8. Deployment and growth</h2>
-  <p>One container (<code>docker compose up</code>) runs the web app, the API, the webhooks and two background loops (outbox every 60 s, Case Watch every 6 h). Data lives in a volume.</p>
-  <p><b>Next steps at scale:</b> Postgres behind the same repositories; a job queue and worker for the loops; object storage for audio; a data partnership with eCourts/NJDG or a State Legal Services Authority; all 22 scheduled languages in the lexicon with reviewed legal glossaries.</p>
+  <h2 style="margin-top:12pt">9. Deployment and growth</h2>
+  <p><b>Live:</b> Vercel functions (Tokyo, hnd1) beside Supabase Postgres (Tokyo pooler, TLS, row-level security on). Supabase <code>pg_cron</code> calls <code>/api/cron/tick</code> every minute: send due messages, then Case Watch under a lease. <b>Anywhere:</b> one container (<code>docker compose up</code>) runs the same app with SQLite in a volume and the two jobs as loops; no keys needed.</p>
+  <p><b>Next steps at scale:</b> a job queue and worker for the outbox; object storage for audio; a data partnership with eCourts/NJDG or a State Legal Services Authority; all 22 scheduled languages in the lexicon with reviewed legal glossaries.</p>
 
-  <h2 style="margin-top:12pt">9. Key trade-offs</h2>
+  <h2 style="margin-top:12pt">10. Key trade-offs</h2>
   <table>
     <tr><th>Decision</th><th>Chosen</th><th>Why</th></tr>
     <tr><td>Deployable</td><td>One Next.js process</td><td>One-command start; worker split is a known later step</td></tr>
-    <tr><td>Store</td><td>Built-in node:sqlite</td><td>Real SQL and migrations, zero native dependencies</td></tr>
+    <tr><td>Store</td><td>Postgres live; built-in node:sqlite with no .env</td><td>One schema, one set of repositories; the demo starts with zero setup</td></tr>
+    <tr><td>Person's updates</td><td>Kept apart, laid over, marked</td><td>The court record stays the source of truth; the person still sees their case move today</td></tr>
     <tr><td>Understanding</td><td>Rules first, LLM second</td><td>Deterministic, free, offline; LLM for the long tail</td></tr>
     <tr><td>Explanation</td><td>Templates + guarded LLM</td><td>A wrong date costs a day's wages; templates guarantee the facts</td></tr>
     <tr><td>Case data</td><td>CNR lookups only</td><td>CAPTCHA scraping is not acceptable; partner path is the honest route</td></tr>

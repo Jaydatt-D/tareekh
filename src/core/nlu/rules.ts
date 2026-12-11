@@ -10,6 +10,8 @@ import { TERM_WORDS } from "@/core/lexicon/stages";
 import type { StageCode } from "@/core/domain/types";
 import { intentFromCues, mentionsRelative, normalize as norm, withoutNames } from "@/core/nlu/cues";
 import { stopRemindersCommand } from "@/core/nlu/commands";
+import { soundsLikeUpdate } from "@/core/diary/parse";
+import { ruleAsked } from "@/core/rules/topics";
 
 function has(text: string, phrases: string[]): boolean {
   const n = norm(text);
@@ -63,8 +65,21 @@ const ORDINALS: [RegExp, number][] = [
   [/^\s*(2|do|doosra|dusra|दूसरा|दुसरा|second|two|দ্বিতীয়|இரண்டாவது|రెండవ|બીજો|ಎರಡನೇ|രണ്ടാമത്തെ|ਦੂਜਾ)\s*$/i, 1],
 ];
 
-export const isYes = (t: string) => has(t, YES) && !has(t, NO);
-export const isNo = (t: string) => has(t, NO);
+/** "Haan na", "हो ना": "na" after a yes is a tag ("isn't it"), not a no. */
+const YES_TAG = /(haan|han|haa|ha|ho|ji|हाँ|हां|हा|हो|जी)\s+(na|ना|न)(?=\s|$|[,.!?])/giu;
+const untagged = (t: string) => t.replace(YES_TAG, "$1");
+export const isYes = (t: string) => has(untagged(t), YES) && !has(untagged(t), NO);
+export const isNo = (t: string) => has(untagged(t), NO);
+
+/** "Ok", "thank you": nothing to look up. */
+const THANKS = ["ok", "okay", "ok ji", "thanks", "thank you", "thank u", "thankyou", "dhanyavad", "dhanyavaad", "dhanyawad", "shukriya", "bahut shukriya", "धन्यवाद", "शुक्रिया", "आभार", "ধন্যবাদ", "நன்றி", "ధన్యవాదాలు", "આભાર", "ಧನ್ಯವಾದ", "നന്ദി", "ਧੰਨਵਾਦ", "ਸ਼ੁਕਰੀਆ"];
+const HELP = ["help", "madad", "sahayata", "मदद", "सहायता", "मदत", "সাহায্য", "உதவி", "సహాయం", "મદદ", "ಸಹಾಯ", "സഹായം", "ਮਦਦ"];
+/** Only the phrase and a "ji" or "please" around it. */
+function onlyOf(text: string, list: string[]): boolean {
+  const n = norm(text).trim();
+  const rest = list.reduce((acc, p) => acc.replace(new RegExp(`(^|\\s)${norm(p).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=\\s|$)`, "g"), " "), ` ${n} `);
+  return n.length > 0 && rest.replace(/\b(ji|please|sir|madam|bahut|very|much)\b|जी/g, " ").trim() === "" && n.split(" ").length <= 4;
+}
 export const isAdvice = (t: string) => has(t, ADVICE);
 export const isLegalHelp = (t: string) => has(t, LEGAL_HELP);
 
@@ -107,6 +122,8 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   }
   if (slots.cnr) return pick("provide_cnr", 0.95);
   if (stopRemindersCommand(text)) return pick("stop_reminders", 0.9);
+  if (stage === "idle" && onlyOf(text, THANKS)) return pick("other", 0.85);
+  if (stage === "idle" && onlyOf(text, HELP)) return pick("help", 0.85);
   if (isHistory(text)) return pick("history", 0.9);
   if (isLegalHelp(text)) return pick("legal_help", 0.9);
   // Before advice: "what should I bring?" is a practical question, not legal advice.
@@ -116,7 +133,7 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   // else can claim the turn: missing one is the costliest mistake.
   const cue = intentFromCues(text, Boolean(termAsked(text)));
   if (cue === "advice") return pick("advice", 0.9);
-  const asked = stage === "confirm" || stage === "advice_offer" || stage === "assist_offer" || stage === "remind_offer" || stage === "stop_offer" || stage === "confirm_phone";
+  const asked = stage === "confirm" || stage === "advice_offer" || stage === "assist_offer" || stage === "remind_offer" || stage === "stop_offer" || stage === "confirm_phone" || stage === "diary_offer" || stage === "await_phone";
   if (asked && shortAnswer(text)) {
     if (isYes(text)) return pick("yes", 0.9);
     if (isNo(text)) return pick("no", 0.9);
@@ -126,6 +143,15 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   // A "nahi" later in a question ("pichhli peshi pe ja nahi paya, kya hua?")
   // is not a reply: only the first two words count.
   if (asked && isNo(norm(text).trim().split(" ").slice(0, 2).join(" "))) return pick("no", 0.75);
+  // Telling what happened at their hearing ("aaj gawahi ho gayi, agli
+  // tareekh 15 January mili"): an update for their case diary, not a question.
+  if (soundsLikeUpdate(text)) return pick("update_case", 0.85);
+  // A general question about how courts work: a hand-written answer.
+  const rule = ruleAsked(text);
+  if (rule) {
+    slots.rule = rule;
+    return pick("ask_rule", 0.85);
+  }
   if (has(withoutNames(text), EXPLAIN_ORDER)) return pick("explain_order", 0.85);
   if (has(text, REPEAT) && cue !== "ask_next_date") return pick("repeat", 0.8);
   if (has(text, REMIND)) return pick("remind", 0.85);
@@ -162,15 +188,19 @@ function isHistory(text: string): boolean {
 
 export function mergeUnderstanding(rules: Understanding, llm: Understanding | null): Understanding {
   if (!llm) return rules;
-  const exact: Intent[] = ["provide_cnr", "phone_number", "choose", "yes", "no", "history", "advice", "legal_help", "ask_meaning", "explain_order", "hearing_day", "repeat"];
+  const exact: Intent[] = ["provide_cnr", "phone_number", "choose", "yes", "no", "history", "advice", "legal_help", "ask_meaning", "explain_order", "hearing_day", "repeat", "update_case", "ask_rule"];
   const intent = exact.includes(rules.intent) && rules.confidence >= 0.75 ? rules.intent : rules.intent === "case_query" ? llm.intent : rules.confidence >= llm.confidence ? rules.intent : llm.intent;
   return {
     intent,
     slots: {
       ...llm.slots,
+      // Only part of a CNR was said: the model's full one fills in digits
+      // nobody said. Keep the part and ask for the rest.
+      ...(rules.slots.partialCnr && !rules.slots.cnr ? { cnr: undefined } : {}),
+      ...(rules.slots.rule ? { rule: rules.slots.rule } : {}),
       // Exact slots from rules override what the LLM guessed.
       ...(rules.slots.cnr ? { cnr: rules.slots.cnr } : {}),
-      ...(rules.slots.partialCnr && !llm.slots.cnr ? { partialCnr: rules.slots.partialCnr } : {}),
+      ...(rules.slots.partialCnr ? { partialCnr: rules.slots.partialCnr } : {}),
       ...(rules.slots.phone ? { phone: rules.slots.phone } : {}),
       ...(rules.slots.choiceIndex !== undefined ? { choiceIndex: rules.slots.choiceIndex } : {}),
     },

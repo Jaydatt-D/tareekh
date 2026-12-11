@@ -13,7 +13,9 @@ import { people } from "@/platform/repositories/people";
 import { outbox, subscriptions, type DeliveryChannel, type OutboxItem, type Relation } from "@/platform/repositories/outbox";
 import type { CaseRecord, Lang } from "@/core/domain/types";
 import { composeDayOf, composeReminder, composeUpdate } from "@/core/grounding/templates";
-import { addDays } from "@/core/speech/format";
+import { isValidCnr } from "@/core/cnr/cnr";
+import { addDays, todayIst } from "@/core/speech/format";
+import { isRecipientError } from "@/platform/registry";
 
 const logger = log.child("outbox");
 
@@ -71,6 +73,56 @@ async function speaksOnTelegram(contact: string): Promise<boolean> {
   return people.prefersVoice(`tg-${chatIdOf(contact)}`);
 }
 
+/** The cron tick has 60 s in all; cleanup and Case Watch need some of it. */
+const DISPATCH_BUDGET_MS = 40_000;
+const DISPATCH_BATCH = 5;
+
+/** The hearing date a reminder or morning-of message was written for: the last part of its dedupe key. */
+function plannedDate(item: OutboxItem): string | undefined {
+  if (item.kind !== "reminder") return undefined;
+  return item.dedupeKey?.match(/^(?:reminder|dayof):.*:(\d{4}-\d{2}-\d{2})$/)?.[1];
+}
+
+/**
+ * Why a reminder must not go out after all, or null to send it.
+ *
+ * Late: the worker was down or the row was stuck, and the hearing day has
+ * passed. (A morning-of message is only ever due on its own day, so this
+ * covers it too; "Send now" in the console may still send one early.)
+ *
+ * Out of date: Case Watch checks every few hours and the court may have
+ * moved the date since. So the court record is read once more, and compared
+ * with the date this message was written for. Not with the lookup's list of
+ * changes: any other lookup (the case page, a chat) may already have saved
+ * the new date, and then this one finds nothing new. If the date moved or
+ * the case was decided, the right reminders are planned, the person is told
+ * the news, and this one is cancelled. A second subscriber's reminder,
+ * claimed in the same batch, is caught the same way.
+ */
+async function staleReason(item: OutboxItem): Promise<string | null> {
+  const date = plannedDate(item);
+  if (!date) return null;
+  if (date < todayIst()) return "too late: the hearing date has passed";
+  // Only a real CNR can be checked with the court; a case kept from a paper has none.
+  if (!isValidCnr(item.cnr)) return null;
+  const res = await caseService.get(item.cnr, { fresh: true }).catch(() => null);
+  // No answer: send what we have. Sample cases' dates move with today, so they would always look changed.
+  if (!res || res.record.source.kind === "sample") return null;
+  if (!res.record.status.disposed && res.record.nextHearing?.date === date) return null;
+  await outboxService.onCaseChanged(res.record, { notify: true });
+  return "the court changed the date; re-planned";
+}
+
+/** One message's whole delivery; whatever it throws, the next one still goes. */
+async function deliverSafely(item: OutboxItem): Promise<void> {
+  try {
+    await outboxService.deliver(item);
+  } catch (err) {
+    // Left in 'sending'; cleanup puts it back in the queue after a while.
+    logger.error("message delivery crashed", { id: item.id, err });
+  }
+}
+
 export const outboxService = {
   /** Subscribe a phone number to a case and queue its next reminder. */
   /** track: false for a case the court records don't have (one kept from a paper). */
@@ -87,7 +139,9 @@ export const outboxService = {
   async onCaseChanged(record: CaseRecord, opts: { notify: boolean }): Promise<number> {
     const subs = await subscriptions.forCase(record.cnr);
     if (!subs.length) return 0;
-    await outbox.cancelPending(record.cnr, "reminder");
+    // Reminders already written for the current date stay: their dedupe keys
+    // would stop them being queued again below.
+    await outbox.cancelPending(record.cnr, "reminder", record.status.disposed ? undefined : record.nextHearing?.date);
     for (const s of subs) {
       await queueReminder(record, s.contact, s.channel, s.lang, s.relation);
       await queueDayOf(record, s.contact, s.channel, s.lang, s.relation);
@@ -108,20 +162,15 @@ export const outboxService = {
   },
 
   async deliver(item: OutboxItem): Promise<OutboxItem | undefined> {
-    // Case Watch checks every few hours; the court may have moved the date
-    // since. Check once more just before a reminder goes out: if the date
-    // changed or the case was decided, this one is cancelled, the right ones
-    // are planned, and the person is told the news instead.
-    if (item.kind === "reminder") {
-      const res = await caseService.get(item.cnr, { fresh: true }).catch(() => null);
-      if (res?.changes.some((c) => c.type === "next_date_changed" || c.type === "disposed")) {
-        await outboxService.onCaseChanged(res.record, { notify: true });
-        await outbox.finish(item.id, { status: "cancelled", error: "the court changed the date; re-planned" });
-        logger.info("stale reminder replaced", { id: item.id, cnr: item.cnr });
+    // Everything, the court check included, is inside the try: whatever
+    // throws, the row leaves 'sending' (to be retried, or as failed).
+    try {
+      const stale = await staleReason(item);
+      if (stale) {
+        await outbox.finish(item.id, { status: "cancelled", error: stale });
+        logger.info("reminder not sent", { id: item.id, cnr: item.cnr, why: stale });
         return await outbox.get(item.id);
       }
-    }
-    try {
       // Telegram: a voice note only for someone whose last message was one
       // (or TELEGRAM_VOICE_REPLIES=always). Calls and WhatsApp keep their voice.
       const speak = item.channel !== "telegram" || (await speaksOnTelegram(item.contact));
@@ -137,7 +186,8 @@ export const outboxService = {
       await outbox.finish(item.id, { status, provider: res.provider });
       logger.info(`message ${status}`, { id: item.id, kind: item.kind, channel: item.channel, contact: maskContact(item.contact), provider: res.provider });
     } catch (err) {
-      const retry = item.attempts < 3;
+      // Blocked the bot, number not on WhatsApp: another try won't reach them.
+      const retry = item.attempts < 3 && !isRecipientError(err);
       await outbox.finish(item.id, {
         status: retry ? "pending" : "failed",
         error: err instanceof Error ? err.message : String(err),
@@ -148,11 +198,30 @@ export const outboxService = {
     return await outbox.get(item.id);
   },
 
-  /** Send everything that is due. Called by the background loop. */
-  async dispatchDue(): Promise<number> {
-    const due = await outbox.claimDue();
-    for (const item of due) await outboxService.deliver(item);
-    return due.length;
+  /**
+   * Send everything that is due. Called by the background loop and the cron
+   * tick. A few rows are claimed at a time, and no more once `budgetMs` has
+   * passed, so a host that stops the request (Vercel: 60 s) never kills it
+   * holding a long list of claimed rows.
+   */
+  async dispatchDue(opts: { budgetMs?: number; batch?: number } = {}): Promise<number> {
+    const deadline = Date.now() + (opts.budgetMs ?? DISPATCH_BUDGET_MS);
+    const batch = opts.batch ?? DISPATCH_BATCH;
+    let handled = 0;
+    while (Date.now() < deadline) {
+      const due = await outbox.claimDue(batch);
+      for (const [i, item] of due.entries()) {
+        if (Date.now() >= deadline) {
+          // Out of time: give back the rest untried, for the next run.
+          for (const rest of due.slice(i)) await outbox.release(rest.id);
+          return handled;
+        }
+        await deliverSafely(item);
+        handled += 1;
+      }
+      if (due.length < batch) break;
+    }
+    return handled;
   },
 
   /**
@@ -162,7 +231,7 @@ export const outboxService = {
    */
   async sendDueFor(contact: string): Promise<number> {
     const due = await outbox.claimDueFor(contact);
-    for (const item of due) await outboxService.deliver(item);
+    for (const item of due) await deliverSafely(item);
     return due.length;
   },
 

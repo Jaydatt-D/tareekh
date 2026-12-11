@@ -3,13 +3,13 @@
 // Case page actions: hear the summary, and set up reminders on WhatsApp or a
 // phone call.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, Loader2, Send, Volume2 } from "lucide-react";
 import type { Lang } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
 import { phrases } from "@/core/i18n/phrases";
-import { speak, stopSpeaking } from "@/components/app/voice-io";
+import { speak, stopSpeaking, unlockAudio } from "@/components/app/voice-io";
 import { cn } from "@/lib/utils";
 import { LINK_EVENT, sessionId, type LinkEventDetail } from "@/components/app/session";
 
@@ -34,33 +34,64 @@ function useTelegramLinked(): boolean {
 
 export function ListenButton({ text, lang, audioUrl, cnr }: { text: string; lang: Lang; audioUrl?: string; cnr?: string }) {
   const [playing, setPlaying] = useState(false);
+  // The phone would not play it without another tap: the label says so.
+  const [blocked, setBlocked] = useState(false);
   // The clip, once made: asked for on the first tap, then reused.
   const [url, setUrl] = useState(audioUrl);
+  // Each tap's number: Stop (or leaving the page) makes an older one give up.
+  const run = useRef(0);
+  const asking = useRef<AbortController | null>(null);
+  const mine = useRef(false);
   const l = ui(lang);
+
+  // Leaving the page stops what this button started, and the clip being made.
+  useEffect(
+    () => () => {
+      run.current += 1;
+      asking.current?.abort();
+      if (mine.current) stopSpeaking();
+    },
+    [],
+  );
+
   return (
     <button
       type="button"
       onClick={async () => {
+        const me = ++run.current;
         if (playing) {
+          asking.current?.abort();
+          mine.current = false;
           stopSpeaking();
           setPlaying(false);
           return;
         }
+        // Inside the tap: lets the clip play once it is ready, on iPhones too.
+        unlockAudio();
         setPlaying(true);
+        setBlocked(false);
         let clip = url;
         if (!clip && cnr) {
-          const res = await fetch(`/api/v1/cases/${cnr}/speak`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang }) }).catch(() => null);
+          const ctrl = new AbortController();
+          asking.current = ctrl;
+          const res = await fetch(`/api/v1/cases/${cnr}/speak`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang }), signal: ctrl.signal }).catch(() => null);
           const body = (await res?.json().catch(() => null)) as { url?: string | null } | null;
+          if (me !== run.current) return;
+          asking.current = null;
           clip = body?.url ?? undefined;
           setUrl(clip);
         }
         // No clip (no paid voice, or it failed): the browser's own voice.
-        await speak({ url: clip, text, bcp47: LANGS[lang].bcp47 });
+        mine.current = true;
+        const spoken = await speak({ url: clip, text, bcp47: LANGS[lang].bcp47 });
+        if (me !== run.current) return;
+        mine.current = false;
         setPlaying(false);
+        setBlocked(spoken === "blocked");
       }}
       className="press inline-flex h-11 items-center gap-2 rounded-lg bg-stamp px-5 font-semibold text-stamp-foreground hover:bg-stamp/90"
     >
-      <Volume2 className="size-5" aria-hidden /> {playing ? l.stop : l.replay}
+      <Volume2 className="size-5" aria-hidden /> {playing ? l.stop : blocked ? l.tapToListen : l.replay}
     </button>
   );
 }
@@ -122,7 +153,7 @@ export function RemindForm({ cnr, lang, disabled }: { cnr: string; lang: Lang; d
           </div>
         </>
       )}
-      <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-sm" role="radiogroup" aria-label="Reminder channel">
+      <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-sm" role="radiogroup" aria-label={l.remindBy}>
         {(["whatsapp", "call"] as const).map((c) => (
           <button
             key={c}

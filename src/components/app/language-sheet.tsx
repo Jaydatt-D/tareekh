@@ -49,8 +49,8 @@ export function LanguageSheet({
     onClose();
   };
   return (
-    <ResponsiveSheet open={open} onOpenChange={(o) => !o && onClose()} title={l.chooseLanguage}>
-      <div role="radiogroup" aria-label="Language" className="grid grid-cols-2 gap-2">
+    <ResponsiveSheet open={open} onOpenChange={(o) => !o && onClose()} title={l.chooseLanguage} closeLabel={l.close}>
+      <div role="radiogroup" aria-label={l.chooseLanguage} className="grid grid-cols-2 gap-2">
         <Tile active={!pinned} onClick={() => choose(null)} className="col-span-2" native={l.autoLanguage} english="Detect from speech" />
         {langs.map((code) => (
           <Tile key={code} active={pinned === code} onClick={() => choose(code)} native={LANGS[code].native} english={LANGS[code].english} lang={code} />

@@ -91,7 +91,8 @@ export function Composer({
           <Camera aria-hidden />
         </ToolButton>
         {languageButton}
-        <ToolButton label={muted ? l.speakerOff : l.replay} onClick={onToggleMute} pressed={muted}>
+        {/* Named for what a tap does: turn the sound on, or off. */}
+        <ToolButton label={muted ? l.soundOn : l.soundOff} onClick={onToggleMute} active={muted}>
           {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
         </ToolButton>
         <div className="ml-auto">
@@ -108,7 +109,8 @@ export function Composer({
   );
 }
 
-function ToolButton({ label, onClick, children, pressed, disabled }: { label: string; onClick: () => void; children: React.ReactNode; pressed?: boolean; disabled?: boolean }) {
+/** `active`: shown as switched on (sound off, say). The label already says what a tap does. */
+function ToolButton({ label, onClick, children, active, disabled }: { label: string; onClick: () => void; children: React.ReactNode; active?: boolean; disabled?: boolean }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -117,8 +119,7 @@ function ToolButton({ label, onClick, children, pressed, disabled }: { label: st
           onClick={onClick}
           disabled={disabled}
           aria-label={label}
-          aria-pressed={pressed}
-          className={cn("press grid size-10 place-items-center rounded-lg text-ink/70 hover:bg-ink/5 hover:text-ink disabled:opacity-40 [&_svg]:size-[1.2rem]", pressed && "bg-ink/[0.07] text-ink")}
+          className={cn("press grid size-10 place-items-center rounded-lg text-ink/70 hover:bg-ink/5 hover:text-ink disabled:opacity-40 [&_svg]:size-[1.2rem]", active && "bg-ink/[0.07] text-ink")}
         >
           {children}
         </button>

@@ -198,7 +198,10 @@ export function chatCompletionsLlm(ep: ChatEndpoint): LlmProvider {
       ]);
       const a = toNotice(first);
       if (!second) return { ...a, check: "single" };
-      return { ...a, check: disagreements(a, toNotice(second)).length ? "disagreed" : "agreed" };
+      const b = toNotice(second);
+      if (disagreements(a, b).length) return { ...a, check: "disagreed" };
+      // A date only one read saw is not kept: it was seen once, not checked.
+      return { ...a, check: "agreed", ...(a.nextDate && !b.nextDate ? { nextDate: undefined } : {}) };
     },
 
     async explain(input) {

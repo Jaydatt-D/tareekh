@@ -4,6 +4,7 @@
 // mark, without a bubble: a voice, written down. The person's words are a
 // soft bubble on the right. Only the newest reply keeps its buttons.
 
+import { useEffect, useRef } from "react";
 import { FileText, Phone, Volume2 } from "lucide-react";
 import type { TurnResult } from "@/services/turn-service";
 import type { Lang } from "@/core/domain/types";
@@ -14,7 +15,17 @@ import { BrandMark } from "@/components/app/brand";
 import { Button } from "@/components/ui/button";
 import { Collapsible } from "@/components/app/chat/collapsible";
 
-export type Msg = { id: number; who: "tareekh" | "you"; text: string; lang: Lang; turn?: TurnResult; speech?: TurnResult["speech"]; error?: { code: string; requestId?: string } };
+export type Msg = {
+  id: number;
+  who: "tareekh" | "you";
+  text: string;
+  lang: Lang;
+  turn?: TurnResult;
+  speech?: TurnResult["speech"];
+  error?: { code: string; requestId?: string };
+  /** Take keyboard focus when shown: the reply to a button pressed among the messages. */
+  focus?: boolean;
+};
 
 export function Message({
   msg,
@@ -36,6 +47,17 @@ export function Message({
   /** Shown under the newest reply: the case card. */
   children?: React.ReactNode;
 }) {
+  const self = useRef<HTMLDivElement>(null);
+  const focus = msg.focus;
+  // The button just pressed is gone with the old reply: focus moves to the new
+  // one, so the next Tab starts here. Never taken from the text box.
+  useEffect(() => {
+    if (!focus) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) return;
+    self.current?.focus({ preventScroll: true });
+  }, [focus]);
+
   if (msg.who === "you") {
     return (
       <p lang={msg.lang} className="enter ml-auto w-fit max-w-[85%] rounded-xl rounded-br-sm bg-secondary px-4 py-2.5 text-[1.02rem] leading-snug text-ink [overflow-wrap:anywhere]">
@@ -46,7 +68,7 @@ export function Message({
   const t = msg.turn;
   const l = ui(msg.lang);
   return (
-    <div lang={msg.lang} className="enter flex gap-3">
+    <div ref={self} tabIndex={focus ? -1 : undefined} lang={msg.lang} className="enter flex gap-3 rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <BrandMark className="mt-0.5 size-7 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className={cn("text-ink [overflow-wrap:anywhere]", isLatest ? "text-[1.12rem] leading-relaxed" : "text-[1rem] leading-relaxed text-ink/65", msg.error && "text-tareekh")}>{msg.text}</p>

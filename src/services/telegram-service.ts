@@ -85,7 +85,7 @@ function languageButtons(): TelegramButton[][] {
 export const CHOOSE_LANGUAGE = "भाषा चुनें · Choose your language · ভাষা বেছে নিন · மொழியைத் தேர்ந்தெடுக்கவும் · भाषा निवडा · భాషను ఎంచుకోండి · ભાષા પસંદ કરો · ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ · ഭാഷ തിരഞ്ഞെടുക്കുക · ਭਾਸ਼ਾ ਚੁਣੋ";
 
 /** Stages where the next thing Tareekh expects is a yes or a no. */
-const YES_NO_STAGES = new Set(["confirm", "remind_offer", "advice_offer", "assist_offer", "stop_offer", "confirm_phone"]);
+const YES_NO_STAGES = new Set(["confirm", "remind_offer", "advice_offer", "assist_offer", "stop_offer", "confirm_phone", "diary_offer"]);
 
 async function buttonsFor(result: TurnResult, sessionId: string): Promise<TelegramButton[][] | undefined> {
   if (result.options?.length) return result.options.map((o, i) => [{ text: o.label, data: `c:${i}` }]);

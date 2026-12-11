@@ -6,7 +6,7 @@
 import crypto from "node:crypto";
 import { config } from "@/platform/config";
 import { log } from "@/platform/logger";
-import { registerProvider, runHedged, runLadder, setUsageSink, type LadderResult } from "@/platform/registry";
+import { isConfigured, isOpen, registerProvider, runHedged, runLadder, setUsageSink, type LadderResult } from "@/platform/registry";
 import type { CaseRecord, Lang, Understanding } from "@/core/domain/types";
 import type { AudioInput, ExplainOutput, LlmProvider, NoticeReading, SendResult, SttResult } from "@/ports";
 import { toWav16k, wavHasAudio } from "@/adapters/audio/ffmpeg";
@@ -185,11 +185,13 @@ export const courtData = {
   },
   /**
    * Fetch a case from the first source that has it. `unreachable` is true when
-   * a configured live source failed (the caller may then use its saved copy).
+   * a configured live source failed or was skipped because its breaker is
+   * open (the caller may then use its saved copy): "not asked" is not "not
+   * found".
    */
   async fetch(cnr: string): Promise<{ record: CaseRecord | null; provider?: string; unreachable: boolean }> {
     const live = COURT_PROVIDERS.filter((p) => p.id !== "sample");
-    let unreachable = false;
+    let unreachable = live.some((p) => isConfigured("courts", p.id) && isOpen("courts", p.id));
     const res = await runLadder("courts", live.map((p) => p.id), async (id) => {
       try {
         return await live.find((p) => p.id === id)!.fetchByCnr(cnr);
@@ -232,9 +234,15 @@ export const messaging = {
     const chatId = chatIdOf(contact);
     const r = await runLadder("messaging", ["telegram"], async () => {
       const ids = [String(await telegram.sendText(chatId, text, buttons))];
-      const id = audioPath?.split("/").pop()?.replace(/\.(mp3|wav)$/, "");
-      const audio = id ? await audioStore.get(id) : undefined;
-      if (audio) ids.push(String(await telegram.sendAudio(chatId, audio)));
+      // The text has gone. A voice note that fails is only logged: failing
+      // here would send the same text again on every retry.
+      try {
+        const id = audioPath?.split("/").pop()?.replace(/\.(mp3|wav)$/, "");
+        const audio = id ? await audioStore.get(id) : undefined;
+        if (audio) ids.push(String(await telegram.sendAudio(chatId, audio)));
+      } catch (err) {
+        log.warn("telegram voice note not sent; the text was", { component: "telegram", err });
+      }
       return { provider: "telegram", ids };
     });
     if (!r) throw new Error("Telegram delivery failed");

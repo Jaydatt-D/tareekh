@@ -6,7 +6,7 @@
 import { after } from "next/server";
 import { log, runWithContext } from "@/platform/logger";
 import { newRequestId } from "@/platform/http";
-import { clientIp, take, LIMITS } from "@/platform/rate-limit";
+import { take, LIMITS } from "@/platform/rate-limit";
 import { formParams, fromWhatsApp, validTwilioRequest } from "@/services/twilio-glue";
 import { whatsappMessage } from "@/services/phone-service";
 
@@ -17,7 +17,6 @@ const EMPTY = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>';
 const xml = (body: string, status = 200) => new Response(body, { status, headers: { "Content-Type": "text/xml" } });
 
 export async function POST(req: Request) {
-  if (!take(`wh:${clientIp(req)}`, LIMITS.webhookPerIp)) return xml(EMPTY, 429);
   const params = await formParams(req);
   const url = new URL(req.url);
   if (!validTwilioRequest(url.pathname + url.search, params, req.headers.get("x-twilio-signature"))) {
@@ -26,6 +25,8 @@ export async function POST(req: Request) {
   }
   const phone = fromWhatsApp(params.From ?? "");
   if (!phone) return xml(EMPTY);
+  // Every message comes from Twilio's own servers: limit each sender, not the address.
+  if (!take(`wh:${phone}`, LIMITS.webhookPerChat)) return xml(EMPTY, 429);
   const requestId = newRequestId();
   after(() =>
     runWithContext({ requestId }, async () => {

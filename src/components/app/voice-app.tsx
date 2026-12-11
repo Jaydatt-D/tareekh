@@ -15,7 +15,7 @@
 // and the person was speaking, the mic re-opens by itself: no reading needed.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { WifiOff } from "lucide-react";
+import { PanelRightOpen, Volume2, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import type { TurnResult } from "@/services/turn-service";
 import type { OfflinePack } from "@/services/offline-pack";
@@ -32,7 +32,7 @@ import { Welcome } from "@/components/app/chat/welcome";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { Button } from "@/components/ui/button";
 import { LanguageButton, LanguageSheet } from "@/components/app/language-sheet";
-import { browserRecognize, browserSpeechSupported, MicDeniedError, micSupported, readTurn, recordUtterance, speak, stopSpeaking, type ListenHandle } from "@/components/app/voice-io";
+import { browserRecognize, browserSpeechSupported, MicDeniedError, micSupported, readTurn, recordUtterance, speak, stopSpeaking, unlockAudio, type ListenHandle, type Spoken } from "@/components/app/voice-io";
 import { rememberCase } from "@/components/app/recent-cases";
 import { shrinkPhoto } from "@/components/app/shrink-photo";
 import { announceLink, sessionId } from "@/components/app/session";
@@ -43,8 +43,16 @@ const restUrls = new WeakMap<object, Promise<string | null>>();
 
 type HistoryLine = { at: string; channel: string; who: "you" | "tareekh"; text: string };
 type Capabilities = { serverStt: boolean; serverTts: boolean };
+type TurnInput = { text?: string; audio?: Blob; image?: File; action?: string; choice?: string; source?: string };
+/** Anything that can be spoken: a reply, or the greeting. */
+type Sayable = Pick<TurnResult, "speech" | "text" | "lang"> & { meta?: TurnResult["meta"] };
 
 const CHIP_LANGS: PhraseLang[] = ["hi", "en", "bn", "mr", "ta", "te", "kn", "ml", "gu", "pa"];
+
+/** Whether keyboard focus is among the messages (on the button just pressed, say). */
+const focusIn = (list: HTMLElement | null) => Boolean(list?.contains(document.activeElement));
+/** Whether a reply may take focus: it is still among the messages, or was lost when the pressed button went away. */
+const focusFree = (list: HTMLElement | null) => document.activeElement === document.body || focusIn(list);
 
 
 export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: string }[]; capabilities: Capabilities }) {
@@ -60,6 +68,10 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const [caseOpen, setCaseOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [muted, setMuted] = useState(false);
+  // Read when a reply is about to be spoken, not when its question was asked.
+  const mutedRef = useRef(false);
+  // A reply the phone would not play without a tap (iOS): offered as a button.
+  const [blocked, setBlocked] = useState<Sayable | null>(null);
   const [online, setOnline] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [canListen, setCanListen] = useState<"server" | "browser" | "none">("none");
@@ -92,6 +104,15 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   // recording is then dropped instead of being sent as an extra turn.
   const superseded = useRef(false);
   const startListeningRef = useRef<(auto?: boolean) => void>(() => undefined);
+  // False once the person leaves this screen: nothing may speak or listen after that.
+  const alive = useRef(false);
+  // The question on its way, if any (one at a time), and the number of the newest.
+  const inFlight = useRef<AbortController | null>(null);
+  const turnSeq = useRef(0);
+  // The newest thing asked to speak; an older one finishing doesn't touch the status.
+  const sayToken = useRef(0);
+  // The mic about to re-open by itself after a question.
+  const relisten = useRef<number | undefined>(undefined);
 
   const l = ui(lang);
   const latest = useMemo(() => [...messages].reverse().find((m) => m.turn)?.turn, [messages]);
@@ -184,6 +205,21 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [capabilities.serverStt, greet]);
 
+  // Leaving the home screen ends everything it started: the voice, an open
+  // mic, a question on its way, and a mic about to re-open by itself.
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      turnSeq.current += 1;
+      window.clearTimeout(relisten.current);
+      superseded.current = true;
+      listen.current?.stop();
+      inFlight.current?.abort();
+      stopSpeaking();
+    };
+  }, []);
+
   // Back to this tab: show what was said in Telegram meanwhile.
   useEffect(() => {
     if (!linked) return;
@@ -236,63 +272,88 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     return () => clearTimeout(timer);
   }, [lang]);
 
-  const say = useCallback(
-    async (turn: Pick<TurnResult, "speech" | "text" | "lang"> & { meta?: TurnResult["meta"] }, opts: { tapped?: boolean } = {}) => {
-      if (muted) return;
-      let url = turn.speech.url;
-      if (turn.speech.engine === "on_request") {
-        // Typed or tapped: only spoken when the person taps Listen, and only
-        // then is the clip made (no clip: the browser's own voice).
-        if (!opts.tapped) return;
-        const requestId = turn.meta?.requestId;
-        if (requestId && sid.current) {
-          const res = await fetch("/api/v1/speak", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ sessionId: sid.current, requestId }),
-          }).catch(() => null);
-          const body = (await res?.json().catch(() => null)) as { url?: string | null } | null;
-          url = body?.url ?? undefined;
-        }
+  const say = useCallback(async (turn: Sayable, opts: { tapped?: boolean } = {}): Promise<Spoken> => {
+    // Read now: muting while the answer was on its way counts.
+    if (mutedRef.current || !alive.current) return "done";
+    const mine = ++sayToken.current;
+    let url = turn.speech.url;
+    if (turn.speech.engine === "on_request") {
+      // Typed or tapped: only spoken when the person taps Listen, and only
+      // then is the clip made (no clip: the browser's own voice).
+      if (!opts.tapped) return "done";
+      const requestId = turn.meta?.requestId;
+      if (requestId && sid.current) {
+        const res = await fetch("/api/v1/speak", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId: sid.current, requestId }),
+        }).catch(() => null);
+        const body = (await res?.json().catch(() => null)) as { url?: string | null } | null;
+        url = body?.url ?? undefined;
       }
-      setPhase("speaking");
-      const restUrl = restUrls.get(turn);
-      const restText = turn.speech.restText;
-      await speak({ url, text: turn.text, bcp47: LANGS[turn.lang].bcp47, rest: restText && restUrl ? { text: restText, url: restUrl } : undefined });
+      if (mine !== sayToken.current || mutedRef.current || !alive.current) return "stopped";
+    }
+    setBlocked(null);
+    setPhase("speaking");
+    const restUrl = restUrls.get(turn);
+    const restText = turn.speech.restText;
+    const spoken = await speak({ url, text: turn.text, bcp47: LANGS[turn.lang].bcp47, rest: restText && restUrl ? { text: restText, url: restUrl } : undefined });
+    if (mine === sayToken.current) {
       setPhase((p) => (p === "speaking" ? "idle" : p));
-    },
-    [muted],
-  );
+      // The phone wouldn't play it without a tap: offer one, instead of going on as if it was heard.
+      if (spoken === "blocked" && alive.current) setBlocked(turn);
+    }
+    return spoken;
+  }, []);
 
   const answerOffline = useCallback(
-    (input: { text?: string; action?: string; choice?: string }, shown?: string): boolean => {
+    (input: { text?: string; action?: string; choice?: string }, shown?: string, focus = false): boolean => {
       const turn = pack.current?.answers[offlineKey(input, confirming.current) ?? ""];
       if (!turn) return false;
       if (shown) push({ who: "you", text: shown, lang });
       confirming.current = turn.confirm?.cnr;
       setLang(turn.lang);
-      push({ who: "tareekh", text: turn.text, lang: turn.lang, turn });
+      push({ who: "tareekh", text: turn.text, lang: turn.lang, turn, focus });
       setNotice(ui(turn.lang).savedAnswer);
-      void say(turn).then(() => setPhase((p) => (p === "thinking" ? "idle" : p)));
+      setPhase((p) => (p === "thinking" ? "idle" : p));
+      void say(turn);
       return true;
     },
     [lang, push, say],
   );
 
+  /** Ask something. True when it was answered; false when it was ignored, couldn't be sent, or failed. */
   const send = useCallback(
-    async (input: { text?: string; audio?: Blob; image?: File; action?: string; choice?: string; source?: string }, shown?: string) => {
+    async (input: TurnInput, shown?: string): Promise<boolean> => {
+      // One question at a time: a tap while an answer is on its way is ignored.
+      if (inFlight.current) return false;
+      // Pressed among the messages (Yes, a choice, a chip): the reply takes focus next.
+      const fromList = focusIn(thread.current);
+      // Most sends come from a tap: the moment to let replies play on iPhones.
+      unlockAudio();
+      window.clearTimeout(relisten.current);
       if (!navigator.onLine) {
-        if (answerOffline(input, shown)) return;
+        if (answerOffline(input, shown, fromList)) return true;
         setNotice(l.offline);
-        return;
+        return false;
       }
       setNotice(null);
+      setBlocked(null);
       stopSpeaking();
       if (!input.audio && input.source !== "browser" && listen.current) {
         superseded.current = true;
         listen.current.stop();
       }
-      if (shown) push({ who: "you", text: shown, lang });
+      const seq = ++turnSeq.current;
+      // Only the newest question's reply is used (and only while this screen is open).
+      const fresh = () => seq === turnSeq.current && alive.current;
+      const ctrl = new AbortController();
+      inFlight.current = ctrl;
+      // Never leave someone on "thinking": reading a photo takes longest.
+      const timer = window.setTimeout(() => ctrl.abort(), input.image ? 45_000 : 25_000);
+      // What was asked; a recording shows "…" until its words come back.
+      const asked = shown ? nextId.current++ : undefined;
+      if (shown) setMessages((prev) => [...prev, { id: asked!, who: "you", text: shown, lang }]);
       setPhase("thinking");
       const form = new FormData();
       form.set("sessionId", sid.current);
@@ -303,55 +364,62 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       if (input.choice) form.set("choice", input.choice);
       if (input.audio) form.set("audio", input.audio, "speech.wav");
       if (input.image) form.set("image", input.image, input.image.name || "notice.jpg");
+      let turn: TurnResult | undefined;
+      let answered = false;
       try {
         const res = await fetch("/api/v1/turn", {
           method: "POST",
           body: form,
           headers: { Accept: "application/x-ndjson, application/json" },
-          // Never leave someone on "thinking": reading a photo takes longest.
-          signal: AbortSignal.timeout(input.image ? 45_000 : 25_000),
+          signal: ctrl.signal,
         });
-        if (!res.ok) {
-          const body = await res.json();
+        if (res.ok) {
+          const { first, restUrl } = await readTurn<TurnResult>(res);
+          restUrls.set(first, restUrl);
+          turn = first;
+        } else {
+          const body = (await res.json().catch(() => null)) as { error?: { code?: string; requestId?: string } } | null;
           const code = body?.error?.code ?? "INTERNAL";
-          const text = code === "RATE_LIMITED" ? phrases(lang).rateLimited : code === "PAYLOAD_TOO_LARGE" ? body.error.message : phrases(lang).error;
-          push({ who: "tareekh", text, lang, error: { code, requestId: body?.error?.requestId } });
-          setPhase("idle");
-          return;
+          // The server's own message is English: the person gets theirs.
+          const text = code === "RATE_LIMITED" ? phrases(lang).rateLimited : code === "PAYLOAD_TOO_LARGE" && input.image ? ui(lang).photoTooBig : phrases(lang).error;
+          if (fresh()) push({ who: "tareekh", text, lang, error: { code, requestId: body?.error?.requestId }, focus: fromList && focusFree(thread.current) });
         }
-        const { first: turn, restUrl } = await readTurn<TurnResult>(res);
-        restUrls.set(turn, restUrl);
-        if (turn.transcript && input.audio) {
-          setMessages((prev) => {
-            const copy = [...prev];
-            for (let i = copy.length - 1; i >= 0; i--) {
-              if (copy[i].who === "you" && copy[i].text === "…") {
-                copy[i] = { ...copy[i], text: turn.transcript! };
-                break;
-              }
-            }
-            return copy;
-          });
-        }
-        confirming.current = turn.confirm?.cnr;
-        setLang(turn.lang);
-        push({ who: "tareekh", text: turn.text, lang: turn.lang, turn });
-        if (turn.card) rememberCase(turn.card, turn.lang);
-        await say(turn);
-        // A question was asked of someone who is speaking: listen again, hands-free.
-        if (turn.expectsReply && usedVoice.current && canListen !== "none") {
-          setTimeout(() => startListeningRef.current(true), 250);
-        }
-        setPhase((p) => (p === "thinking" ? "idle" : p));
       } catch {
         // The network failed (or never answered): a saved answer, if there is one.
-        if (answerOffline(input)) return;
-        push({ who: "tareekh", text: phrases(lang).error, lang, error: { code: "NETWORK" } });
-        setPhase("idle");
+        if (fresh()) {
+          answered = answerOffline(input, undefined, fromList && focusFree(thread.current));
+          if (!answered) push({ who: "tareekh", text: phrases(lang).error, lang, error: { code: "NETWORK" }, focus: fromList && focusFree(thread.current) });
+        }
+      } finally {
+        if (inFlight.current === ctrl) inFlight.current = null;
       }
+      // The "…" of a recording never stays: it becomes the words heard, or goes.
+      if (input.audio && asked !== undefined) {
+        const heard = turn?.transcript;
+        setMessages((prev) => (heard ? prev.map((m) => (m.id === asked ? { ...m, text: heard } : m)) : prev.filter((m) => m.id !== asked)));
+      }
+      if (!turn) {
+        window.clearTimeout(timer);
+        if (fresh()) setPhase((p) => (p === "thinking" ? "idle" : p));
+        return answered;
+      }
+      // A reply to a question that is no longer the newest is dropped.
+      if (!fresh()) return false;
+      confirming.current = turn.confirm?.cnr;
+      setLang(turn.lang);
+      push({ who: "tareekh", text: turn.text, lang: turn.lang, turn, focus: fromList && focusFree(thread.current) });
+      if (turn.card) rememberCase(turn.card, turn.lang);
+      setPhase("idle");
+      const spoken = await say(turn);
+      // A question was asked of someone who is speaking: listen again, hands-free.
+      // Not when it couldn't be played or was cut short, or something newer started.
+      if (spoken === "done" && fresh() && turn.expectsReply && usedVoice.current && canListen !== "none") {
+        relisten.current = window.setTimeout(() => {
+          if (alive.current) startListeningRef.current(true);
+        }, 250);
+      }
+      return true;
     },
-    // startListening is defined below and stable enough for this use.
-     
     [l.offline, lang, pinned, push, say, canListen, answerOffline],
   );
 
@@ -361,25 +429,28 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       return;
     }
     stopSpeaking();
+    window.clearTimeout(relisten.current);
     setNotice(null);
+    setBlocked(null);
     usedVoice.current = true;
     superseded.current = false;
     try {
       if (canListen === "server") {
         setPhase("listening");
         const handle = await recordUtterance({ onLevel: setLevel });
+        // The screen was left while the mic was opening: close it again.
+        if (!alive.current) return handle.stop();
         listen.current = handle;
         const u = await handle.done;
         listen.current = null;
-        if (superseded.current) return;
+        if (superseded.current || !alive.current) return;
         if (!u.heardSpeech || !u.wav) {
           setPhase("idle");
           // Re-opened by itself and nobody spoke: just stop listening quietly.
           if (!auto) push({ who: "tareekh", text: phrases(lang).retry, lang });
           return;
         }
-        push({ who: "you", text: "…", lang });
-        await send({ audio: u.wav });
+        await send({ audio: u.wav }, "…");
       } else if (canListen === "browser") {
         setPhase("listening");
         setPartial("");
@@ -388,7 +459,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         const u = await handle.done;
         listen.current = null;
         setPartial("");
-        if (superseded.current) return;
+        if (superseded.current || !alive.current) return;
         if (!u.text && auto) {
           setPhase("idle");
           return;
@@ -404,6 +475,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         setNotice(l.noMic);
       }
     } catch (err) {
+      if (!alive.current) return;
       setPhase("idle");
       setLevel(0);
       setNotice(err instanceof MicDeniedError || (err as Error)?.name === "NotAllowedError" ? l.micDenied : l.noMic);
@@ -425,12 +497,13 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     }
   };
 
-  const submitTyped = () => {
+  const submitTyped = async () => {
     const text = draft.trim();
     if (!text) return;
     usedVoice.current = false;
     setDraft("");
-    send({ text, source: "typed" }, text);
+    // Not answered (offline, a failure): the words go back in the box to try again.
+    if (!(await send({ text, source: "typed" }, text))) setDraft((d) => d || text);
   };
 
   const onPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -450,16 +523,26 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   };
   const replay = (m: Msg) => {
     const t = m.turn ?? (m.speech && { speech: m.speech, text: m.text, lang: m.lang });
-    if (t) void say(t, { tapped: true });
+    if (!t) return;
+    unlockAudio();
+    void say(t, { tapped: true });
+  };
+  // The reply the phone held back, played now that there is a tap.
+  const playBlocked = () => {
+    if (!blocked) return;
+    unlockAudio();
+    void say(blocked, { tapped: true });
   };
   const shownCard = caseTurn?.card;
+  // Once the newest reply has no case card, the case file stays one tap away.
+  const reopenCase = Boolean(shownCard) && !messages.find((m) => m.id === latestTareekhId)?.turn?.card;
 
   return (
     <div className="mx-auto flex w-full max-w-[90rem] flex-1 gap-8 px-4 sm:px-6">
       <h1 className="sr-only">Tareekh: {l.tagline}</h1>
 
       {/* The conversation */}
-      <section aria-label="Conversation" className={cn("mx-auto flex w-full max-w-[46rem] min-w-0 flex-1 flex-col", !started && "lg:justify-center")}>
+      <section aria-label={l.conversation} className={cn("mx-auto flex w-full max-w-[46rem] min-w-0 flex-1 flex-col", !started && "lg:justify-center")}>
         <div ref={thread} className={cn("flex-1", !started && "lg:flex-none")} aria-live="polite">
           {claim && (
             <div className="enter mt-6 rounded-xl border bg-card p-5 shadow-soft" role="alertdialog" aria-label={l.tgContinue}>
@@ -541,18 +624,50 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
               <WifiOff className="size-4" aria-hidden /> {l.offline}
             </p>
           )}
+          {((blocked && !muted) || (reopenCase && shownCard)) && (
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              {blocked && !muted && (
+                <button type="button" onClick={playBlocked} lang={blocked.lang} className="press enter inline-flex h-11 items-center gap-2 rounded-lg bg-stamp px-5 font-semibold text-stamp-foreground hover:bg-stamp/90">
+                  <Volume2 className="size-5" aria-hidden /> {ui(blocked.lang).tapToListen}
+                </button>
+              )}
+              {reopenCase && shownCard && (
+                // Wide screens already show the case file beside the conversation.
+                <button
+                  type="button"
+                  onClick={() => setCaseOpen(true)}
+                  aria-haspopup="dialog"
+                  className="press inline-flex h-10 max-w-full min-w-0 items-center gap-2 rounded-lg border bg-card px-3.5 text-sm font-medium text-ink/85 shadow-soft hover:border-stamp/40 hover:text-ink 2xl:hidden"
+                >
+                  <PanelRightOpen className="size-4 shrink-0 text-stamp" aria-hidden />
+                  <span className="truncate">
+                    {l.openCase} · <span lang={caseTurn?.lang}>{shownCard.title}</span>
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
           <Composer
             draft={draft}
             onDraft={setDraft}
             onSubmit={submitTyped}
             phase={phase}
             level={level}
-            onMic={() => startListening()}
-            onPhoto={() => fileInput.current?.click()}
+            onMic={() => {
+              // Inside the tap: lets the reply be played later, on iPhones too.
+              unlockAudio();
+              void startListening();
+            }}
+            onPhoto={() => {
+              unlockAudio();
+              fileInput.current?.click();
+            }}
             muted={muted}
             onToggleMute={() => {
-              if (!muted) stopSpeaking();
-              setMuted((m) => !m);
+              const next = !muted;
+              mutedRef.current = next;
+              if (next) stopSpeaking();
+              setMuted(next);
             }}
             languageButton={
               <span ref={langButtonWrap}>
@@ -572,14 +687,14 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
 
       {/* Wide screens: the full case file stays open beside the conversation. */}
       {shownCard && (
-        <aside aria-label="Case file" className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-[30rem] shrink-0 overflow-y-auto py-6 [scrollbar-width:thin] 2xl:block">
+        <aside aria-label={l.caseFile} className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-[30rem] shrink-0 overflow-y-auto py-6 [scrollbar-width:thin] 2xl:block">
           <CaseFile key={shownCard.cnr + shownCard.next?.date} card={shownCard} lang={caseTurn.lang} onSay={sayChip} />
         </aside>
       )}
 
       {/* Narrower screens: the full case file in a drawer (phone) or dialog. */}
       {shownCard && (
-        <ResponsiveSheet open={caseOpen} onOpenChange={setCaseOpen} title={shownCard.title} wide>
+        <ResponsiveSheet open={caseOpen} onOpenChange={setCaseOpen} title={shownCard.title} closeLabel={l.close} wide>
           <CaseFile key={shownCard.cnr + shownCard.next?.date} card={shownCard} lang={caseTurn.lang} onSay={(text) => (setCaseOpen(false), sayChip(text))} />
         </ResponsiveSheet>
       )}

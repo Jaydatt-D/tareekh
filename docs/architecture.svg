@@ -1,129 +1,299 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860" font-family="Anek Latin, Segoe UI, Arial, sans-serif">
-  <title>Tareekh system architecture</title>
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0L10 5L0 10z" fill="#161c38"/>
-    </marker>
-    <style>
-      .box{fill:#fff;stroke:#c9cee0;stroke-width:1.5}
-      .chan{fill:#e8ebf8;stroke:#2d43a3;stroke-width:1.5}
-      .core{fill:#fff;stroke:#2d43a3;stroke-width:1.5}
-      .moat{fill:#f3eddd;stroke:#cdbd92;stroke-width:1.5}
-      .floor{fill:#e3f1ea;stroke:#1c7a4f;stroke-width:1.2}
-      .vendor{fill:#fff;stroke:#c9cee0;stroke-width:1.2}
-      .plat{fill:#161c38}
-      .h{font-size:17px;font-weight:700;fill:#161c38}
-      .t{font-size:13px;fill:#3a4160}
-      .s{font-size:11.5px;fill:#565d7a}
-      .w{font-size:13px;fill:#fff}
-      .wh{font-size:15px;font-weight:700;fill:#fff}
-      .lbl{font-size:12px;fill:#2d43a3;font-weight:600}
-      .line{stroke:#161c38;stroke-width:1.4;fill:none}
-      .dash{stroke:#2d43a3;stroke-width:1.2;fill:none;stroke-dasharray:5 4}
-    </style>
-  </defs>
-  <rect width="1200" height="860" fill="#f6f7fa"/>
-
-  <!-- Channels -->
-  <text x="40" y="38" class="h">Channels</text>
-  <rect x="40" y="52" width="350" height="70" rx="12" class="chan"/>
-  <text x="60" y="80" class="h">Web app</text>
-  <text x="60" y="102" class="t">Mic (browser or recorded WAV), camera, chips</text>
-  <rect x="425" y="52" width="350" height="70" rx="12" class="chan"/>
-  <text x="445" y="80" class="h">WhatsApp</text>
-  <text x="445" y="102" class="t">Voice notes, photos, text · Twilio webhook</text>
-  <rect x="810" y="52" width="350" height="70" rx="12" class="chan"/>
-  <text x="830" y="80" class="h">Phone line (IVR)</text>
-  <text x="830" y="102" class="t">Any basic phone · record or Gather speech</text>
-
-  <path d="M215 122V160H985V122M600 122V178" class="line"/>
-  <path d="M600 178V196" class="line" marker-end="url(#arr)"/>
-
-  <!-- Turn service -->
-  <rect x="40" y="200" width="1120" height="128" rx="14" class="core"/>
-  <text x="62" y="228" class="h">Turn Service</text>
-  <text x="180" y="228" class="s">one turn, end to end · request id · per-step timings · turn log</text>
-  <g font-size="12.5" fill="#161c38">
-    <rect x="62" y="244" width="124" height="62" rx="9" fill="#e8ebf8"/><text x="74" y="270" font-weight="700">1 Listen</text><text x="74" y="290" class="s">STT ladder</text>
-    <rect x="196" y="244" width="124" height="62" rx="9" fill="#e8ebf8"/><text x="208" y="270" font-weight="700">2 Understand</text><text x="208" y="290" class="s">rules ∥ Claude, merged</text>
-    <rect x="330" y="244" width="124" height="62" rx="9" fill="#e8ebf8"/><text x="342" y="270" font-weight="700">3 Decide</text><text x="342" y="290" class="s">dialogue policy</text>
-    <rect x="464" y="244" width="124" height="62" rx="9" fill="#f3eddd"/><text x="476" y="270" font-weight="700">4 Resolve</text><text x="476" y="290" class="s">Case Resolver</text>
-    <rect x="598" y="244" width="124" height="62" rx="9" fill="#e8ebf8"/><text x="610" y="270" font-weight="700">5 Look up</text><text x="610" y="290" class="s">court data ladder</text>
-    <rect x="732" y="244" width="124" height="62" rx="9" fill="#f3eddd"/><text x="744" y="270" font-weight="700">6 Ground</text><text x="744" y="290" class="s">ledger → compose</text>
-    <rect x="866" y="244" width="124" height="62" rx="9" fill="#f3eddd"/><text x="878" y="270" font-weight="700">7 Guard</text><text x="878" y="290" class="s">facts + advice check</text>
-    <rect x="1000" y="244" width="140" height="62" rx="9" fill="#e8ebf8"/><text x="1012" y="270" font-weight="700">8 Speak</text><text x="1012" y="290" class="s">TTS ladder → audio</text>
-  </g>
-
-  <!-- Core + services -->
-  <text x="40" y="372" class="h">Core domain (pure, unit-tested)</text>
-  <rect x="40" y="384" width="560" height="196" rx="14" class="box"/>
-  <rect x="58" y="400" width="256" height="78" rx="10" class="moat"/>
-  <text x="72" y="424" class="h" font-size="14.5">Case Resolver</text>
-  <text x="72" y="443" class="s">spoken-CNR decoder · CNR → court gazetteer</text>
-  <text x="72" y="460" class="s">cross-script phonetic name matching</text>
-  <rect x="326" y="400" width="256" height="78" rx="10" class="moat"/>
-  <text x="340" y="424" class="h" font-size="14.5">Legal Lexicon + Journeys</text>
-  <text x="340" y="443" class="s">26 stages × 5 languages · court shorthand</text>
-  <text x="340" y="460" class="s">6 case journeys · "step 3 of 8"</text>
-  <rect x="58" y="488" width="256" height="78" rx="10" class="moat"/>
-  <text x="72" y="512" class="h" font-size="14.5">Grounded Speech</text>
-  <text x="72" y="531" class="s">Fact Ledger · templates in 5 languages</text>
-  <text x="72" y="548" class="s">Fact Guard · Advice Firewall</text>
-  <rect x="326" y="488" width="256" height="78" rx="10" class="core"/>
-  <text x="340" y="512" class="h" font-size="14.5">Understanding + Policy</text>
-  <text x="340" y="531" class="s">rule NLU in 5 languages · merge with LLM</text>
-  <text x="340" y="548" class="s">state machine: confirm before answering</text>
-
-  <text x="620" y="372" class="h">Services</text>
-  <rect x="620" y="384" width="540" height="196" rx="14" class="box"/>
-  <g>
-    <rect x="638" y="400" width="160" height="78" rx="10" class="core"/><text x="652" y="426" class="h" font-size="14.5">Case Service</text><text x="652" y="446" class="s">cache · snapshots</text><text x="652" y="462" class="s">diff → events</text>
-    <rect x="810" y="400" width="160" height="78" rx="10" class="moat"/><text x="824" y="426" class="h" font-size="14.5">Case Watch</text><text x="824" y="446" class="s">refresh tracked cases</text><text x="824" y="462" class="s">every 6 h + on demand</text>
-    <rect x="982" y="400" width="160" height="78" rx="10" class="core"/><text x="996" y="426" class="h" font-size="14.5">Outbox</text><text x="996" y="446" class="s">claim → send / simulate</text><text x="996" y="462" class="s">retries with backoff</text>
-    <rect x="638" y="488" width="246" height="78" rx="10" class="moat"/><text x="652" y="514" class="h" font-size="14.5">Saathi Console</text><text x="652" y="534" class="s">volunteer queue · conversations</text><text x="652" y="550" class="s">reminders · system + logs</text>
-    <rect x="896" y="488" width="246" height="78" rx="10" class="core"/><text x="910" y="514" class="h" font-size="14.5">Phone + WhatsApp</text><text x="910" y="534" class="s">TwiML · voice notes · photos</text><text x="910" y="550" class="s">same turn service</text>
-  </g>
-
-  <path d="M600 328V380" class="line" marker-end="url(#arr)"/>
-
-  <!-- Registry + ladder -->
-  <rect x="40" y="606" width="1120" height="148" rx="14" class="box"/>
-  <text x="62" y="634" class="h">Ports + Provider Registry: the Resilience Ladder</text>
-  <text x="520" y="634" class="s">ordered providers · circuit breaker (3 failures → 60 s pause) · "key not set" status · free floor last</text>
-  <g font-size="12.5">
-    <text x="62" y="664" class="lbl">Listen</text>
-    <rect x="160" y="650" width="96" height="22" rx="6" class="vendor"/><text x="170" y="666" class="t">Wispr Flow</text>
-    <rect x="262" y="650" width="76" height="22" rx="6" class="vendor"/><text x="272" y="666" class="t">Sarvam</text>
-    <rect x="344" y="650" width="96" height="22" rx="6" class="vendor"/><text x="354" y="666" class="t">ElevenLabs</text>
-    <rect x="446" y="650" width="128" height="22" rx="6" class="floor"/><text x="456" y="666" class="t">browser / Twilio</text>
-
-    <text x="62" y="696" class="lbl">Speak</text>
-    <rect x="160" y="682" width="76" height="22" rx="6" class="vendor"/><text x="170" y="698" class="t">Sarvam</text>
-    <rect x="242" y="682" width="96" height="22" rx="6" class="vendor"/><text x="252" y="698" class="t">ElevenLabs</text>
-    <rect x="344" y="682" width="128" height="22" rx="6" class="floor"/><text x="354" y="698" class="t">browser / Say</text>
-
-    <text x="62" y="728" class="lbl">Understand</text>
-    <rect x="160" y="714" width="76" height="22" rx="6" class="vendor"/><text x="170" y="730" class="t">Claude</text>
-    <rect x="242" y="714" width="176" height="22" rx="6" class="floor"/><text x="252" y="730" class="t">rules + Legal Lexicon</text>
-
-    <text x="620" y="664" class="lbl">Case data</text>
-    <rect x="718" y="650" width="128" height="22" rx="6" class="vendor"/><text x="728" y="666" class="t">eCourts partner</text>
-    <rect x="852" y="650" width="150" height="22" rx="6" class="vendor"/><text x="862" y="666" class="t">Firecrawl (eCourts)</text>
-    <rect x="1008" y="650" width="72" height="22" rx="6" class="floor"/><text x="1018" y="666" class="t">cache</text>
-    <rect x="1086" y="650" width="62" height="22" rx="6" class="floor"/><text x="1094" y="666" class="t">sample</text>
-
-    <text x="620" y="696" class="lbl">Messaging</text>
-    <rect x="718" y="682" width="128" height="22" rx="6" class="vendor"/><text x="728" y="698" class="t">Twilio WhatsApp</text>
-    <rect x="852" y="682" width="110" height="22" rx="6" class="vendor"/><text x="862" y="698" class="t">Twilio voice</text>
-    <rect x="968" y="682" width="160" height="22" rx="6" class="floor"/><text x="978" y="698" class="t">outbox (simulated)</text>
-
-    <rect x="620" y="714" width="16" height="16" rx="4" class="vendor"/><text x="644" y="727" class="s">paid provider (key optional)</text>
-    <rect x="830" y="714" width="16" height="16" rx="4" class="floor"/><text x="854" y="727" class="s">free floor (always on)</text>
-    <rect x="990" y="714" width="16" height="16" rx="4" class="moat"/><text x="1014" y="727" class="s">moat component</text>
-  </g>
-
-  <!-- Platform -->
-  <rect x="40" y="772" width="1120" height="64" rx="14" class="plat"/>
-  <text x="62" y="800" class="wh">Platform</text>
-  <text x="62" y="822" class="w">config (zod, key status) · structured logs (request id, PII redaction, ring buffer) · typed errors · rate limits · node:sqlite + migrations · ffmpeg</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1180" width="1600" height="1180" font-family="Segoe UI, Nirmala UI, Noto Sans, Arial, sans-serif">
+<title>Tareekh system architecture</title>
+<defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0d1d1e"/></marker>
+<marker id="arrs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f5c63"/></marker>
+<style>
+.box{fill:#fff;stroke:#c8d6d5;stroke-width:1.4}
+.band{fill:#0f5c63;}
+.chan{fill:#fff;stroke:#0f5c63;stroke-width:1.6}
+.core{fill:#e6f0ef;stroke:#0f5c63;stroke-width:1.2}
+.svc{fill:#fff;stroke:#0f5c63;stroke-width:1.2}
+.floor{fill:#e1efe4;stroke:#2d6a3e;stroke-width:1}
+.new{fill:#f7ebd3;stroke:#8a5600;stroke-width:1.2}
+.db{fill:#fff;stroke:#0d1d1e;stroke-width:1.4}
+.chip{fill:#fff;stroke:#c8d6d5;stroke-width:1}
+.chipc{fill:#e6f0ef;stroke:none}
+.chipn{fill:#f7ebd3;stroke:#8a5600;stroke-width:1}
+.chipf{fill:#e1efe4;stroke:none}
+.step{fill:#fff;stroke:#0f5c63;stroke-width:1.3}
+.h1{font-size:30px;font-weight:700;fill:#0d1d1e}
+.sub{font-size:14px;fill:#4f5d5e}
+.sec{font-size:12.5px;font-weight:700;fill:#0f5c63;letter-spacing:1.2px}
+.h{font-size:16px;font-weight:700;fill:#0d1d1e}
+.hw{font-size:16px;font-weight:700;fill:#fff}
+.t{font-size:12.6px;fill:#0d1d1e}
+.ts{font-size:11.8px;fill:#0d1d1e}
+.hs{font-size:14.5px;font-weight:700;fill:#0d1d1e}
+.tw{font-size:12.6px;fill:#e9f3f2}
+.s{font-size:11.6px;fill:#4f5d5e}
+.ct{font-size:11.4px;fill:#0d1d1e}
+.n{font-size:11px;font-weight:700;fill:#fff}
+.lbl{font-size:11.4px;fill:#0f5c63;font-weight:600}
+.ok{font-size:11.6px;fill:#2d6a3e;font-weight:600}
+.am{font-size:11.6px;fill:#8a5600;font-weight:600}
+.ln{stroke:#0d1d1e;stroke-width:1.3;fill:none}
+.lns{stroke:#0f5c63;stroke-width:1.3;fill:none;stroke-dasharray:5 4}
+</style></defs>
+<rect width="1600" height="1180" fill="#f5f7f7"/>
+<text x="40" y="52" class="h1" text-anchor="start" >Tareekh  तारीख़  — how the whole system fits together</text>
+<text x="40" y="76" class="sub" text-anchor="start" >Voice-first court-case companion · 10 Indian languages · Next.js 16 on Vercel (hnd1) · Supabase Postgres (Tokyo) · Cloudflare Workers AI (Gemma 4) · works with no keys via docker compose up</text>
+<text x="40" y="112" class="sec" text-anchor="start" >PEOPLE AND CHANNELS</text>
+<rect x="40" y="124" width="340" height="92" rx="12" class="chan"/>
+<text x="56" y="148" class="h" text-anchor="start" >Web app (PWA)</text>
+<text x="56" y="168" class="t" text-anchor="start" >Mic, camera, typing, chips</text>
+<text x="56" y="185" class="t" text-anchor="start" >Home chat · My cases · Case page</text>
+<text x="56" y="202" class="t" text-anchor="start" >Journey · Timeline · Update my case</text>
+<rect x="410" y="124" width="340" height="92" rx="12" class="chan"/>
+<text x="426" y="148" class="h" text-anchor="start" >Telegram bot</text>
+<text x="426" y="168" class="t" text-anchor="start" >Voice notes, photos, buttons</text>
+<text x="426" y="185" class="t" text-anchor="start" >Linked to the web by a one-time code</text>
+<text x="426" y="202" class="t" text-anchor="start" >One case file across both</text>
+<rect x="780" y="124" width="340" height="92" rx="12" class="chan"/>
+<text x="796" y="148" class="h" text-anchor="start" >WhatsApp</text>
+<text x="796" y="168" class="t" text-anchor="start" >Voice notes via Twilio</text>
+<text x="796" y="185" class="t" text-anchor="start" >Reminders as voice notes</text>
+<text x="796" y="202" class="t" text-anchor="start" >Number = the person&#x27;s contact</text>
+<rect x="1150" y="124" width="340" height="92" rx="12" class="chan"/>
+<text x="1166" y="148" class="h" text-anchor="start" >Phone call (IVR)</text>
+<text x="1166" y="168" class="t" text-anchor="start" >Any basic phone, via Twilio Voice</text>
+<text x="1166" y="185" class="t" text-anchor="start" >Speak the case, hear the answer</text>
+<text x="1166" y="202" class="t" text-anchor="start" >Reminder calls</text>
+<rect x="40" y="246" width="1450" height="54" rx="10" class="band"/>
+<text x="58" y="270" class="hw" text-anchor="start" >Next.js route handlers</text>
+<text x="58" y="289" class="tw" text-anchor="start" >request ids · rate limits · signed webhooks</text>
+<rect x="330" y="261" width="98" height="24" rx="12.0" class="chip"/>
+<text x="379.0" y="277.3" class="ct" text-anchor="middle" >/api/v1/turn</text>
+<rect x="436" y="261" width="105" height="24" rx="12.0" class="chip"/>
+<text x="488.5" y="277.3" class="ct" text-anchor="middle" >/api/telegram</text>
+<rect x="549" y="261" width="105" height="24" rx="12.0" class="chip"/>
+<text x="601.5" y="277.3" class="ct" text-anchor="middle" >/api/twilio/*</text>
+<rect x="662" y="261" width="145" height="24" rx="12.0" class="chip"/>
+<text x="734.5" y="277.3" class="ct" text-anchor="middle" >/api/v1/cases/[cnr]</text>
+<rect x="815" y="261" width="105" height="24" rx="12.0" class="chipn"/>
+<text x="867.5" y="277.3" class="ct" text-anchor="middle" >…/diary (new)</text>
+<rect x="928" y="261" width="145" height="24" rx="12.0" class="chip"/>
+<text x="1000.5" y="277.3" class="ct" text-anchor="middle" >/subscribe · /speak</text>
+<rect x="1081" y="261" width="91" height="24" rx="12.0" class="chip"/>
+<text x="1126.5" y="277.3" class="ct" text-anchor="middle" >/cases/mine</text>
+<rect x="1180" y="261" width="111" height="24" rx="12.0" class="chip"/>
+<text x="1235.5" y="277.3" class="ct" text-anchor="middle" >/api/cron/tick</text>
+<rect x="1299" y="261" width="71" height="24" rx="12.0" class="chip"/>
+<text x="1334.5" y="277.3" class="ct" text-anchor="middle" >/console</text>
+<path d="M210 216 L210 244" class="ln" marker-end="url(#arr)"/>
+<path d="M580 216 L580 244" class="ln" marker-end="url(#arr)"/>
+<path d="M950 216 L950 244" class="ln" marker-end="url(#arr)"/>
+<path d="M1320 216 L1320 244" class="ln" marker-end="url(#arr)"/>
+<text x="40" y="336" class="sec" text-anchor="start" >ONE CONVERSATION TURN</text>
+<rect x="40" y="348" width="960" height="262" rx="12" class="box"/>
+<text x="58" y="374" class="h" text-anchor="start" >Turn service</text>
+<text x="160" y="374" class="s" text-anchor="start" >— the web, Telegram, WhatsApp and calls all call runTurn(); one turn per conversation at a time (lease)</text>
+<rect x="58" y="392" width="122" height="112" rx="10" class="step"/>
+<circle cx="76" cy="410" r="10" fill="#0f5c63"/>
+<text x="76" y="414" class="n" text-anchor="middle" >1</text>
+<text x="91" y="415" class="hs" text-anchor="start" >Words in</text>
+<text x="69" y="440" class="ts" text-anchor="start" >Speech-to-text</text>
+<text x="69" y="457" class="ts" text-anchor="start" >ladder, or the</text>
+<text x="69" y="474" class="ts" text-anchor="start" >photo reader</text>
+<path d="M180 448 L191 448" class="ln" marker-end="url(#arr)"/>
+<rect x="192" y="392" width="122" height="112" rx="10" class="step"/>
+<circle cx="210" cy="410" r="10" fill="#0f5c63"/>
+<text x="210" y="414" class="n" text-anchor="middle" >2</text>
+<text x="225" y="415" class="hs" text-anchor="start" >Understand</text>
+<text x="203" y="440" class="ts" text-anchor="start" >Rules first (CNR,</text>
+<text x="203" y="457" class="ts" text-anchor="start" >yes/no, advice) ∥</text>
+<text x="203" y="474" class="ts" text-anchor="start" >Gemma 4; merged</text>
+<path d="M314 448 L325 448" class="ln" marker-end="url(#arr)"/>
+<rect x="326" y="392" width="122" height="112" rx="10" class="step"/>
+<circle cx="344" cy="410" r="10" fill="#0f5c63"/>
+<text x="344" y="414" class="n" text-anchor="middle" >3</text>
+<text x="359" y="415" class="hs" text-anchor="start" >Decide</text>
+<text x="337" y="440" class="ts" text-anchor="start" >Dialogue policy,</text>
+<text x="337" y="457" class="ts" text-anchor="start" >a pure state</text>
+<text x="337" y="474" class="ts" text-anchor="start" >machine</text>
+<path d="M448 448 L459 448" class="ln" marker-end="url(#arr)"/>
+<rect x="460" y="392" width="122" height="112" rx="10" class="step"/>
+<circle cx="478" cy="410" r="10" fill="#0f5c63"/>
+<text x="478" y="414" class="n" text-anchor="middle" >4</text>
+<text x="493" y="415" class="hs" text-anchor="start" >Act</text>
+<text x="471" y="440" class="ts" text-anchor="start" >Find the case, look</text>
+<text x="471" y="457" class="ts" text-anchor="start" >it up, update diary,</text>
+<text x="471" y="474" class="ts" text-anchor="start" >rule, reminder</text>
+<path d="M582 448 L593 448" class="ln" marker-end="url(#arr)"/>
+<rect x="594" y="392" width="122" height="112" rx="10" class="step"/>
+<circle cx="612" cy="410" r="10" fill="#0f5c63"/>
+<text x="612" y="414" class="n" text-anchor="middle" >5</text>
+<text x="627" y="415" class="hs" text-anchor="start" >Check</text>
+<text x="605" y="440" class="ts" text-anchor="start" >Fact Guard +</text>
+<text x="605" y="457" class="ts" text-anchor="start" >Advice Firewall;</text>
+<text x="605" y="474" class="ts" text-anchor="start" >else template</text>
+<path d="M716 448 L727 448" class="ln" marker-end="url(#arr)"/>
+<rect x="728" y="392" width="122" height="112" rx="10" class="step"/>
+<circle cx="746" cy="410" r="10" fill="#0f5c63"/>
+<text x="746" y="414" class="n" text-anchor="middle" >6</text>
+<text x="761" y="415" class="hs" text-anchor="start" >Speak</text>
+<text x="739" y="440" class="ts" text-anchor="start" >Text-to-speech</text>
+<text x="739" y="457" class="ts" text-anchor="start" >ladder; browser</text>
+<text x="739" y="474" class="ts" text-anchor="start" >voice as floor</text>
+<path d="M850 448 L861 448" class="ln" marker-end="url(#arr)"/>
+<rect x="862" y="392" width="122" height="112" rx="10" class="step"/>
+<circle cx="880" cy="410" r="10" fill="#0f5c63"/>
+<text x="880" y="414" class="n" text-anchor="middle" >7</text>
+<text x="895" y="415" class="hs" text-anchor="start" >Save</text>
+<text x="873" y="440" class="ts" text-anchor="start" >Session, turn log,</text>
+<text x="873" y="457" class="ts" text-anchor="start" >case file, timings</text>
+<text x="873" y="474" class="ts" text-anchor="start" >and providers</text>
+<text x="58" y="530" class="t" text-anchor="start" font-weight="700">What “Act” can do</text>
+<rect x="58" y="542" width="225" height="24" rx="12.0" class="chipc"/>
+<text x="170.5" y="558.3" class="ct" text-anchor="middle" >Find the case (CNR, names, photo)</text>
+<rect x="291" y="542" width="175" height="24" rx="12.0" class="chipc"/>
+<text x="378.5" y="558.3" class="ct" text-anchor="middle" >Read back, wait for “yes”</text>
+<rect x="474" y="542" width="213" height="24" rx="12.0" class="chipc"/>
+<text x="580.5" y="558.3" class="ct" text-anchor="middle" >Next date, last time, what next</text>
+<rect x="695" y="542" width="118" height="24" rx="12.0" class="chipc"/>
+<text x="754.0" y="558.3" class="ct" text-anchor="middle" >Explain an order</text>
+<rect x="821" y="542" width="118" height="24" rx="12.0" class="chipc"/>
+<text x="880.0" y="558.3" class="ct" text-anchor="middle" >Hearing-day help</text>
+<rect x="58" y="572" width="74" height="24" rx="12.0" class="chipc"/>
+<text x="95.0" y="588.3" class="ct" text-anchor="middle" >Reminders</text>
+<rect x="140" y="572" width="188" height="24" rx="12.0" class="chipn"/>
+<text x="234.0" y="588.3" class="ct" text-anchor="middle" >Case update, saved on “yes”</text>
+<rect x="336" y="572" width="99" height="24" rx="12.0" class="chipn"/>
+<text x="385.5" y="588.3" class="ct" text-anchor="middle" >General rules</text>
+<rect x="443" y="572" width="169" height="24" rx="12.0" class="chipf"/>
+<text x="527.5" y="588.3" class="ct" text-anchor="middle" >Advice → legal aid 15100</text>
+<path d="M765 300 L765 346" class="ln" marker-end="url(#arr)"/>
+<text x="1030" y="336" class="sec" text-anchor="start" >CASE SERVICES</text>
+<rect x="1030" y="348" width="460" height="262" rx="12" class="box"/>
+<text x="1046" y="372" class="t" text-anchor="start" font-weight="700">Case service</text>
+<text x="1200" y="372" class="s" text-anchor="start" >live → saved copy → sample; snapshots; what changed</text>
+<text x="1046" y="401" class="t" text-anchor="start" font-weight="700">Case card</text>
+<text x="1200" y="401" class="s" text-anchor="start" >journey, timeline, provenance, facts, for every screen</text>
+<text x="1046" y="430" class="t" text-anchor="start" font-weight="700" fill="#8a5600">Case diary (new)</text>
+<text x="1200" y="430" class="s" text-anchor="start" >the person&#x27;s updates laid over the record, marked theirs</text>
+<text x="1046" y="459" class="t" text-anchor="start" font-weight="700">Case Watch</text>
+<text x="1200" y="459" class="s" text-anchor="start" >re-checks followed cases, diffs them into events</text>
+<text x="1046" y="488" class="t" text-anchor="start" font-weight="700">Outbox</text>
+<text x="1200" y="488" class="s" text-anchor="start" >reminder 2 days before 08:00, day-of 07:00, updates;</text>
+<text x="1200" y="517" class="s" text-anchor="start" >re-checks the court just before sending</text>
+<text x="1046" y="546" class="t" text-anchor="start" font-weight="700">Photo reader</text>
+<text x="1200" y="546" class="s" text-anchor="start" >reads a paper twice; speaks only what both agree on</text>
+<text x="1046" y="575" class="t" text-anchor="start" font-weight="700">Link · Insights · Usage</text>
+<text x="1200" y="575" class="s" text-anchor="start" >web↔Telegram, typical durations, free-quota meter</text>
+<path d="M1000 470 L1028 470" class="ln" marker-end="url(#arr)"/>
+<text x="40" y="646" class="sec" text-anchor="start" >CORE DOMAIN — PURE CODE, NO I/O, UNIT-TESTED</text>
+<rect x="40" y="658" width="1450" height="128" rx="12" class="core"/>
+<text x="58" y="686" class="t" text-anchor="start" font-weight="700">CNR decoder + court gazetteer</text>
+<text x="58" y="704" class="s" text-anchor="start" >“B for Bombay, double zero” → BRPT01… → Patna Civil Court</text>
+<text x="418" y="686" class="t" text-anchor="start" font-weight="700">Resolver</text>
+<text x="418" y="704" class="s" text-anchor="start" >cross-script phonetic match: राम प्रसाद ≈ Ram Prashad</text>
+<text x="778" y="686" class="t" text-anchor="start" font-weight="700">Lexicon + journeys</text>
+<text x="778" y="704" class="s" text-anchor="start" >26 court stages × 10 languages; route per case family</text>
+<text x="1138" y="686" class="t" text-anchor="start" font-weight="700">Grounding</text>
+<text x="1138" y="704" class="s" text-anchor="start" >Fact ledger → templates → Fact Guard → Advice Firewall</text>
+<text x="58" y="736" class="t" text-anchor="start" font-weight="700">Order Reader</text>
+<text x="58" y="754" class="s" text-anchor="start" >what an order says, in plain words (eval-gated: 0 wrong)</text>
+<text x="418" y="736" class="t" text-anchor="start" font-weight="700" fill="#8a5600">Diary overlay + parser (new)</text>
+<text x="418" y="754" class="s" text-anchor="start" >“aaj gawahi hui, agli tareekh 15 Jan” → a checked update</text>
+<text x="778" y="736" class="t" text-anchor="start" font-weight="700" fill="#8a5600">General rules (new)</text>
+<text x="778" y="754" class="s" text-anchor="start" >6 topics × 10 languages, hand-written; the model only picks</text>
+<text x="1138" y="736" class="t" text-anchor="start" font-weight="700">Dialogue policy + NLU rules</text>
+<text x="1138" y="754" class="s" text-anchor="start" >stages, yes/no, advice, follow-ups, in 10 languages</text>
+<path d="M520 610 L520 656" class="ln" marker-end="url(#arr)"/>
+<path d="M1260 610 L1260 656" class="ln" marker-end="url(#arr)"/>
+<text x="40" y="822" class="sec" text-anchor="start" >PROVIDER LADDERS — EVERY STEP HAS A CIRCUIT BREAKER; SPEECH ASKS THE NEXT ONE AFTER A QUIET SPELL; THE GREEN FLOOR IS FREE AND ALWAYS THERE</text>
+<rect x="40" y="834" width="278" height="150" rx="12" class="box"/>
+<text x="54" y="858" class="h" text-anchor="start" >Speech-to-text</text>
+<text x="54" y="880" class="t" text-anchor="start" >1.  Wispr Flow</text>
+<text x="54" y="897" class="t" text-anchor="start" >2.  Sarvam</text>
+<text x="54" y="914" class="t" text-anchor="start" >3.  Bhashini</text>
+<text x="54" y="931" class="t" text-anchor="start" >4.  ElevenLabs</text>
+<rect x="50" y="944" width="258" height="28" rx="8" class="floor"/>
+<text x="62" y="963" class="ok" text-anchor="start" >floor:  Browser speech</text>
+<rect x="333" y="834" width="278" height="150" rx="12" class="box"/>
+<text x="347" y="858" class="h" text-anchor="start" >Language model</text>
+<text x="347" y="880" class="t" text-anchor="start" >1.  Gemma 4, Cloudflare Workers AI</text>
+<text x="347" y="897" class="t" text-anchor="start" >2.  Claude (Anthropic)</text>
+<text x="347" y="918" class="s" text-anchor="start" >reads photos, understands words;</text>
+<text x="347" y="936" class="s" text-anchor="start" >never writes a date or name</text>
+<rect x="343" y="944" width="258" height="28" rx="8" class="floor"/>
+<text x="355" y="963" class="ok" text-anchor="start" >floor:  Rules + templates</text>
+<rect x="626" y="834" width="278" height="150" rx="12" class="box"/>
+<text x="640" y="858" class="h" text-anchor="start" >Court data</text>
+<text x="640" y="880" class="t" text-anchor="start" >1.  eCourts API</text>
+<text x="640" y="897" class="t" text-anchor="start" >2.  Firecrawl</text>
+<text x="640" y="914" class="t" text-anchor="start" >3.  Saved copy (Postgres)</text>
+<rect x="636" y="944" width="258" height="28" rx="8" class="floor"/>
+<text x="648" y="963" class="ok" text-anchor="start" >floor:  Sample cases</text>
+<rect x="919" y="834" width="278" height="150" rx="12" class="box"/>
+<text x="933" y="858" class="h" text-anchor="start" >Text-to-speech</text>
+<text x="933" y="880" class="t" text-anchor="start" >1.  Audio cache</text>
+<text x="933" y="897" class="t" text-anchor="start" >2.  Sarvam</text>
+<text x="933" y="914" class="t" text-anchor="start" >3.  Bhashini</text>
+<text x="933" y="931" class="t" text-anchor="start" >4.  ElevenLabs</text>
+<rect x="929" y="944" width="258" height="28" rx="8" class="floor"/>
+<text x="941" y="963" class="ok" text-anchor="start" >floor:  Browser voice</text>
+<rect x="1212" y="834" width="278" height="150" rx="12" class="box"/>
+<text x="1226" y="858" class="h" text-anchor="start" >Messaging</text>
+<text x="1226" y="880" class="t" text-anchor="start" >1.  Telegram Bot API</text>
+<text x="1226" y="897" class="t" text-anchor="start" >2.  Twilio WhatsApp</text>
+<text x="1226" y="914" class="t" text-anchor="start" >3.  Twilio Voice</text>
+<rect x="1222" y="944" width="258" height="28" rx="8" class="floor"/>
+<text x="1234" y="963" class="ok" text-anchor="start" >floor:  Simulated outbox</text>
+<path d="M1395 786 L1395 832" class="ln" marker-end="url(#arr)"/>
+<text x="40" y="1018" class="sec" text-anchor="start" >DATA AND SCHEDULE</text>
+<rect x="40" y="1030" width="1010" height="126" rx="12" class="db"/>
+<text x="58" y="1054" class="h" text-anchor="start" >Supabase Postgres (Tokyo) · TLS pooler · row-level security on</text>
+<text x="58" y="1074" class="s" text-anchor="start" >No .env? the same schema runs on SQLite in Docker</text>
+<rect x="58" y="1088" width="70" height="24" rx="12.0" class="chip"/>
+<text x="93.0" y="1104.3" class="ct" text-anchor="middle" >sessions</text>
+<rect x="135" y="1088" width="51" height="24" rx="12.0" class="chip"/>
+<text x="160.5" y="1104.3" class="ct" text-anchor="middle" >turns</text>
+<rect x="193" y="1088" width="57" height="24" rx="12.0" class="chip"/>
+<text x="221.5" y="1104.3" class="ct" text-anchor="middle" >people</text>
+<rect x="257" y="1088" width="51" height="24" rx="12.0" class="chip"/>
+<text x="282.5" y="1104.3" class="ct" text-anchor="middle" >cases</text>
+<rect x="315" y="1088" width="110" height="24" rx="12.0" class="chip"/>
+<text x="370.0" y="1104.3" class="ct" text-anchor="middle" >case_snapshots</text>
+<rect x="432" y="1088" width="90" height="24" rx="12.0" class="chip"/>
+<text x="477.0" y="1104.3" class="ct" text-anchor="middle" >case_events</text>
+<rect x="529" y="1088" width="103" height="24" rx="12.0" class="chip"/>
+<text x="580.5" y="1104.3" class="ct" text-anchor="middle" >subscriptions</text>
+<rect x="639" y="1088" width="57" height="24" rx="12.0" class="chip"/>
+<text x="667.5" y="1104.3" class="ct" text-anchor="middle" >outbox</text>
+<rect x="703" y="1088" width="77" height="24" rx="12.0" class="chip"/>
+<text x="741.5" y="1104.3" class="ct" text-anchor="middle" >case_file</text>
+<rect x="787" y="1088" width="123" height="24" rx="12.0" class="chipn"/>
+<text x="848.5" y="1104.3" class="ct" text-anchor="middle" >case_diary (new)</text>
+<rect x="917" y="1088" width="103" height="24" rx="12.0" class="chip"/>
+<text x="968.5" y="1104.3" class="ct" text-anchor="middle" >session_links</text>
+<rect x="58" y="1118" width="84" height="24" rx="12.0" class="chip"/>
+<text x="100.0" y="1134.3" class="ct" text-anchor="middle" >link_codes</text>
+<rect x="149" y="1118" width="110" height="24" rx="12.0" class="chip"/>
+<text x="204.0" y="1134.3" class="ct" text-anchor="middle" >photo_readings</text>
+<rect x="266" y="1118" width="90" height="24" rx="12.0" class="chip"/>
+<text x="311.0" y="1134.3" class="ct" text-anchor="middle" >audio_cache</text>
+<rect x="363" y="1118" width="57" height="24" rx="12.0" class="chip"/>
+<text x="391.5" y="1134.3" class="ct" text-anchor="middle" >leases</text>
+<rect x="427" y="1118" width="90" height="24" rx="12.0" class="chip"/>
+<text x="472.0" y="1134.3" class="ct" text-anchor="middle" >usage_daily</text>
+<rect x="524" y="1118" width="117" height="24" rx="12.0" class="chip"/>
+<text x="582.5" y="1134.3" class="ct" text-anchor="middle" >assist_requests</text>
+<rect x="1070" y="1030" width="420" height="126" rx="12" class="svc"/>
+<text x="1086" y="1054" class="h" text-anchor="start" >Every minute: Supabase pg_cron</text>
+<text x="1086" y="1076" class="t" text-anchor="start" >→ POST /api/cron/tick (Bearer secret)</text>
+<text x="1086" y="1096" class="t" text-anchor="start" >→ send due messages (outbox)</text>
+<text x="1086" y="1116" class="t" text-anchor="start" >→ Case Watch (one worker, lease) → cleanup</text>
+<text x="1086" y="1138" class="s" text-anchor="start" >Vercel daily cron as a backup</text>
+<path d="M1490 1090 L1540 1090 L1540 170 L1492 170" class="lns" />
+<path d="M1540 170 L1493 170" class="lns" marker-end="url(#arrs)"/>
+<text x="1552" y="560" class="lbl" text-anchor="start" transform="rotate(90 1552 560)">reminders and updates go back out to people</text>
+<path d="M1280 1030 L1280 986" class="ln" marker-end="url(#arr)"/>
+<path d="M765 984 L765 1028" class="ln" marker-end="url(#arr)"/>
+<rect x="1070" y="92" width="130" height="24" rx="12.0" class="chipn"/>
+<text x="1135.0" y="108.3" class="ct" text-anchor="middle" >new in this release</text>
+<rect x="1208" y="92" width="80" height="24" rx="12.0" class="chipf"/>
+<text x="1248.0" y="108.3" class="ct" text-anchor="middle" >free floor</text>
+<rect x="1296" y="92" width="80" height="24" rx="12.0" class="chipc"/>
+<text x="1336.0" y="108.3" class="ct" text-anchor="middle" >pure core</text>
 </svg>

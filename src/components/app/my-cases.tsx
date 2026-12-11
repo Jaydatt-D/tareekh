@@ -5,9 +5,9 @@
 // person's case file on the server: cases found from Telegram once linked,
 // and cases kept from a paper or a description (not checked with the court).
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, FolderOpen, Mic, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, FolderOpen, Mic, Plus, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { BrandMark } from "@/components/app/brand";
 import { DocLang } from "@/components/app/doc-lang";
@@ -17,9 +17,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { Lang } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
+import { phrases } from "@/core/i18n/phrases";
 import { displayCnr } from "@/core/cnr/cnr";
-import { forgetCase, recentCases, type RecentCase } from "@/components/app/recent-cases";
-import { sessionId } from "@/components/app/session";
+import { datePassed, forgetAllCases, forgetCase, recentCases, type RecentCase } from "@/components/app/recent-cases";
+import { newSession, sessionId } from "@/components/app/session";
 
 type Row = RecentCase & { kept?: "paper" | "said" };
 type ServerCase = { cnr: string; title: string; court?: string; nextDate?: string; source: "court" | "paper" | "said"; lookedUpAt: string };
@@ -36,8 +37,14 @@ function merge(local: RecentCase[], server: ServerCase[]): Row[] {
 
 export function MyCases() {
   const [list, setList] = useState<Row[] | null>(null);
-  const [server, setServer] = useState<ServerCase[]>([]);
   const [leaving, setLeaving] = useState<string[]>([]);
+  // Being removed on the server right now (the button waits).
+  const [removing, setRemoving] = useState<string[]>([]);
+  // Removed while this page is open: never shown again, whatever arrives later.
+  const gone = useRef(new Set<string>());
+  // A shared phone: "New person" asks once before starting fresh.
+  const [asking, setAsking] = useState(false);
+  const newPersonButton = useRef<HTMLButtonElement>(null);
   // Today in India, for "tomorrow" highlighting; set after hydration.
   const [today, setToday] = useState("");
   // The language the person picked on the home screen (none: Automatic).
@@ -54,8 +61,7 @@ export function MyCases() {
       .then((r) => (r.ok ? r.json() : { cases: [] }))
       .then((b: { cases: ServerCase[] }) => {
         if (!live) return;
-        setServer(b.cases);
-        setList(merge(recentCases(), b.cases));
+        setList(merge(recentCases(), b.cases.filter((s) => !gone.current.has(s.cnr))));
       })
       .catch(() => undefined);
     return () => {
@@ -65,6 +71,36 @@ export function MyCases() {
   // The chosen language; on Automatic, the language of the latest lookup.
   const lang: Lang = chosen ?? list?.[0]?.lang ?? "hi";
   const l = ui(lang);
+
+  const remove = async (c: Row) => {
+    setRemoving((r) => [...r, c.cnr]);
+    const res = await fetch("/api/v1/cases/mine", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json", "X-Session-Id": sessionId() },
+      body: JSON.stringify({ cnr: c.cnr }),
+    }).catch(() => null);
+    setRemoving((r) => r.filter((x) => x !== c.cnr));
+    // Not removed on the server (no connection, a failure): it stays, and the person is told.
+    if (!res || res.status === 429 || res.status >= 500) {
+      toast(!res ? l.offline : res.status === 429 ? phrases(lang).rateLimited : phrases(lang).error, { id: "remove" });
+      return;
+    }
+    forgetCase(c.cnr);
+    gone.current.add(c.cnr);
+    setLeaving((x) => [...x, c.cnr]);
+    toast(`${l.removed}: ${c.title}`);
+    window.setTimeout(() => {
+      setList((prev) => prev && prev.filter((x) => x.cnr !== c.cnr));
+      setLeaving((x) => x.filter((y) => y !== c.cnr));
+    }, 240);
+  };
+
+  // The next person on a shared phone starts with a new session and an empty list.
+  const startFresh = () => {
+    newSession();
+    forgetAllCases();
+    window.location.reload();
+  };
 
   return (
     <div lang={lang}>
@@ -103,6 +139,8 @@ export function MyCases() {
           {list.map((c) => {
             const cl = l;
             const days = c.nextDate && today ? Math.round((Date.parse(c.nextDate) - Date.parse(today)) / 86_400_000) : undefined;
+            // A saved date that is already over is not the next date: shown greyed, to check again.
+            const passed = datePassed(c.nextDate, today);
             return (
               // A removed case folds away and the rest close the gap smoothly.
               <li key={c.cnr} className="expand" data-open={!leaving.includes(c.cnr)}>
@@ -113,7 +151,7 @@ export function MyCases() {
                   href={c.kept ? "/" : `/case/${c.cnr}?lang=${chosen ?? c.lang}`}
                   className="press flex min-w-0 flex-1 items-center gap-3.5 rounded-lg pr-1"
                 >
-                  <DateTile date={c.nextDate} bcp47={LANGS[lang].bcp47} soon={days !== undefined && days >= 0 && days <= 1} />
+                  <DateTile date={c.nextDate} bcp47={LANGS[lang].bcp47} soon={!passed && days !== undefined && days >= 0 && days <= 1} className={passed ? "bg-muted text-muted-foreground" : undefined} />
                   <span className="min-w-0 flex-1">
                     <span lang={c.lang} className="block truncate text-[1.05rem] font-semibold text-ink">{c.title}</span>
                     <span lang={c.lang} className="block truncate text-sm text-muted-foreground">{c.court}</span>
@@ -124,28 +162,17 @@ export function MyCases() {
                         <span className="tnum truncate text-xs text-muted-foreground">CNR {displayCnr(c.cnr)}</span>
                       )}
                       {c.sample && <Pill tone="amber">{cl.sampleData}</Pill>}
+                      {passed && <Pill tone="amber">{cl.datePassed}</Pill>}
                     </span>
                   </span>
                   <ChevronRight className="size-5 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5" aria-hidden />
                 </Link>
                 <button
                   type="button"
-                  aria-label={`Remove ${c.title}`}
-                  onClick={() => {
-                    forgetCase(c.cnr);
-                    void fetch("/api/v1/cases/mine", {
-                      method: "DELETE",
-                      headers: { "Content-Type": "application/json", "X-Session-Id": sessionId() },
-                      body: JSON.stringify({ cnr: c.cnr }),
-                    }).catch(() => undefined);
-                    setLeaving((l) => [...l, c.cnr]);
-                    toast(`${ui(lang).removed}: ${c.title}`);
-                    window.setTimeout(() => {
-                      setList(merge(recentCases(), server).filter((x) => x.cnr !== c.cnr));
-                      setLeaving((l) => l.filter((x) => x !== c.cnr));
-                    }, 240);
-                  }}
-                  className="press grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-tareekh/10 hover:text-tareekh"
+                  aria-label={`${cl.remove}: ${c.title}`}
+                  disabled={removing.includes(c.cnr) || leaving.includes(c.cnr)}
+                  onClick={() => void remove(c)}
+                  className="press grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-tareekh/10 hover:text-tareekh disabled:opacity-50"
                 >
                   <Trash2 className="size-[1.1rem]" aria-hidden />
                 </button>
@@ -155,6 +182,34 @@ export function MyCases() {
             );
           })}
         </ul>
+      )}
+      {list && (
+        // A family phone passed to someone else: their own, empty list (asked once, here, before it happens).
+        <div className="mt-8 border-t pt-5">
+          <Button ref={newPersonButton} variant="ghost" aria-expanded={asking} onClick={() => setAsking((a) => !a)} className="h-11 rounded-lg px-4 text-ink/80">
+            <UserPlus aria-hidden /> {l.newPerson}
+          </Button>
+          {asking && (
+            <div role="group" aria-label={l.newPerson} className="enter mt-2 rounded-xl border bg-card p-4 shadow-soft">
+              <p className="text-[1rem] text-ink">{l.newPersonAsk}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button onClick={startFresh} className="h-11 rounded-lg px-5">
+                  {l.newPersonYes}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setAsking(false);
+                    newPersonButton.current?.focus();
+                  }}
+                  className="h-11 rounded-lg px-5"
+                >
+                  {l.no}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
       )}
       <p className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
         <BrandMark className="size-4" /> {l.tagline}

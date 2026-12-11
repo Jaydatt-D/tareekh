@@ -32,6 +32,10 @@ Only claim "zero wrong statements on 240 orders" once the accuracy work (PR #11)
 
 **What about dialects and noisy speech?** Sarvam's speech recognition is built for Indian languages and mixed Hinglish. A strict rule handles exact things like CNRs, phone numbers and yes/no; a free language model on Cloudflare understands loose phrasing ("Tamil mein samjhao na"). If speech fails twice, it offers to read a photo of the paper instead.
 
+**Court websites are days behind. Then what?** The person can tell Tareekh what happened: "aaj gawahi ho gayi, agli tareekh 20 January mili". It reads it back, saves it only after a yes, and the progress bar and timeline move on, marked "from your update". It never changes the court record: if the court record is newer, the court's date stands, and if the two disagree, both dates are shown and said. Spoken facts are still checked against the court record only.
+
+**Can it answer general questions about court?** Six that litigants ask most: why dates keep changing, what happens after a missed date, free legal aid, getting an order copy, Lok Adalat, and appeals. The answers are written by hand in all ten languages; the model only recognises which question was asked. Whether *they* should appeal is advice, so that goes to legal aid.
+
 **Why voice?** Many litigants can't read the English on their own court papers, but everyone can ask a question out loud. Voice also works on a basic phone call, with no smartphone.
 
 **Where does the data come from?** eCourts, the courts' own public system: a CNR is a 16-character number on every court paper. In the demo we use sample cases so the answers are predictable on stage; live lookups go through the same steps.

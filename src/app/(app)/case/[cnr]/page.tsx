@@ -1,24 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Bell, ListOrdered, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Bell } from "lucide-react";
 import { speech } from "@/adapters";
 import { isValidCnr, normalizeCnr } from "@/core/cnr/cnr";
 import { composeAnswer } from "@/core/grounding/templates";
 import { isLang } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
-import { factLabels } from "@/core/i18n/fact-labels";
 import { caseCard } from "@/services/case-card";
 import { caseService } from "@/services/case-service";
-import { CaseFile } from "@/components/app/case-file";
+import { CaseWorkspace } from "@/components/app/case-workspace";
 import { ListenButton, RemindForm } from "@/components/app/case-actions";
 import { TelegramLink } from "@/components/app/telegram-link";
 import { DocLang } from "@/components/app/doc-lang";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ cnr: string }>; searchParams: Promise<{ lang?: string }> };
+type Props = { params: Promise<{ cnr: string }>; searchParams: Promise<{ lang?: string; tab?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Case ${normalizeCnr((await params).cnr)}` };
@@ -26,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CasePage({ params, searchParams }: Props) {
   const cnr = normalizeCnr((await params).cnr);
-  const langParam = (await searchParams).lang;
+  const { lang: langParam, tab } = await searchParams;
   const lang = isLang(langParam) ? langParam : "hi";
   if (!isValidCnr(cnr)) notFound();
   const res = await caseService.get(cnr);
@@ -36,9 +34,6 @@ export default async function CasePage({ params, searchParams }: Props) {
   // Only a clip already stored (free). A new one is made when Listen is tapped.
   const audio = await speech.cached(summary, lang).catch(() => null);
   const l = ui(lang);
-
-  const facts = card.facts.filter((f) => f.key !== "latest_order");
-  const fl = factLabels(lang);
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-16 sm:px-6" lang={lang}>
@@ -56,7 +51,7 @@ export default async function CasePage({ params, searchParams }: Props) {
               <ListenButton text={summary} lang={lang} audioUrl={audio?.url} cnr={cnr} />
             </div>
           </section>
-          <CaseFile card={card} lang={lang} showOpenLink={false} />
+          <CaseWorkspace initial={card} lang={lang} tab={tab} />
         </div>
 
         {/* Things to do: stays in view beside the file on wide screens */}
@@ -72,50 +67,6 @@ export default async function CasePage({ params, searchParams }: Props) {
           </section>
           <TelegramLink cnr={cnr} lang={lang} framed />
         </aside>
-
-        {/* The record behind it, one tab at a time */}
-        <Tabs defaultValue="hearings" className="min-w-0 gap-4">
-          <TabsList className="h-auto min-h-11 w-full flex-wrap justify-start rounded-lg p-1 sm:w-fit">
-            <TabsTrigger value="hearings" className="h-auto min-h-9 rounded-md px-4 py-1.5 whitespace-normal sm:whitespace-nowrap text-muted-foreground data-[state=active]:text-ink">
-              <ListOrdered aria-hidden /> {l.hearings} <span className="tnum text-muted-foreground">{card.timeline.length}</span>
-            </TabsTrigger>
-            <TabsTrigger value="sources" className="h-auto min-h-9 rounded-md px-4 py-1.5 whitespace-normal sm:whitespace-nowrap text-muted-foreground data-[state=active]:text-ink">
-              <ShieldCheck aria-hidden /> {l.whySays}
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="hearings" className="enter rounded-xl border bg-card p-5 shadow-soft">
-            <ol className="relative space-y-4 before:absolute before:top-2 before:bottom-2 before:left-[0.3125rem] before:w-px before:bg-border">
-              {card.timeline.map((h) => (
-                <li key={`${h.date}-${h.purposeRaw}`} className="relative grid grid-cols-[0.625rem_5.5rem_minmax(0,1fr)] gap-3 [overflow-wrap:anywhere]">
-                  <span className={`relative mt-1.5 size-2.5 rounded-full ring-4 ring-card ${h.future ? "bg-stamp" : "bg-route-todo"}`} aria-hidden />
-                  <span className={`tnum text-sm font-semibold ${h.future ? "text-stamp" : "text-ink"}`}>{h.label}</span>
-                  <span>
-                    <span className="font-medium">{h.stageName}</span>
-                    <span className="block text-sm text-muted-foreground">“{h.purposeRaw}”</span>
-                    {h.business && <span className="block text-sm text-muted-foreground">{h.business}</span>}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </TabsContent>
-
-          <TabsContent value="sources" className="enter rounded-xl border bg-card p-5 shadow-soft">
-            <p className="text-sm text-muted-foreground">{fl.note}</p>
-            <dl className="mt-4 divide-y text-sm [overflow-wrap:anywhere]">
-              {facts.map((f) => (
-                <div key={f.id} className="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[2rem_11rem_minmax(0,1fr)]">
-                  <span className="tnum text-muted-foreground max-sm:hidden">{f.id}</span>
-                  <dt className="font-medium text-ink">{fl.label(f.key)}</dt>
-                  <dd>
-                    <span>{f.spoken}</span>
-                    <code lang="en" className="block font-mono text-[0.7rem] text-muted-foreground">{f.source}</code>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </TabsContent>
-        </Tabs>
       </div>
     </div>
   );

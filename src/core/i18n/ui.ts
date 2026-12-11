@@ -96,6 +96,25 @@ export type UiLabels = {
   autoLanguage: string;
   fileOpensHere: string;
   close: string;
+  // The sound button, named for what a tap does.
+  soundOn: string;
+  soundOff: string;
+  /** Shown when the phone would not play a reply by itself. */
+  tapToListen: string;
+  photoTooBig: string;
+  /** A saved hearing date that is already over. */
+  datePassed: string;
+  /** A shared phone: start fresh for the next person. */
+  newPerson: string;
+  newPersonAsk: string;
+  newPersonYes: string;
+  // Names read out by screen readers.
+  conversation: string;
+  caseFile: string;
+  remove: string;
+  mainNav: string;
+  more: string;
+  remindBy: string;
 };
 
 const BASE: Record<BaseLang, UiLabels> = {
@@ -188,6 +207,20 @@ const BASE: Record<BaseLang, UiLabels> = {
     autoLanguage: "अपने आप",
     fileOpensHere: "आपका केस यहाँ खुलेगा",
     close: "बंद करें",
+    soundOn: "आवाज़ चालू करें",
+    soundOff: "आवाज़ बंद करें",
+    tapToListen: "सुनने के लिए दबाएँ",
+    photoTooBig: "फ़ोटो बहुत बड़ी है। कृपया छोटी फ़ोटो भेजें।",
+    datePassed: "यह तारीख़ निकल गई। फिर से देखें",
+    newPerson: "इस फ़ोन पर नया व्यक्ति",
+    newPersonAsk: "नए व्यक्ति के लिए नई शुरुआत करें? इस फ़ोन पर सहेजे केस अब यहाँ नहीं दिखेंगे।",
+    newPersonYes: "हाँ, नई शुरुआत करें",
+    conversation: "बातचीत",
+    caseFile: "केस की फ़ाइल",
+    remove: "हटाएँ",
+    mainNav: "मुख्य",
+    more: "और",
+    remindBy: "कैसे याद दिलाएँ",
   },
   en: {
     tagline: "Your court case, in your language",
@@ -278,6 +311,20 @@ const BASE: Record<BaseLang, UiLabels> = {
     autoLanguage: "Automatic",
     fileOpensHere: "Your case file opens here",
     close: "Close",
+    soundOn: "Turn sound on",
+    soundOff: "Turn sound off",
+    tapToListen: "Tap to listen",
+    photoTooBig: "This photo is too big. Please send a smaller photo.",
+    datePassed: "This date has passed. Check again",
+    newPerson: "New person on this phone",
+    newPersonAsk: "Start fresh for a new person? The cases saved on this phone will no longer show here.",
+    newPersonYes: "Yes, start fresh",
+    conversation: "Conversation",
+    caseFile: "Case file",
+    remove: "Remove",
+    mainNav: "Main",
+    more: "More",
+    remindBy: "How to remind you",
   },
   mr: {
     tagline: "तुमची केस, तुमच्या भाषेत",
@@ -368,6 +415,20 @@ const BASE: Record<BaseLang, UiLabels> = {
     autoLanguage: "आपोआप",
     fileOpensHere: "तुमची केस इथे उघडेल",
     close: "बंद करा",
+    soundOn: "आवाज चालू करा",
+    soundOff: "आवाज बंद करा",
+    tapToListen: "ऐकण्यासाठी दाबा",
+    photoTooBig: "फोटो खूप मोठा आहे. कृपया लहान फोटो पाठवा.",
+    datePassed: "ही तारीख होऊन गेली. पुन्हा पाहा",
+    newPerson: "या फोनवर नवीन व्यक्ती",
+    newPersonAsk: "नवीन व्यक्तीसाठी नव्याने सुरू करायचे? या फोनवर जतन केलेल्या केसेस आता इथे दिसणार नाहीत.",
+    newPersonYes: "हो, नव्याने सुरू करा",
+    conversation: "संभाषण",
+    caseFile: "केसची फाइल",
+    remove: "काढा",
+    mainNav: "मुख्य",
+    more: "आणखी",
+    remindBy: "आठवण कशी करायची",
   },
   bn: {
     tagline: "আপনার মামলা, আপনার ভাষায়",
@@ -458,6 +519,20 @@ const BASE: Record<BaseLang, UiLabels> = {
     autoLanguage: "স্বয়ংক্রিয়",
     fileOpensHere: "আপনার মামলা এখানে খুলবে",
     close: "বন্ধ করুন",
+    soundOn: "শব্দ চালু করুন",
+    soundOff: "শব্দ বন্ধ করুন",
+    tapToListen: "শুনতে চাপুন",
+    photoTooBig: "ছবিটি খুব বড়। দয়া করে ছোট ছবি পাঠান।",
+    datePassed: "এই তারিখ পেরিয়ে গেছে। আবার দেখুন",
+    newPerson: "এই ফোনে নতুন মানুষ",
+    newPersonAsk: "নতুন মানুষের জন্য নতুন করে শুরু করবেন? এই ফোনে রাখা মামলাগুলি আর এখানে দেখাবে না।",
+    newPersonYes: "হ্যাঁ, নতুন করে শুরু করুন",
+    conversation: "কথোপকথন",
+    caseFile: "মামলার ফাইল",
+    remove: "সরান",
+    mainNav: "প্রধান",
+    more: "আরও",
+    remindBy: "কীভাবে মনে করাব",
   },
   ta: {
     tagline: "உங்கள் வழக்கு, உங்கள் மொழியில்",
@@ -548,6 +623,20 @@ const BASE: Record<BaseLang, UiLabels> = {
     autoLanguage: "தானாக",
     fileOpensHere: "உங்கள் வழக்கு இங்கே திறக்கும்",
     close: "மூடு",
+    soundOn: "ஒலியை இயக்கு",
+    soundOff: "ஒலியை அணை",
+    tapToListen: "கேட்க அழுத்தவும்",
+    photoTooBig: "புகைப்படம் மிகப் பெரியது. சிறிய புகைப்படத்தை அனுப்புங்கள்.",
+    datePassed: "இந்தத் தேதி கடந்துவிட்டது. மீண்டும் பாருங்கள்",
+    newPerson: "இந்த போனில் புதிய நபர்",
+    newPersonAsk: "புதிய நபருக்காகப் புதிதாகத் தொடங்கவா? இந்த போனில் சேமித்த வழக்குகள் இனி இங்கே தெரியாது.",
+    newPersonYes: "ஆம், புதிதாகத் தொடங்கு",
+    conversation: "உரையாடல்",
+    caseFile: "வழக்குக் கோப்பு",
+    remove: "நீக்கு",
+    mainNav: "முதன்மை",
+    more: "மேலும்",
+    remindBy: "எப்படி நினைவூட்டுவது",
   },
 };
 

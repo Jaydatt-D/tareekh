@@ -65,6 +65,12 @@ export type Hearing = {
   judge?: string;
   /** Business on the date, in the court's own words. */
   business?: string;
+  /** Told by the person (their case diary), not in the court record. */
+  by?: "you";
+  /** The person's own note on this date. */
+  note?: string;
+  /** Their diary entry, so it can be removed. */
+  entryId?: number;
 };
 
 export type Order = {
@@ -104,7 +110,7 @@ export type CaseRecord = {
   acts?: { act: string; section?: string }[];
   status: { disposed: boolean; decisionDate?: string; nature?: string };
   /** item = the case's number in that day's cause list, when a source gives it. */
-  nextHearing?: { date: string; purposeRaw: string; stage: StageCode; item?: number };
+  nextHearing?: { date: string; purposeRaw: string; stage: StageCode; item?: number; by?: "you" };
   /** Oldest first. */
   hearings: Hearing[];
   orders: Order[];
@@ -113,7 +119,7 @@ export type CaseRecord = {
   source: CaseSource;
 };
 
-export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer" | "stop_offer" | "confirm_phone";
+export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer" | "stop_offer" | "confirm_phone" | "diary_offer";
 
 export type Session = {
   id: string;
@@ -136,6 +142,8 @@ export type Session = {
   phoneFor?: "self" | "family";
   /** A number said for reminders, read back and waiting for a yes. */
   pendingPhone?: string;
+  /** A case update the person told us, read back and waiting for a yes. */
+  pendingDiary?: { happenedOn: string; stage?: StageCode; nextDate?: string; nextStage?: StageCode; note?: string };
   /** Last thing Tareekh said, for "say that again". */
   lastReply?: string;
   /** Last description of the case, handed to a volunteer if needed. */
@@ -169,6 +177,8 @@ export type Intent =
   | "change_language"
   | "start_over"
   | "stop_reminders"
+  | "update_case"
+  | "ask_rule"
   | "other";
 
 export type Slots = {
@@ -185,6 +195,8 @@ export type Slots = {
   forFamily?: boolean;
   /** The language the person asked Tareekh to speak ("Tamil mein samjhao"). */
   language?: Lang;
+  /** The general rule asked about ("tareekh pe tareekh kyon"). */
+  rule?: import("@/core/rules/topics").RuleTopic;
 };
 
 export type Understanding = {

@@ -121,6 +121,35 @@ describe("cleanup", () => {
     expect((await outbox.list({ cnr: record.cnr })).find((i) => i.id === reminder.id)).toBeUndefined();
   });
 
+  it("a message stuck in 'sending' for over 10 minutes goes back to the queue; after three tries, failed", async () => {
+    const db = await store();
+    const stuck = async (key: string, claimedAt: string | null, attempts: number) =>
+      db.run(
+        `INSERT INTO outbox (kind, cnr, contact, channel, lang, text, dedupe_key, status, scheduled_for, attempts, claimed_at, created_at)
+         VALUES ('update', 'C1', 'tg:1', 'telegram', 'hi', 'x', ?, 'sending', ?, ?, ?, ?)`,
+        key,
+        ago(30 * MIN),
+        attempts,
+        claimedAt,
+        ago(30 * MIN),
+      );
+    await stuck("killed-mid-send", ago(11 * MIN), 1);
+    await stuck("still-sending", ago(5 * MIN), 1);
+    await stuck("third-try", ago(11 * MIN), 3);
+    // Claimed before claimed_at existed: its due time stands in.
+    await stuck("from-before", null, 1);
+
+    expect((await cleanup(NOW)).outbox_requeued).toBe(3);
+    const rows = await db.all<{ dedupe_key: string; status: string; claimed_at: string | null }>("SELECT dedupe_key, status, claimed_at FROM outbox ORDER BY id");
+    expect(rows.map((r) => [r.dedupe_key, r.status])).toEqual([
+      ["killed-mid-send", "pending"],
+      ["still-sending", "sending"],
+      ["third-try", "failed"],
+      ["from-before", "pending"],
+    ]);
+    expect(rows[0].claimed_at).toBeNull();
+  });
+
   it("the voice clip lifetime follows CLEANUP_AFTER_MINUTES; fixed phrases never expire", () => {
     const reply = "Ram Prasad vs Shyam Lal: next date 11 December.";
     expect(clipExpiry(reply, "en", NOW)).toBe(new Date(NOW.getTime() + 15 * MIN).toISOString());
@@ -147,6 +176,7 @@ describe("cleanup", () => {
     const s = openSqlite(":memory:");
     await migrate(s);
     await s.exec("ALTER TABLE audio_cache DROP COLUMN expires_at");
+    await s.exec("ALTER TABLE outbox DROP COLUMN claimed_at");
     await s.run("DELETE FROM schema_migrations WHERE version >= 5");
     for (const t of ["people", "session_links", "link_codes", "case_file", "usage_daily"]) await s.exec(`DROP TABLE ${t}`);
     await s.run("INSERT INTO audio_cache (id, mime, data, created_at) VALUES (?, ?, ?, ?)", "o".repeat(40), "audio/mpeg", new Uint8Array([1]), "2026-12-01T10:00:00.000Z");

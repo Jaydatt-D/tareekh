@@ -263,6 +263,35 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       ALTER TABLE link_codes ADD COLUMN lang TEXT;
     `,
   },
+  {
+    version: 9,
+    name: "the case diary: what a person tells us about their own case",
+    // Kept apart from the court record and never mixed into it: the case
+    // card lays these over the record, marked "you told us", and the court
+    // record wins where both speak. Removed with the case from the case file.
+    sql: `
+      CREATE TABLE IF NOT EXISTS case_diary (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id TEXT NOT NULL,
+        cnr TEXT NOT NULL,
+        happened_on TEXT NOT NULL,
+        stage TEXT,
+        next_date TEXT,
+        next_stage TEXT,
+        note TEXT,
+        by_kind TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS case_diary_owner ON case_diary (owner_id, cnr, happened_on);
+    `,
+  },
+  {
+    version: 10,
+    name: "when a message was claimed for sending",
+    // A worker killed mid-send leaves its rows in 'sending'; cleanup puts
+    // the ones claimed long ago back in the queue.
+    sql: `ALTER TABLE outbox ADD COLUMN claimed_at TEXT;`,
+  },
 ];
 
 /** SQLite DDL → Postgres DDL. The rest of the schema is portable as written. */
@@ -386,14 +415,18 @@ export class PostgresStore implements Store {
   async tx<T>(fn: (s: Store) => Promise<T>): Promise<T> {
     if (!this.openTx) return fn(this);
     const { q, finish } = await this.openTx();
+    let out: T;
     try {
-      const out = await fn(new PostgresStore(q, null));
-      await finish(true);
-      return out;
+      out = await fn(new PostgresStore(q, null));
     } catch (err) {
-      await finish(false);
+      // The caller's error is the one that matters, not a failed ROLLBACK.
+      await finish(false).catch((rollbackErr) => log.warn("rollback failed", { component: "db", err: rollbackErr }));
       throw err;
     }
+    // Outside the try: a failed COMMIT must not be followed by a ROLLBACK on
+    // a connection that has already gone back to the pool.
+    await finish(true);
+    return out;
   }
   close(): Promise<void> {
     return this.onClose();
@@ -402,20 +435,33 @@ export class PostgresStore implements Store {
 
 async function openPostgres(url: string): Promise<PostgresStore> {
   const { Pool } = await import("pg");
-  const pool = new Pool({ ...pgConnectOptions(url, config.db.caCert), max: config.db.poolSize, idleTimeoutMillis: 30_000, allowExitOnIdle: true });
+  // A full pool or an unreachable database fails a request after 10 s
+  // instead of making it wait forever.
+  const pool = new Pool({ ...pgConnectOptions(url, config.db.caCert), max: config.db.poolSize, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000, allowExitOnIdle: true });
   pool.on("error", (err) => log.error("postgres pool error", { component: "db", err }));
   return new PostgresStore(
     pool,
     async () => {
       const client = await pool.connect();
-      await client.query("BEGIN");
+      try {
+        await client.query("BEGIN");
+      } catch (err) {
+        // A connection that can't even BEGIN is broken: drop it, don't pool it.
+        client.release(err instanceof Error ? err : true);
+        throw err;
+      }
+      let released = false;
       return {
         q: client,
         async finish(ok) {
+          if (released) return;
+          released = true;
           try {
             await client.query(ok ? "COMMIT" : "ROLLBACK");
-          } finally {
             client.release();
+          } catch (err) {
+            client.release(err instanceof Error ? err : true);
+            throw err;
           }
         },
       };
@@ -434,21 +480,27 @@ export function serialPostgres(q: PgQueryable, onClose?: () => Promise<void>): P
   return new PostgresStore(
     locked,
     () =>
-      new Promise((resolveOpen) => {
+      new Promise((resolveOpen, rejectOpen) => {
         void lock.run(
           () =>
             new Promise<void>((release) => {
-              void q.query("BEGIN").then(() =>
-                resolveOpen({
-                  q,
-                  async finish(ok) {
-                    try {
-                      await q.query(ok ? "COMMIT" : "ROLLBACK");
-                    } finally {
-                      release();
-                    }
-                  },
-                }),
+              void q.query("BEGIN").then(
+                () =>
+                  resolveOpen({
+                    q,
+                    async finish(ok) {
+                      try {
+                        await q.query(ok ? "COMMIT" : "ROLLBACK");
+                      } finally {
+                        release();
+                      }
+                    },
+                  }),
+                (err) => {
+                  // No transaction to finish: let the next statement have the connection.
+                  release();
+                  rejectOpen(err);
+                },
               );
             }),
         );

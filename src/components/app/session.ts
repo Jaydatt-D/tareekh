@@ -12,6 +12,14 @@ export function sessionId(): string {
   return id;
 }
 
+/**
+ * A shared family phone, handed to the next person: a new session id, so the
+ * server's case file and any Telegram link stay with the previous one.
+ */
+export function newSession(): void {
+  localStorage.setItem(KEY, crypto.randomUUID());
+}
+
 /** Fired on window when this browser is linked to Telegram or unlinked. */
 export const LINK_EVENT = "tareekh:telegram-link";
 export type LinkEventDetail = { linked: boolean };

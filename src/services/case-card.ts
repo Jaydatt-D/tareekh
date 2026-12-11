@@ -12,6 +12,7 @@ import { composeOrderText, hearingDayLines } from "@/core/grounding/templates";
 import { HEARING_DAY } from "@/core/hearing/phrases";
 import { durationSentence } from "@/core/grounding/templates";
 import { insights } from "@/services/insights-service";
+import { withDiary, type DiaryEntry } from "@/core/diary/overlay";
 
 function hearingDay(record: CaseRecord, lang: Lang): CaseCard["hearingDay"] {
   const lines = hearingDayLines(record, lang);
@@ -39,27 +40,45 @@ export type CaseCard = {
   caseType: string;
   caseNumber?: string;
   family: CaseRecord["caseType"]["family"];
-  next?: { date: string; label: string; weekday: string; relative: string; daysAway: number; what: string; purposeRaw: string };
-  last?: { date: string; label: string; what: string; purposeRaw: string };
-  journey: { steps: { stage: StageCode; name: string; means: string }[]; index: number; done: boolean; detour?: string; typical?: string };
+  /** by: "you" when the date is one the person told us and the court record doesn't show yet. */
+  next?: { date: string; label: string; weekday: string; relative: string; daysAway: number; what: string; purposeRaw: string; by: "court" | "you" };
+  last?: { date: string; label: string; what: string; purposeRaw: string; by?: "you" };
+  /** The court record and the person's diary give different next dates. */
+  conflict?: { court: string; you: string };
+  /** index: where the case is, counting the person's updates; courtIndex: by the court record alone. */
+  journey: { steps: { stage: StageCode; name: string; means: string }[]; index: number; courtIndex: number; byYou: boolean; done: boolean; detour?: string; typical?: string };
   disposed?: { date?: string; label?: string; nature?: string };
   latestOrder?: { date: string; label: string; text: string; plain?: string };
   /** Hearing-day help: courtroom, rough time, what to bring. */
   hearingDay?: { title: string; lines: string[]; ask: string };
-  timeline: { date: string; label: string; purposeRaw: string; stageName: string; business?: string; future?: boolean }[];
+  /** Newest first. by: "you" for days only the person's diary has; gapDays: days since the date before. */
+  timeline: { date: string; label: string; purposeRaw: string; stage: StageCode; stageName: string; means: string; business?: string; future?: boolean; by?: "you"; note?: string; entryId?: number; gapDays?: number }[];
+  /** What a person can say happened at a hearing: this case's route, and an adjournment. */
+  updateStages: { stage: StageCode; name: string; also?: StageCode[] }[];
+  /** The person's diary for this case, newest first. */
+  diary: { id: number; happenedOn: string; label: string; stageName?: string; nextDate?: string; nextLabel?: string; note?: string; by: DiaryEntry["by"] }[];
   stats: { daysPending?: number; hearings: number };
   source: { kind: CaseRecord["source"]["kind"]; provider: string; observedAt: string };
   outdated: boolean;
   facts: { id: string; key: string; spoken: string; source: string }[];
 };
 
-export async function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?: boolean; now?: Date } = {}): Promise<CaseCard> {
+/**
+ * The card. With diary entries, the person's own updates are laid over the
+ * court record (see core/diary/overlay): marked as theirs, and never
+ * overriding a later court date. The facts (and so the spoken answer) stay
+ * the court record's alone.
+ */
+export async function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?: boolean; now?: Date; diary?: DiaryEntry[] } = {}): Promise<CaseCard> {
   const pl = phraseLang(lang);
   const now = opts.now ?? new Date();
   const today = todayIst(now);
+  const court = record;
+  const view = withDiary(court, opts.diary ?? [], now);
+  record = view.record;
   const pos = journeyPosition(record);
   const last = [...record.hearings].reverse().find((h) => h.date <= today);
-  const ledger = buildLedger(record, pl, now);
+  const ledger = buildLedger(court, pl, now);
   const order = record.orders.at(-1);
   const petitioner = partyName(record.petitioners[0], pl);
   const respondent = partyName(record.respondents[0], pl);
@@ -88,14 +107,19 @@ export async function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?
             daysAway: daysBetween(today, record.nextHearing.date),
             what: stageText(record.nextHearing.stage, pl).next,
             purposeRaw: record.nextHearing.purposeRaw,
+            by: record.nextHearing.by === "you" ? "you" : "court",
           }
         : undefined,
-    last: last ? { date: last.date, label: shortDate(last.date, pl), what: stageText(last.stage, pl).last, purposeRaw: last.purposeRaw } : undefined,
+    last: last ? { date: last.date, label: shortDate(last.date, pl), what: stageText(last.stage, pl).last, purposeRaw: last.purposeRaw, ...(last.by ? { by: last.by } : {}) } : undefined,
+    conflict: view.conflict ? { court: shortDate(view.conflict.court, pl), you: shortDate(view.conflict.you, pl) } : undefined,
     journey: {
       steps: pos.steps.map((s) => ({ stage: s.stage, name: stageText(s.stage, pl).name, means: stageText(s.stage, pl).means })),
-      index: pos.index,
+      index: view.index,
+      courtIndex: view.courtIndex,
+      byYou: view.indexByYou,
       done: pos.done,
-      detour: pos.detour ? stageText(pos.detour, pl).name : undefined,
+      // A date the person told us, with no purpose said, is not a detour.
+      detour: pos.detour && !(record.nextHearing?.by === "you" && pos.detour === "misc") ? stageText(pos.detour, pl).name : undefined,
       // Only when enough finished cases back it; the card never says "not enough data".
       typical: durationSentence(record, pl, await insights.typical(record)),
     },
@@ -104,18 +128,57 @@ export async function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?
       : undefined,
     hearingDay: hearingDay(record, pl),
     latestOrder: order?.text ? { date: order.date, label: shortDate(order.date, pl), text: order.text, plain: plainOrder(order.text, pl) } : undefined,
-    timeline: [
-      ...record.hearings.map((h) => ({ date: h.date, label: shortDate(h.date, pl), purposeRaw: h.purposeRaw, stageName: stageText(h.stage, pl).name, business: h.business })),
-      ...(record.nextHearing && !record.status.disposed
-        ? [{ date: record.nextHearing.date, label: shortDate(record.nextHearing.date, pl), purposeRaw: record.nextHearing.purposeRaw, stageName: stageText(record.nextHearing.stage, pl).name, future: true }]
-        : []),
-    ].sort((a, b) => b.date.localeCompare(a.date)),
+    timeline: timeline(record, pl),
+    // "also": other names for the same step ("evidence" is the plaintiff's
+    // evidence in a civil suit), so words read as "gawahi" land on the step.
+    updateStages: [...pos.steps, { stage: "adjourned" as StageCode }].map((s) => ({ stage: s.stage, name: stageText(s.stage, pl).name, ...("also" in s && s.also ? { also: s.also } : {}) })),
+    diary: view.entries.map((e) => ({
+      id: e.id,
+      happenedOn: e.happenedOn,
+      label: shortDate(e.happenedOn, pl),
+      ...(e.stage ? { stageName: stageText(e.stage, pl).name } : {}),
+      ...(e.nextDate ? { nextDate: e.nextDate, nextLabel: shortDate(e.nextDate, pl) } : {}),
+      ...(e.note ? { note: e.note } : {}),
+      by: e.by,
+    })),
     stats: {
       daysPending: record.filedOn && !record.status.disposed ? daysBetween(record.filedOn, today) : undefined,
-      hearings: record.hearings.length,
+      hearings: court.hearings.length,
     },
     source: { ...record.source },
     outdated: Boolean(opts.outdated),
     facts: ledger.facts.map((f) => ({ id: f.id, key: f.key, spoken: f.spoken, source: f.source })),
   };
+}
+
+function timeline(record: CaseRecord, pl: Lang): CaseCard["timeline"] {
+  const items: CaseCard["timeline"] = [
+    ...record.hearings.map((h) => ({
+      date: h.date,
+      label: shortDate(h.date, pl),
+      purposeRaw: h.purposeRaw,
+      stage: h.stage,
+      stageName: stageText(h.stage, pl).name,
+      means: stageText(h.stage, pl).means,
+      ...(h.business ? { business: h.business } : {}),
+      ...(h.by ? { by: h.by } : {}),
+      ...(h.note ? { note: h.note } : {}),
+      ...(h.entryId ? { entryId: h.entryId } : {}),
+    })),
+    ...(record.nextHearing && !record.status.disposed
+      ? [{
+          date: record.nextHearing.date,
+          label: shortDate(record.nextHearing.date, pl),
+          purposeRaw: record.nextHearing.purposeRaw,
+          stage: record.nextHearing.stage,
+          stageName: stageText(record.nextHearing.stage, pl).name,
+          means: stageText(record.nextHearing.stage, pl).means,
+          future: true,
+          ...(record.nextHearing.by ? { by: record.nextHearing.by } : {}),
+        }]
+      : []),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+  // Days since the date before: how long the person waited each time.
+  for (let i = 1; i < items.length; i++) items[i].gapDays = daysBetween(items[i - 1].date, items[i].date);
+  return items.reverse();
 }
