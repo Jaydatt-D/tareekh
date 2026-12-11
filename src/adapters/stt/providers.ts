@@ -15,6 +15,7 @@ import { isLang } from "@/core/i18n/languages";
 import type { Lang } from "@/core/domain/types";
 import type { AudioInput, SttProvider, SttResult } from "@/ports";
 import { withTimeout } from "@/adapters/abort";
+import { sarvamFetch } from "@/adapters/sarvam-keys";
 import { bhashiniStt } from "@/adapters/speech/bhashini";
 
 function toLang(code: string | null | undefined): Lang | undefined {
@@ -73,20 +74,18 @@ export const wispr: SttProvider = {
 export const sarvamStt: SttProvider = {
   id: "sarvam",
   async transcribe(audio: AudioInput, opts): Promise<SttResult | null> {
-    const key = config.sarvam.apiKey;
-    if (!key) return null;
-    const form = new FormData();
+    if (!config.sarvam.apiKey) return null;
     const bytes = audio.wav16k ?? audio.data;
     const type = audio.wav16k ? "audio/wav" : audio.mimeType;
-    form.append("file", new Blob([new Uint8Array(bytes)], { type }), type.includes("wav") ? "audio.wav" : "audio");
-    form.append("model", config.sarvam.sttModel);
-    form.append("mode", "transcribe");
-    form.append("language_code", opts.lang ? `${opts.lang}-IN` : "unknown");
-    const res = await fetch("https://api.sarvam.ai/speech-to-text", {
-      method: "POST",
-      headers: { "api-subscription-key": key },
-      body: form,
-      signal: withTimeout(15_000, opts.signal),
+    const signal = withTimeout(15_000, opts.signal);
+    // One time limit for the whole call; a refused key moves on to the next at once.
+    const res = await sarvamFetch("https://api.sarvam.ai/speech-to-text", (key) => {
+      const form = new FormData();
+      form.append("file", new Blob([new Uint8Array(bytes)], { type }), type.includes("wav") ? "audio.wav" : "audio");
+      form.append("model", config.sarvam.sttModel);
+      form.append("mode", "transcribe");
+      form.append("language_code", opts.lang ? `${opts.lang}-IN` : "unknown");
+      return { method: "POST", headers: { "api-subscription-key": key }, body: form, signal };
     });
     if (!res.ok) await failOnHttp(res, "sarvam");
     const json = (await res.json()) as { transcript?: string; language_code?: string | null };
