@@ -104,6 +104,23 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
 
   const push = useCallback((m: Omit<Msg, "id">) => setMessages((prev) => [...prev, { ...m, id: nextId.current++ }]), []);
 
+  /**
+   * The greeting, in this language. It replaces the one on screen while
+   * nothing has been asked yet, so picking a language re-greets in it.
+   * (Fixed phrases are cached on the server: each language is voiced once.)
+   */
+  const greet = useCallback((to: Lang) => {
+    const show = (g: { text: string; lang: Lang; speech?: TurnResult["speech"] }) =>
+      setMessages((prev) => {
+        if (prev.some((m) => m.who === "you")) return prev;
+        return [{ id: nextId.current++, who: "tareekh", text: g.text, lang: g.lang, speech: g.speech ?? { engine: "browser" } }];
+      });
+    fetch(`/api/v1/greet?lang=${to}`)
+      .then((r) => r.json())
+      .then(show)
+      .catch(() => show({ text: phrases(to).greet, lang: to }));
+  }, []);
+
   /** The shared conversation, for a linked browser. First call fills "earlier"; later ones add what Telegram said since. */
   const loadHistory = useCallback(
     async (first: boolean) => {
@@ -140,10 +157,12 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     }
     void checkLinked();
     const saved = localStorage.getItem("tareekh.lang");
-    const start: Lang = saved && saved in LANGS ? (saved as Lang) : "hi";
+    const asked = new URL(window.location.href).searchParams.get("lang");
+    // ?lang= (a shared link, a case page's "new question") wins for this visit.
+    const start: Lang = asked && asked in LANGS ? (asked as Lang) : saved && saved in LANGS ? (saved as Lang) : "hi";
     // Browser-only state (saved language, mic support) is read after hydration
     // on purpose: reading it during render would mismatch the server HTML.
-    if (saved) setPinned(start);
+    if (saved && saved === start) setPinned(start);
     setLang(start);
     setCanListen(capabilities.serverStt && micSupported() ? "server" : browserSpeechSupported() ? "browser" : "none");
     setOnline(navigator.onLine);
@@ -155,10 +174,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     window.speechSynthesis?.getVoices();
     if (!greeted.current) {
       greeted.current = true;
-      fetch(`/api/v1/greet?lang=${start}`)
-        .then((r) => r.json())
-        .then((g: { text: string; lang: Lang; speech?: TurnResult["speech"] }) => push({ who: "tareekh", text: g.text, lang: g.lang, speech: g.speech ?? { engine: "browser" } }))
-        .catch(() => push({ who: "tareekh", text: phrases(start).greet, lang: start, speech: { engine: "browser" } }));
+      greet(start);
     }
     return () => {
       window.removeEventListener("online", on);
@@ -166,7 +182,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     };
     // checkLinked runs once, on first load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [capabilities.serverStt, push]);
+  }, [capabilities.serverStt, greet]);
 
   // Back to this tab: show what was said in Telegram meanwhile.
   useEffect(() => {
@@ -403,6 +419,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     if (next) {
       setLang(next);
       localStorage.setItem("tareekh.lang", next);
+      if (next !== lang) greet(next);
     } else {
       localStorage.removeItem("tareekh.lang");
     }

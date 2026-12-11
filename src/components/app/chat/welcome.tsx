@@ -24,8 +24,10 @@ export function Welcome({
   onSampleOrder: () => void;
 }) {
   const l = ui(lang);
-  // The chosen language's examples first; four keeps it calm.
-  const shown = [...demo.filter((d) => d.lang === lang), ...demo.filter((d) => d.lang !== lang)].slice(0, 4);
+  // The chosen language's examples first, then English, then the rest;
+  // four keeps it calm.
+  const rank = (d: { lang: Lang }) => (d.lang === lang ? 0 : d.lang === "en" ? 1 : 2);
+  const shown = [...demo].sort((a, b) => rank(a) - rank(b)).slice(0, 4);
   return (
     <div className="flex flex-col items-center pt-[8vh] pb-6 text-center sm:pt-[12vh]">
       <BrandMark className="size-12" />
