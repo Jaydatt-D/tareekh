@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { LANG_CODES, type Intent, type Understanding } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
+import { RULE_TOPICS } from "@/core/rules/topics";
 import type { ExplainOutput, LlmProvider, NoticeReading } from "@/ports";
 
 const INTENTS = [
@@ -30,6 +31,8 @@ const INTENTS = [
   "change_language",
   "start_over",
   "stop_reminders",
+  "update_case",
+  "ask_rule",
   "other",
 ] as const satisfies readonly Intent[];
 
@@ -45,6 +48,8 @@ export const UnderstandSchema = z.object({
   phone: z.string().nullable(),
   /** For change_language: the language they asked for. */
   switch_to: z.enum(LANG_CODES).nullable().optional().catch(null),
+  /** For ask_rule: which general rule. The answer itself is hand-written, never the model's. */
+  rule: z.enum(RULE_TOPICS).nullable().optional().catch(null),
   confidence: z.number(),
 });
 
@@ -78,9 +83,11 @@ Intents:
 - change_language: they want Tareekh to speak another language ("Tamil mein samjhao", "English please", "Marathi madhe sanga"); put that language in switch_to. Not for naming a place (Tamil Nadu) or a court.
 - start_over: they want to drop the current case and begin again ("chhodo ye sab", "dusra case dekhna hai", "shuru se karo").
 - stop_reminders: they clearly ask for no more reminders or messages ("ab yaad mat dilana", "reminder band karo", "message mat bhejna"). Never when a reminder did not arrive or they did not get one ("reminder nahi mila", "message nahi aaya", "yaad nahi dilaya"): that is remind. When unsure, it is not stop_reminders.
-- ask_next_date, ask_last (what happened last time), ask_next_step (what happens next), ask_meaning (meaning of a legal word), ask_journey (how far along / how long).
+- ask_next_date (when the next date is, or which day they must come to court again: "ab kab aana hai", "agli tareekh kab hai"), ask_last (what happened last time), ask_next_step (what happens next), ask_meaning (meaning of a legal word), ask_journey (how far along / how long).
 - explain_order: they ask what the court's order says or means.
-- hearing_day: they ask what to bring on the hearing day, which courtroom, or what time to come.
+- hearing_day: on the day they already know, they ask what to bring, which courtroom, or what time of day to reach. Asking which day to come is ask_next_date.
+- update_case: they TELL what happened at their own hearing or the new date they were given ("aaj gawahi ho gayi, agli tareekh 15 January mili", "next date 3 Feb mila hai", "case adjourn ho gaya"). Asking when the next date is, is ask_next_date, never update_case.
+- ask_rule: a general question about how courts work, put rule to one of: adjournments (why dates keep moving, "tareekh pe tareekh"), missed_date (what if they miss or cannot attend a date), legal_aid (who gets a free lawyer), order_copy (how to get a copy of an order), lok_adalat (what a Lok Adalat is), appeal (whether and how long to appeal). Asking what they personally should do is advice.
 - repeat, greet, help, other.
 
 Slots: write party names, court and district in Latin script (transliterate). For "X versus Y", X is petitioner, Y respondent. cnr: 16 characters, 4 letters then 12 digits, converting spoken digits ("ek", "double zero", "B for Bombay"); null if absent or incomplete. phone: 10-digit Indian mobile or null. language: the language mainly spoken (Hinglish = "hi"). confidence: 0 to 1. Never invent details that were not said: use null.`;
@@ -134,6 +141,7 @@ export function toUnderstanding(out: z.infer<typeof UnderstandSchema>): Understa
       caseType: out.case_type ?? undefined,
       phone: out.phone ?? undefined,
       language: out.switch_to ?? undefined,
+      rule: out.rule ?? undefined,
     },
   };
 }

@@ -6,6 +6,7 @@
 import type { Session, StageCode, Understanding } from "@/core/domain/types";
 import { completeCnr } from "@/core/cnr/cnr";
 import { termAsked } from "@/core/nlu/rules";
+import type { RuleTopic } from "@/core/rules/topics";
 
 export type FollowUp = "next_date" | "last" | "next_step" | "journey" | "meaning";
 
@@ -37,7 +38,17 @@ export type Decision =
   | { do: "stop_reminders" }
   | { do: "confirm_stop" }
   | { do: "stop_kept" }
-  | { do: "ask_language" };
+  | { do: "ask_language" }
+  /** Read back a case update the person told us, and ask before saving it. */
+  | { do: "diary_draft"; cnr: string }
+  | { do: "diary_save"; cnr: string }
+  | { do: "diary_dropped" }
+  /** A general rule, answered with hand-written words. */
+  | { do: "rule"; topic: RuleTopic }
+  /** "Ok", "thank you": nothing to look up. */
+  | { do: "anything_else" }
+  /** A legal word Tareekh has no plain meaning for. */
+  | { do: "meaning_unknown" };
 
 const FOLLOW_UPS: Partial<Record<Understanding["intent"], FollowUp>> = {
   ask_next_date: "next_date",
@@ -69,9 +80,11 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
   // 1. Answers to the question Tareekh just asked.
   if (stage === "await_phone") {
     if (u.slots.phone && session.lastCnr) return { do: "subscribe", cnr: session.lastCnr, phone: u.slots.phone, family: session.phoneFor === "family" };
-    if (u.intent === "case_query" || u.intent === "provide_cnr" || u.intent === "advice") {
-      // The person moved on; fall through to the general handling below.
-    } else {
+    // "Nahi, rehne do": no reminder after all.
+    if (u.intent === "no") return { do: "remind_declined" };
+    // Digits that are not a whole number yet ask again; any other clear
+    // request means the person moved on: handled below as usual.
+    if (u.intent === "phone_number" || u.intent === "other" || (u.intent === "case_query" && /\d{3,}/.test(text.replace(/\s/g, "")) && !u.slots.petitioner && !u.slots.respondent)) {
       return { do: "bad_phone" };
     }
   }
@@ -84,7 +97,9 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
     if (u.intent === "no") return { do: "ask_phone", family };
   }
 
-  if (stage === "await_cnr_rest" && session.partialCnr && u.intent !== "advice" && u.intent !== "legal_help") {
+  // Only a reply that is the rest of the number continues it: "pichhli baar
+  // kya hua bata do" is a question (its "do" is not a 2).
+  if (stage === "await_cnr_rest" && session.partialCnr && (u.intent === "provide_cnr" || u.intent === "case_query" || u.intent === "other" || u.intent === "phone_number")) {
     const parsed = completeCnr(session.partialCnr, text);
     if (parsed.cnr) return { do: "lookup_confirm", cnr: parsed.cnr };
     if (parsed.partial && parsed.partial.length > session.partialCnr.length) return { do: "ask_rest_of_cnr", partial: parsed.partial };
@@ -115,6 +130,13 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
   if (stage === "stop_offer") {
     if (u.intent === "yes" || u.intent === "stop_reminders") return { do: "stop_reminders" };
     if (u.intent === "no") return { do: "stop_kept" };
+  }
+
+  // "I'll note: evidence today, next date 15 January. Save it?"
+  if (stage === "diary_offer" && session.pendingDiary && session.lastCnr) {
+    if (u.intent === "yes") return { do: "diary_save", cnr: session.lastCnr };
+    if (u.intent === "no") return { do: "diary_dropped" };
+    if (u.intent === "update_case") return { do: "diary_draft", cnr: session.lastCnr };
   }
 
   if (stage === "assist_offer") {
@@ -154,6 +176,16 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
       return session.lastCnr ? { do: "explain_order", cnr: session.lastCnr } : { do: "no_case_yet" };
     case "repeat":
       return { do: "repeat" };
+    case "update_case":
+      return session.lastCnr ? { do: "diary_draft", cnr: session.lastCnr } : { do: "no_case_yet" };
+    case "ask_rule":
+      if (u.slots.rule) return { do: "rule", topic: u.slots.rule };
+      break;
+    case "other":
+      // "Ok", "thank you", or the model found nothing to act on: no search,
+      // unless names or a number were said.
+      if (!carriesDetails(u, text) || (!u.slots.petitioner && !u.slots.respondent && !u.slots.cnr && !u.slots.district)) return { do: "anything_else" };
+      break;
     case "greet":
       return { do: "greet" };
     case "help":
@@ -169,6 +201,8 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
     if (follow === "meaning") {
       const stageAsked = termAsked(text);
       if (stageAsked) return session.lastCnr ? { do: "follow_up", cnr: session.lastCnr, kind: "meaning", stage: stageAsked } : { do: "meaning", stage: stageAsked };
+      // "Affidavit ka matlab": a word with no plain meaning written for it.
+      return { do: "meaning_unknown" };
     }
     if (session.lastCnr) return { do: "follow_up", cnr: session.lastCnr, kind: follow };
     // A follow-up before any case: if it carries names, try to find the case.
@@ -177,4 +211,34 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
   }
 
   return { do: "resolve", query: text };
+}
+
+/**
+ * Does this decision answer the question Tareekh asked last? If not, that
+ * question is closed before acting: a "theek hai" two turns later must not
+ * confirm a case, create a volunteer request or complete a CNR.
+ */
+export function answersStage(stage: Session["stage"], d: Decision): boolean {
+  switch (stage) {
+    case "idle":
+      return true;
+    case "confirm":
+      return d.do === "answer" || d.do === "resolve" || d.do === "say_no";
+    case "choose":
+      return d.do === "confirm_known" || d.do === "resolve";
+    case "await_cnr_rest":
+      return d.do === "lookup_confirm" || d.do === "ask_rest_of_cnr";
+    case "await_phone":
+    case "confirm_phone":
+    case "remind_offer":
+      return d.do === "subscribe" || d.do === "ask_phone" || d.do === "bad_phone" || d.do === "remind_declined" || d.do === "no_case_yet";
+    case "advice_offer":
+      return d.do === "legal_help" || d.do === "say_no";
+    case "stop_offer":
+      return d.do === "stop_reminders" || d.do === "stop_kept";
+    case "assist_offer":
+      return d.do === "assist_create" || d.do === "say_no";
+    case "diary_offer":
+      return d.do === "diary_save" || d.do === "diary_dropped" || d.do === "diary_draft";
+  }
 }

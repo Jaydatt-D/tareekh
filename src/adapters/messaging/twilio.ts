@@ -5,6 +5,7 @@ import twilio from "twilio";
 import { config } from "@/platform/config";
 import { AppError } from "@/platform/errors";
 import { log } from "@/platform/logger";
+import { RecipientError } from "@/platform/registry";
 import { LANGS } from "@/core/i18n/languages";
 import type { MessagingProvider } from "@/ports";
 
@@ -23,6 +24,24 @@ export const fromWhatsApp = (address: string) => address.replace(/^whatsapp:/, "
 
 const escapeXml = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[c]!);
 
+/**
+ * Twilio errors about the number itself, not Twilio: 21211 invalid 'To',
+ * 21610 the person replied STOP, 21612 not reachable, 21614 not a mobile.
+ */
+const RECIPIENT_CODES = new Set([21211, 21610, 21612, 21614]);
+
+async function twilioCall<T>(send: () => Promise<T>): Promise<T> {
+  try {
+    return await send();
+  } catch (err) {
+    const code = (err as { code?: unknown } | null)?.code;
+    if (typeof code === "number" && RECIPIENT_CODES.has(code)) {
+      throw new RecipientError(`Twilio ${code}: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+    }
+    throw err;
+  }
+}
+
 export const twilioMessaging: MessagingProvider = {
   id: "twilio",
 
@@ -31,19 +50,28 @@ export const twilioMessaging: MessagingProvider = {
     if (!config.twilio.whatsappFrom) throw new AppError("KEY_NOT_SET", "TWILIO_WHATSAPP_FROM is not set.");
     const from = toWhatsApp(config.twilio.whatsappFrom);
     const ids: string[] = [];
-    ids.push((await c.messages.create({ from, to: toWhatsApp(to), body: text })).sid);
-    // Audio sent as its own message shows up as a playable voice note.
-    if (audioUrl) ids.push((await c.messages.create({ from, to: toWhatsApp(to), mediaUrl: [audioUrl] })).sid);
+    ids.push((await twilioCall(() => c.messages.create({ from, to: toWhatsApp(to), body: text }))).sid);
+    // Audio sent as its own message shows up as a playable voice note. The
+    // text has gone by now, so a failed voice note is only logged: failing
+    // here would send the text again on every retry.
+    if (audioUrl) {
+      try {
+        ids.push((await c.messages.create({ from, to: toWhatsApp(to), mediaUrl: [audioUrl] })).sid);
+      } catch (err) {
+        log.warn("whatsapp voice note not sent; the text was", { component: "twilio", err });
+      }
+    }
     return { provider: "twilio", ids };
   },
 
   async call(to, opts) {
     const c = getClient();
-    if (!config.twilio.voiceFrom) throw new AppError("KEY_NOT_SET", "TWILIO_VOICE_FROM is not set.");
+    const from = config.twilio.voiceFrom;
+    if (!from) throw new AppError("KEY_NOT_SET", "TWILIO_VOICE_FROM is not set.");
     const say = `<Say language="${LANGS[opts.lang].bcp47}">${escapeXml(opts.text)}</Say>`;
     const body = opts.audioUrl ? `<Play>${escapeXml(opts.audioUrl)}</Play>` : say;
     const twiml = `<?xml version="1.0" encoding="UTF-8"?><Response>${body}<Pause length="1"/>${body}</Response>`;
-    const call = await c.calls.create({ from: config.twilio.voiceFrom, to, twiml });
+    const call = await twilioCall(() => c.calls.create({ from, to, twiml }));
     return { provider: "twilio", ids: [call.sid] };
   },
 };

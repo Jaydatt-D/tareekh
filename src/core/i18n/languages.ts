@@ -58,7 +58,7 @@ const SCRIPT_RANGES: [Lang, RegExp][] = [
 
 const MARATHI_HINTS = /(आहे|आहेत|माझी|माझा|माझे|नाही|मला|तुमच|कोर्टात|पुढची|केली|झाली|काय|सांगा|विरुद्ध)/;
 const HINGLISH_HINTS =
-  /\b(mera|meri|mere|hai|hain|ka|ki|ke|mein|main|nahi|nahin|kya|haan|kab|tareekh|tarikh|batao|bataiye|aur|ko|namaste|namaskar|ji|wala|wali|kaise|kuch|bhai|kar|karo|karna|chahiye|agli|pichli|matlab|zameen|jameen|mukadma|vakil|bolo|mujhe|mujhko|bhi|yaad|dilao|dilana|samjhao|aadesh|beta|bete|beti)\b/i;
+  /\b(mera|meri|mere|hai|hain|ka|ki|ke|mein|main|nahi|nahin|kya|haan|kab|tareekh|tarikh|batao|bataiye|aur|ko|namaste|namaskar|ji|wala|wali|kaise|kuch|bhai|kar|karo|karna|chahiye|agli|pichli|matlab|zameen|jameen|mukadma|vakil|bolo|mujhe|mujhko|bhi|yaad|dilao|dilana|samjhao|aadesh|beta|bete|beti|mila|mili|gaya|gayi|hua|hui|aaj|peshi|gawahi|bahas|tal|aana|jana)\b/i;
 
 /**
  * Guess the language of a transcript from its script. Latin-script text is

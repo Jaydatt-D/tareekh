@@ -29,10 +29,10 @@ test("a removed case folds away from My cases", async ({ page }) => {
     );
   });
   await page.reload();
-  const remove = page.getByRole("button", { name: /^Remove / }).first();
-  const count = await page.getByRole("button", { name: /^Remove / }).count();
+  const remove = page.getByRole("button", { name: /^(हटाएँ|Remove): / }).first();
+  const count = await page.getByRole("button", { name: /^(हटाएँ|Remove): / }).count();
   await remove.click();
-  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(count - 1);
+  await expect(page.getByRole("button", { name: /^(हटाएँ|Remove): / })).toHaveCount(count - 1);
 });
 
 test("a theme flip changes every colour in one frame and then lets transitions back", async ({ page }) => {

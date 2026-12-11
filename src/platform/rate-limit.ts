@@ -14,13 +14,18 @@ export const LIMITS = {
   turnPerSession: { capacity: 30, perMinute: 30 },
   turnPerIp: { capacity: 120, perMinute: 120 },
   consolePerIp: { capacity: 240, perMinute: 240 },
-  webhookPerIp: { capacity: 300, perMinute: 300 },
   // New photos cost a model call from a small daily allowance.
   photoPerSession: { capacity: 5, perMinute: 5 / 60 },
   photoPerClient: { capacity: 20, perMinute: 20 / 60 },
   offlinePackPerIp: { capacity: 20, perMinute: 20 },
   // Link codes, from one address whatever session ids it sends.
   linkPerIp: { capacity: 20, perMinute: 2 },
+  // A CNR we haven't seen is a paid court lookup.
+  caseLookupPerIp: { capacity: 30, perMinute: 10 },
+  // Webhooks come from Telegram's and Twilio's own servers, so they are
+  // limited per chat or phone number, not per address. A person can't type
+  // or tap faster than this.
+  webhookPerChat: { capacity: 30, perMinute: 30 },
 } satisfies Record<string, Limit>;
 
 /** Returns true when the request may go ahead. */
@@ -37,6 +42,13 @@ export function take(key: string, limit: Limit, now = Date.now()): boolean {
     for (const k of [...buckets.keys()].slice(0, 10_000)) buckets.delete(k);
   }
   return ok;
+}
+
+/** Would `take` allow a request now? Looks without using a token. */
+export function hasToken(key: string, limit: Limit, now = Date.now()): boolean {
+  const b = buckets.get(key);
+  if (!b) return limit.capacity >= 1;
+  return Math.min(limit.capacity, b.tokens + ((now - b.updated) / 60_000) * limit.perMinute) >= 1;
 }
 
 export function enforce(key: string, limit: Limit): void {

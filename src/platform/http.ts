@@ -65,9 +65,27 @@ export function consoleCookieValue(password: string): string | null {
   return token(expected);
 }
 
+/**
+ * A production server anyone can reach: a public address, or Vercel (where
+ * PUBLIC_BASE_URL may be unset). A production build on localhost (Docker on
+ * a laptop, the browser tests) is still a local demo.
+ */
+function publiclyServed(): boolean {
+  if (!config.isProd) return false;
+  if (process.env.VERCEL) return true;
+  try {
+    return !["localhost", "127.0.0.1", "[::1]"].includes(new URL(config.publicBaseUrl).hostname);
+  } catch {
+    return true;
+  }
+}
+
 export function hasConsoleAccess(cookieHeader: string | null): boolean {
   const expected = config.consolePassword;
-  if (!expected) return true; // demo mode: console open, with a banner in the UI
+  // Demo mode (console open, with a banner in the UI) is for local runs only:
+  // a public production server without CONSOLE_PASSWORD keeps the console
+  // shut, since it shows people's conversations and can message them.
+  if (!expected) return !publiclyServed();
   const match = cookieHeader?.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([a-f0-9]{64})`));
   if (!match) return false;
   const a = Buffer.from(match[1]);
@@ -78,11 +96,12 @@ export function hasConsoleAccess(cookieHeader: string | null): boolean {
 export function requireConsole(req: Request): void {
   enforce(`console:${clientIp(req)}`, LIMITS.consolePerIp);
   if (!hasConsoleAccess(req.headers.get("cookie"))) throw new AppError("UNAUTHORIZED");
-  // Demo mode (no password) is read-mostly: once real delivery is possible,
-  // actions that can message people require CONSOLE_PASSWORD to be set.
-  const realDelivery = Boolean(config.twilio.accountSid && config.twilio.authToken);
+  // Demo mode (no password) is read-mostly: once real delivery is possible
+  // (Twilio or a Telegram bot), actions that can message people require
+  // CONSOLE_PASSWORD to be set.
+  const realDelivery = Boolean((config.twilio.accountSid && config.twilio.authToken) || config.telegram.botToken);
   if (req.method !== "GET" && !config.consolePassword && realDelivery) {
-    throw new AppError("UNAUTHORIZED", "Set CONSOLE_PASSWORD before using console actions with Twilio configured.");
+    throw new AppError("UNAUTHORIZED", "Set CONSOLE_PASSWORD before using console actions with Twilio or Telegram configured.");
   }
 }
 

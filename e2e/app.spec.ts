@@ -6,7 +6,7 @@ import { test, expect } from "./fixtures";
 test("home: ten languages, a sample sentence, read-back, answer and case file", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("lang-button").click();
-  const langs = page.getByRole("radiogroup", { name: "Language" }).getByRole("radio");
+  const langs = page.getByRole("radiogroup", { name: /^(भाषा चुनें|Choose language)$/ }).getByRole("radio");
   await expect(langs).toHaveCount(11); // Auto + 10 languages
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();

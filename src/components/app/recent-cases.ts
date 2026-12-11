@@ -36,3 +36,13 @@ export function rememberCase(card: CaseCard, lang: Lang): void {
 export function forgetCase(cnr: string): void {
   localStorage.setItem(KEY, JSON.stringify(recentCases().filter((c) => c.cnr !== cnr)));
 }
+
+/** Every case this device remembers (a new person on a shared phone). */
+export function forgetAllCases(): void {
+  localStorage.removeItem(KEY);
+}
+
+/** The saved hearing date is already over (`today`: YYYY-MM-DD in India): it needs checking again. */
+export function datePassed(nextDate: string | undefined, today: string): boolean {
+  return Boolean(nextDate && today && nextDate < today);
+}

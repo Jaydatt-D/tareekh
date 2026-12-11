@@ -61,12 +61,24 @@ const STOP = /^(stop|band|bandh|mat|cancel|off|unsubscribe|nako|बंद|मत
  * bhoolna" is not a stop.
  */
 export function stopRemindersCommand(text: string): boolean {
-  const t = words(text.toLowerCase().replace(/[.,!?।]+/g, " ").trim());
+  const flat = text.toLowerCase().replace(/[.,!?।]+/g, " ").trim();
+  const t = words(flat);
   if (t.length > 10) return false;
+  // "yaad dilana mat bhoolna" (don't forget to remind): the opposite of a stop.
+  if (FORGET.test(flat)) return false;
   const at = (re: RegExp) => t.flatMap((w, i) => (re.test(w) ? [i] : []));
   const stops = at(STOP);
+  // "Reminder band mat karo", "please don't stop the reminders": a stop
+  // word with a "don't" is a request to keep them. ("Yaad mat dilana" has
+  // only the "don't", and is a stop.)
+  if (stops.some((i) => !DONT.test(t[i])) && (t.some((w) => DONT.test(w)) || /\b(don'?t|do\s+not|never)\b/.test(flat))) return false;
   return at(REMINDER).some((r) => stops.some((s) => Math.abs(s - r) <= 2));
 }
+
+/** "Don't", as a word on its own. */
+const DONT = /^(mat|मत|ਮਤ|नका|नको)$/iu;
+/** Forgetting, in the ten languages: "mat bhoolna" asks to be reminded. */
+const FORGET = /(bh(oo|u)l|भूल|भुल|विसर|ভুল|மறக்க|మర్చిపో|ભૂલ|ಮರೆಯ|മറക്ക|ਭੁੱਲ|forget)/iu;
 
 /** "Start again" / "नया केस": forget the case in hand and begin a new one. */
 export function startOverCommand(text: string): boolean {

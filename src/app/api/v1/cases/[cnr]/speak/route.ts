@@ -21,6 +21,8 @@ const Body = z.object({ lang: z.enum(LANG_CODES).default("hi") });
 
 export const POST = route<{ params: Promise<{ cnr: string }> }>("case-speak", async (req, ctx) => {
   enforce(`speak-ip:${clientIp(req)}`, LIMITS.turnPerIp);
+  // The same allowance as the case page: each CNR we haven't seen is a paid court lookup.
+  enforce(`case-ip:${clientIp(req)}`, LIMITS.caseLookupPerIp);
   const cnr = normalizeCnr((await ctx.params).cnr);
   if (!isValidCnr(cnr)) throw new AppError("INVALID_INPUT", "That is not a valid CNR.");
   const parsed = Body.safeParse(await req.json().catch(() => ({})));

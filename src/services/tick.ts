@@ -14,7 +14,13 @@ import { runCaseWatch } from "@/services/watch-service";
 
 export type TickReport = { sent: number; cleaned: Record<string, number>; watched: boolean; errors: string[] };
 
+/** /api/cron/tick may run 60 s; the steps share 50 of them, leaving room to answer. */
+const TICK_BUDGET_MS = 50_000;
+/** Too little time left for Case Watch to be worth starting: the next tick runs it. */
+const WATCH_MIN_MS = 5_000;
+
 export async function tick(now: Date = new Date()): Promise<TickReport> {
+  const started = Date.now();
   const report: TickReport = { sent: 0, cleaned: {}, watched: false, errors: [] };
   const step = async (name: string, fn: () => Promise<void>) => {
     try {
@@ -31,11 +37,14 @@ export async function tick(now: Date = new Date()): Promise<TickReport> {
     report.cleaned = await cleanup(now);
   });
   await step("watch", async () => {
+    const left = started + TICK_BUDGET_MS - Date.now();
+    if (left < WATCH_MIN_MS) return;
     // A fresh holder each time: the lease is only granted once it has expired,
     // so Case Watch runs at most once per interval however often the tick comes.
     const watchMs = config.schedule.watchIntervalMinutes * 60_000;
     if (!(await leases.acquire("case-watch-tick", `tick-${crypto.randomUUID()}`, watchMs, now))) return;
-    await runCaseWatch();
+    // Cases it has no time for come first next run (see cases.toWatch).
+    await runCaseWatch({ budgetMs: left });
     report.watched = true;
   });
   return report;

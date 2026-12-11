@@ -52,7 +52,7 @@ export function SiteHeader() {
     <header className={cn("sticky top-0 z-30 border-b bg-paper/85 backdrop-blur-xl transition-colors", scrolled ? "border-border" : "border-transparent")}>
       <div className="mx-auto flex h-16 max-w-[90rem] items-center justify-between gap-1 px-3 sm:px-6">
         <Brand />
-        <nav className="flex items-center gap-0.5 sm:gap-1" aria-label="Main" lang={lang}>
+        <nav className="flex items-center gap-0.5 sm:gap-1" aria-label={l.mainNav} lang={lang}>
           <NavLink href="/cases" active={path === "/cases"} icon={<FolderOpen aria-hidden />}>
             {l.myCases}
           </NavLink>
@@ -63,7 +63,7 @@ export function SiteHeader() {
           <ThemeButton label={l.theme} light={l.themeLight} dark={l.themeDark} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-11 rounded-lg" aria-label="More">
+              <Button variant="ghost" size="icon" className="size-11 rounded-lg" aria-label={l.more}>
                 <Menu className="size-5" aria-hidden />
               </Button>
             </DropdownMenuTrigger>

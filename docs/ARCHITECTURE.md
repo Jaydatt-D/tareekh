@@ -63,6 +63,10 @@ A competitor can wrap an LLM around eCourts in a weekend. What they cannot copy 
 
 ### 3.1 Component diagram
 
+![Tareekh system architecture](architecture.svg)
+
+The diagram above is the current system ([PNG](img/architecture.png); regenerate with `python scripts/architecture-diagram.py docs/architecture.svg`). Amber marks what the case-updates release added; green marks the free floor of each ladder. The text sketch below is the original plan, kept for reference: Telegram, the per-minute cron and case updates came later.
+
 ```
                  ┌──────────────────────────── Channels ─────────────────────────────┐
                  │  Web app (PWA, mic + camera)   WhatsApp (voice notes)   Phone (IVR)│
@@ -171,7 +175,7 @@ src/
 
 Rule: `core/` imports nothing from `services/`, `adapters/`, `platform/` or Next.js. Services depend on ports, never on adapters directly; the registry wires adapters in. This is what makes every vendor swappable and every piece of domain logic testable without network.
 
-### 4.2 Data model (SQLite, `DATA_DIR/tareekh.db`)
+### 4.2 Data model (Supabase Postgres in production; the same schema on SQLite, `DATA_DIR/tareekh.db`, when no `DATABASE_URL` is set)
 
 | Table | Key columns | Purpose |
 |---|---|---|
@@ -183,7 +187,14 @@ Rule: `core/` imports nothing from `services/`, `adapters/`, `platform/` or Next
 | `outbox` | id, kind, cnr, contact, channel, lang, text, audio_id, status, scheduled_for, sent_at, attempts, provider, error | Reminders and updates: pending → sent / simulated / failed |
 | `turns` | id, session_id, channel, input_kind, transcript, lang, intent, understood_by, reply_kind, reply_text, cnr, providers_json, timings_json, request_id, created_at | Conversation log + latency analytics |
 | `assist_requests` | id, session_id, kind (find_cnr, legal_aid), details_json, status, resolved_cnr, created_at | Volunteer queue |
-| `schema_migrations` | version, applied_at | Versioned migrations at boot |
+| `people`, `session_links`, `link_codes` | person id, linked web/Telegram conversations, one-time codes | One case file across the web and Telegram |
+| `case_file` | owner_id, cnr, label, added_at | "My cases": the cases a person follows |
+| `case_diary` | id, owner_id, cnr, happened_on, stage, next_date, next_stage, note, by_kind (typed/said/paper), created_at | **What the person tells us** about their case (§4.10). Never mixed into the court record |
+| `photo_readings` | hash, reading_json | A court paper read once is not read (or paid for) again |
+| `audio_cache` | key, audio | Text-to-speech clips, reused |
+| `leases` | name, holder, expires_at | One Case Watch worker; one turn per conversation at a time |
+| `usage_daily` | day, provider, units | Free-quota meter per provider |
+| `schema_migrations` | version, applied_at | Versioned migrations at boot (v9 adds `case_diary`) |
 
 Phone numbers are stored only where needed for delivery (`subscriptions.contact`, `outbox.contact`); elsewhere a salted hash. Logs mask them (`+91XXXXXX4321`).
 
@@ -211,19 +222,19 @@ Phone numbers are stored only where needed for delivery (`subscriptions.contact`
 
 | Capability | Ladder (first configured and healthy wins) | Free floor |
 |---|---|---|
-| Speech-to-text | Wispr Flow → ElevenLabs Scribe → Sarvam Saaras | Browser Web Speech (web); Twilio `<Gather speech>` (phone); typing / sample chips |
-| Text-to-speech | ElevenLabs → Sarvam Bulbul | Browser speechSynthesis (web); Twilio `<Say>` (phone); text |
-| Understanding | Claude (structured output) | Rule-based NLU (always runs, also as a guard) |
-| Explanation | Claude (guarded) | Language templates |
-| Notice photo | Free vision model on Cloudflare Workers AI (Gemma 4), then Claude | Ask for spoken CNR |
-| Case data | eCourts partner HTTP → Firecrawl (eCourts CNR) | SQLite cache → sample dataset |
-| Messaging | Twilio WhatsApp / Voice | Outbox marks "simulated", visible in console |
+| Speech-to-text | Wispr Flow → Sarvam → Bhashini → ElevenLabs (`STT_ORDER`), hedged: the next one is asked after a quiet spell | Browser Web Speech (web); Twilio `<Gather speech>` (phone); typing / sample chips |
+| Text-to-speech | Audio cache → Sarvam → Bhashini → ElevenLabs (`TTS_ORDER`) | Browser speechSynthesis (web); Twilio `<Say>` (phone); text |
+| Understanding | Gemma 4 on Cloudflare Workers AI → Claude (structured output) | Rule-based NLU (always runs; its yes/no, CNR, advice and update reading win) |
+| Explanation | Off by default; when on, Gemma 4 → Claude, guarded | Language templates |
+| Notice photo | Gemma 4 on Cloudflare Workers AI, read twice → Claude | Ask for spoken CNR |
+| Case data | eCourts partner HTTP → Firecrawl (eCourts CNR) | Saved copy in the database → sample dataset |
+| Messaging | Telegram Bot API; Twilio WhatsApp / Voice | Outbox marks "simulated", visible in console |
 
 Each adapter reports `configured` (key present) and `healthy` (circuit breaker: opens after 3 consecutive failures, retries after 60 s). `/api/v1/status` and the console's System page show the live ladder. Every turn records which provider served each step.
 
 ### 4.6 Dialogue policy
 
-States: `idle → confirm → answered`, plus `choose`, `await_cnr_rest`, `await_phone`, `advice_offer`. Intents: `case_query, provide_cnr, yes, no, choose, advice, remind, ask_next_date, ask_last, ask_next_step, ask_meaning, ask_journey, legal_help, repeat, change_lang, greet, help, other`. Rules run first (deterministic, free); the LLM fills slots for messy speech; the merge prefers rule results for yes/no/CNR/advice and LLM results for names. After an answer, follow-up questions are answered **from the ledger of the last case**, never by a new lookup.
+States: `idle → confirm → answered`, plus `choose`, `await_cnr_rest`, `await_phone`, `advice_offer`, `remind_offer`, `stop_offer`, `diary_offer` (an update read back, waiting for "yes"). A question left open is closed the moment the person says something that does not answer it, so a later "haan" never confirms a stale offer. Intents: `case_query, provide_cnr, yes, no, choose, advice, remind, ask_next_date, ask_last, ask_next_step, ask_meaning, ask_journey, legal_help, repeat, change_lang, greet, help, other`, plus `update_case` (the person tells what happened at a hearing) and `ask_rule` (a general question: adjournments, a missed date, free legal aid, order copies, Lok Adalat, appeals). Rules run first (deterministic, free); the LLM fills slots for messy speech; the merge prefers rule results for yes/no/CNR/advice and LLM results for names. After an answer, follow-up questions are answered **from the ledger of the last case**, never by a new lookup.
 
 ### 4.7 API (v1)
 
@@ -235,6 +246,12 @@ States: `idle → confirm → answered`, plus `choose`, `await_cnr_rest`, `await
 | GET | `/api/health` | | liveness for Docker healthcheck |
 | GET | `/api/v1/cases/[cnr]` | | case card + journey + ledger + provenance |
 | POST | `/api/v1/cases/[cnr]/subscribe` | `{ phone, channel, lang }` | subscription + scheduled reminders |
+| GET | `/api/v1/cases/[cnr]/diary?lang=` | header `X-Session-Id` | the case card with this person's updates laid over it |
+| POST | `/api/v1/cases/[cnr]/diary?lang=` | `{ words }` → a draft read from free words (nothing saved) · `{ entry }` → saved | `{ draft, problem }` · `{ card }` |
+| DELETE | `/api/v1/cases/[cnr]/diary?lang=` | `{ id }` (own entries only) | `{ card }` |
+| GET/POST/DELETE | `/api/v1/cases/mine` | header `X-Session-Id` | "My cases" (removing a case also removes its updates) |
+| POST | `/api/telegram` | Telegram update (secret-token header) | replies through the Bot API |
+| POST | `/api/cron/tick` | `Authorization: Bearer CRON_SECRET` | sends due messages, runs Case Watch |
 | GET | `/api/audio/[id]` | | cached TTS audio |
 | POST | `/api/twilio/whatsapp`, `/api/twilio/voice`, `/api/twilio/voice/reply` | Twilio form posts (signature-checked) | TwiML |
 | GET | `/api/v1/console/*` | overview, cases, outbox, turns, assist, logs | console data (password-protected when `CONSOLE_PASSWORD` is set) |
@@ -250,9 +267,23 @@ Errors use one envelope: `{ "error": { "code": "CASE_NOT_FOUND", "message": "…
 
 ### 4.9 Background work
 
-`instrumentation.ts` starts two loops in the Node runtime (guarded so they start once):
+On Vercel, Supabase `pg_cron` calls `POST /api/cron/tick` every minute (a Vercel daily cron is the backup); each tick sends due messages, then runs Case Watch under a lease. In Docker, `instrumentation.ts` starts the same two jobs as loops in the Node runtime (guarded so they start once):
 - **Outbox dispatcher** every 60 s: sends due reminders/updates through the messaging ladder, or marks them `simulated` when no provider is configured.
 - **Case Watch** every 6 h (and on demand from the console): refreshes tracked cases, diffs snapshots, writes events, enqueues voice updates.
+
+### 4.10 Case updates (the person's own diary)
+
+Court records lag: a hearing happens today and the site shows it days later. So a person can tell Tareekh what happened, by voice ("aaj gawahi hui, agli tareekh 15 January mili") or in the "Update my case" form, and see it on the same progress bar and timeline.
+
+- **Kept apart.** Updates live in `case_diary`, per person, never in `cases`. The ledger the Fact Guard checks against is built from the court record only, so a spoken answer never states a person's own update as the court's.
+- **Read back first.** By voice, `core/diary/parse.ts` turns the words into a draft (day, what happened, next date, what the next date is for) and Tareekh reads it back; nothing is saved until "yes". In the form, "Fill in from my words" fills the fields and the person checks them.
+- **Laid over, marked.** `core/diary/overlay.ts` lays the entries over the record: a day the court also has keeps the court's words and gets the note; a day only the person told us about is added, marked "you told us". The progress bar moves forward only, never back, and shows both the court record's step and the person's. A decided case stays decided.
+- **The court wins when it is newer.** If the court record already shows a later date than the update, the court's date stands; if the two disagree on the next date, both are shown and said, and the person is asked to check the cause list.
+- **Checks.** A day in the future, a next date before the day, or nothing to save is refused with a plain reason. At most 40 entries per case per person. Entries move with the person when the web and Telegram are linked, and go when the case is removed from "My cases".
+
+### 4.11 General rules
+
+Six questions litigants ask most (how many adjournments, what if I miss a date, free legal aid, getting an order copy, Lok Adalat, appeals) are answered from `core/rules/topics.ts`: answers written by hand in all 10 languages, general and never about the person's own case. The model only picks which topic was asked (`rule` slot); it never writes the answer. The case page shows the same answers as a list.
 
 ---
 

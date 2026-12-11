@@ -7,7 +7,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Bell, Briefcase, CalendarClock, ChevronDown, FileText, History, Hourglass, Landmark, Phone, Scale, Volume2 } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Bell, Briefcase, CalendarClock, ChevronDown, FileText, History, Hourglass, Landmark, ListOrdered, PencilLine, Phone, Scale, Volume2 } from "lucide-react";
 import { ORDER_PHRASES } from "@/core/orders/phrases";
 import type { CaseCard } from "@/services/case-card";
 import type { Lang } from "@/core/domain/types";
@@ -15,6 +15,8 @@ import { LANGS } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
 import { CalendarLeaf } from "@/components/app/calendar-leaf";
 import { Journey } from "@/components/app/journey";
+import { CaseTimeline } from "@/components/app/case-timeline";
+import { DIARY } from "@/core/diary/words";
 import { SourceStamp } from "@/components/app/source-stamp";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -25,17 +27,21 @@ export function CaseFile({
   onSay,
   compact = false,
   showOpenLink = true,
+  showTimeline = true,
 }: {
   card: CaseCard;
   lang: Lang;
   onSay?: (text: string) => void;
   compact?: boolean;
   showOpenLink?: boolean;
+  /** The case page shows the full timeline in its own tab. */
+  showTimeline?: boolean;
 }) {
   const l = ui(lang);
   const bcp47 = LANGS[lang].bcp47;
   const [orderOpen, setOrderOpen] = useState(false);
   const step = card.journey.index + 1;
+  const w = DIARY[lang];
 
   return (
     <article lang={lang} className="overflow-hidden rounded-xl border bg-card p-1.5 shadow-soft">
@@ -70,10 +76,21 @@ export function CaseFile({
       </header>
 
       <div className="grid gap-2 px-2.5 pt-3 pb-1">
+        {card.conflict && (
+          // The court record and the person's update disagree on the date: say both.
+          <p role="note" className="flex gap-2 rounded-lg bg-amber-soft px-3.5 py-3 text-[0.95rem] leading-snug text-amber">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {w.conflictNote(card.conflict.court, card.conflict.you)}
+          </p>
+        )}
         {card.next && (
           <Row icon={<CalendarClock aria-hidden />} label={l.nextTime}>
             <p className="text-[1.08rem] leading-snug font-semibold text-ink">{card.next.what}</p>
-            <p className="mt-0.5 text-sm text-muted-foreground">“{card.next.purposeRaw}”</p>
+            {card.next.by === "you" ? (
+              <p className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-amber-soft px-2 py-0.5 text-sm text-amber">{w.aheadNote}</p>
+            ) : (
+              card.next.purposeRaw && <p className="mt-0.5 text-sm text-muted-foreground">“{card.next.purposeRaw}”</p>
+            )}
           </Row>
         )}
         {card.last && (
@@ -111,6 +128,9 @@ export function CaseFile({
           detour={card.journey.detour}
           label={l.journey}
           stepOf={card.journey.done ? l.disposedOn : l.stepOf(step, card.journey.steps.length)}
+          courtIndex={card.journey.courtIndex}
+          byYou={card.journey.byYou}
+          words={{ here: w.here, movedByYou: w.movedByYou, courtRecord: w.courtRecord, tapStep: w.tapStep }}
         />
         {card.journey.typical && !compact && (
           <p className="mt-4 flex gap-2 rounded-xl bg-paper px-3 py-2.5 text-sm leading-snug text-ink/80">
@@ -119,6 +139,15 @@ export function CaseFile({
           </p>
         )}
       </Section>
+
+      {card.timeline.length > 0 && !compact && showTimeline && (
+        <Section>
+          <h3 className="mb-3 flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+            <ListOrdered className="size-4" aria-hidden /> {w.timeline} <span className="tnum font-normal">({card.timeline.length})</span>
+          </h3>
+          <CaseTimeline items={card.timeline} words={w} limit={4} moreLabel={l.hearings} />
+        </Section>
+      )}
 
       {card.hearingDay && !compact && (
         <Section>
@@ -187,6 +216,13 @@ export function CaseFile({
             <Button asChild variant="ghost" className="h-11 rounded-lg px-4 text-stamp">
               <Link href={`/case/${card.cnr}?lang=${lang}`}>
                 {l.openCase} <ArrowUpRight aria-hidden />
+              </Link>
+            </Button>
+          )}
+          {showOpenLink && !card.disposed && (
+            <Button asChild variant="ghost" className="h-11 rounded-lg px-4 text-stamp">
+              <Link href={`/case/${card.cnr}?lang=${lang}&tab=update`}>
+                <PencilLine aria-hidden /> {w.title}
               </Link>
             </Button>
           )}

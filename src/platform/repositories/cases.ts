@@ -101,6 +101,23 @@ export const cases = {
     return rows.map(toStored);
   },
 
+  /**
+   * The cases Case Watch should refresh: tracked, still pending, from the
+   * court records (not the sample set) and with someone still subscribed.
+   * The one checked longest ago comes first, so a run cut short by its time
+   * budget is picked up where it left off by the next.
+   */
+  async toWatch(limit = 500): Promise<StoredCase[]> {
+    const rows = await (await store()).all<CaseRow>(
+      `SELECT record_json, tracked, first_seen_at, updated_at FROM cases
+       WHERE tracked = 1 AND disposed = 0 AND source_kind <> 'sample'
+         AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.cnr = cases.cnr AND s.active = 1)
+       ORDER BY updated_at ASC LIMIT ?`,
+      limit,
+    );
+    return rows.map(toStored);
+  },
+
   async count(): Promise<{ total: number; tracked: number; upcoming7d: number }> {
     // Hearing dates are India's dates: just after midnight IST, UTC is still on yesterday.
     const today = todayIst();

@@ -30,6 +30,9 @@ export const linkService = {
         }
       }
 
+      // The person's own case notes go with them (both sets are kept).
+      if (carry) await t.run("UPDATE case_diary SET owner_id = ? WHERE owner_id = ?", telegramConv, webOwnerId);
+
       // 2. Every browser of W points at T.
       for (const id of webSessions) {
         if (id === telegramConv) continue;

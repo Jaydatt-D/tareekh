@@ -226,9 +226,63 @@ export function browserRecognize(lang: string, opts: { onPartial?: (text: string
 // ---------------------------------------------------------------------------
 // Speaking
 
+/**
+ * How a reply's speech ended. "blocked": the browser refused to play without a
+ * tap (iOS Safari, mostly), so the person has to be offered a button.
+ */
+export type Spoken = "done" | "blocked" | "stopped";
+
+/** 10 ms of silence: played inside a tap, it lets the phone play replies later. */
+const SILENCE =
+  "data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+
+/**
+ * One audio element for every reply. iOS only lets an element play by itself
+ * once it has played inside a tap, so it is unlocked there and then reused.
+ */
+let shared: HTMLAudioElement | null = null;
+let unlocked = false;
+let voiceUnlocked = false;
 let current: HTMLAudioElement | null = null;
 /** Goes up whenever speech starts or is stopped, so a later part knows it is no longer wanted. */
 let speaking = 0;
+/** Ends the wait of whatever is speaking now, so a stopped reply never leaves "Speaking…" on screen. */
+let settle: (() => void) | null = null;
+
+function player(): HTMLAudioElement {
+  if (!shared) {
+    shared = new Audio();
+    shared.preload = "auto";
+  }
+  return shared;
+}
+
+/**
+ * Call inside a tap (the mic, Listen, a button that asks something): a moment
+ * of silence then, so replies that arrive later can be played on iPhones.
+ */
+export function unlockAudio(): void {
+  if (typeof window === "undefined") return;
+  const audio = player();
+  if (!unlocked && audio.paused) {
+    audio.src = SILENCE;
+    audio
+      .play()
+      .then(() => (unlocked = true))
+      .catch(() => undefined);
+  }
+  // The browser's own voice has the same rule on iOS.
+  if (!voiceUnlocked && "speechSynthesis" in window) {
+    voiceUnlocked = true;
+    const hush = new SpeechSynthesisUtterance(" ");
+    hush.volume = 0;
+    // Refused (not inside a tap after all): try again at the next one.
+    hush.onerror = (e) => {
+      if (e.error === "not-allowed") voiceUnlocked = false;
+    };
+    window.speechSynthesis.speak(hush);
+  }
+}
 
 export function stopSpeaking(): void {
   speaking += 1;
@@ -236,6 +290,8 @@ export function stopSpeaking(): void {
     current.pause();
     current = null;
   }
+  settle?.();
+  settle = null;
   if (typeof window !== "undefined") window.speechSynthesis?.cancel();
 }
 
@@ -253,44 +309,65 @@ export type Speakable = {
   rest?: { text: string; url: Promise<string | null> };
 };
 
-/** Speak a reply. Resolves when speech ends (or immediately if nothing can speak). */
-export async function speak(opts: Speakable): Promise<void> {
+/**
+ * Speak a reply. Resolves when speech ends, when it is stopped (stopSpeaking,
+ * or another reply starting), or at once if nothing can speak.
+ */
+export async function speak(opts: Speakable): Promise<Spoken> {
   stopSpeaking();
   const mine = speaking;
   if (!opts.url) return speakWithBrowser(opts.text, opts.bcp47);
-  const audio = new Audio();
+  const audio = player();
   current = audio;
   const first = opts.rest && opts.text.endsWith(opts.rest.text) ? opts.text.slice(0, -opts.rest.text.length) : opts.text;
-  if (!(await play(audio, opts.url)) && mine === speaking) await speakWithBrowser(first, opts.bcp47);
-  if (!opts.rest || mine !== speaking) return;
-  const url = await opts.rest.url;
-  if (mine !== speaking) return;
+  const head = await play(audio, opts.url);
+  if (mine !== speaking) return "stopped";
+  // Not allowed to play by itself: the browser's voice would not be either.
+  if (head === "blocked") return "blocked";
+  if (head === "failed") {
+    const said = await speakWithBrowser(first, opts.bcp47);
+    if (said !== "done") return said;
+  }
+  const rest = opts.rest;
+  if (!rest) return "done";
+  // Waiting for the second part can be stopped too.
+  const url = await new Promise<string | null>((resolve) => {
+    settle = () => resolve(null);
+    rest.url.then(resolve, () => resolve(null));
+  });
+  if (mine !== speaking) return "stopped";
   // The same element: phones may refuse to start a second one by itself.
-  if (!(url && (await play(audio, url))) && mine === speaking) await speakWithBrowser(opts.rest.text, opts.bcp47);
+  const tail = url ? await play(audio, url) : "failed";
+  if (mine !== speaking) return "stopped";
+  if (tail === "blocked") return "blocked";
+  return tail === "failed" ? speakWithBrowser(rest.text, opts.bcp47) : "done";
 }
 
-/** false when the audio could not be played. */
-function play(audio: HTMLAudioElement, url: string): Promise<boolean> {
+function play(audio: HTMLAudioElement, url: string): Promise<Spoken | "failed"> {
   return new Promise((resolve) => {
-    audio.onended = () => resolve(true);
-    audio.onerror = () => resolve(false);
+    settle = () => resolve("stopped");
+    audio.onended = () => resolve("done");
+    audio.onerror = () => resolve("failed");
     audio.src = url;
-    // Not allowed to play by itself: the browser's voice would not be either.
-    audio.play().catch((err: Error) => resolve(err.name === "NotAllowedError" || err.name === "AbortError"));
+    audio
+      .play()
+      .then(() => (unlocked = true))
+      .catch((err: Error) => resolve(err.name === "NotAllowedError" ? "blocked" : err.name === "AbortError" ? "stopped" : "failed"));
   });
 }
 
-function speakWithBrowser(text: string, bcp47: string): Promise<void> {
+function speakWithBrowser(text: string, bcp47: string): Promise<Spoken> {
   return new Promise((resolve) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return resolve();
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return resolve("done");
     const u = new SpeechSynthesisUtterance(text);
     u.lang = bcp47;
     const short = bcp47.slice(0, 2).toLowerCase();
     const voice = window.speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-").toLowerCase().startsWith(short));
     if (voice) u.voice = voice;
     u.rate = 0.95;
-    u.onend = () => resolve();
-    u.onerror = () => resolve();
+    settle = () => resolve("stopped");
+    u.onend = () => resolve("done");
+    u.onerror = (e) => resolve(e.error === "not-allowed" ? "blocked" : e.error === "interrupted" || e.error === "canceled" ? "stopped" : "done");
     window.speechSynthesis.speak(u);
   });
 }

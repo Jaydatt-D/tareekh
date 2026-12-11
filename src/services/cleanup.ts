@@ -8,6 +8,8 @@
 //
 // A sent reminder is kept (with its text blanked) until its hearing date has
 // passed: its dedupe key is what stops a repeat lookup sending it again.
+// A message stuck in 'sending' (its worker was killed mid-send) goes back to
+// the queue after STUCK_SENDING_MINUTES.
 // Runs from the tick (/api/cron/tick) and, on a long-running server, every
 // five minutes (instrumentation-node).
 
@@ -16,8 +18,11 @@ import { store } from "@/platform/db";
 import { log } from "@/platform/logger";
 import { audioStore } from "@/platform/repositories/audio";
 import { leases } from "@/platform/repositories/leases";
+import { outbox } from "@/platform/repositories/outbox";
 
 const USAGE_KEEP_DAYS = 90;
+/** Far longer than one send can take (the dispatcher stops claiming after 40 s). */
+const STUCK_SENDING_MINUTES = 10;
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
 /** Today's date in India, YYYY-MM-DD. */
@@ -55,6 +60,7 @@ export async function cleanup(now: Date = new Date()): Promise<Record<string, nu
     "UPDATE outbox SET text = '' WHERE status IN ('sent', 'simulated') AND text <> '' AND COALESCE(sent_at, created_at) < ?",
     leftovers,
   );
+  removed.outbox_requeued = await outbox.requeueStuck(new Date(now.getTime() - STUCK_SENDING_MINUTES * 60_000).toISOString());
 
   removed.link_codes = await db.run("DELETE FROM link_codes WHERE expires_at < ?", nowIso);
   removed.leases = await leases.sweep("tg-", now);

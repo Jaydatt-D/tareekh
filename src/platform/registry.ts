@@ -86,6 +86,28 @@ export function isOpen(cap: Capability, id: string, now = Date.now()): boolean {
   return stats(cap, id).openUntil > now;
 }
 
+/** Is this provider's key set? */
+export function isConfigured(cap: Capability, id: string): boolean {
+  return Boolean(state.providers.get(keyOf(cap, id))?.configured());
+}
+
+/**
+ * The provider answered, but this one recipient can't be reached: the person
+ * blocked the bot, the number isn't on WhatsApp, they replied STOP. Not the
+ * provider's fault, so it never counts toward the breaker (one blocked chat
+ * must not stop reminders for everyone), and trying again won't help.
+ */
+export class RecipientError extends Error {
+  constructor(message: string, opts: { cause?: unknown } = {}) {
+    super(message, opts);
+    this.name = "RecipientError";
+  }
+}
+
+export function isRecipientError(err: unknown): err is RecipientError {
+  return err instanceof RecipientError;
+}
+
 export function recordSuccess(cap: Capability, id: string, ms: number): void {
   const s = stats(cap, id);
   s.calls += 1;
@@ -140,6 +162,11 @@ export async function runLadder<T>(
       return { value, provider: id, ms, tried };
     } catch (err) {
       const ms = Date.now() - started;
+      if (isRecipientError(err)) {
+        // The provider is up (it answered); the next rung can't reach this person either.
+        recordSuccess(cap, id, ms);
+        throw err;
+      }
       recordFailure(cap, id, err, ms);
       log.warn("provider failed, trying next", { component: "registry", capability: cap, provider: id, ms, err });
     }
