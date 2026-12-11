@@ -5,19 +5,32 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  Tareekh design tokens, light and dark. Light: a cool near-white canvas,
-  white panels on hairline borders, deep teal-black ink. Dark: a deep
-  teal-tinted charcoal, never pure black, with the same peacock identity.
-  Colours used as text get lighter in dark; every colour that is filled
-  behind text has its own "-foreground" for the text on it. Peacock teal is the
-  one action colour and carries the hearing date; marigold appears only on
-  the mic, the single bold mark on every screen. One family (Anek, for all
-  ten scripts); detail is shown on request, never all at once.
+  Tareekh design tokens. Three colours carry the whole product:
+  - Navy, the base. In light mode it is the ink and the strong surfaces
+    (buttons, your own words, the date); in dark mode it is the canvas
+    itself. The same navy in both modes, so the product never changes face.
+  - Ivory and ink, the text. Warm paper with ink in light; ivory on navy in dark.
+  - Marigold, the accent, with one job: "act here, this matters now"
+    (the mic, the next date's "in two days", the step the case is on).
+  Green and red only say done and wrong. One family, Noto Sans, for all
+  ten scripts and every size; body text is 17px.
 */
 
 @theme inline {
-  --font-sans: "Anek Latin Variable", "Anek Devanagari Variable", "Anek Bangla Variable", "Anek Tamil Variable", "Anek Telugu Variable", "Anek Gujarati Variable", "Anek Kannada Variable", "Anek Malayalam Variable", "Anek Gurmukhi Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Noto Sans Variable", "Noto Sans Devanagari Variable", "Noto Sans Bengali Variable", "Noto Sans Tamil Variable", "Noto Sans Telugu Variable", "Noto Sans Gujarati Variable", "Noto Sans Kannada Variable", "Noto Sans Malayalam Variable", "Noto Sans Gurmukhi Variable", ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
+  /* One family everywhere: even "mono" (CNRs, codes) is the same face with even figures. */
+  --font-mono: var(--font-sans);
+
+  /* Type scale: body 17px; nothing a person reads is under 13px. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.35;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.5;
 
   --color-paper: var(--paper);
   --color-ink: var(--ink);
@@ -82,27 +95,26 @@
 
 :root {
   color-scheme: light;
-  /* Peacock: deep peacock-teal board and actions, marigold for the one
-     bright mark on dark (the mic icon). Every pair here passes WCAG AA. */
-  --paper: #f5f7f7;
-  --ink: #0d1d1e;
-  --stamp: #0f5c63;
-  --stamp-soft: #e6f0ef;
+  /* Navy base, ivory paper, marigold accent. Every text pair passes WCAG AA. */
+  --paper: #f6f4ef;
+  --ink: #141a29;
+  --stamp: #1f3a68;
+  --stamp-soft: #e7ebf3;
   --stamp-foreground: #ffffff;
   --tareekh: #b3261e;
   --tareekh-foreground: #ffffff;
-  --board: #0f5c63;
-  /* Text on the board, and the bright mark on ink (mic icon). */
+  --board: #1b2d52;
+  /* Text on the board (navy surfaces). */
   --board-ink: #ffffff;
-  --signal: #f2b84b;
-  --route: #1f8a8a;
-  --route-todo: #d3dfde;
+  --signal: #f0a73c;
+  --route: #2f4f86;
+  --route-todo: #dcdfe6;
   --seal: #2d6a3e;
   --seal-soft: #e1efe4;
   --seal-foreground: #ffffff;
   --amber: #8a5600;
   --amber-soft: #f7ebd3;
-  --shadow-tint: #0d1d1e;
+  --shadow-tint: #141a29;
 
   /* Motion: strong ease-out for responses, an iOS-like curve for sheets. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -117,23 +129,23 @@
   --popover-foreground: var(--ink);
   --primary: var(--stamp);
   --primary-foreground: var(--stamp-foreground);
-  --secondary: #eef2f2;
+  --secondary: #eeebe4;
   --secondary-foreground: var(--ink);
-  --muted: #eef2f2;
-  --muted-foreground: #566768;
+  --muted: #eeebe4;
+  --muted-foreground: #565d6e;
   --accent: var(--stamp-soft);
   --accent-foreground: var(--stamp);
   --destructive: var(--tareekh);
-  --border: #e3e9e9;
-  --input: #d3dddc;
+  --border: #e5e1d8;
+  --input: #d5d1c6;
   --ring: var(--stamp);
-  /* Crisp, not soft: cards 12px, rows and buttons 8px, badges 6px. */
-  --radius: 0.5rem;
+  /* Cards 15px, rows and buttons 10px, badges 7px. */
+  --radius: 0.625rem;
 
-  --sidebar: #f5f7f7;
+  --sidebar: #f1eee7;
   --sidebar-foreground: var(--ink);
-  --sidebar-border: #e3e9e9;
-  --sidebar-accent: #e9efef;
+  --sidebar-border: #e5e1d8;
+  --sidebar-accent: #e6e2d8;
   --sidebar-accent-foreground: var(--ink);
   --sidebar-primary: var(--stamp);
   --sidebar-primary-foreground: var(--stamp-foreground);
@@ -141,41 +153,42 @@
 }
 
 /*
-  Dark. Contrast (WCAG AA) is checked against the card (#111a1b) and the
-  canvas: muted text 6.9:1, peacock text 8.4:1, red 7.2:1, green 9:1.
-  The date panels stay deep teal with white text, so they never glare.
+  Dark: the navy base becomes the canvas, text turns ivory. Links and
+  actions use a lighter navy-blue; marigold keeps its one job. Contrast
+  against the card (#16203a): muted text 7.4:1, link blue 8.1:1.
 */
 .dark {
   color-scheme: dark;
-  --paper: #0b1112;
-  --ink: #e4eced;
-  --stamp: #5fc3bc;
-  --stamp-soft: #11302f;
-  --stamp-foreground: #04211f;
+  --paper: #0e1628;
+  --ink: #ece8df;
+  --stamp: #a9bff0;
+  --stamp-soft: #1d2b4b;
+  --stamp-foreground: #0e1628;
   --tareekh: #ff8a7a;
   --tareekh-foreground: #3a0a05;
-  --board: #134b4f;
+  --board: #223a6a;
   --board-ink: #ffffff;
-  --route: #3fa9a6;
-  --route-todo: #2a3a3c;
+  --signal: #f2b24c;
+  --route: #7f9ad6;
+  --route-todo: #2a3654;
   --seal: #7fcf94;
-  --seal-soft: #13281a;
+  --seal-soft: #142a22;
   --seal-foreground: #072511;
   --amber: #f0b45a;
-  --amber-soft: #2b2110;
+  --amber-soft: #2c2414;
   --shadow-tint: #000000;
 
-  --card: #111a1b;
-  --popover: #152022;
-  --secondary: #182324;
-  --muted: #182324;
-  --muted-foreground: #95a6a7;
-  --border: #223133;
-  --input: #2f4244;
+  --card: #16203a;
+  --popover: #1a2643;
+  --secondary: #1c2846;
+  --muted: #1c2846;
+  --muted-foreground: #a7afc2;
+  --border: #26324f;
+  --input: #34426a;
 
-  --sidebar: #0d1516;
-  --sidebar-border: #1f2d2f;
-  --sidebar-accent: #172224;
+  --sidebar: #111a30;
+  --sidebar-border: #222d49;
+  --sidebar-accent: #1c2846;
 }
 
 @layer base {
@@ -190,8 +203,16 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background text-base text-foreground antialiased;
     font-feature-settings: "kern";
+  }
+  h1,
+  h2 {
+    letter-spacing: -0.018em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -213,7 +234,7 @@
   [role^="menuitem"],
   [role="option"] {
     transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow, opacity;
-    transition-duration: 150ms;
+    transition-duration: 200ms;
     transition-timing-function: ease;
   }
   :focus-visible {
@@ -251,7 +272,7 @@ textarea {
 
 /* Anything pressable answers the press at once (Emil Kowalski, Apple HIG). */
 .press {
-  transition: transform 160ms var(--ease-out), background-color 160ms ease, color 160ms ease, border-color 160ms ease, opacity 160ms ease;
+  transition: transform 220ms var(--ease-out), background-color 220ms ease, color 220ms ease, border-color 220ms ease, opacity 220ms ease;
 }
 .press:active:not(:disabled) {
   transform: scale(0.97);
@@ -259,16 +280,16 @@ textarea {
 
 /* New lines of the conversation settle in; interruptible, no keyframes. */
 .enter {
-  transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out);
+  transition: opacity 420ms var(--ease-out), transform 480ms var(--ease-out);
   @starting-style {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(12px);
   }
 }
 
 /* The one orchestrated moment: the date is revealed top to bottom. */
 .reveal {
-  animation: reveal 560ms var(--ease-out) both;
+  animation: reveal 700ms var(--ease-out) both;
 }
 @keyframes reveal {
   from {
@@ -288,7 +309,7 @@ textarea {
 .expand {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 220ms var(--ease-out), visibility 0s 220ms;
+  transition: grid-template-rows 300ms var(--ease-out), visibility 0s 300ms;
   visibility: hidden;
 }
 .expand > * {
@@ -299,20 +320,20 @@ textarea {
 }
 .expand[data-open="true"] {
   grid-template-rows: 1fr;
-  transition: grid-template-rows 260ms var(--ease-out), visibility 0s;
+  transition: grid-template-rows 360ms var(--ease-out), visibility 0s;
   visibility: visible;
 }
 .expand[data-open="true"] > * {
   opacity: 1;
-  transition: opacity 200ms ease 60ms;
+  transition: opacity 260ms ease 90ms;
 }
 /* An icon that changes (sun ↔ moon, mic ↔ stop) swaps with a small turn and blur. */
 .swap-in {
-  transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out), filter 180ms var(--ease-out);
+  transition: opacity 280ms var(--ease-out), transform 340ms var(--ease-out), filter 280ms var(--ease-out);
   @starting-style {
     opacity: 0;
-    transform: scale(0.6) rotate(-45deg);
-    filter: blur(2px);
+    transform: scale(0.7) rotate(-30deg);
+    filter: blur(3px);
   }
 }
 /* Menus, tooltips and popovers grow from their trigger with a strong ease-out,
@@ -322,7 +343,7 @@ textarea {
     --tw-ease: var(--ease-out);
   }
   .animate-out {
-    --tw-duration: 120ms;
+    --tw-duration: 180ms;
   }
 }
 /* While the theme flips, nothing transitions: every colour changes in the same frame. */
@@ -340,10 +361,10 @@ textarea {
   animation: none;
 }
 ::view-transition-old(.page-out) {
-  animation: 120ms ease-out both page-fade reverse;
+  animation: 160ms ease-out both page-fade reverse;
 }
 ::view-transition-new(.page-in) {
-  animation: 220ms var(--ease-out) 60ms both page-fade, 300ms var(--ease-out) 60ms both page-rise;
+  animation: 300ms var(--ease-out) 80ms both page-fade, 420ms var(--ease-out) 80ms both page-rise;
 }
 @keyframes page-fade {
   from {
@@ -352,7 +373,7 @@ textarea {
 }
 @keyframes page-rise {
   from {
-    transform: translateY(6px);
+    transform: translateY(10px);
   }
 }
 

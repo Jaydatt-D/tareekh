@@ -1,6 +1,7 @@
-// The hearing date as a small calendar tile: the day large, the month short
-// above it. Used wherever a case is listed (chat, My cases), so a date always
-// looks the same. Disposed cases show a scale instead.
+// The hearing date as a small calendar tile: navy, the day large, the month
+// short above it. Used wherever a case is listed (chat, My cases), so a date
+// always looks the same. Today or tomorrow: the month turns marigold and a
+// marigold edge says "this matters now". Disposed cases show a scale instead.
 
 import { Scale } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -17,9 +18,12 @@ export function DateTile({ date, bcp47, soon, disposed, className }: { date?: st
   const month = new Intl.DateTimeFormat(bcp47, { month: "short", timeZone: "Asia/Kolkata" }).format(d);
   const day = new Intl.DateTimeFormat(bcp47, { day: "numeric", timeZone: "Asia/Kolkata" }).format(d);
   return (
-    <span className={cn("flex size-16 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl", soon ? "bg-tareekh text-tareekh-foreground" : "bg-board text-board-ink", className)} aria-hidden>
-      <span className="text-[0.72rem] leading-none font-semibold opacity-85">{month}</span>
-      <span className="tnum mt-0.5 text-[1.75rem] leading-none font-extrabold [font-stretch:115%]">{day}</span>
+    <span
+      className={cn("flex size-16 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl bg-board text-board-ink", soon && "ring-2 ring-signal ring-offset-2 ring-offset-card", className)}
+      aria-hidden
+    >
+      <span className={cn("max-w-full truncate px-1 text-xs leading-none font-semibold", soon ? "text-signal" : "text-board-ink/80")}>{month}</span>
+      <span className="tnum mt-1 text-[1.75rem] leading-none font-semibold">{day}</span>
     </span>
   );
 }

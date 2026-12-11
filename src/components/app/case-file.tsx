@@ -53,7 +53,7 @@ export function CaseFile({
             <Scale className="size-6" aria-hidden />
           </span>
           <div>
-            <p className="text-xl font-bold">{l.disposedOn}</p>
+            <p className="text-xl font-semibold">{l.disposedOn}</p>
             {card.disposed.label && <p className="tnum text-lg font-semibold text-ink">{card.disposed.label}</p>}
             {card.disposed.nature && <p className="text-sm text-muted-foreground">{card.disposed.nature}</p>}
           </div>

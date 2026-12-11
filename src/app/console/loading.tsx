@@ -6,12 +6,12 @@ export default function Loading() {
     <div aria-busy="true" aria-label="Loading">
       <Skeleton className="h-8 w-48 rounded-lg" />
       <Skeleton className="mt-3 h-4 w-96 max-w-full rounded" />
-      <div className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {Array.from({ length: 6 }, (_, i) => (
-          <Skeleton key={i} className="h-28 rounded-lg" />
-        ))}
+      <Skeleton className="mt-7 h-32 rounded-xl" />
+      <Skeleton className="mt-6 h-20 rounded-xl" />
+      <div className="mt-6 grid gap-6 xl:grid-cols-[3fr_2fr]">
+        <Skeleton className="h-80 rounded-xl" />
+        <Skeleton className="h-80 rounded-xl" />
       </div>
-      <Skeleton className="mt-6 h-80 rounded-lg" />
     </div>
   );
 }

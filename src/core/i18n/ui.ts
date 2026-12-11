@@ -112,6 +112,7 @@ export type UiLabels = {
   conversation: string;
   caseFile: string;
   remove: string;
+  syncing: string;
   mainNav: string;
   more: string;
   remindBy: string;
@@ -218,6 +219,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     conversation: "बातचीत",
     caseFile: "केस की फ़ाइल",
     remove: "हटाएँ",
+    syncing: "अपडेट हो रहा है…",
     mainNav: "मुख्य",
     more: "और",
     remindBy: "कैसे याद दिलाएँ",
@@ -322,6 +324,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     conversation: "Conversation",
     caseFile: "Case file",
     remove: "Remove",
+    syncing: "Updating…",
     mainNav: "Main",
     more: "More",
     remindBy: "How to remind you",
@@ -426,6 +429,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     conversation: "संभाषण",
     caseFile: "केसची फाइल",
     remove: "काढा",
+    syncing: "अपडेट होत आहे…",
     mainNav: "मुख्य",
     more: "आणखी",
     remindBy: "आठवण कशी करायची",
@@ -530,6 +534,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     conversation: "কথোপকথন",
     caseFile: "মামলার ফাইল",
     remove: "সরান",
+    syncing: "আপডেট হচ্ছে…",
     mainNav: "প্রধান",
     more: "আরও",
     remindBy: "কীভাবে মনে করাব",
@@ -634,6 +639,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     conversation: "உரையாடல்",
     caseFile: "வழக்குக் கோப்பு",
     remove: "நீக்கு",
+    syncing: "புதுப்பிக்கிறது…",
     mainNav: "முதன்மை",
     more: "மேலும்",
     remindBy: "எப்படி நினைவூட்டுவது",

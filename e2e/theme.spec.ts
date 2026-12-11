@@ -29,7 +29,7 @@ test("the menu choice is kept across pages and reloads, and paints dark first", 
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   await expect.poll(() => before[0]).toBe("paint:true");
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(bg).toBe("rgb(11, 17, 18)");
+  expect(bg).toBe("rgb(14, 22, 40)");
 
   // Back to the device's setting.
   await page.getByRole("button", { name: "More" }).click();

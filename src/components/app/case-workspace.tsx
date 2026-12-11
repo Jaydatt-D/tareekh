@@ -126,7 +126,7 @@ export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang:
                 <dt className="font-medium text-ink">{fl.label(f.key)}</dt>
                 <dd>
                   <span>{f.spoken}</span>
-                  <code lang="en" className="block font-mono text-[0.7rem] text-muted-foreground">
+                  <code lang="en" className="tnum block text-xs text-muted-foreground">
                     {f.source}
                   </code>
                 </dd>

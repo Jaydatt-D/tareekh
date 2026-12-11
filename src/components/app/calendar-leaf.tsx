@@ -1,6 +1,7 @@
 // The tareekh itself, as the hero of a case file: the day in large numerals
-// on the deep peacock panel (deep in both themes, never a glare), the month and weekday beside it, and how far away it
-// is. Marigold when the date is today or tomorrow.
+// on the navy board (navy in both themes, never a glare), the month and
+// weekday beside it, and how far away it is, in marigold: the one thing on
+// the page that says "this matters now".
 
 import { cn } from "@/lib/utils";
 
@@ -31,16 +32,16 @@ export function CalendarLeaf({ date, bcp47, weekday, relative, daysAway, label, 
         {label}
       </p>
       <div className="reveal relative mt-1 flex items-end gap-3" aria-hidden>
-        <span className={cn("tnum leading-[0.85] font-extrabold tracking-tight [font-stretch:115%]", size === "lg" ? "text-[5rem] sm:text-[5.75rem]" : "text-[4.25rem]")}>{day}</span>
+        <span className={cn("tnum leading-[0.85] font-semibold tracking-tight", size === "lg" ? "text-[5rem] sm:text-[5.75rem]" : "text-[4.25rem]")}>{day}</span>
         <span className="flex min-w-0 flex-col pb-1">
-          <span className={cn("leading-none font-bold [overflow-wrap:anywhere]", size === "lg" ? "text-[1.6rem]" : "text-xl")}>{month}</span>
+          <span className={cn("leading-none font-semibold [overflow-wrap:anywhere]", size === "lg" ? "text-[1.6rem]" : "text-xl")}>{month}</span>
           <span className="mt-1.5 text-[0.95rem] text-board-ink/80">
             {weekday} <span className="tnum">{year}</span>
           </span>
         </span>
       </div>
       <figcaption className="relative mt-4">
-        <span className={cn("inline-flex h-8 items-center rounded-lg px-3.5 text-sm font-semibold", soon ? "bg-tareekh text-tareekh-foreground" : "bg-board-ink/15 text-board-ink")}>{relative}</span>
+        <span className={cn("inline-flex h-8 items-center rounded-lg bg-signal px-3.5 text-sm text-signal-ink", soon ? "font-semibold" : "font-semibold")}>{relative}</span>
       </figcaption>
     </figure>
   );
