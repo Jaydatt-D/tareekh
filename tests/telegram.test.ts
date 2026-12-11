@@ -369,7 +369,15 @@ describe("linking from the bot", () => {
     const { code } = await linkCodes.create("token", "web-browser-0052");
     await send(text(`/start ${code}`, 53));
     await send(tap(buttonData(sent()[0])[0], 53, 911, { first_name: "Mallory https://evil.example/x" }));
-    expect((await linkCodes.offerFor("web-browser-0052"))?.name).toBe("Mallory");
+    expect((await linkCodes.offerFor("web-browser-0052"))?.name).toBe("Mallory (no username)");
+  });
+
+  it("a first name can't pass itself off as a username", async () => {
+    const { linkCodes } = await import("@/platform/repositories/links");
+    const { code } = await linkCodes.create("token", "web-browser-0058");
+    await send(text(`/start ${code}`, 59));
+    await send(tap(buttonData(sent()[0])[0], 59, 914, { first_name: "@asha_k" }));
+    expect((await linkCodes.offerFor("web-browser-0058"))?.name).toBe("asha_k (no username)");
   });
 
   it("a second chat can't replace the one the browser is being asked about", async () => {

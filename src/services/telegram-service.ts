@@ -157,11 +157,15 @@ async function askToLink(chatId: number, lang: Lang, code: { ownerId: string; cn
   await telegram.sendText(String(chatId), p.linkConfirm, [[{ text: l.yes.split(/[,،]/)[0].trim(), data: `lk:${again.code}` }, { text: l.no, data: "lk:-" }]]);
 }
 
-/** How the browser is shown who is asking: @username, else the first name, never a link. */
+/**
+ * How the browser is shown who is asking. A @username is unique and only
+ * Telegram can give it; a first name anyone can choose, so it never shows an
+ * "@" and is marked as having no username. Never a link.
+ */
 function nameOf(who: TgUser | undefined): string {
   if (who?.username && /^[A-Za-z0-9_]{3,32}$/.test(who.username)) return `@${who.username}`;
-  const plain = (who?.first_name ?? "").replace(/\b(?:https?:\/\/|www\.)\S*/gi, " ").replace(/[<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
-  return plain || "Telegram";
+  const plain = (who?.first_name ?? "").replace(/\b(?:https?:\/\/|www\.)\S*/gi, " ").replace(/[<>@＠]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+  return `${plain || "Telegram"} (no username)`;
 }
 
 /**
