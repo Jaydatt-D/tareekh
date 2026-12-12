@@ -6,6 +6,8 @@ import type { CaseRecord, Lang, StageCode } from "@/core/domain/types";
 import { journeyPosition } from "@/core/lexicon/journeys";
 import { stageText } from "@/core/lexicon/stages";
 import { phraseLang } from "@/core/i18n/languages";
+import { localizeCourtName } from "@/core/lexicon/court-names";
+import { spokenCnr } from "@/core/cnr/cnr";
 import { daysBetween, shortDate, spokenNextDate, todayIst } from "@/core/speech/format";
 
 export type FactKey =
@@ -22,7 +24,13 @@ export type FactKey =
   | "decision_date"
   | "days_pending"
   | "hearings_count"
-  | "latest_order";
+  | "latest_order"
+  | "judge"
+  | "court_number"
+  | "case_number"
+  | "filed_on"
+  | "advocates"
+  | "cnr";
 
 export type Fact = {
   id: string;
@@ -38,7 +46,24 @@ export type Fact = {
 export type Ledger = { cnr: string; lang: Lang; facts: Fact[]; observedAt: string; sourceKind: CaseRecord["source"]["kind"] };
 
 export function courtName(record: CaseRecord, lang: Lang): string {
-  return record.court.local?.[lang] ?? record.court.local?.[phraseLang(lang)] ?? record.court.local?.en ?? record.court.name;
+  const local = record.court.local?.[lang] ?? record.court.local?.[phraseLang(lang)];
+  if (local) return local;
+  // Not one of the hand-written courts: its type in the spoken language.
+  if (lang !== "en") return localizeCourtName(record.court.name, lang, record.court);
+  return record.court.local?.en ?? record.court.name;
+}
+
+/** The judge as the record names them (usually a designation), in the spoken language. */
+export function judgeName(record: CaseRecord, lang: Lang): string | undefined {
+  const judge = record.court.judge ?? [...record.hearings].reverse().find((h) => h.judge)?.judge;
+  return judge ? localizeCourtName(judge, lang, record.court) : undefined;
+}
+
+/** "Sanjay Kumar Sinha" for "Ramesh Kumar", each side's lawyer in the record. */
+export function advocatesOf(record: CaseRecord, lang: Lang): { party: string; advocate: string }[] {
+  return [...record.petitioners.slice(0, 1), ...record.respondents.slice(0, 1)]
+    .filter((p) => p.advocate?.trim())
+    .map((p) => ({ party: partyName(p, lang), advocate: p.advocate!.trim() }));
 }
 
 export function partyName(p: CaseRecord["petitioners"][number] | undefined, lang: Lang): string {
@@ -60,6 +85,15 @@ export function buildLedger(record: CaseRecord, lang: Lang, now: Date = new Date
     "parties",
   );
   add("case_type", record.caseType.label, record.caseType.label, "caseType.label");
+  // What the record says about where and before whom: answered when asked.
+  const judge = judgeName(record, lang);
+  if (judge) add("judge", record.court.judge ?? judge, judge, "court.judge");
+  if (record.court.courtNumber) add("court_number", record.court.courtNumber, record.court.courtNumber, "court.courtNumber");
+  add("cnr", record.cnr, spokenCnr(record.cnr), "cnr");
+  if (record.caseNumber) add("case_number", record.caseNumber, record.caseNumber, "caseNumber");
+  if (record.filedOn) add("filed_on", record.filedOn, shortDate(record.filedOn, lang, now), "filedOn");
+  const advocates = advocatesOf(record, lang);
+  if (advocates.length) add("advocates", advocates.map((a) => a.advocate).join(", "), advocates.map((a) => `${a.advocate} (${a.party})`).join(", "), "parties[].advocate");
 
   if (record.status.disposed) {
     add("disposed", true, stageText("disposed", pl).name, "status.disposed");

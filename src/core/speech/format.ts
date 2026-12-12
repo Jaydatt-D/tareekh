@@ -25,7 +25,12 @@ export function addDays(iso: string, days: number): string {
 }
 
 /** "30 नवंबर" / "30 November". */
-export function shortDate(iso: string, lang: Lang): string {
+/**
+ * "30 नवंबर", or "3 January 2024" for a date outside the current year: "settled
+ * on 3 January" would sound like this January.
+ */
+export function shortDate(iso: string, lang: Lang, now: Date = new Date()): string {
+  if (/^\d{4}/.test(iso) && iso.slice(0, 4) !== todayIst(now).slice(0, 4)) return longDate(iso, lang);
   try {
     return new Intl.DateTimeFormat(LANGS[lang].bcp47, { day: "numeric", month: "long", timeZone: IST }).format(at(iso));
   } catch {

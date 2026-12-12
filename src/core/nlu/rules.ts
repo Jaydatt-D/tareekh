@@ -12,6 +12,7 @@ import { intentFromCues, mentionsRelative, normalize as norm, withoutNames } fro
 import { stopRemindersCommand } from "@/core/nlu/commands";
 import { soundsLikeUpdate, wantsToUpdate } from "@/core/diary/parse";
 import { ruleAsked } from "@/core/rules/topics";
+import { asksAbout, asksFindByName, asksFindCase, asksWhatYouCanDo, factAsked } from "@/core/nlu/asks";
 
 function has(text: string, phrases: string[]): boolean {
   const n = norm(text);
@@ -124,6 +125,10 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   if (stopRemindersCommand(text)) return pick("stop_reminders", 0.9);
   if (stage === "idle" && onlyOf(text, THANKS)) return pick("other", 0.85);
   if (stage === "idle" && onlyOf(text, HELP)) return pick("help", 0.85);
+  // About Tareekh itself: never a case search.
+  if (asksAbout(text)) return pick("about", 0.9);
+  if (asksWhatYouCanDo(text)) return pick("help", 0.9);
+  if (asksFindByName(text)) return pick("find_by_name", 0.85);
   if (isHistory(text)) return pick("history", 0.9);
   if (isLegalHelp(text)) return pick("legal_help", 0.9);
   // Before advice: "what should I bring?" is a practical question, not legal advice.
@@ -133,7 +138,7 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   // else can claim the turn: missing one is the costliest mistake.
   const cue = intentFromCues(text, Boolean(termAsked(text)));
   if (cue === "advice") return pick("advice", 0.9);
-  const asked = stage === "confirm" || stage === "advice_offer" || stage === "assist_offer" || stage === "remind_offer" || stage === "stop_offer" || stage === "confirm_phone" || stage === "diary_offer" || stage === "await_phone";
+  const asked = stage === "confirm" || stage === "advice_offer" || stage === "assist_offer" || stage === "remind_offer" || stage === "stop_offer" || stage === "confirm_phone" || stage === "diary_offer" || stage === "await_phone" || stage === "keep_offer";
   if (asked && shortAnswer(text)) {
     if (isYes(text)) return pick("yes", 0.9);
     if (isNo(text)) return pick("no", 0.9);
@@ -155,6 +160,14 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
     return pick("ask_rule", 0.85);
   }
   if (has(withoutNames(text), EXPLAIN_ORDER)) return pick("explain_order", 0.85);
+  // A fact from the open case's record ("judge kaun hai", "mera vakil kaun
+  // hai", "court number kya hai"). Not a reminder with a number in it, and
+  // not "which court do I go to, and when" (a date question).
+  const fact = asksFindCase(text) ? undefined : factAsked(text);
+  if (fact && !slots.phone && !has(text, REMIND_ONLY) && !((fact === "court" || fact === "parties" || fact === "case_number") && DATE_ASKED.test(text))) {
+    slots.fact = fact;
+    return pick("ask_fact", 0.85);
+  }
   if (has(text, REPEAT) && cue !== "ask_next_date") return pick("repeat", 0.8);
   if (has(text, REMIND)) return pick("remind", 0.85);
   if (has(text, MEANING) && termAsked(text)) return pick("ask_meaning", 0.85);
@@ -162,6 +175,8 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   if (has(text, NEXT_STEP)) return pick("ask_next_step", 0.8);
   if (has(text, LAST)) return pick("ask_last", 0.8);
   if (has(text, NEXT_DATE)) return pick("ask_next_date", 0.8);
+  // "How do I find my case / my CNR?", "I don't have the case number".
+  if (asksFindCase(text)) return pick("find_case_help", 0.85);
   if (stage === "idle" && isGreeting(text)) return pick("greet", 0.9);
   if (slots.partialCnr) return pick("provide_cnr", 0.6);
   if (cue) return pick(cue, 0.7);
@@ -177,6 +192,9 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
 const HISTORY_ANY = [/what did you (tell|say to) me (last time|before|earlier)/i, /pichh?li baa?r kya bataya/i, /पिछली बार क्या बताया/, /^\/(history|mycases)\b/i];
 const HISTORY_SHORT =
   /(\bmy (old |previous |earlier )cases?\b|\bmy cases\b|\b(old|previous|earlier) cases\b|\b(pichh?l[ae]|puran[ae]|mere) (case|cases|kes)\b|मेरे (केस|मामले)|(पुराने|पिछले|पिछला) (केस|मामले)|(आधीचे|माझे|जुने) केस|(என்|எனது|பழைய) வழக்குகள்|(నా|పాత) కేసులు|(મારા|જૂના) કેસ|(ನನ್ನ|ಹಳೆಯ) (ಪ್ರಕರಣಗಳು|ಕೇಸುಗಳು)|(എന്റെ|പഴയ) കേസുകൾ|(ਮੇਰੇ|ਪੁਰਾਣੇ) ਕੇਸ|(আমার|পুরনো) (মামলা|কেস))/i;
+
+/** Words that only ever mean a reminder (not "batana", which also means "tell me"). */
+const REMIND_ONLY = ["yaad", "remind", "reminder", "याद", "रिमाइंडर", "आठवण", "রিমাইন্ডার", "நினைவூட்டு", "గుర్తు చేయండి", "યાદ", "ನೆನಪಿಸಿ", "ഓർമ്മിപ്പിക്ക", "ਯਾਦ"];
 
 const DATE_ASKED = /(tareekh|tarikh|tareek|तारीख़?|date|kab\b|कब|hearing|sunwai|सुनवाई|peshi|पेशी|তারিখ|தேதி|తేదీ|તારીખ|ದಿನಾಂಕ|തീയതി|ਤਾਰੀਖ਼?|तारखे?)/i;
 
@@ -197,12 +215,18 @@ export function mergeModelFirst(rules: Understanding, model: Understanding | nul
   if (!model) return rules;
   const exactInput = (rules.intent === "provide_cnr" && Boolean(rules.slots.cnr || rules.slots.partialCnr)) || (rules.intent === "phone_number" && Boolean(rules.slots.phone)) || (rules.intent === "choose" && rules.slots.choiceIndex !== undefined);
   const merged = mergeUnderstanding(rules, model);
-  return { ...merged, intent: exactInput ? rules.intent : model.intent };
+  // Questions the model has no intent for (a fact from the record, "who are
+  // you", "how do I find my case"): the rules' reading stands.
+  const ownIntent = RULES_ONLY.includes(rules.intent) && rules.confidence >= 0.85;
+  return { ...merged, intent: exactInput || ownIntent ? rules.intent : model.intent, ...(ownIntent && rules.slots.fact ? { slots: { ...merged.slots, fact: rules.slots.fact } } : {}) };
 }
+
+/** Intents only the rules know. */
+const RULES_ONLY: Intent[] = ["ask_fact", "about", "find_case_help", "find_by_name"];
 
 export function mergeUnderstanding(rules: Understanding, llm: Understanding | null): Understanding {
   if (!llm) return rules;
-  const exact: Intent[] = ["provide_cnr", "phone_number", "choose", "yes", "no", "history", "advice", "legal_help", "ask_meaning", "explain_order", "hearing_day", "repeat", "update_case", "ask_rule"];
+  const exact: Intent[] = ["provide_cnr", "phone_number", "choose", "yes", "no", "history", "advice", "legal_help", "ask_meaning", "explain_order", "hearing_day", "repeat", "update_case", "ask_rule", ...RULES_ONLY];
   const intent = exact.includes(rules.intent) && rules.confidence >= 0.75 ? rules.intent : rules.intent === "case_query" ? llm.intent : rules.confidence >= llm.confidence ? rules.intent : llm.intent;
   return {
     intent,
@@ -212,6 +236,7 @@ export function mergeUnderstanding(rules: Understanding, llm: Understanding | nu
       // nobody said. Keep the part and ask for the rest.
       ...(rules.slots.partialCnr && !rules.slots.cnr ? { cnr: undefined } : {}),
       ...(rules.slots.rule ? { rule: rules.slots.rule } : {}),
+      ...(rules.slots.fact ? { fact: rules.slots.fact } : {}),
       // Exact slots from rules override what the LLM guessed.
       ...(rules.slots.cnr ? { cnr: rules.slots.cnr } : {}),
       ...(rules.slots.partialCnr ? { partialCnr: rules.slots.partialCnr } : {}),
