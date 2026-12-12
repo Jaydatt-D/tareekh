@@ -45,6 +45,8 @@ export type LawyerMessage = { id: number; linkId: number; lawyerId: string; lawy
 export const REQUEST_DAYS = 7;
 const SESSION_HOURS = 12;
 const INVITE_HOURS = 48;
+/** 32 letters and digits, none that look alike; 256 % 32 = 0, so each is equally likely. */
+const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const SHARE_MINUTES = 30;
 /** Reminders and notes a lawyer may send in a day, across all clients. */
 export const MESSAGES_PER_DAY = 40;
@@ -173,7 +175,8 @@ export const lawyerAccounts = {
   async invite(lawyerId: string): Promise<{ code: string; expiresAt: string }> {
     const db = await store();
     if (!(await lawyerById(db, lawyerId))) throw new AppError("NOT_FOUND");
-    const code = crypto.randomBytes(6).toString("base64url").toUpperCase().replace(/[^A-Z0-9]/g, "X").slice(0, 8);
+    // No 0/O or 1/I: a code read out over the phone or copied by hand can't be misread.
+    const code = Array.from(crypto.randomBytes(8), (b) => CODE_LETTERS[b % CODE_LETTERS.length]).join("");
     const expiresAt = hoursFromNow(INVITE_HOURS);
     await db.run("DELETE FROM lawyer_invites WHERE lawyer_id = ?", lawyerId);
     await db.run("INSERT INTO lawyer_invites (code_hash, lawyer_id, expires_at) VALUES (?, ?, ?)", sha("invite", code), lawyerId, expiresAt);
@@ -185,9 +188,9 @@ export const lawyerAccounts = {
     if (password.length < 10) throw new AppError("INVALID_INPUT", "Use at least 10 characters.");
     const db = await store();
     return db.tx(async (t) => {
-      const row = await t.get<{ lawyer_id: string; expires_at: string }>("SELECT lawyer_id, expires_at FROM lawyer_invites WHERE code_hash = ?", sha("invite", code.trim().toUpperCase()));
+      const row = await t.get<{ lawyer_id: string; expires_at: string }>("SELECT lawyer_id, expires_at FROM lawyer_invites WHERE code_hash = ?", sha("invite", code.replace(/[^A-Za-z0-9]/g, "").toUpperCase()));
       if (!row || row.expires_at < nowIso()) throw new AppError("UNAUTHORIZED", "That code is wrong or has expired. Ask for a new one.");
-      await t.run("DELETE FROM lawyer_invites WHERE code_hash = ?", sha("invite", code.trim().toUpperCase()));
+      await t.run("DELETE FROM lawyer_invites WHERE code_hash = ?", sha("invite", code.replace(/[^A-Za-z0-9]/g, "").toUpperCase()));
       await t.run("UPDATE lawyers SET password_hash = ? WHERE id = ?", hashPassword(password), row.lawyer_id);
       return (await lawyerById(t, row.lawyer_id))!;
     });

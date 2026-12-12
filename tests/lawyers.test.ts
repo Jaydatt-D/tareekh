@@ -37,6 +37,17 @@ describe("accounts", () => {
     expect(checkPassword("x", null)).toBe(false);
   });
 
+  it("makes codes that can't be misread, and takes them typed with a dash, spaces or in small letters", async () => {
+    const l = await lawyerAccounts.create({ name: "Adv. B", enrolment: "b/2/2021" });
+    for (let i = 0; i < 20; i++) {
+      const { code } = await lawyerAccounts.invite(l.id);
+      expect(code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+    }
+    const { code } = await lawyerAccounts.invite(l.id);
+    await lawyerAccounts.join(` ${code.slice(0, 4).toLowerCase()}-${code.slice(4)} `, "a-long-password");
+    expect(await lawyerAccounts.signIn("b/2/2021", "a-long-password")).toBeTruthy();
+  });
+
   it("sets a password from an invite code once, then signs in", async () => {
     const l = await lawyerAccounts.create({ name: "Adv. A", enrolment: "a/1/2020" });
     expect(l.hasPassword).toBe(false);

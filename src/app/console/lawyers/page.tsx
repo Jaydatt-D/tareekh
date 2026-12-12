@@ -68,17 +68,13 @@ export default async function ConsoleLawyers() {
             <Empty>No lawyers yet. Add one with the form.</Empty>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[44rem]">
+              <table className="w-full min-w-[34rem]">
                 <thead>
                   <tr className="border-b border-rule bg-ledger/50 text-left font-mono text-[0.6875rem] tracking-[0.06em] text-ink2 uppercase">
                     <th className="px-5 py-3 font-normal">Lawyer</th>
                     <th className="px-4 py-3 font-normal">Enrolment</th>
                     <th className="px-4 py-3 text-right font-normal">Clients</th>
-                    <th className="px-4 py-3 font-normal">Since</th>
                     <th className="px-4 py-3 font-normal">Sign-in</th>
-                    <th className="px-4 py-3 font-normal">
-                      <span className="sr-only">Actions</span>
-                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -93,14 +89,17 @@ export default async function ConsoleLawyers() {
                             </span>
                             <span className="min-w-0">
                               <span className="block font-semibold">{l.name}</span>
-                              {l.phone && <span className="tnum block font-mono text-[0.75rem] text-ink2">{l.phone.replace(/\d(?=\d{4})/g, "•")}</span>}
+                              <span className="tnum block text-[0.75rem] text-ink2">
+                                Since {fmtDate(istDay(l.createdAt))}
+                                {l.phone && <span className="font-mono"> · {l.phone.replace(/\d(?=\d{4})/g, "•")}</span>}
+                              </span>
                             </span>
                           </span>
                         </td>
                         <td className="tnum px-4 py-3.5 font-mono text-[0.8125rem]">{l.enrolment}</td>
                         <td className="tnum px-4 py-3.5 text-right">{clients.get(l.id) ?? 0}</td>
-                        <td className="tnum px-4 py-3.5 text-[0.875rem] text-ink2">{fmtDate(istDay(l.createdAt))}</td>
                         <td className="px-4 py-3.5">
+                          <span className="flex flex-col items-start gap-1.5">
                           {signedIn.has(l.id) ? (
                             <Tag tone="soft" dot>
                               Active · signed in
@@ -112,9 +111,8 @@ export default async function ConsoleLawyers() {
                           ) : (
                             <Tag tone="outline">No code yet</Tag>
                           )}
-                        </td>
-                        <td className="px-4 py-3.5 text-right">
-                          <InviteButton id={l.id} name={l.name} />
+                            <InviteButton id={l.id} name={l.name} />
+                          </span>
                         </td>
                       </tr>
                     );
