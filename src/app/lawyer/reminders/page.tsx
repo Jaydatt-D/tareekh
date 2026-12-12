@@ -3,7 +3,7 @@ import { BellRing, Check, Clock, NotebookPen, Plus } from "lucide-react";
 import { todayIst } from "@/core/speech/format";
 import { Seg, Tag, btn } from "@/components/console/kit";
 import { TopActions } from "@/components/console/topbar";
-import { daysBetween, td, th } from "@/components/console/ui";
+import { daysBetween, td, th, fmtDayWith } from "@/components/console/ui";
 import { MessageForm } from "@/components/lawyer/forms";
 import { currentLawyer } from "@/services/lawyer-auth";
 import { lawyerSide, MESSAGES_PER_DAY } from "@/services/lawyer-service";
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Reminders" };
 
-const f = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { ...o, timeZone: "Asia/Kolkata" }).format(new Date(`${iso.slice(0, 10)}T12:00:00+05:30`));
+const f = (iso: string, o: Intl.DateTimeFormatOptions) => fmtDayWith(iso, o);
 const shortTitle = (t: string) =>
   t
     .split(/\s+vs?\.?\s+/i)
@@ -39,7 +39,7 @@ export default async function LawyerReminders({ searchParams }: { searchParams: 
   const seen = past.filter((m) => m.seenAt).length;
   // "Read my reminders", for the page mic: the next few coming up.
   const coming = upcoming.slice().sort((a, b) => a.sendOn.localeCompare(b.sendOn)).slice(0, 5);
-  const fmtDay = (iso: string) => new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" }).format(new Date(`${iso}T12:00:00+05:30`));
+  const fmtDay = (iso: string) => fmtDayWith(iso, { weekday: "long", day: "numeric", month: "long" });
   const readOut = coming.length
     ? `${coming.length === 1 ? "One reminder" : `${upcoming.length} reminders`} coming up. ${coming.map((m) => `${m.sendOn === today ? "Today" : fmtDay(m.sendOn)}, to ${m.clientName}: ${m.text}`).join(". ")}.`
     : `No reminders coming up. You have sent ${past.length}.`;

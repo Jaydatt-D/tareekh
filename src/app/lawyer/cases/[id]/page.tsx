@@ -6,7 +6,7 @@ import type { StageCode } from "@/core/domain/types";
 import { todayIst } from "@/core/speech/format";
 import { Seg, Tag, btn, type Tone } from "@/components/console/kit";
 import { TopActions, TopCrumb } from "@/components/console/topbar";
-import { daysBetween } from "@/components/console/ui";
+import { daysBetween, fmtDayWith } from "@/components/console/ui";
 import { MessageForm, ProposeForm } from "@/components/lawyer/forms";
 import { currentLawyer } from "@/services/lawyer-auth";
 import { lawyerSide } from "@/services/lawyer-service";
@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Case" };
 
-const f = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { ...o, timeZone: "Asia/Kolkata" }).format(new Date(`${iso.slice(0, 10)}T12:00:00+05:30`));
+const f = (iso: string, o: Intl.DateTimeFormatOptions) => fmtDayWith(iso, o);
 const day = (iso: string) => f(iso, { day: "numeric", month: "short" });
 const long = (iso: string) => f(iso, { weekday: "short", day: "numeric", month: "short" });
 const stage = (s?: StageCode) => (s ? stageText(s, "en").name : undefined);

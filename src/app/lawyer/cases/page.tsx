@@ -5,7 +5,7 @@ import { todayIst } from "@/core/speech/format";
 import { Card, Seg, Tag, btn, type Tone } from "@/components/console/kit";
 import { SearchBox } from "@/components/console/filters";
 import { TopActions } from "@/components/console/topbar";
-import { daysBetween, td, th } from "@/components/console/ui";
+import { daysBetween, td, th, fmtDayWith } from "@/components/console/ui";
 import { AddClientForm } from "@/components/lawyer/forms";
 import { currentLawyer } from "@/services/lawyer-auth";
 import { lawyerSide, type ClientCase } from "@/services/lawyer-service";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Clients' cases" };
 
-const f = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { ...o, timeZone: "Asia/Kolkata" }).format(new Date(`${iso.slice(0, 10)}T12:00:00+05:30`));
+const f = (iso: string, o: Intl.DateTimeFormatOptions) => fmtDayWith(iso, o);
 const shortTitle = (t: string) =>
   t
     .split(/\s+vs?\.?\s+/i)
