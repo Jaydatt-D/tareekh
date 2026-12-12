@@ -6,7 +6,7 @@ import { Bars, Seg, Tag, btn, lastDays, perDay, type Tone } from "@/components/c
 import { AnimatedNumber } from "@/components/console/animated-number";
 import { SearchBox } from "@/components/console/filters";
 import { TopActions } from "@/components/console/topbar";
-import { daysBetween, fmtClock, istDay, td, th } from "@/components/console/ui";
+import { daysBetween, fmtClock, istDay, td, th, fmtDayWith } from "@/components/console/ui";
 import { RemindButton, SendAgainButton } from "@/components/lawyer/forms";
 import { currentLawyer } from "@/services/lawyer-auth";
 import { lawyerSide, REQUEST_DAYS, type UpdateRequest } from "@/services/lawyer-service";
@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Updates sent" };
 
-const f = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { ...o, timeZone: "Asia/Kolkata" }).format(new Date(`${iso.slice(0, 10)}T12:00:00+05:30`));
+const f = (iso: string, o: Intl.DateTimeFormatOptions) => fmtDayWith(iso, o);
 const shortTitle = (t: string) =>
   t
     .split(/\s+vs?\.?\s+/i)

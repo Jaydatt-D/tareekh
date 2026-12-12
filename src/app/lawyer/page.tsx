@@ -6,7 +6,7 @@ import { todayIst } from "@/core/speech/format";
 import { Bars, Card, DateTile, Donut, Tag, btn, lastDays, perDay } from "@/components/console/kit";
 import { AnimatedNumber } from "@/components/console/animated-number";
 import { TopActions } from "@/components/console/topbar";
-import { daysBetween } from "@/components/console/ui";
+import { daysBetween, fmtDayWith } from "@/components/console/ui";
 import { currentLawyer } from "@/services/lawyer-auth";
 import { lawyerOverview, lawyerSide } from "@/services/lawyer-service";
 import { cn } from "@/lib/utils";
@@ -14,8 +14,7 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Overview" };
 
-const at = (iso: string) => new Date(`${iso}T12:00:00+05:30`);
-const f = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { ...o, timeZone: "Asia/Kolkata" }).format(at(iso));
+const f = (iso: string, o: Intl.DateTimeFormatOptions) => fmtDayWith(iso, o);
 const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 const word = (n: number) => WORDS[n] ?? String(n);
 /** "Deshmukh v. Pawar" from "Sandeep Deshmukh vs Ramesh Pawar": surnames read faster in a small chip. */

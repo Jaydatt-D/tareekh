@@ -6,7 +6,7 @@ import type { Slots } from "@/core/domain/types";
 import { Bars, Seg, Tag, lastDays, perDay } from "@/components/console/kit";
 import { AnimatedNumber } from "@/components/console/animated-number";
 import { SearchBox } from "@/components/console/filters";
-import { istDay } from "@/components/console/ui";
+import { fmtDayWith, fmtWith, istDay } from "@/components/console/ui";
 import { QueueActions } from "@/components/lawyer/forms";
 import { currentLawyer } from "@/services/lawyer-auth";
 import { lawyerQueue } from "@/services/lawyer-service";
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Volunteer queue" };
 
 type Item = Awaited<ReturnType<typeof lawyerQueue.list>>[number];
-const f = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { ...o, timeZone: "Asia/Kolkata" }).format(new Date(iso.length === 10 ? `${iso}T12:00:00+05:30` : iso));
+const f = (iso: string, o: Intl.DateTimeFormatOptions) => (iso.length === 10 ? fmtDayWith(iso, o) : fmtWith(iso, o));
 const langName = (l: string) => (isLang(l) ? LANGS[l].english : l);
 const slotsOf = (a: Item) => (a.details.slots ?? {}) as Slots;
 const said = (a: Item) => String(a.details.said ?? "");

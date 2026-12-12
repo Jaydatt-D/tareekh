@@ -4,6 +4,7 @@
 
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { dayParts } from "@/components/console/ui";
 
 export type Tone = "forest" | "marigold" | "verm" | "ledger" | "ink" | "outline" | "soft";
 
@@ -112,8 +113,7 @@ export function Meter({ value, max, tone = "forest", label }: { value: number; m
 
 /** A date tile: month, day, weekday. Marigold when soon, ink for today. */
 export function DateTile({ date, tone = "ledger", className }: { date: string; tone?: "ledger" | "marigold" | "ink"; className?: string }) {
-  const d = new Date(`${date}T00:00:00+05:30`);
-  const f = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-IN", { ...o, timeZone: "Asia/Kolkata" });
+  const parts = dayParts(date) ?? { month: "", day: "—", weekday: "" };
   return (
     <span
       className={cn(
@@ -122,9 +122,9 @@ export function DateTile({ date, tone = "ledger", className }: { date: string; t
         className,
       )}
     >
-      <span className="font-mono text-[0.5625rem] uppercase opacity-80">{f({ month: "short" })}</span>
-      <span className="display mt-0.5 text-[1.6rem]">{f({ day: "numeric" })}</span>
-      <span className="mt-0.5 font-mono text-[0.5625rem] uppercase opacity-80">{f({ weekday: "short" })}</span>
+      <span className="font-mono text-[0.5625rem] uppercase opacity-80">{parts.month}</span>
+      <span className="display mt-0.5 text-[1.6rem]">{parts.day}</span>
+      <span className="mt-0.5 font-mono text-[0.5625rem] uppercase opacity-80">{parts.weekday}</span>
     </span>
   );
 }

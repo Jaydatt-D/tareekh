@@ -113,22 +113,76 @@ export const td = "px-5 py-3.5 align-top text-[0.9375rem]";
 /** A table row: hover tint, divider. */
 export const tr = "border-b border-rule last:border-0 transition-colors duration-200 hover:bg-ledger/40";
 
-export function fmtTime(iso: string): string {
-  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(iso));
+/**
+ * A date from whatever the store holds: an ISO timestamp, a bare day
+ * ("2026-12-18", read as midnight in India), a day with a time
+ * ("2026-12-18T00:00:00"), or a Date. Anything else is null, so one odd value
+ * in a live record shows "—" instead of taking the whole console page down.
+ */
+/** Midnight in India on a YYYY-MM-DD day; null for a day that doesn't exist ("2026-13-45"). */
+function atIst(day: string): Date | null {
+  const d = new Date(`${day}T00:00:00+05:30`);
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
-export function fmtClock(iso: string): string {
-  return new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(iso));
+export function toDate(value: unknown): Date | null {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const s = String(value).trim();
+  if (!s) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return atIst(s);
+  const d = new Date(s);
+  if (!Number.isNaN(d.getTime())) return d;
+  const day = /^(\d{4}-\d{2}-\d{2})/.exec(s);
+  return day ? atIst(day[1]) : null;
 }
 
-export function fmtDate(iso?: string | null): string {
-  if (!iso) return "—";
-  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(`${iso}T00:00:00+05:30`));
+/** The day of a value, read as a calendar day: the YYYY-MM-DD it starts with, if it has one. */
+function toDay(value: unknown): Date | null {
+  if (typeof value === "string") {
+    const day = /^\s*(\d{4}-\d{2}-\d{2})/.exec(value);
+    if (day) return atIst(day[1]);
+  }
+  return toDate(value);
 }
 
-/** The IST calendar day (YYYY-MM-DD) of an ISO timestamp. */
-export function istDay(iso: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(iso));
+function format(d: Date | null, o: Intl.DateTimeFormatOptions, locale = "en-IN"): string {
+  return d ? new Intl.DateTimeFormat(locale, { ...o, timeZone: "Asia/Kolkata" }).format(d) : "—";
+}
+
+export function fmtTime(iso: unknown): string {
+  return format(toDate(iso), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+
+export function fmtClock(iso: unknown): string {
+  return format(toDate(iso), { hour: "numeric", minute: "2-digit" });
+}
+
+export function fmtDate(iso?: unknown): string {
+  return format(toDay(iso), { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** The IST calendar day (YYYY-MM-DD) of an ISO timestamp; "" when there is none. */
+export function istDay(iso: unknown): string {
+  const d = toDate(iso);
+  return d ? format(d, {}, "en-CA") : "";
+}
+
+/** A timestamp in any format; "—" when it isn't one. */
+export function fmtWith(iso: unknown, o: Intl.DateTimeFormatOptions): string {
+  return format(toDate(iso), o);
+}
+
+/** A day (or a timestamp's day) in any format; "—" when it isn't a date. */
+export function fmtDayWith(day: unknown, o: Intl.DateTimeFormatOptions): string {
+  return format(toDay(day), o);
+}
+
+/** A day as month / day / weekday parts for a date tile; null when it isn't a date. */
+export function dayParts(day: unknown): { month: string; day: string; weekday: string } | null {
+  const d = toDay(day);
+  if (!d) return null;
+  return { month: format(d, { month: "short" }), day: format(d, { day: "numeric" }), weekday: format(d, { weekday: "short" }) };
 }
 
 /** Whole days from `today` to `day` (both YYYY-MM-DD). */
