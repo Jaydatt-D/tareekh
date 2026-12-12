@@ -4,7 +4,9 @@
   "private": true,
   "description": "Tareekh: your court case, explained in your own language. A voice-first companion for Indian litigants.",
   "scripts": {
+    "predev": "node scripts/copy-vad-assets.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-vad-assets.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
@@ -44,6 +46,7 @@
     "@fontsource-variable/noto-sans-telugu": "^5.3.1",
     "@fontsource/instrument-serif": "^5.3.1",
     "@number-flow/react": "^0.6.2",
+    "@ricky0123/vad-web": "^0.0.31",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",
