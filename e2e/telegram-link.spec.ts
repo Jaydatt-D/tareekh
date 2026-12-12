@@ -64,7 +64,11 @@ test("?link= asks first, then claims, and the address bar is cleaned", async ({ 
   expect(claimed).toBe(0); // nothing happens without a yes
   await page.getByRole("button", { name: /^(Yes, link|हाँ, जोड़ें)$/ }).click();
   await expect.poll(() => claimed).toBe(1);
-  await expect(page.getByText("Ram Prasad vs Shyam Lal Patna")).toBeVisible();
+  // What was said on Telegram is not laid over this chat: it is its own chat, "Telegram", opened from Chats.
+  await expect(page.getByText("Ram Prasad vs Shyam Lal Patna")).toHaveCount(0);
+  await page.getByRole("button", { name: /^(Chats|पुरानी बातचीत)$/ }).first().click();
+  await page.getByRole("dialog").getByText("Telegram", { exact: true }).click();
+  await expect(page.locator("[data-message]").getByText("Ram Prasad vs Shyam Lal Patna")).toBeVisible();
 });
 
 test("a typed message shows a Listen button and plays nothing by itself", async ({ page }) => {
