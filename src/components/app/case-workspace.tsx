@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils";
 
 const TABS = ["hearings", "update", "lawyer", "rules", "sources"] as const;
 type Tab = (typeof TABS)[number];
-const trigger = "h-auto min-h-11 flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 py-2 whitespace-normal text-ink2 shadow-none hover:text-ink data-[state=active]:border-forest data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-ink data-[state=active]:shadow-none dark:data-[state=active]:border-forest dark:data-[state=active]:bg-transparent sm:whitespace-nowrap";
+const trigger = "h-auto min-h-11 max-w-full flex-initial rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 py-2 whitespace-normal text-ink2 shadow-none hover:text-ink data-[state=active]:border-forest data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-ink data-[state=active]:shadow-none dark:data-[state=active]:border-forest dark:data-[state=active]:bg-transparent sm:whitespace-nowrap";
 
 export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang: Lang; tab?: string }) {
   const [card, setCardOnly] = useState(initial);

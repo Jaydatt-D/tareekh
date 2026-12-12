@@ -78,7 +78,7 @@ export default async function CasePage({ params, searchParams }: Props) {
           <p className="label tnum [overflow-wrap:anywhere]">{meta}</p>
           <h1 className="display mt-2 text-[2.6rem] leading-[1] text-ink [overflow-wrap:anywhere] sm:text-[4rem]">{card.title}</h1>
         </div>
-        <dl className="tnum grid shrink-0 grid-cols-3 divide-x divide-rule rounded-2xl border bg-sheet">
+        <dl className="tnum grid w-full grid-cols-3 divide-x divide-rule rounded-2xl border bg-sheet sm:w-auto sm:shrink-0">
           <Stat label={l.nextDate} value={nextShort ?? "—"} />
           <Stat label={l.hearings} value={String(card.stats.hearings)} />
           <Stat label={l.pending} value={card.stats.daysPending !== undefined ? l.days(card.stats.daysPending) : "—"} />
@@ -126,9 +126,9 @@ export default async function CasePage({ params, searchParams }: Props) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex min-w-[6.5rem] flex-col items-center px-4 py-3 text-center sm:min-w-[7.5rem]">
-      <dt className="label order-2 mt-1.5 text-[0.625rem]">{label}</dt>
-      <dd className="display order-1 text-[1.75rem] leading-none whitespace-nowrap text-ink sm:text-[2rem]">{value}</dd>
+    <div className="flex min-w-0 flex-col items-center px-2 py-3 text-center sm:min-w-[7.5rem] sm:px-4">
+      <dt className="label order-2 mt-1.5 text-[0.625rem] [overflow-wrap:anywhere]">{label}</dt>
+      <dd className="display order-1 text-[1.5rem] leading-none text-ink [overflow-wrap:anywhere] sm:text-[2rem] sm:whitespace-nowrap">{value}</dd>
     </div>
   );
 }

@@ -30,12 +30,12 @@ export function CalendarLeaf({ date, bcp47, weekday, relative, daysAway, label, 
         {label}
       </p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-3" aria-hidden>
-        <span className={cn("reveal display tnum leading-[0.9] whitespace-nowrap text-ink", size === "lg" ? "text-[4.5rem] sm:text-[5.25rem]" : "text-[3.75rem]")}>
+        <span className={cn("reveal display tnum max-w-full min-w-0 leading-[0.9] text-ink [overflow-wrap:anywhere] sm:whitespace-nowrap", size === "lg" ? "text-[3.25rem] min-[400px]:text-[4.5rem] sm:text-[5.25rem]" : "text-[3rem] min-[400px]:text-[3.75rem]")}>
           <span className="date-mark">
             {day} {month}
           </span>
         </span>
-        <span className={cn("stamp-mark stamp-land mb-2 shrink-0", past && "[--stamp-turn:0deg]")}>{relative}</span>
+        <span className={cn("stamp-mark stamp-land mb-2 max-w-full", past && "[--stamp-turn:0deg]")}>{relative}</span>
       </div>
       <figcaption className="mt-3 text-[1.0625rem] font-medium text-ink" aria-hidden>
         {weekday} <span className="tnum font-normal text-ink2">· {year}</span>

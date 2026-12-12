@@ -154,7 +154,7 @@ export default function HowItWorks() {
                     {t.help && (
                       <>
                         {" "}
-                        <Link href="/help" className="font-semibold text-marigold underline underline-offset-4 hover:no-underline">
+                        <Link href="/help" className="font-semibold text-on-forest underline decoration-marigold decoration-2 underline-offset-4 hover:no-underline">
                           Free legal help
                         </Link>
                       </>

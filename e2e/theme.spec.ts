@@ -7,8 +7,11 @@ import type { Page } from "@playwright/test";
 // Laptops pick the theme in the sidebar; phones in the header's menu.
 async function chooseTheme(page: Page, name: string) {
   const side = page.getByRole("radiogroup", { name: "Theme" }).first();
+  // Wait for one of the two to show before choosing, so a slow first paint doesn't pick the wrong one.
+  const more = page.getByRole("button", { name: "More" });
+  await expect.poll(async () => (await side.isVisible()) || (await more.isVisible())).toBe(true);
   if (await side.isVisible()) return side.getByRole("radio", { name }).click();
-  await page.getByRole("button", { name: "More" }).click();
+  await more.click();
   await page.getByRole("menuitemradio", { name }).click();
   await page.keyboard.press("Escape");
 }
