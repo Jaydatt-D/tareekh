@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { Loader2, LockKeyhole } from "lucide-react";
-import { Brand } from "@/components/app/brand";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+// The console's sign-in (frame C00): a forest panel with the Saathi line and
+// two live counts on the left, the password form on the right.
 
-export function ConsoleLogin() {
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Loader2, LockKeyhole, TriangleAlert } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { AuthAside } from "@/components/app/auth-aside";
+
+export function ConsoleLogin({ today, waiting }: { today?: number; waiting?: number }) {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -21,36 +23,60 @@ export function ConsoleLogin() {
     const res = await fetch("/api/v1/console/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) }).catch(() => null);
     setBusy(false);
     if (res?.ok) router.refresh();
-    else setError(res?.status === 429 ? "Too many attempts. Wait a minute and try again." : "That password is not correct.");
+    else setError(res?.status === 429 ? "Too many attempts. Wait a minute and try again." : "That password didn't work. Try again in a moment.");
   };
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-paper px-4" lang="en">
-      <div className="w-full max-w-sm">
-        <div className="flex justify-center">
-          <Brand href="/" sub="Console" />
-        </div>
-        <form onSubmit={submit} className="mt-6 rounded-xl border bg-card p-6 shadow-float">
-          <span className="grid size-10 place-items-center rounded-xl bg-stamp-soft text-stamp">
-            <LockKeyhole className="size-5" aria-hidden />
-          </span>
-          <h1 className="mt-4 text-xl font-semibold">Operator sign in</h1>
-          <p className="mt-1 text-sm text-muted-foreground">For legal-aid volunteers and the team running Tareekh.</p>
-          <Label htmlFor="pw" className="mt-5">
+    <div className="grid min-h-dvh bg-paper lg:grid-cols-[43%_1fr]" lang="en">
+      <AuthAside
+        sub="Operator console"
+        line="Saathi · for legal-aid offices"
+        stats={[
+          ...(today !== undefined ? [{ value: today, label: "conversations today" }] : []),
+          ...(waiting !== undefined ? [{ value: waiting, label: "waiting for a person" }] : []),
+        ]}
+      />
+
+      <main className="grid place-items-center px-4 py-10 sm:px-8">
+        <form onSubmit={submit} className="enter w-full max-w-[21rem]">
+          <p className="label text-[0.625rem] text-ink2">Console · sign in</p>
+          <h1 className="display mt-3 text-[2.75rem] leading-none text-ink">Operator sign in</h1>
+          <p className="mt-3 text-[0.9375rem] text-ink2">For the people who run Tareekh at a legal-aid office. The voice app needs no sign-in.</p>
+          <label htmlFor="pw" className="label mt-6 block text-[0.625rem] text-ink2">
             Console password
-          </Label>
-          <Input id="pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus autoComplete="current-password" className="mt-1.5 h-11 rounded-xl" aria-invalid={Boolean(error)} />
+          </label>
+          <span className="relative mt-2 block">
+            <LockKeyhole className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink2" aria-hidden />
+            <input
+              id="pw"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoFocus
+              autoComplete="current-password"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "pw-error" : undefined}
+              className={cn(
+                "h-11 w-full rounded-xl border bg-sheet pr-3 pl-10 text-[0.9375rem] text-ink transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-forest/20 focus-visible:outline-none",
+                error ? "border-verm" : "border-rule focus-visible:border-forest",
+              )}
+            />
+          </span>
+          <button type="submit" disabled={busy || !password} className="press mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest text-[0.9375rem] font-semibold text-on-forest hover:bg-forest/90 disabled:opacity-60">
+            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ArrowRight className="size-4" aria-hidden />}
+            {busy ? "Signing in…" : "Sign in"}
+          </button>
           {error && (
-            <p className="mt-2 text-sm text-tareekh" role="alert">
+            <p id="pw-error" className="enter mt-3 flex items-center gap-2 rounded-lg bg-verm-soft px-3 py-2 text-[0.8125rem] text-verm" role="alert">
+              <TriangleAlert className="size-4 shrink-0" aria-hidden />
               {error}
             </p>
           )}
-          <Button type="submit" disabled={busy || !password} className="mt-4 h-11 w-full rounded-xl">
-            {busy && <Loader2 className="animate-spin" aria-hidden />}
-            {busy ? "Signing in…" : "Sign in"}
-          </Button>
+          <Link href="/" className="mt-5 inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-forest hover:underline">
+            Open the voice app instead <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
         </form>
-      </div>
+      </main>
     </div>
   );
 }

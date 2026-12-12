@@ -6,14 +6,16 @@
 // case until the person accepts it here.
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, KeyRound, MessageSquareText, UserRound, X } from "lucide-react";
+import { Check, KeyRound, MessageSquareText, UserRound, Volume2, X } from "lucide-react";
 import type { Lang, StageCode } from "@/core/domain/types";
 import { DIARY } from "@/core/diary/words";
-import { phraseLang } from "@/core/i18n/languages";
+import { LANGS, phraseLang } from "@/core/i18n/languages";
+import { ui } from "@/core/i18n/ui";
 import { LAWYER_WORDS } from "@/core/i18n/lawyer-words";
 import { stageText } from "@/core/lexicon/stages";
 import { shortDate } from "@/core/speech/format";
 import { sessionId } from "@/components/app/session";
+import { speak } from "@/components/app/voice-io";
 
 type Draft = { happenedOn: string; stage?: StageCode; nextDate?: string; nextStage?: StageCode; note?: string };
 export type LawyerView = {
@@ -107,11 +109,20 @@ export function LawyerPanel({ lang, view, post, onAccepted }: { lang: Lang; view
           </h3>
           <ul className="mt-2 divide-y">
             {view.messages.map((m) => (
-              <li key={m.id} className="py-2.5 text-[0.95rem]">
-                <span className="[overflow-wrap:anywhere]">{m.text}</span>
-                <span className="tnum block text-sm text-muted-foreground">
-                  {m.lawyer} · {shortDate(m.sendOn, lang)}
+              <li key={m.id} className="flex items-start gap-3 py-2.5 text-[0.95rem]">
+                <span className="min-w-0 flex-1">
+                  <span className="[overflow-wrap:anywhere]">{m.text}</span>
+                  <span className="tnum block text-sm text-muted-foreground">
+                    {m.lawyer} · {shortDate(m.sendOn, lang)}
+                  </span>
                 </span>
+                <button
+                  type="button"
+                  onClick={() => void speak({ text: m.text, bcp47: LANGS[lang].bcp47 })}
+                  className="press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink"
+                >
+                  <Volume2 className="size-4" aria-hidden /> {ui(lang).listen}
+                </button>
               </li>
             ))}
           </ul>

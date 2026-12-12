@@ -1,22 +1,31 @@
 "use client";
 
-// One line of the conversation. Tareekh's replies are a white card beside its
-// mark: the answer, then anything to choose (Yes/No, a list, the case) inside
-// the same card, so a reply reads as one thing. Listen and the follow-up
-// questions sit just under it. The person's words are a navy bubble on the
-// right. Only the newest reply keeps its buttons.
+// One line of the conversation, as a page of the diary. The newest answer is
+// set large in the serif beside Tareekh's seal, with anything to choose
+// (Yes/No, a list, the case) right under it, so a reply reads as one thing.
+// Older answers drop to the body size. Listen and the follow-up questions sit
+// just under it. The person's words are a ledger slip on the right. Only the
+// newest reply keeps its buttons.
 
 import { useEffect, useRef } from "react";
-import { FileText, Phone, Volume2 } from "lucide-react";
+import { Bell, FileText, Phone, Volume2 } from "lucide-react";
 import type { TurnResult } from "@/services/turn-service";
 import type { Lang } from "@/core/domain/types";
 import { displayCnr } from "@/core/cnr/cnr";
 import { ui } from "@/core/i18n/ui";
+import { ASK } from "@/core/i18n/ask-words";
+import { LANGS } from "@/core/i18n/languages";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/app/brand";
 import { Button } from "@/components/ui/button";
 import { Collapsible } from "@/components/app/chat/collapsible";
 import { Dots } from "@/components/app/chat/typing";
+import { SourceStamp } from "@/components/app/source-stamp";
+
+/** 10:42, in India's time and the person's own way of writing it. */
+function timeOf(iso: string, lang: Lang): string {
+  return new Intl.DateTimeFormat(LANGS[lang].bcp47, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(iso));
+}
 
 export type Msg = {
   id: number;
@@ -28,6 +37,8 @@ export type Msg = {
   error?: { code: string; requestId?: string };
   /** Take keyboard focus when shown: the reply to a button pressed among the messages. */
   focus?: boolean;
+  /** When it was said (the person's own words), for the "You said · 10:42" line. */
+  at?: string;
 };
 
 /** Things under a reply come in one after another, 40ms apart. */
@@ -70,15 +81,20 @@ export function Message({
     return (
       <p
         lang={msg.lang}
-        className="enter ml-auto w-fit max-w-[min(85%,34rem)] rounded-2xl rounded-br-md bg-board px-4 py-3 text-base leading-relaxed text-board-ink shadow-soft [overflow-wrap:anywhere]"
+        className="enter ml-auto w-fit max-w-[min(85%,34rem)] rounded-2xl rounded-br-md bg-ledger px-4 py-3 text-base leading-relaxed text-ink [overflow-wrap:anywhere] sm:text-[1.0625rem]"
       >
         {pending ? (
           <>
-            <Dots className="h-[1.6em] text-board-ink/80" />
+            <Dots className="h-[1.6em] text-ink2" />
             <span className="sr-only">…</span>
           </>
         ) : (
-          msg.text
+          <>
+            <span className="label tnum mb-1 block" suppressHydrationWarning>
+              {[ui(msg.lang).youSaid, msg.at && timeOf(msg.at, msg.lang), LANGS[msg.lang].native].filter(Boolean).join(" · ")}
+            </span>
+            {msg.text}
+          </>
         )}
       </p>
     );
@@ -95,16 +111,26 @@ export function Message({
 
   return (
     <div ref={self} tabIndex={focus ? -1 : undefined} lang={msg.lang} className="enter flex items-start gap-3 rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-      <BrandMark className="size-8 shrink-0" />
+      <BrandMark className={cn("shrink-0", isLatest ? "mt-1 size-9" : "size-8")} />
       <div className="min-w-0 flex-1">
         <div
           className={cn(
-            "max-w-full rounded-2xl rounded-tl-md border bg-card px-5 py-4 shadow-soft sm:px-6 sm:py-5",
+            "max-w-full pt-0.5",
             rich ? "w-full" : "w-fit",
-            msg.error && "border-tareekh/30",
+            msg.error && "rounded-xl border border-verm/30 bg-verm-soft/50 px-4 py-3",
           )}
         >
-          <p className={cn("max-w-[60ch] text-base leading-relaxed [overflow-wrap:anywhere]", isLatest ? "text-ink" : "text-ink/80", msg.error && "text-tareekh")}>{msg.text}</p>
+          <p
+            className={cn(
+              "[overflow-wrap:anywhere]",
+              isLatest && !msg.error
+                ? "display max-w-[26ch] text-[1.75rem] leading-[1.12] text-ink text-pretty sm:text-[2.125rem]"
+                : "max-w-[60ch] text-base leading-relaxed text-ink/80",
+              msg.error && "text-verm",
+            )}
+          >
+            {msg.text}
+          </p>
           {msg.error?.requestId && <p className="tnum mt-1.5 text-xs text-muted-foreground">Ref {msg.error.requestId.slice(0, 8)}</p>}
           {/* The general-advice note: under the reply, small, as a footnote. */}
           {t?.footnote && (
@@ -114,11 +140,11 @@ export function Message({
             </p>
           )}
           {t?.orderText && (
-            <Collapsible label={l.photoWords} icon={<FileText aria-hidden />} className="mt-4 bg-background">
+            <Collapsible label={l.photoWords} icon={<FileText aria-hidden />} className="mt-4 bg-sheet">
               <p className="whitespace-pre-line">{t.orderText}</p>
             </Collapsible>
           )}
-          {t?.confirm && <p className="tnum mt-2 text-sm text-muted-foreground">CNR {displayCnr(t.confirm.cnr)}</p>}
+          {t?.confirm && <p className="label tnum mt-3">CNR {displayCnr(t.confirm.cnr)}</p>}
           {askYesNo && (
             <div className="mt-4 flex gap-2">
               <Button size="lg" onClick={() => onConfirm(true)} className="press h-12 flex-1 rounded-xl text-base sm:flex-none sm:px-8">
@@ -136,9 +162,9 @@ export function Message({
                   <button
                     type="button"
                     onClick={() => onChoice(o)}
-                    className="press flex min-h-14 w-full items-center gap-3 rounded-xl border bg-background px-4 py-2 text-left text-base font-medium text-ink hover:border-stamp/45 hover:bg-card"
+                    className="press flex min-h-14 w-full items-center gap-3 rounded-xl border bg-sheet px-4 py-2 text-left text-base font-medium text-ink hover:border-forest/45"
                   >
-                    <span className="tnum grid size-8 shrink-0 place-items-center rounded-full bg-stamp-soft text-sm font-semibold text-stamp">{i + 1}</span>
+                    <span className="tnum grid size-8 shrink-0 place-items-center rounded-full bg-forest-soft font-mono text-sm text-forest">{i + 1}</span>
                     {o.label}
                   </button>
                 </span>
@@ -155,6 +181,9 @@ export function Message({
           {children}
         </div>
 
+        {isLatest && t?.card && (
+          <SourceStamp kind={t.card.source.kind} observedAt={t.card.source.observedAt} bcp47={LANGS[msg.lang].bcp47} outdated={t.card.outdated} labels={l} className="mt-3" />
+        )}
         {(canListen || followUps.length > 0) && (
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             {canListen && (
@@ -162,18 +191,33 @@ export function Message({
                 <button
                   type="button"
                   onClick={onReplay}
-                  className="press inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink"
+                  className="press inline-flex h-10 items-center gap-1.5 rounded-lg border bg-sheet px-3.5 text-sm font-medium text-ink hover:border-forest/40"
                 >
                   <Volume2 className="size-4" aria-hidden /> {replayLabel}
                 </button>
               </span>
+            )}
+            {isLatest && t?.card?.next && !t.card.disposed && (
+              // Wide screens: the case preview with its own Remind button is in the side panel.
+              <span className="enter hidden min-[1400px]:inline" style={stagger(1)}>
+                <button
+                  type="button"
+                  onClick={() => onSay(l.remind)}
+                  className="press inline-flex h-10 items-center gap-1.5 rounded-lg border bg-sheet px-3.5 text-sm font-medium text-ink hover:border-forest/40"
+                >
+                  <Bell className="size-4" aria-hidden /> {l.remind}
+                </button>
+              </span>
+            )}
+            {followUps.length > 0 && (
+              <span className="label basis-full pt-2 sm:basis-auto sm:pt-0 sm:pl-1">{ASK[msg.lang].followUp}</span>
             )}
             {followUps.map((f, i) => (
               <span key={f.key} className="enter" style={stagger(i + 1)}>
                 <button
                   type="button"
                   onClick={() => onSay(f.say, f.label)}
-                  className="press min-h-10 rounded-full border bg-card px-4 py-1.5 text-sm font-medium text-ink/85 shadow-soft hover:border-stamp/40 hover:text-ink"
+                  className="press min-h-10 rounded-full border border-rule bg-transparent px-4 py-1.5 text-sm text-ink/90 hover:border-forest/45 hover:bg-sheet hover:text-ink"
                 >
                   {f.label}
                 </button>

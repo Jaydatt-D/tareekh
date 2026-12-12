@@ -1,10 +1,12 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BellRing, Gavel, NotebookPen, UserRound } from "lucide-react";
+import { Check, Clock, Send, Volume2 } from "lucide-react";
+import { LANGS, isLang } from "@/core/i18n/languages";
 import { stageText } from "@/core/lexicon/stages";
 import type { StageCode } from "@/core/domain/types";
 import { todayIst } from "@/core/speech/format";
-import { PageTitle, Panel } from "@/components/console/ui";
+import { Seg, Tag, btn, type Tone } from "@/components/console/kit";
+import { TopActions, TopCrumb } from "@/components/console/topbar";
+import { daysBetween } from "@/components/console/ui";
 import { MessageForm, ProposeForm } from "@/components/lawyer/forms";
 import { currentLawyer } from "@/services/lawyer-auth";
 import { lawyerSide } from "@/services/lawyer-service";
@@ -13,107 +15,189 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Case" };
 
-const fmt = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(`${iso.slice(0, 10)}T12:00:00+05:30`));
+const f = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { ...o, timeZone: "Asia/Kolkata" }).format(new Date(`${iso.slice(0, 10)}T12:00:00+05:30`));
+const day = (iso: string) => f(iso, { day: "numeric", month: "short" });
+const long = (iso: string) => f(iso, { weekday: "short", day: "numeric", month: "short" });
 const stage = (s?: StageCode) => (s ? stageText(s, "en").name : undefined);
+const shortTitle = (t: string) =>
+  t
+    .split(/\s+vs?\.?\s+/i)
+    .map((p) => p.trim().split(/\s+/).at(-1) ?? p)
+    .join(" v. ");
 
-type Item = { date: string; kind: "court" | "next" | "client" | "lawyer" | "pending" | "declined" | "expired" | "message"; title: string; detail?: string; sub?: string };
-
-const LOOK: Record<Item["kind"], { label: string; icon: typeof Gavel; dot: string }> = {
-  court: { label: "Court record", icon: Gavel, dot: "bg-ink" },
-  next: { label: "Next hearing", icon: Gavel, dot: "bg-ink ring-4 ring-ink/15" },
-  client: { label: "Client's own note", icon: UserRound, dot: "bg-ink/50" },
-  lawyer: { label: "Your update, accepted", icon: NotebookPen, dot: "bg-ink" },
-  pending: { label: "Waiting for client", icon: NotebookPen, dot: "border-2 border-ink bg-card" },
-  declined: { label: "Declined by client", icon: NotebookPen, dot: "bg-ink/25" },
-  expired: { label: "Not answered (expired)", icon: NotebookPen, dot: "bg-ink/25" },
-  message: { label: "Reminder sent", icon: BellRing, dot: "bg-ink/50" },
+type Kind = "court" | "next" | "client" | "lawyer" | "pending" | "declined" | "expired" | "reminder" | "note";
+type Item = { date: string; kind: Kind; title: string; detail?: string; sub?: string; pill?: { text: string; tone: Tone; dot?: boolean; check?: boolean } };
+type Show = "all" | "updates" | "reminders" | "notes";
+const GROUP: Record<Kind, Show> = { court: "all", next: "all", client: "notes", lawyer: "updates", pending: "updates", declined: "updates", expired: "updates", reminder: "reminders", note: "notes" };
+const DOT: Record<Kind, string> = {
+  court: "bg-ink2/40",
+  next: "bg-ink ring-4 ring-ink/10",
+  client: "bg-ledger ring-2 ring-rule",
+  lawyer: "bg-forest",
+  pending: "bg-marigold ring-4 ring-marigold/25",
+  declined: "bg-verm",
+  expired: "bg-sheet ring-2 ring-rule",
+  reminder: "bg-ink2",
+  note: "bg-ink2",
 };
 
-export default async function LawyerCase({ params }: { params: Promise<{ id: string }> }) {
+export default async function LawyerCase({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ show?: string }> }) {
   const lawyer = await currentLawyer();
   if (!lawyer) return null;
   const id = Number((await params).id);
+  const sp = await searchParams;
+  const show: Show = sp.show === "updates" || sp.show === "reminders" || sp.show === "notes" ? sp.show : "all";
   const data = await lawyerSide.client(lawyer.id, id).catch(() => null);
   if (!data) notFound();
   const { link, requests, messages } = data;
   const diary = await lawyerSide.diary(lawyer.id, id);
   const today = todayIst();
   const record = link.record;
+  const title = shortTitle(link.title) || link.clientName;
+  const langName = isLang(link.lang) ? LANGS[link.lang].english : undefined;
 
   const items: Item[] = [];
-  for (const h of record?.hearings ?? []) items.push({ date: h.date, kind: "court", title: stage(h.stage) ?? h.purposeRaw, detail: h.business, sub: h.purposeRaw });
-  if (record?.nextHearing) items.push({ date: record.nextHearing.date, kind: "next", title: stage(record.nextHearing.stage) ?? record.nextHearing.purposeRaw, sub: record.nextHearing.purposeRaw });
+  for (const h of record?.hearings ?? []) items.push({ date: h.date, kind: "court", title: `Court record: ${stage(h.stage) ?? h.purposeRaw}`, detail: h.business });
+  if (record?.nextHearing && !link.disposed) items.push({ date: record.nextHearing.date, kind: "next", title: `Next hearing: ${stage(record.nextHearing.stage) ?? record.nextHearing.purposeRaw}`, sub: record.nextHearing.purposeRaw });
   for (const e of diary) {
-    const by = e.by === "lawyer" ? "lawyer" : "client";
-    items.push({ date: e.happenedOn, kind: by, title: stage(e.stage) ?? "Update", detail: e.note, sub: e.nextDate ? `Next date ${fmt(e.nextDate)}${e.nextStage ? ` · ${stage(e.nextStage)}` : ""}` : undefined });
+    const what = [e.stage && `Stage ${stage(e.stage)}`, e.nextDate && `next hearing ${long(e.nextDate)}`].filter(Boolean).join(", ");
+    if (e.by === "lawyer") items.push({ date: e.happenedOn, kind: "lawyer", title: "Your update, accepted", detail: [what && what[0]!.toUpperCase() + what.slice(1), e.note && `“${e.note}”`].filter(Boolean).join(". "), pill: { text: "Accepted", tone: "soft" } });
+    else items.push({ date: e.happenedOn, kind: "client", title: "Client's own note", detail: e.note ? `“${e.note}”` : what, pill: { text: "Note", tone: "ledger" } });
   }
   for (const r of requests.filter((r) => r.status !== "accepted")) {
-    items.push({ date: r.draft.happenedOn, kind: r.status === "pending" ? "pending" : r.status === "declined" ? "declined" : "expired", title: stage(r.draft.stage) ?? "Update", detail: r.draft.note, sub: `Sent ${fmt(r.createdAt)}${r.draft.nextDate ? ` · next date ${fmt(r.draft.nextDate)}` : ""}` });
+    const what = [r.draft.stage && `Stage ${stage(r.draft.stage)}`, r.draft.nextDate && `next hearing ${long(r.draft.nextDate)}`].filter(Boolean).join(", ");
+    const detail = [what && what[0]!.toUpperCase() + what.slice(1), r.draft.note && `“${r.draft.note}”`].filter(Boolean).join(". ");
+    if (r.status === "pending") items.push({ date: r.createdAt.slice(0, 10), kind: "pending", title: "Waiting for client", detail, sub: `Sent ${day(r.createdAt)}`, pill: { text: "Waiting", tone: "marigold", dot: true } });
+    else if (r.status === "declined") items.push({ date: (r.decidedAt ?? r.createdAt).slice(0, 10), kind: "declined", title: "Declined by client", detail, pill: { text: "Declined", tone: "verm" } });
+    else items.push({ date: r.createdAt.slice(0, 10), kind: "expired", title: "Not answered (expired)", detail, pill: { text: "Expired", tone: "outline" } });
   }
-  for (const m of messages) items.push({ date: m.sendOn, kind: "message", title: m.kind === "note" ? "Note" : "Reminder", detail: m.text, sub: m.seenAt ? "Seen by client" : "Not seen yet" });
+  for (const m of messages)
+    items.push({
+      date: m.sendOn,
+      kind: m.kind === "note" ? "note" : "reminder",
+      title: m.sendOn > today ? (m.kind === "note" ? "Note scheduled" : "Reminder scheduled") : m.kind === "note" ? "Note sent" : "Reminder sent",
+      detail: `“${m.text}”`,
+      pill: m.sendOn > today ? { text: "Scheduled", tone: "outline" } : m.seenAt ? { text: "Seen by client", tone: "soft", check: true } : { text: "Not seen yet", tone: "ledger" },
+    });
   items.sort((a, b) => b.date.localeCompare(a.date));
+  const shown = items.filter((i) => show === "all" || GROUP[i.kind] === show);
+  const pending = requests.find((r) => r.status === "pending");
+  const d = link.nextDate ? daysBetween(today, link.nextDate) : undefined;
+  const lastStageDay = [...(record?.hearings ?? [])].reverse().find((h) => h.stage === link.stage)?.date;
+  const seg = (s: Show, label: string) => ({ href: s === "all" ? `/lawyer/cases/${id}` : `/lawyer/cases/${id}?show=${s}`, label, active: show === s });
 
   return (
     <>
-      <Link href="/lawyer/cases" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-ink">
-        <ArrowLeft className="size-4" aria-hidden /> Clients&apos; cases
-      </Link>
-      <PageTitle title={link.clientName} description={`${link.title} · ${link.court}`} />
+      <TopCrumb>{title}</TopCrumb>
+      <TopActions>
+        {!link.disposed && (
+          <a href="#send-update" className={btn.forest}>
+            <Send aria-hidden /> Send an update
+          </a>
+        )}
+      </TopActions>
 
-      <Panel className="mb-6 grid grid-cols-2 divide-x divide-y sm:grid-cols-4 sm:divide-y-0">
-        <div className="px-5 py-4">
-          <p className="text-sm text-muted-foreground">CNR</p>
-          <p className="tnum mt-1 font-semibold">{link.cnr}</p>
+      <header className="enter mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="label tnum text-forest">CNR {link.cnr}</p>
+          <h1 className="display mt-2 text-[2.75rem] leading-none text-ink sm:text-[3.25rem]">{title}</h1>
+          <p className="mt-3 text-[0.9375rem] text-ink2">
+            {link.clientName}&apos;s {record?.caseType.label ? record.caseType.label.toLowerCase() : "case"} at {link.court || "court"}.
+          </p>
         </div>
-        <div className="px-5 py-4">
-          <p className="text-sm text-muted-foreground">Next hearing</p>
-          <p className="tnum mt-1 font-semibold">{link.disposed ? "Decided" : link.nextDate ? fmt(link.nextDate) : "—"}</p>
-        </div>
-        <div className="px-5 py-4">
-          <p className="text-sm text-muted-foreground">Stage</p>
-          <p className="mt-1 font-semibold">{stage(link.stage) ?? "—"}</p>
-        </div>
-        <div className="px-5 py-4">
-          <p className="text-sm text-muted-foreground">Client since</p>
-          <p className="tnum mt-1 font-semibold">{fmt(link.createdAt)}</p>
-        </div>
-      </Panel>
+        <Tag tone={link.disposed ? "outline" : "marigold"} dot={!link.disposed}>
+          {link.disposed ? "Decided" : (stage(link.stage) ?? "Not listed")}
+        </Tag>
+      </header>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <Panel title="Timeline" count={items.length}>
-          <ol className="relative px-5 py-5">
-            {items.map((it, i) => {
-              const look = LOOK[it.kind];
-              return (
-                <li key={i} className="relative grid grid-cols-[6.5rem_1rem_minmax(0,1fr)] gap-3 pb-5 last:pb-0">
-                  <span className={cn("tnum pt-0.5 text-sm", it.date > today ? "font-semibold text-ink" : "text-muted-foreground")}>{fmt(it.date)}</span>
-                  <span className="relative flex justify-center">
-                    <span className={cn("mt-1.5 size-2.5 rounded-full", look.dot)} />
-                    {i < items.length - 1 && <span className="absolute top-5 bottom-[-1.25rem] w-px bg-border" />}
+      <dl className="mb-6 grid grid-cols-2 overflow-hidden rounded-2xl border border-rule bg-sheet lg:grid-cols-4">
+        {[
+          { k: "Next hearing", v: link.disposed ? "Decided" : link.nextDate ? long(link.nextDate) : "Not listed", s: d === undefined || link.disposed ? undefined : d === 0 ? "Today" : d === 1 ? "Tomorrow" : d < 0 ? `${-d} days ago` : `In ${d} days`, warn: d !== undefined && d <= 3 && !link.disposed },
+          { k: "Stage", v: stage(link.stage) ?? "—", s: lastStageDay ? `Since ${day(lastStageDay)}` : undefined },
+          { k: "Court", v: record?.court.courtNumber ? `Court ${record.court.courtNumber}` : (record?.court.district ?? "—"), s: record?.court.judge ? `Judge ${record.court.judge}` : record?.court.name },
+          { k: "Client since", v: f(link.createdAt, { day: "numeric", month: "short", year: "numeric" }), s: langName ? `Speaks ${langName}` : undefined },
+        ].map((x, i) => (
+          <div key={x.k} className={cn("min-w-0 p-5", i % 2 === 1 && "border-l border-rule", i >= 2 && "border-t border-rule lg:border-t-0", i === 2 && "lg:border-l")}>
+            <dt className="label text-ink2">{x.k}</dt>
+            <dd className="mt-2 truncate text-[1.375rem] font-semibold">{x.v}</dd>
+            {x.s && <dd className={cn("mt-1 truncate font-mono text-[0.625rem] tracking-[0.05em] uppercase", x.warn ? "text-verm" : "text-ink2")}>{x.s}</dd>}
+          </div>
+        ))}
+      </dl>
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <section aria-labelledby="timeline-h" className="min-w-0 rounded-2xl border border-rule bg-sheet">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-5 py-3.5">
+            <h2 id="timeline-h" className="flex items-center gap-2 text-[0.9375rem] font-semibold">
+              <Clock className="size-4 text-ink2" aria-hidden /> Case timeline
+            </h2>
+            <Seg label="Show on the timeline" items={[seg("all", "All"), seg("updates", "Updates"), seg("reminders", "Reminders"), seg("notes", "Notes")]} />
+          </div>
+          {shown.length === 0 ? (
+            <p className="px-5 py-8 text-sm text-ink2">Nothing here yet.</p>
+          ) : (
+            <ol className="px-5 py-2">
+              {shown.map((it, i) => (
+                <li key={i} className="enter grid grid-cols-[1rem_minmax(0,1fr)_auto] gap-x-4" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
+                  <span className="relative flex justify-center" aria-hidden>
+                    <span className={cn("absolute top-0 h-4 w-0.5 bg-rule", i === 0 && "hidden")} />
+                    <span className={cn("relative z-10 mt-4 size-3 rounded-full", DOT[it.kind])} />
+                    <span className={cn("absolute top-7 bottom-0 w-0.5 bg-rule", i === shown.length - 1 && "hidden")} />
                   </span>
-                  <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-x-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                      <look.icon className="size-3.5" aria-hidden /> {look.label}
-                    </p>
-                    <p className={cn("font-medium", (it.kind === "declined" || it.kind === "expired") && "text-muted-foreground line-through")}>{it.title}</p>
-                    {it.detail && <p className="text-[0.95rem] [overflow-wrap:anywhere]">{it.detail}</p>}
-                    {it.sub && <p className="text-sm text-muted-foreground">{it.sub}</p>}
+                  <div className="min-w-0 py-3.5">
+                    <p className={cn("tnum font-mono text-[0.625rem] tracking-[0.05em] uppercase", it.date > today ? "text-forest" : "text-ink2")}>{it.date === today ? `Today · ${day(it.date)}` : day(it.date)}</p>
+                    <p className="mt-1 font-semibold">{it.title}</p>
+                    {it.detail && <p className="mt-0.5 text-[0.875rem] [overflow-wrap:anywhere] text-ink2">{it.detail}</p>}
+                    {it.sub && <p className="mt-0.5 text-[0.8125rem] text-ink2">{it.sub}</p>}
                   </div>
+                  <span className="pt-3.5">
+                    {it.pill && (
+                      <Tag tone={it.pill.tone} dot={it.pill.dot}>
+                        {it.pill.check && <Check className="size-3" aria-hidden />}
+                        {it.pill.text}
+                      </Tag>
+                    )}
+                  </span>
                 </li>
-              );
-            })}
-          </ol>
-        </Panel>
-
-        <div className="space-y-6">
-          {!link.disposed && (
-            <Panel title="Send an update for approval">
-              <ProposeForm linkId={link.id} today={today} />
-            </Panel>
+              ))}
+            </ol>
           )}
-          <Panel title="Reminder or note">
-            <MessageForm linkId={link.id} today={today} />
-          </Panel>
+        </section>
+
+        <div className="space-y-4">
+          {!link.disposed && (
+            <section id="send-update" aria-labelledby="send-update-h" className="scroll-mt-24 rounded-2xl border border-rule bg-sheet p-5">
+              <h2 id="send-update-h" className="label text-ink2">
+                Send an update for approval
+              </h2>
+              <p className="mt-2 mb-4 text-[0.875rem] text-ink2">Your client says yes before anything changes on their case.</p>
+              <ProposeForm linkId={link.id} today={today} current={link.stage} />
+            </section>
+          )}
+          <section aria-labelledby="reminder-h" className="rounded-2xl border border-rule bg-sheet p-5">
+            <h2 id="reminder-h" className="label mb-3 text-ink2">
+              Reminder or note
+            </h2>
+            <MessageForm linkId={link.id} today={today} nextDate={link.disposed ? undefined : link.nextDate} lang={link.lang} />
+          </section>
+          <section aria-labelledby="client-sees-h" className="rounded-2xl bg-ledger p-5">
+            <h2 id="client-sees-h" className="label text-forest">
+              What your client sees
+            </h2>
+            <div className="mt-3 flex gap-3 rounded-xl bg-sheet p-3.5">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest text-on-forest" aria-hidden>
+                <Volume2 className="size-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[0.875rem]">
+                  {pending
+                    ? `${lawyer.name} sent an update${pending.draft.nextDate ? `: your next date is ${long(pending.draft.nextDate)}` : pending.draft.stage ? `: the case is at ${stage(pending.draft.stage)}` : ""}. Is this right?`
+                    : `${lawyer.name} follows your case. Updates they send wait for your yes.`}
+                </p>
+                <p className="mt-1.5 font-mono text-[0.625rem] tracking-[0.05em] text-ink2 uppercase">{pending ? "Accept · Decline" : `In ${langName ?? "their language"}, on their case page`}</p>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </>

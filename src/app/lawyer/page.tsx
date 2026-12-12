@@ -1,159 +1,262 @@
 import Link from "next/link";
-import { BellRing, CalendarDays, FileClock, HandHelping, Users } from "lucide-react";
+import { ArrowRight, BellRing, CalendarDays, ChevronRight, Check, Clock, FolderOpen, HeartHandshake, KeyRound, Send, Users } from "lucide-react";
 import { stageText } from "@/core/lexicon/stages";
 import type { StageCode } from "@/core/domain/types";
 import { todayIst } from "@/core/speech/format";
-import { PageTitle, Panel, Stat } from "@/components/console/ui";
+import { Bars, Card, DateTile, Donut, Tag, btn, lastDays, perDay } from "@/components/console/kit";
+import { AnimatedNumber } from "@/components/console/animated-number";
+import { TopActions } from "@/components/console/topbar";
+import { daysBetween } from "@/components/console/ui";
 import { currentLawyer } from "@/services/lawyer-auth";
 import { lawyerOverview, lawyerSide } from "@/services/lawyer-service";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Overview" };
 
-const weekday = (iso: string) => new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" }).format(new Date(`${iso}T12:00:00+05:30`));
-const dayNum = (iso: string) => Number(iso.slice(8, 10));
-const fmt = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(`${iso}T12:00:00+05:30`));
+const at = (iso: string) => new Date(`${iso}T12:00:00+05:30`);
+const f = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { ...o, timeZone: "Asia/Kolkata" }).format(at(iso));
+const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+const word = (n: number) => WORDS[n] ?? String(n);
+/** "Deshmukh v. Pawar" from "Sandeep Deshmukh vs Ramesh Pawar": surnames read faster in a small chip. */
+const shortTitle = (t: string) =>
+  t
+    .split(/\s+vs?\.?\s+/i)
+    .map((p) => p.trim().split(/\s+/).at(-1) ?? p)
+    .join(" v. ");
+// The Docket's stage colours: early stages pale, the middle forest, judgment marigold.
+const STAGE_BAR: Partial<Record<string, string>> = { filing: "bg-forest/25", notice: "bg-forest/25", appearance: "bg-forest/25", judgment: "bg-marigold", orders: "bg-marigold" };
+
+function greeting(now = new Date()) {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(now));
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
 
 export default async function LawyerHome() {
   const lawyer = await currentLawyer();
   if (!lawyer) return null;
-  const [o, cases] = await Promise.all([lawyerOverview(lawyer.id), lawyerSide.cases(lawyer.id)]);
+  const [o, cases, requests, messages] = await Promise.all([lawyerOverview(lawyer.id), lawyerSide.cases(lawyer.id), lawyerSide.requests(lawyer.id), lawyerSide.messages(lawyer.id)]);
   const today = todayIst();
-  const peak = Math.max(1, ...o.week.map((d) => d.count));
+  const first = lawyer.name.replace(/^Adv\.\s*/i, "").split(/\s+/)[0];
+  const weekCount = o.week.reduce((n, d) => n + d.count, 0);
+  const waitingClients = new Set(requests.filter((r) => r.status === "pending").map((r) => r.linkId)).size;
   const stagePeak = Math.max(1, ...o.byStage.map((s) => s.count));
-  const answered = o.accepted30 + o.declined30;
-  const soon = cases.filter((c) => !c.disposed && c.nextDate && c.nextDate >= today).slice(0, 5);
+  const running = cases.filter((c) => !c.disposed);
+  const soon = running.filter((c) => c.nextDate && c.nextDate >= today).slice(0, 5);
+  const lastAnswer = new Map<number, string>();
+  for (const r of requests) if (!lastAnswer.has(r.linkId)) lastAnswer.set(r.linkId, r.status);
+  const days = lastDays(7);
+  const sentPerDay = perDay(messages, (m) => (m.sendOn <= today ? m.sendOn : undefined), days);
+  const unseen = o.messages7 - o.messagesSeen7;
+  const answers = [
+    { label: "Accepted", value: o.accepted30, cls: "stroke-forest", dot: "bg-forest" },
+    { label: "Declined", value: o.declined30, cls: "stroke-verm", dot: "bg-verm" },
+    { label: "Waiting", value: o.pending, cls: "stroke-marigold", dot: "bg-marigold" },
+  ];
+  const sendTo = soon[0] ?? running[0];
 
   return (
     <>
-      <PageTitle title={`Good to see you, ${lawyer.name.replace(/^Adv\.\s*/, "")}`} description="Your clients' cases at a glance. Clients choose you from their case page, and they accept every update you send." />
+      <TopActions>
+        <Link href="/lawyer/cases#add-client" className={btn.outline}>
+          <KeyRound aria-hidden /> Enter a client code
+        </Link>
+        <Link href={sendTo ? `/lawyer/cases/${sendTo.id}#send-update` : "/lawyer/cases"} className={btn.forest}>
+          <Send aria-hidden /> Send an update
+        </Link>
+      </TopActions>
 
-      <Panel className="grid grid-cols-2 divide-x divide-y lg:grid-cols-4 lg:divide-y-0">
-        <Stat label="Clients" value={o.clients} icon={<Users />} hint={o.disposed ? `${o.disposed} case${o.disposed === 1 ? "" : "s"} decided` : "All cases running"} />
-        <Stat label="Hearings this week" value={o.week.reduce((n, d) => n + d.count, 0)} icon={<CalendarDays />} hint="Next 7 days" />
-        <Stat label="Waiting for clients" value={o.pending} icon={<FileClock />} tone={o.pending ? "warn" : undefined} hint="Updates not yet accepted" />
-        <Stat label="Volunteer requests" value={o.queueOpen} icon={<HandHelping />} hint={o.queueOldestHours !== undefined ? `Oldest waiting ${o.queueOldestHours} h` : "Nobody waiting"} />
-      </Panel>
+      <header className="enter mb-6">
+        <p className="label text-forest">{f(today, { weekday: "long", day: "numeric", month: "long" })}</p>
+        <h1 className="display mt-2 text-[2.75rem] leading-none text-ink sm:text-[3.25rem]">
+          {greeting()}, {first}
+        </h1>
+        <p className="mt-3 text-[0.9375rem] text-ink2">
+          {waitingClients ? `${word(waitingClients)} client${waitingClients === 1 ? " hasn't" : "s haven't"} answered your updates.` : "Every client has answered your updates."}{" "}
+          {weekCount ? `${word(weekCount)} hearing${weekCount === 1 ? "" : "s"} this week.` : "No hearings this week."}
+        </p>
+      </header>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <Panel title="Hearings in the next 7 days">
-          <div className="flex h-56 items-end gap-2 px-5 pt-6 pb-4" role="img" aria-label={o.week.map((d) => `${weekday(d.day)} ${d.count}`).join(", ")}>
-            {o.week.map((d) => (
-              <div key={d.day} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
-                <span className="tnum text-sm font-semibold">{d.count || ""}</span>
-                <div className="w-full max-w-12 rounded-t-md bg-ink transition-[height] duration-500" style={{ height: `${(d.count / peak) * 70}%`, minHeight: d.count ? 6 : 2, opacity: d.count ? 1 : 0.12 }} />
-                <span className={`text-xs ${d.day === today ? "font-semibold text-ink" : "text-muted-foreground"}`}>
-                  {d.day === today ? "Today" : weekday(d.day)}
-                  <span className="tnum block text-center">{dayNum(d.day)}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-        </Panel>
-
-        <Panel title="Cases by stage">
-          <ul className="space-y-3 px-5 py-5">
-            {o.byStage.map((s) => (
-              <li key={s.stage}>
-                <div className="flex justify-between text-sm">
-                  <span>{stageText(s.stage as StageCode, "en").name}</span>
-                  <span className="tnum font-semibold">{s.count}</span>
-                </div>
-                <div className="mt-1.5 h-2 rounded-full bg-muted">
-                  <div className="h-2 rounded-full bg-ink" style={{ width: `${(s.count / stagePeak) * 100}%` }} />
-                </div>
+      <Card
+        title="Hearings in the next 7 days"
+        aside={
+          <Link href="/lawyer/cases" className="inline-flex items-center gap-1 text-[0.8125rem] font-medium text-forest hover:underline">
+            All cases <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        }
+      >
+        <ol className="-mx-1 flex snap-x gap-2.5 overflow-x-auto px-1 pb-1 lg:grid lg:grid-cols-7 lg:overflow-visible">
+          {o.week.map((d, i) => {
+            const on = running.filter((c) => c.nextDate === d.day);
+            const isToday = d.day === today;
+            return (
+              <li
+                key={d.day}
+                className={cn(
+                  "enter min-h-36 w-32 shrink-0 snap-start rounded-xl p-3 lg:w-auto",
+                  isToday ? "bg-ink text-paper" : on.length ? "border border-rule bg-sheet" : "border border-dashed border-rule bg-paper",
+                )}
+                style={{ animationDelay: `${i * 40}ms` }}
+              >
+                <p className="flex items-baseline gap-1.5">
+                  <span className="display tnum text-[1.75rem] leading-none">{f(d.day, { day: "numeric" })}</span>
+                  <span className={cn("font-mono text-[0.625rem] uppercase", isToday ? "text-paper/70" : "text-ink2")}>{f(d.day, { weekday: "short" })}</span>
+                </p>
+                {isToday && on.length === 0 && <p className="mt-3 text-[0.8125rem] text-paper/80">Today · nothing listed</p>}
+                <ul className="mt-3 space-y-1.5">
+                  {on.map((c) => (
+                    <li key={c.id}>
+                      <Link href={`/lawyer/cases/${c.id}`} className="press block rounded-lg bg-marigold px-2 py-1.5 text-on-marigold hover:bg-marigold/90">
+                        <span className="block text-[0.8125rem] leading-tight font-semibold">{shortTitle(c.title) || c.clientName}</span>
+                        {c.stage && <span className="mt-0.5 block font-mono text-[0.5625rem] uppercase opacity-80">{stageText(c.stage, "en").name}</span>}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </li>
-            ))}
-            {o.byStage.length === 0 && <li className="text-sm text-muted-foreground">No running cases yet.</li>}
-          </ul>
-        </Panel>
-      </div>
+            );
+          })}
+        </ol>
+      </Card>
+
+      <section aria-label="This week in numbers" className="mt-6 grid grid-cols-2 overflow-hidden rounded-2xl border border-rule bg-sheet lg:grid-cols-4">
+        {[
+          { icon: Users, label: "Clients", value: o.clients, hint: o.disposed ? `${o.disposed} case${o.disposed === 1 ? "" : "s"} decided` : "All cases running" },
+          { icon: CalendarDays, label: "Hearings this week", value: weekCount, hint: "Next 7 days" },
+          { icon: Clock, label: "Waiting for clients", value: o.pending, hint: "Updates not yet accepted", tone: o.pending ? "text-verm" : undefined },
+          { icon: HeartHandshake, label: "Volunteer requests", value: o.queueOpen, hint: o.queueOldestHours !== undefined ? `Oldest waiting ${o.queueOldestHours < 48 ? `${o.queueOldestHours} h` : `${Math.round(o.queueOldestHours / 24)} days`}` : "Nobody waiting" },
+        ].map((s, i) => (
+          <div key={s.label} className={cn("p-5", i % 2 === 1 && "border-l border-rule", i >= 2 && "border-t border-rule lg:border-t-0", i === 2 && "lg:border-l")}>
+            <p className="label flex items-center gap-2 text-ink2">
+              <s.icon className="size-3.5" aria-hidden /> {s.label}
+            </p>
+            <p className={cn("display tnum mt-2 text-[2.5rem] leading-none", s.tone)}>
+              <AnimatedNumber value={s.value} />
+            </p>
+            <p className="mt-2 text-[0.8125rem] text-ink2">{s.hint}</p>
+          </div>
+        ))}
+      </section>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <Panel title="Client answers, last 30 days">
-          <div className="px-5 py-5">
-            <div className="flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${o.accepted30} accepted, ${o.declined30} declined, ${o.pending} waiting`}>
-              {answered + o.pending > 0 && (
-                <>
-                  <div className="bg-ink" style={{ width: `${(o.accepted30 / (answered + o.pending)) * 100}%` }} />
-                  <div className="bg-ink/40" style={{ width: `${(o.declined30 / (answered + o.pending)) * 100}%` }} />
-                </>
-              )}
-            </div>
-            <dl className="mt-4 grid grid-cols-3 gap-2 text-sm">
-              <div>
-                <dt className="text-muted-foreground">Accepted</dt>
-                <dd className="tnum text-xl font-semibold">{o.accepted30}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Declined</dt>
-                <dd className="tnum text-xl font-semibold">{o.declined30}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Waiting</dt>
-                <dd className="tnum text-xl font-semibold">{o.pending}</dd>
-              </div>
+        <Card
+          title={
+            <>
+              <FolderOpen className="size-4 text-ink2" aria-hidden /> Cases by stage
+            </>
+          }
+          id="by-stage"
+        >
+          {o.byStage.length === 0 ? (
+            <p className="text-sm text-ink2">No running cases yet.</p>
+          ) : (
+            <ul className="space-y-3">
+              {o.byStage.map((s, i) => (
+                <li key={s.stage} className="grid grid-cols-[6.5rem_minmax(0,1fr)_1.5rem] items-center gap-3 text-[0.875rem]">
+                  <span className="truncate">{stageText(s.stage as StageCode, "en").name}</span>
+                  <span className="h-2 overflow-hidden rounded-full bg-ledger">
+                    <span className={cn("bar-grow-x block h-full rounded-full", STAGE_BAR[s.stage] ?? "bg-forest")} style={{ width: `${(s.count / stagePeak) * 100}%`, animationDelay: `${i * 60}ms` }} />
+                  </span>
+                  <span className="tnum text-right font-mono text-[0.75rem] text-ink2">{s.count}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card
+          title={
+            <>
+              <Check className="size-4 text-ink2" aria-hidden /> Client answers, last 30 days
+            </>
+          }
+          id="answers"
+        >
+          <div className="flex items-center gap-5">
+            <Donut parts={answers} />
+            <dl className="min-w-0 flex-1 space-y-2 text-[0.875rem]">
+              {answers.map((a) => (
+                <div key={a.label} className="flex items-center gap-2">
+                  <dt className="flex flex-1 items-center gap-2">
+                    <span className={cn("size-2.5 rounded-[3px]", a.dot)} aria-hidden />
+                    {a.label}
+                  </dt>
+                  <dd className="tnum font-semibold">{a.value}</dd>
+                </div>
+              ))}
             </dl>
           </div>
-        </Panel>
+        </Card>
 
-        <Panel title="Reminders, last 7 days">
-          <div className="px-5 py-5">
-            <div className="flex items-baseline gap-2">
-              <BellRing className="size-5 self-center text-muted-foreground" aria-hidden />
-              <span className="tnum text-3xl font-semibold">{o.messages7}</span>
-              <span className="text-sm text-muted-foreground">sent</span>
+        <Card
+          title={
+            <>
+              <BellRing className="size-4 text-ink2" aria-hidden /> Reminders, last 7 days
+            </>
+          }
+          id="reminders7"
+        >
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="display tnum text-[2.75rem] leading-none">
+                <AnimatedNumber value={o.messages7} />
+              </p>
+              <p className="label mt-1 text-ink2">Sent</p>
             </div>
-            <div className="mt-4 h-2 rounded-full bg-muted">
-              <div className="h-2 rounded-full bg-ink" style={{ width: `${o.messages7 ? (o.messagesSeen7 / o.messages7) * 100 : 0}%` }} />
-            </div>
-            <p className="tnum mt-2 text-sm text-muted-foreground">
-              {o.messagesSeen7} of {o.messages7} seen by the client
-            </p>
+            <Bars values={sentPerDay} className="w-28" height={44} />
           </div>
-        </Panel>
-
-        <Panel title="Volunteer queue">
-          <div className="px-5 py-5">
-            <dl className="grid grid-cols-2 gap-2 text-sm">
-              <div>
-                <dt className="text-muted-foreground">Waiting</dt>
-                <dd className="tnum text-3xl font-semibold">{o.queueOpen}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Taken by you</dt>
-                <dd className="tnum text-3xl font-semibold">{o.queueMine}</dd>
-              </div>
-            </dl>
-            <Link href="/lawyer/volunteer" className="mt-4 inline-block text-sm font-medium underline underline-offset-4">
-              Open the queue
-            </Link>
-          </div>
-        </Panel>
+          <p className="mt-4 text-[0.8125rem] text-ink2">{o.messages7 === 0 ? "None sent this week." : unseen === 0 ? "All seen by clients." : `All seen by clients except ${unseen}.`}</p>
+        </Card>
       </div>
 
-      <Panel title="Coming up" className="mt-6">
+      <Card
+        className="mt-6 p-0"
+        title={
+          <span className="flex items-center gap-2 px-5 pt-5">
+            <CalendarDays className="size-4 text-ink2" aria-hidden /> Coming up
+          </span>
+        }
+        aside={
+          <Link href="/lawyer/cases" className="px-5 pt-5 text-[0.8125rem] font-medium text-forest hover:underline">
+            Clients&apos; cases
+          </Link>
+        }
+        id="coming-up"
+      >
         {soon.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-muted-foreground">No hearings coming up. Add a client from “Clients&apos; cases”.</p>
+          <p className="px-5 pb-6 text-sm text-ink2">No hearings coming up. Add a client from “Clients&apos; cases”.</p>
         ) : (
-          <ul className="divide-y">
-            {soon.map((c) => (
-              <li key={c.id}>
-                <Link href={`/lawyer/cases/${c.id}`} className="grid gap-1 px-5 py-3.5 hover:bg-muted/40 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4">
-                  <span className="tnum font-semibold">{c.nextDate === today ? "Today" : fmt(c.nextDate!)}</span>
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{c.title}</span>
-                    <span className="block truncate text-sm text-muted-foreground">
-                      {c.clientName} · {c.court}
+          <ul className="divide-y divide-rule border-t border-rule">
+            {soon.map((c) => {
+              const d = daysBetween(today, c.nextDate!);
+              const answer = lastAnswer.get(c.id);
+              return (
+                <li key={c.id}>
+                  <Link href={`/lawyer/cases/${c.id}`} className="group flex items-center gap-4 px-5 py-3.5 transition-colors duration-200 hover:bg-ledger/40">
+                    <DateTile date={c.nextDate!} tone={d <= 3 ? "marigold" : "ledger"} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{shortTitle(c.title) || c.clientName}</span>
+                      <span className="block truncate text-[0.8125rem] text-ink2">
+                        {[c.stage && stageText(c.stage, "en").name, c.court].filter(Boolean).join(" · ")}
+                      </span>
                     </span>
-                  </span>
-                  <span className="text-sm text-muted-foreground">{c.stage ? stageText(c.stage, "en").name : ""}</span>
-                </Link>
-              </li>
-            ))}
+                    {c.pending > 0 ? (
+                      <Tag tone="marigold" dot>
+                        Waiting for client
+                      </Tag>
+                    ) : answer === "accepted" ? (
+                      <Tag tone="soft">Client accepted your update</Tag>
+                    ) : answer === "declined" ? (
+                      <Tag tone="verm">Client declined your update</Tag>
+                    ) : null}
+                    <ChevronRight className="size-4 shrink-0 text-ink2 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
-      </Panel>
+      </Card>
     </>
   );
 }

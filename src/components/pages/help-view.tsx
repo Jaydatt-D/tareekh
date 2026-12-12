@@ -1,146 +1,188 @@
 import Link from "next/link";
-import { Accessibility, ArrowRight, Baby, Building2, FileBadge, FileText, HardHat, Hash, IdCard, Lock, Phone, ShieldAlert, Users, Video, Wallet } from "lucide-react";
+import { Building2, Briefcase, Info, Phone, Video } from "lucide-react";
+import { ListenButton } from "@/components/app/case-actions";
+import { PrintButton } from "@/components/pages/print-button";
 import { DocLang } from "@/components/app/doc-lang";
 import { Reveal } from "@/components/pages/reveal";
 import { LANG_CODES } from "@/core/domain/types";
-import { helpWords } from "@/core/i18n/help-words";
+import { helpExtra, helpWords } from "@/core/i18n/help-words";
+import { ui } from "@/core/i18n/ui";
 import { LANGS } from "@/core/i18n/languages";
 import type { Lang } from "@/core/domain/types";
 import { cn } from "@/lib/utils";
 
-
 const WAY_ICONS = [Phone, Building2, Video];
-const CARRY_ICONS = [FileText, IdCard, Hash, FileBadge];
-const WHO_ICONS = [Baby, Users, Accessibility, HardHat, Lock, ShieldAlert, Wallet];
 
-// Prerendered once per language (/help and /help/hi … /help/pa), so it opens instantly.
+// Free legal help, as a page of the diary: the number to call first in a
+// forest card, the three ways to a free lawyer as numbered cards, what to
+// carry as a checklist, and beside them who qualifies and the page in every
+// language. Prerendered once per language (/help and /help/hi … /help/pa).
 export function HelpView({ lang }: { lang: Lang }) {
   const w = helpWords(lang);
+  const x = helpExtra(lang);
+  const l = ui(lang);
+  const spoken = [w.title, w.lead, w.callFirst, "15100.", w.callNote, w.waysTitle, ...w.ways.map((v) => `${v.title}. ${v.line}`), w.carryTitle, ...w.carry].join(" ");
+  // Four languages in view and the rest one tap away, the current one always shown.
+  const top: Lang[] = ["en", "hi", "mr", "ta"];
+  if (!top.includes(lang)) top[3] = lang;
+  const rest = LANG_CODES.filter((c) => !top.includes(c));
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-20 sm:px-6 sm:pt-8" lang={lang}>
+    <div className="mx-auto w-full max-w-6xl px-4 pt-6 pb-20 sm:px-6 sm:pt-10 lg:px-10" lang={lang}>
       <DocLang lang={lang} />
 
-      {/* The page in the person's own language, one tap away. */}
-      <nav aria-label={w.readIn} className="-mx-4 sm:mx-0">
-        <ul className="flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:flex-wrap sm:px-0">
-          {LANG_CODES.map((code) => (
-            <li key={code} className="shrink-0">
-              <Link
-                href={code === "en" ? "/help" : `/help/${code}`}
-                lang={code}
-                aria-current={code === lang ? "page" : undefined}
-                className={cn(
-                  "press inline-flex h-9 items-center rounded-full border px-3.5 text-sm font-medium",
-                  code === lang ? "border-board bg-board text-board-ink" : "bg-card text-ink hover:border-stamp/40 hover:bg-stamp-soft",
-                )}
-              >
-                {LANGS[code].native}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
-      {/* Headline and the one thing to do first: call 15100. */}
-      <div className="mt-8 grid items-center gap-8 sm:mt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-14">
-        <div className="min-w-0">
-          <h1 className="text-[2.4rem] leading-[1.05] font-semibold text-ink sm:text-[3.25rem] lg:text-[3.75rem]">{w.title}</h1>
-          <p className="mt-5 max-w-xl text-base leading-relaxed text-ink/75 sm:text-lg">{w.lead}</p>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <nav aria-label={w.title} className="label flex items-center gap-2">
+          <span className="text-ink">{w.title}</span>
+          <span aria-hidden>/</span>
+          <span>{LANGS[lang].native}</span>
+        </nav>
+        <div className="flex items-center gap-2">
+          <ListenButton text={spoken} lang={lang} quiet />
+          <PrintButton label={x.print} />
         </div>
-
-        <section aria-labelledby="call" className="relative min-w-0 overflow-hidden rounded-3xl bg-board p-5 text-board-ink shadow-float sm:p-8">
-          <h2 id="call" className="relative text-base font-semibold text-board-ink/90">
-            {w.callFirst}
-          </h2>
-          <a
-            href="tel:15100"
-            className="press relative mt-4 flex min-w-0 items-center gap-3 rounded-2xl bg-signal px-4 py-4 text-signal-ink shadow-soft hover:bg-signal/90 sm:gap-4 sm:px-6 sm:py-5"
-          >
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-signal-ink/10 sm:size-14">
-              <Phone className="size-5 sm:size-6" aria-hidden />
-            </span>
-            <span className="flex min-w-0 flex-col">
-              <span className="text-base leading-tight font-semibold">{w.call}</span>
-              <span className="tnum text-[length:min(11vw,3rem)] leading-none font-semibold tracking-tight sm:text-6xl"> 15100</span>
-            </span>
-            <ArrowRight className="ml-auto hidden size-6 shrink-0 sm:block" aria-hidden />
-          </a>
-          <p className="relative mt-4 text-sm leading-relaxed text-board-ink/85">{w.callNote}</p>
-        </section>
       </div>
 
-      {/* Three ways, as a route: phone, in person, video call. */}
-      <Reveal as="section" aria-labelledby="ways" className="mt-16 sm:mt-24">
-        <h2 id="ways" className="text-[1.75rem] leading-tight font-semibold text-ink sm:text-4xl">
-          {w.waysTitle}
-        </h2>
-        <ol className="mt-8 grid gap-4 md:grid-cols-3 md:gap-6">
-          {w.ways.map((way, i) => {
-            const Icon = WAY_ICONS[i];
-            const first = i === 0;
-            return (
-              <li key={way.title} className="relative min-w-0">
-                {/* The line to the next stop: down on phones, across on wide screens. */}
-                {i < 2 && <span aria-hidden className="absolute -bottom-4 left-11 h-4 w-0.5 bg-stamp/30 md:top-11 md:-right-6 md:bottom-auto md:left-auto md:h-0.5 md:w-6" />}
-                <div className={cn("flex h-full gap-4 rounded-2xl border bg-card p-5 shadow-soft md:flex-col md:gap-5 md:p-6", first && "border-stamp/40")}>
-                  <span className={cn("grid size-12 shrink-0 place-items-center rounded-full", first ? "bg-board text-board-ink" : "bg-stamp-soft text-stamp")}>
-                    <Icon className="size-5" aria-hidden />
-                  </span>
-                  <div className="min-w-0">
-                    <p className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", first ? "bg-board text-board-ink" : "bg-muted text-ink")}>{way.when}</p>
-                    <h3 className="mt-2 text-lg leading-snug font-semibold text-ink">{way.title}</h3>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{way.line}</p>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      </Reveal>
+      <p className="label">{x.eyebrow}</p>
+      <h1 className="mt-3 display text-[3rem] leading-[0.95] text-ink sm:text-[4.5rem] lg:text-[5.25rem]">{w.title}</h1>
+      <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink2 sm:text-lg">{w.lead}</p>
 
-      <div className="mt-16 grid gap-6 sm:mt-24 lg:grid-cols-2 lg:gap-8">
-        {/* What to carry */}
-        <Reveal as="section" aria-labelledby="carry" className="min-w-0 rounded-2xl border bg-card p-5 shadow-soft sm:p-7">
-          <h2 id="carry" className="text-2xl font-semibold text-ink">
-            {w.carryTitle}
-          </h2>
-          <ul className="mt-5 divide-y">
-            {w.carry.map((item, i) => {
-              const Icon = CARRY_ICONS[i];
-              return (
-                <li key={item} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-stamp-soft text-stamp">
-                    <Icon className="size-5" aria-hidden />
+      <div className="mt-8 grid items-start gap-6 sm:mt-10 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-8">
+        <div className="min-w-0">
+          {/* The one thing to do first: call 15100. */}
+          <section aria-labelledby="call" className="relative min-w-0 overflow-hidden rounded-2xl bg-forest p-6 text-on-forest sm:p-8">
+            <h2 id="call" className="text-base font-semibold">
+              {w.callFirst}
+            </h2>
+            <div className="mt-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+              <p aria-hidden className="display tnum text-[5.5rem] leading-[0.9] sm:text-[8.5rem]">
+                15100
+              </p>
+              <div className="flex flex-col items-start gap-2 sm:items-end">
+                <a
+                  href="tel:15100"
+                  className="press inline-flex h-12 items-center gap-2.5 rounded-xl bg-marigold px-5 text-base font-semibold text-on-marigold hover:bg-marigold/90"
+                >
+                  <Phone className="size-5" aria-hidden />
+                  <span>
+                    {w.call} <span className="tnum">15100</span>
                   </span>
+                </a>
+                <span className="label text-on-forest/70">{x.daily}</span>
+              </div>
+            </div>
+            <p className="mt-5 max-w-xl text-[0.95rem] leading-relaxed text-on-forest/85">{w.callNote}</p>
+          </section>
+
+          {/* Three ways, numbered: phone, in person, video call. */}
+          <Reveal as="section" aria-labelledby="ways" className="mt-10 sm:mt-12">
+            <h2 id="ways" className="display text-[2rem] leading-tight text-ink sm:text-[2.5rem]">
+              {w.waysTitle}
+            </h2>
+            <ol className="mt-5 grid gap-4 md:grid-cols-3">
+              {w.ways.map((way, i) => {
+                const Icon = WAY_ICONS[i];
+                const first = i === 0;
+                return (
+                  <li key={way.title} className="flex min-w-0 flex-col rounded-2xl border bg-sheet p-5">
+                    <div className="flex items-center justify-between">
+                      <span aria-hidden className={cn("tnum grid size-8 place-items-center rounded-full text-sm font-semibold", first ? "bg-marigold text-on-marigold" : "bg-ledger text-ink")}>
+                        {i + 1}
+                      </span>
+                      <Icon className="size-5 text-forest" aria-hidden />
+                    </div>
+                    <h3 className="mt-4 text-lg leading-snug font-semibold text-ink">{way.title}</h3>
+                    <p className="mt-1.5 text-[0.95rem] leading-relaxed text-ink2">{way.line}</p>
+                    <p className={cn("label mt-auto inline-flex self-start rounded-md px-2 py-1 [margin-top:max(1rem,auto)]", first ? "bg-forest-soft text-forest" : "bg-ledger")}>{way.when}</p>
+                  </li>
+                );
+              })}
+            </ol>
+          </Reveal>
+
+          {/* What to carry */}
+          <Reveal as="section" aria-labelledby="carry" className="mt-6 min-w-0 rounded-2xl border bg-sheet p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-3 border-b border-rule pb-3">
+              <h2 id="carry" className="flex items-center gap-2.5 text-lg font-semibold text-ink">
+                <Briefcase className="size-5 text-ink2" aria-hidden /> {w.carryTitle}
+              </h2>
+              <span className="label tnum">{x.things(w.carry.length)}</span>
+            </div>
+            <ul className="divide-y divide-rule">
+              {w.carry.map((item) => (
+                <li key={item} className="flex items-center gap-3.5 py-3.5 last:pb-0">
+                  <span aria-hidden className="size-5 shrink-0 rounded-[5px] border-2 border-ink2/50" />
                   <span className="min-w-0 text-base text-ink">{item}</span>
                 </li>
-              );
-            })}
-          </ul>
-        </Reveal>
+              ))}
+            </ul>
+          </Reveal>
+        </div>
 
-        {/* Who qualifies */}
-        <Reveal as="section" aria-labelledby="who" delay={80} className="min-w-0 rounded-2xl border bg-card p-5 shadow-soft sm:p-7">
-          <h2 id="who" className="text-2xl font-semibold text-ink">
-            {w.whoTitle}
-          </h2>
-          <ul className="mt-5 flex flex-wrap gap-2">
-            {w.who.map((item, i) => {
-              const Icon = WHO_ICONS[i];
-              return (
-                <li key={item} className="inline-flex max-w-full items-center gap-2 rounded-xl border bg-paper py-1.5 pr-3.5 pl-1.5 text-sm font-medium text-ink">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-stamp-soft text-stamp">
-                    <Icon className="size-4" aria-hidden />
-                  </span>
+        <aside className="grid min-w-0 gap-5">
+          {/* Who qualifies */}
+          <section aria-labelledby="who" className="rounded-2xl border bg-sheet p-5">
+            <h2 id="who" className="text-lg font-semibold text-ink">
+              {w.whoTitle}
+            </h2>
+            <ul className="mt-3 space-y-2.5">
+              {w.who.map((item) => (
+                <li key={item} className="flex gap-3 text-[0.95rem] leading-snug text-ink">
+                  <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-marigold" />
                   <span className="min-w-0">{item}</span>
                 </li>
-              );
-            })}
-          </ul>
-          <p className="mt-5 text-sm text-muted-foreground">{w.whoNote}</p>
-        </Reveal>
+              ))}
+            </ul>
+            <p className="mt-4 border-t border-rule pt-3 text-sm text-ink2">{w.whoNote}</p>
+          </section>
+
+          {/* The page in the person's own language, one tap away. */}
+          <nav aria-label={w.readIn} className="rounded-2xl bg-ledger p-5">
+            <p className="font-semibold text-ink">{w.readIn}</p>
+            <ul className="mt-3 flex flex-wrap gap-1.5">
+              {top.map((code) => (
+                <li key={code}>
+                  <LangLink code={code} current={lang} />
+                </li>
+              ))}
+            </ul>
+            <details className="group mt-1.5">
+              <summary className="press label inline-flex h-9 cursor-pointer list-none items-center rounded-full px-2 hover:text-ink [&::-webkit-details-marker]:hidden">{x.more(rest.length)}</summary>
+              <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                {rest.map((code) => (
+                  <li key={code}>
+                    <LangLink code={code} current={lang} />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </nav>
+
+          {/* What Tareekh is, and what it is not. */}
+          <section aria-labelledby="what-does" className="rounded-2xl border bg-sheet p-5">
+            <h2 id="what-does" className="flex items-center gap-2 font-semibold text-ink">
+              <Info className="size-4 text-ink2" aria-hidden /> {x.whatDoes}
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink2">{l.disclaimer}</p>
+          </section>
+        </aside>
       </div>
     </div>
+  );
+}
+
+function LangLink({ code, current }: { code: Lang; current: Lang }) {
+  return (
+    <Link
+      href={code === "en" ? "/help" : `/help/${code}`}
+      lang={code}
+      aria-current={code === current ? "page" : undefined}
+      className={cn(
+        "press inline-flex h-9 items-center rounded-full border px-3.5 text-sm font-medium",
+        code === current ? "border-ink bg-ink text-paper" : "bg-sheet text-ink hover:border-forest/40 hover:bg-forest-soft",
+      )}
+    >
+      {LANGS[code].native}
+    </Link>
   );
 }

@@ -16,7 +16,7 @@ test("picking English before the first question greets in English", async ({ pag
   await expect(page.getByText(HI_GREET)).toHaveCount(0);
   // The things to try are all in English too.
   const tries = page.getByRole("button", { name: /^“/ });
-  await expect(tries).toHaveCount(4);
+  await expect(tries).toHaveCount(3);
   for (const l of await tries.evaluateAll((els) => els.map((e) => e.getAttribute("lang")))) expect(l).toBe("en");
 });
 

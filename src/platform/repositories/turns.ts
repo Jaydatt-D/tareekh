@@ -140,6 +140,12 @@ export const turns = {
     return rows.map(toLog);
   },
 
+  /** Turns logged at or after this time, newest first (for the console's ranges and charts). */
+  async since(iso: string, limit = 5000): Promise<TurnLog[]> {
+    const rows = await (await store()).all<Row>("SELECT * FROM turns WHERE created_at >= ? ORDER BY id DESC LIMIT ?", iso, limit);
+    return rows.map(toLog);
+  },
+
   /** Latency and usage numbers over the last N turns. */
   async stats(window = 500) {
     const db = await store();

@@ -4,16 +4,17 @@
 
 import { test, expect } from "./fixtures";
 
-test("the court's words open and close in place, and are out of reach while closed", async ({ page }) => {
+test("a court order opens and closes in place, and is out of reach while closed", async ({ page }) => {
   await page.goto("/case/BRPT010012342023?lang=en");
-  const toggle = page.getByRole("button", { name: "Court's words" });
+  const toggle = page.getByRole("button", { name: /^(Order of|Final order)/ }).first();
+  const panel = page.locator(`[id="${await toggle.getAttribute("aria-controls")}"]`);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator(".expand[data-open='false'] p[lang='en']").first()).toBeHidden();
+  await expect(panel.locator("p[lang='en']")).toBeHidden();
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator(".expand[data-open='true'] p[lang='en']").first()).toBeVisible();
+  await expect(panel.locator("p[lang='en']")).toBeVisible();
   await toggle.click();
-  await expect(page.locator(".expand[data-open='false'] p[lang='en']").first()).toBeHidden();
+  await expect(panel.locator("p[lang='en']")).toBeHidden();
 });
 
 test("a removed case folds away from My cases", async ({ page }) => {
@@ -38,7 +39,8 @@ test("a removed case folds away from My cases", async ({ page }) => {
 test("a theme flip changes every colour in one frame and then lets transitions back", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/help");
-  await page.getByRole("button", { name: /^Theme:/ }).click();
+  // Laptops flip the theme in the sidebar.
+  await page.getByRole("radiogroup", { name: "Theme" }).first().getByRole("radio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   await expect(page.locator("html")).not.toHaveClass(/theme-switching/);
 });

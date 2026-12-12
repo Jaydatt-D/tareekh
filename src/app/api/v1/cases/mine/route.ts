@@ -15,6 +15,13 @@ import { caseFile } from "@/platform/repositories/case-file";
 import { links } from "@/platform/repositories/links";
 import { myCases } from "@/platform/repositories/my-cases";
 import { forgetCase, registerCase } from "@/services/case-updates";
+import { isLang, phraseLang } from "@/core/i18n/languages";
+import { journeyPosition } from "@/core/lexicon/journeys";
+import { stageText } from "@/core/lexicon/stages";
+import { shortDate } from "@/core/speech/format";
+import { myCase } from "@/services/my-case";
+import { clientSide } from "@/services/lawyer-service";
+import type { Lang } from "@/core/domain/types";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const text = (max: number) => z.string().trim().max(max).optional();
@@ -47,7 +54,13 @@ export const GET = route("cases-mine", async (req) => {
   const cases = await caseFile.list(owner, 20);
   // A case kept from a paper or words opens as a page once it is their own case (added since My case).
   const opens = await Promise.all(cases.map(async (c) => c.source === "court" || Boolean(await myCases.get(owner, c.cnr).catch(() => undefined))));
-  return Response.json({ cases: cases.map((c, i) => ({ ...c, opens: opens[i] })) });
+  // For the cards and the numbers above them: where each case is, how many
+  // hearings it has had, how it ended, and lawyer updates waiting for a yes.
+  // Best effort, from the saved copy: a case that can't be read shows without them.
+  const langParam = new URL(req.url).searchParams.get("lang");
+  const lang: Lang = isLang(langParam) ? langParam : "hi";
+  const details = await Promise.all(cases.map((c, i) => (opens[i] ? detailOf(owner, c.cnr, lang).catch(() => undefined) : undefined)));
+  return Response.json({ cases: cases.map((c, i) => ({ ...c, opens: opens[i], ...(details[i] ? { detail: details[i] } : {}) })) });
 });
 
 export const POST = route("cases-mine", async (req) => {
@@ -74,3 +87,22 @@ export const DELETE = route("cases-mine", async (req) => {
   await forgetCase(await links.conversationFor(sessionId), cnr);
   return Response.json({ ok: true });
 });
+
+async function detailOf(owner: string, cnr: string, lang: Lang) {
+  const mc = await myCase(owner, cnr, { peek: true });
+  if (!mc) return undefined;
+  const pl = phraseLang(lang);
+  const pos = journeyPosition(mc.record);
+  const today = todayIst();
+  const waiting = await clientSide.pending(owner, cnr).catch(() => []);
+  const first = waiting[0];
+  return {
+    step: pos.index + 1,
+    steps: pos.steps.length,
+    stageName: stageText(pos.steps[pos.index]?.stage ?? pos.current, pl).name,
+    hearings: mc.record.hearings.filter((h) => h.date <= today).length,
+    ...(mc.record.status.disposed ? { disposed: { ...(mc.record.status.decisionDate ? { label: shortDate(mc.record.status.decisionDate, pl) } : {}), ...(mc.record.status.nature ? { nature: mc.record.status.nature } : {}) } } : {}),
+    waiting: waiting.length,
+    ...(first ? { update: { lawyer: first.lawyerName ?? "", note: first.draft.note ?? "", ...(first.draft.nextDate ? { nextLabel: shortDate(first.draft.nextDate, pl) } : {}) } } : {}),
+  };
+}

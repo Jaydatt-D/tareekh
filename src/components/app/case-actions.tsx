@@ -42,11 +42,14 @@ export function ListenButton({
   lang,
   audioUrl,
   cnr,
+  quiet,
 }: {
   text: string;
   lang: Lang;
   audioUrl?: string;
   cnr?: string;
+  /** A small outlined button, for a page's top bar. */
+  quiet?: boolean;
 }) {
   const [playing, setPlaying] = useState(false);
   // The phone would not play it without another tap: the label says so.
@@ -115,9 +118,13 @@ export function ListenButton({
         setPlaying(false);
         setBlocked(spoken === "blocked");
       }}
-      className="press inline-flex h-11 items-center gap-2 rounded-lg bg-stamp px-5 font-semibold text-stamp-foreground hover:bg-stamp/90"
+      className={
+        quiet
+          ? "press inline-flex h-10 items-center gap-2 rounded-lg border bg-sheet px-3.5 text-sm font-medium text-ink hover:bg-ledger print:hidden"
+          : "press inline-flex h-11 items-center gap-2 rounded-lg bg-stamp px-5 font-semibold text-stamp-foreground hover:bg-stamp/90"
+      }
     >
-      <Volume2 className="size-5" aria-hidden />{" "}
+      <Volume2 className={quiet ? "size-4" : "size-5"} aria-hidden />{" "}
       {playing ? l.stop : blocked ? l.tapToListen : l.replay}
     </button>
   );

@@ -9,7 +9,7 @@ type Props = { searchParams: Promise<{ lang?: string }> };
 export default async function AddCasePage({ searchParams }: Props) {
   const { lang } = await searchParams;
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
+    <div className="mx-auto w-full max-w-6xl px-4 pt-6 pb-16 sm:px-6 sm:pt-8 lg:px-10">
       <AddCase lang={isLang(lang) ? lang : undefined} />
     </div>
   );

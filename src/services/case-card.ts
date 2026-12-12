@@ -53,6 +53,8 @@ export type CaseCard = {
   journey: { steps: { stage: StageCode; name: string; means: string }[]; index: number; courtIndex: number; byYou: boolean; done: boolean; detour?: string; typical?: string };
   disposed?: { date?: string; label?: string; nature?: string; byYou?: boolean };
   latestOrder?: { date: string; label: string; text: string; plain?: string };
+  /** The court's orders on record, newest first (the case page's Papers). */
+  papers: { date: string; label: string; kind: "interim" | "final"; text?: string }[];
   /** Hearing-day help: courtroom, rough time, what to bring. */
   hearingDay?: { title: string; lines: string[]; ask: string };
   /** Newest first. by: "you" for days only the person's diary has; gapDays: days since the date before. */
@@ -133,6 +135,7 @@ export async function caseCard(record: CaseRecord, lang: Lang, opts: { outdated?
       ? { date: record.status.decisionDate, label: record.status.decisionDate ? shortDate(record.status.decisionDate, pl) : undefined, nature: record.status.nature, ...(view.decidedBy ? { byYou: true } : {}) }
       : undefined,
     hearingDay: hearingDay(record, pl),
+    papers: [...record.orders].reverse().map((o) => ({ date: o.date, label: shortDate(o.date, pl), kind: o.kind, ...(o.text ? { text: o.text } : {}) })),
     latestOrder: order?.text ? { date: order.date, label: shortDate(order.date, pl), text: order.text, plain: plainOrder(order.text, pl) } : undefined,
     timeline: timeline(record, pl),
     // "also": other names for the same step ("evidence" is the plaintiff's

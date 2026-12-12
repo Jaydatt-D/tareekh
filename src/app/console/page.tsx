@@ -1,217 +1,417 @@
 import Link from "next/link";
+import { Bell, BellRing, CircleCheck, FolderOpen, MessagesSquare, Radar, ShieldCheck, Sparkles, Timer, TriangleAlert } from "lucide-react";
 import { todayIst } from "@/core/speech/format";
-import { ArrowRight, BellRing, CircleCheck, FolderOpen, HandHelping, MessagesSquare, Radar, ShieldCheck, Sparkles, Timer, TriangleAlert } from "lucide-react";
+import { isLang, LANGS } from "@/core/i18n/languages";
 import { LADDER_ORDER } from "@/adapters";
 import { ladderStatus, type ProviderStatus } from "@/platform/registry";
+import { assist } from "@/platform/repositories/assist";
 import { cases } from "@/platform/repositories/cases";
+import { outbox } from "@/platform/repositories/outbox";
+import { turns, type TurnLog } from "@/platform/repositories/turns";
 import { overview } from "@/services/console-service";
-import { ActionButton } from "@/components/console/actions";
-import { daysBetween, Dot, Empty, fmtTime, PageTitle, Panel, Pill, relDay, Stat } from "@/components/console/ui";
+import { lastUsageLow } from "@/services/usage-service";
+import { ActionButton, AutoRefresh, RetryAll } from "@/components/console/actions";
+import { AnimatedNumber } from "@/components/console/animated-number";
+import { Bars, btn, Card, DateTile, HBars, lastDays, perDay, Seg, Tag } from "@/components/console/kit";
+import { TopActions } from "@/components/console/topbar";
+import { daysBetween, Empty, fmtClock, fmtDate, fmtTime, istDay, PageTitle } from "@/components/console/ui";
 import { cn } from "@/lib/utils";
 import { consoleAllowed } from "@/app/console/guard";
 
 export const dynamic = "force-dynamic";
 
-const EVENT_LABEL: Record<string, string> = {
-  first_seen: "First looked up",
-  next_date_changed: "Next date changed",
-  new_hearing: "New hearing recorded",
-  new_order: "New order",
-  disposed: "Case disposed",
-  stage_changed: "Stage changed",
+const EVENT: Record<string, { label: string; tone: "marigold" | "soft" | "ledger" }> = {
+  first_seen: { label: "First seen", tone: "ledger" },
+  next_date_changed: { label: "New date", tone: "marigold" },
+  new_hearing: { label: "New hearing", tone: "marigold" },
+  new_order: { label: "New order", tone: "soft" },
+  disposed: { label: "Disposed", tone: "ledger" },
+  stage_changed: { label: "New stage", tone: "soft" },
 };
 
-const CAPABILITY: Record<string, string> = { stt: "Listening", llm: "Understanding", tts: "Speaking", courts: "Case records", messaging: "Reminders" };
-/** Providers that keep Tareekh working but are a stand-in for the real thing. */
-const STAND_IN = new Set(["sample", "outbox", "rules", "browser"]);
+/** The five steps of a conversation, in the order they happen. */
+const STEPS: { cap: "stt" | "llm" | "courts" | "tts" | "messaging"; label: string }[] = [
+  { cap: "stt", label: "Listening" },
+  { cap: "llm", label: "Understanding" },
+  { cap: "courts", label: "Case records" },
+  { cap: "tts", label: "Speaking" },
+  { cap: "messaging", label: "Reminders" },
+];
 
-type Attention = { tone: "bad" | "warn"; icon: React.ReactNode; text: string; detail: string; href: string; cta: string };
+/** The time this request is served (a server page renders once per request). */
+const clock = () => Date.now();
 
-function serving(list: ProviderStatus[]): { label: string; tone: "good" | "warn" | "bad"; note: string } {
-  const ready = list.filter((p) => p.state === "ready");
-  const active = ready.find((p) => !p.free) ?? ready.find((p) => p.free);
-  if (!active) return { label: "Nothing available", tone: "bad", note: "down" };
-  const shaky = list.some((p) => p.state === "circuit_open" || p.state === "degraded");
-  if (STAND_IN.has(active.id)) return { label: active.label, tone: "warn", note: "fallback" };
-  return { label: active.label, tone: shaky ? "warn" : "good", note: shaky ? "a provider is failing" : "live" };
+const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+/** "Two", "Three"… up to ten, then the number: how the overview's cards count. */
+const say = (n: number) => WORDS[n] ?? n.toLocaleString("en-IN");
+
+function waited(iso: string, now: number): string {
+  const min = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  return h < 48 ? `${h} h ${min % 60} min` : `${Math.floor(h / 24)} days`;
 }
 
-export default async function ConsoleOverview() {
-  if (!(await consoleAllowed())) return null;
-  const o = await overview();
-  const today = todayIst();
-  const upcoming = (await cases.list({ trackedOnly: true, limit: 50 }))
-    .filter((c) => c.record.nextHearing && c.record.nextHearing.date >= today)
-    .slice(0, 8);
-  const ladder = ladderStatus({ stt: LADDER_ORDER.stt, tts: LADDER_ORDER.tts, llm: LADDER_ORDER.llm, courts: LADDER_ORDER.courts, messaging: LADDER_ORDER.messaging });
-  const ms = (n?: number) => (n === undefined ? "—" : n < 1000 ? `${n} ms` : `${(n / 1000).toFixed(1)} s`);
+/** "+12% on yesterday", from yesterday's count and today's. */
+function onYesterday(today: number, yesterday: number): string {
+  if (yesterday === 0) return today === 0 ? "None yesterday either" : "None yesterday";
+  const pct = Math.round(((today - yesterday) / yesterday) * 100);
+  return pct === 0 ? "Same as yesterday" : `${pct > 0 ? "+" : "−"}${Math.abs(pct)}% on yesterday`;
+}
+/** Providers that keep Tareekh working but stand in for the real thing. */
+const STAND_IN = new Set(["sample", "outbox", "rules", "browser"]);
 
-  // One place for everything that needs a person: most urgent first.
+const RANGES = { today: { label: "Today", days: 1 }, "7d": { label: "7 days", days: 7 }, "30d": { label: "30 days", days: 30 } } as const;
+type Range = keyof typeof RANGES;
+
+function activeIndex(cap: string, list: ProviderStatus[]): number {
+  const paid = list.findIndex((p) => !p.free && (p.state === "ready" || p.state === "degraded"));
+  if (paid >= 0) return paid;
+  return cap === "courts" ? list.findIndex((p) => p.id === "sample") : list.findIndex((p) => p.free);
+}
+
+const ms = (n?: number) => (n === undefined ? "—" : n < 1000 ? `${Math.round(n)} ms` : `${(n / 1000).toFixed(1)} s`);
+function median(values: number[]): number | undefined {
+  if (!values.length) return undefined;
+  const s = [...values].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)];
+}
+
+function StatTile({ icon, label, value, hint, bars, warn }: { icon: React.ReactNode; label: string; value: React.ReactNode; hint: React.ReactNode; bars: number[]; warn?: boolean }) {
+  return (
+    <div className="flex min-w-0 flex-col justify-between gap-4 p-5">
+      <div>
+        <p className="label flex items-center gap-2 [&_svg]:size-3.5">
+          {icon}
+          {label}
+        </p>
+        <p className="display tnum mt-3 text-[2.75rem] leading-none text-ink">{value}</p>
+        <p className={cn("mt-2 text-[0.8125rem] text-ink2", warn && "font-medium text-verm")}>{hint}</p>
+      </div>
+      <Bars values={bars} />
+    </div>
+  );
+}
+
+export default async function ConsoleOverview({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  if (!(await consoleAllowed())) return null;
+  const sp = await searchParams;
+  const range: Range = sp.range === "7d" || sp.range === "30d" ? sp.range : "today";
+  const today = todayIst();
+  const o = await overview();
+  const days = lastDays(7);
+  // From IST midnight, `n` days back including today.
+  const startOf = (n: number) => new Date(Date.parse(`${today}T00:00:00+05:30`) - (n - 1) * 86_400_000).toISOString();
+  const from = startOf(RANGES[range].days);
+  const [recent, all, tracked, events, waiting] = await Promise.all([
+    turns.since(startOf(Math.max(RANGES[range].days, 7))).catch((): TurnLog[] => []),
+    outbox.list({ limit: 1000 }).catch(() => []),
+    cases.list({ trackedOnly: true, limit: 60 }),
+    cases.events({ limit: 300 }).catch(() => []),
+    assist.list("open").catch(() => []),
+  ]);
+  const now = clock();
+  const titleOf = new Map(tracked.map(({ record: r }) => [r.cnr, r.petitioners[0] && r.respondents[0] ? `${r.petitioners[0].name} v. ${r.respondents[0].name}` : r.cnr]));
+  const inRange = recent.filter((t) => t.createdAt >= from);
+  const sessions = new Set(inRange.map((t) => t.sessionId)).size;
+  const isAnswer = (t: TurnLog) => t.replyKind === "answer";
+  const isAdvice = (t: TurnLog) => t.replyKind === "advice" || t.replyKind === "legal_help";
+  const answered = inRange.filter(isAnswer).length;
+  const answeredSessions = new Set(inRange.filter(isAnswer).map((t) => t.sessionId)).size;
+  const advice = inRange.filter(isAdvice).length;
+  const timings = inRange.map((t) => t.timings.total).filter((n): n is number => typeof n === "number");
+  const delivered = all.filter((m) => (m.status === "sent" || m.status === "simulated") && m.sentAt && m.sentAt >= from);
+  const failed = all.filter((m) => m.status === "failed");
+  const rangeWord = range === "today" ? "today" : `in the last ${RANGES[range].label}`;
+  const dayOf = (t: TurnLog) => istDay(t.createdAt);
+
+  const spark = {
+    sessions: days.map((d) => new Set(recent.filter((t) => dayOf(t) === d.day).map((t) => t.sessionId)).size),
+    answers: perDay(recent.filter(isAnswer), dayOf, days),
+    tracked: perDay(events.filter((e) => e.type === "first_seen"), (e) => istDay(e.detectedAt), days),
+    reminders: perDay(all.filter((m) => m.sentAt && m.status !== "failed"), (m) => (m.sentAt ? istDay(m.sentAt) : undefined), days),
+    advice: perDay(recent.filter(isAdvice), dayOf, days),
+    median: days.map((d) => median(recent.filter((t) => dayOf(t) === d.day).map((t) => t.timings.total).filter((n): n is number => typeof n === "number")) ?? 0),
+  };
+
+  const upcoming = tracked.filter((c) => c.record.nextHearing && c.record.nextHearing.date >= today).slice(0, 5);
+  const ladder = ladderStatus({ stt: LADDER_ORDER.stt, tts: LADDER_ORDER.tts, llm: LADDER_ORDER.llm, courts: LADDER_ORDER.courts, messaging: LADDER_ORDER.messaging });
+
+  const byLang: Record<string, number> = {};
+  for (const t of inRange) byLang[t.lang] = (byLang[t.lang] ?? 0) + 1;
+  const langRows = Object.entries(byLang)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([lang, n]) => ({
+      key: lang,
+      value: n,
+      label: isLang(lang) ? (
+        <>
+          {LANGS[lang].english} {lang !== "en" && <span className="text-ink2">{LANGS[lang].native}</span>}
+        </>
+      ) : (
+        lang
+      ),
+    }));
+
+  type Attention = { tone: "verm" | "marigold" | "forest"; text: string; detail: string; action: React.ReactNode };
   const attention: Attention[] = [];
-  if (o.outbox.failed > 0)
+  if (failed.length > 0)
     attention.push({
-      tone: "bad",
-      icon: <BellRing />,
-      text: `${o.outbox.failed} ${o.outbox.failed === 1 ? "reminder" : "reminders"} failed to send`,
-      detail: "Open each one to see the error, then send it again.",
-      href: "/console/outbox",
-      cta: "Open reminders",
+      tone: "verm",
+      text: `${say(failed.length)} ${failed.length === 1 ? "reminder" : "reminders"} did not send`,
+      detail: failed[0]?.error ? `${failed[0].error}. Fix it, then send ${failed.length === 1 ? "it" : "them"} again.` : "Open each one to see the error, then send it again.",
+      action:
+        failed.length <= 10 ? (
+          <RetryAll ids={failed.map((m) => m.id)} label={failed.length === 1 ? "Retry" : failed.length === 2 ? "Retry both" : "Retry all"} />
+        ) : (
+          <Link href="/console/outbox" className={btn.forest}>
+            Retry on Reminders
+          </Link>
+        ),
     });
-  if (o.assistOpen > 0)
+  const queue = waiting.length ? waiting : [];
+  if (o.assistOpen > 0) {
+    const oldest = queue.reduce<string | undefined>((a, r) => (!a || r.createdAt < a ? r.createdAt : a), undefined);
+    const byLang: Record<string, number> = {};
+    for (const r of queue) byLang[r.lang] = (byLang[r.lang] ?? 0) + 1;
+    const [topLang, topN] = Object.entries(byLang).sort((a, b) => b[1] - a[1])[0] ?? [];
+    const many = topLang && topN && topN > 1 && isLang(topLang) ? ` ${say(topN)} in ${LANGS[topLang].english}.` : "";
     attention.push({
-      tone: "warn",
-      icon: <HandHelping />,
-      text: `${o.assistOpen} ${o.assistOpen === 1 ? "person needs" : "people need"} a volunteer to find their case`,
-      detail: "Find the CNR on eCourts and enter it; they get reminders from then on.",
-      href: "/console/assist",
-      cta: "Open the queue",
+      tone: "marigold",
+      text: `${say(o.assistOpen)} ${o.assistOpen === 1 ? "person is" : "people are"} waiting for a volunteer`,
+      detail: oldest ? `${o.assistOpen === 1 ? "They have" : "Oldest has"} waited ${waited(oldest, now)}.${many}` : "Tareekh couldn't find their case twice, or they asked for legal advice.",
+      action: (
+        <Link href="/console/assist" className={btn.outline}>
+          Open queue
+        </Link>
+      ),
     });
+  }
+  for (const low of lastUsageLow())
+    attention.push({
+      tone: "marigold",
+      text: `${low.name} credits are running low`,
+      detail: `${low.headline}.`,
+      action: (
+        <Link href="/console/usage" className={btn.outline}>
+          See usage
+        </Link>
+      ),
+    });
+  const moved = events.find((e) => e.type === "next_date_changed" && now - Date.parse(e.detectedAt) < 86_400_000);
+  if (moved) {
+    const p = moved.payload as { from?: unknown; to?: unknown };
+    attention.push({
+      tone: "forest",
+      text: "Case Watch found a new date",
+      detail: typeof p.from === "string" && typeof p.to === "string" ? `${moved.cnr} moved from ${fmtDate(p.from)} to ${fmtDate(p.to)}.` : `${moved.cnr} has a new next date.`,
+      action: (
+        <Link href={`/case/${moved.cnr}?lang=en`} className={btn.outline}>
+          View case
+        </Link>
+      ),
+    });
+  }
   if (o.errors24h > 0)
     attention.push({
-      tone: "bad",
-      icon: <TriangleAlert />,
+      tone: "verm",
       text: `${o.errors24h} ${o.errors24h === 1 ? "error" : "errors"} logged in the last 24 hours`,
       detail: "The logs show which provider failed and when.",
-      href: "/console/system",
-      cta: "See logs",
+      action: (
+        <Link href="/console/system" className={btn.outline}>
+          See logs
+        </Link>
+      ),
+    });
+  const noDate = tracked.filter((c) => !c.record.nextHearing && !c.record.status.disposed).length;
+  if (noDate > 0)
+    attention.push({
+      tone: "forest",
+      text: `${noDate} tracked ${noDate === 1 ? "case has" : "cases have"} no next date yet`,
+      detail: "Case Watch checks them again every night.",
+      action: (
+        <Link href="/console/cases?view=nodate" className={btn.outline}>
+          See cases
+        </Link>
+      ),
     });
 
-  const courts = serving(ladder.courts);
   return (
     <>
+      <AutoRefresh />
+      <TopActions>
+        <span className="label hidden text-[0.625rem] xl:inline">Updated {fmtClock(new Date().toISOString())} · auto every 5 min</span>
+        <ActionButton url="/api/v1/console/watch" label="Run Case Watch now" variant="outline" icon={<Radar aria-hidden />} />
+      </TopActions>
       <PageTitle
         title="Overview"
-        description="How people are using Tareekh, what needs a person, and which hearings are coming up."
-        actions={<ActionButton url="/api/v1/console/watch" label="Run Case Watch now" variant="signal" icon={<Radar aria-hidden />} />}
+        eyebrow={new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" }).format(new Date(`${today}T00:00:00+05:30`))}
+        description={`What Tareekh did ${range === "today" ? "today" : `in the last ${RANGES[range].label}`}, and what needs a person.`}
+        actions={<Seg label="Range" items={(Object.keys(RANGES) as Range[]).map((r) => ({ href: r === "today" ? "/console" : `/console?range=${r}`, label: RANGES[r].label, active: r === range }))} />}
       />
 
-      {/* Headline numbers */}
-      <section aria-label="Key numbers" className="overflow-hidden rounded-xl border bg-card shadow-soft">
-        <div className="-mr-px -mb-px grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 [&>*]:border-r [&>*]:border-b">
-        <Stat icon={<MessagesSquare />} label="Conversations" value={o.turns.sessions} hint={`${o.turns.turns.toLocaleString("en-IN")} turns`} />
-        <Stat icon={<Sparkles />} label="Answers given" value={o.turns.answered} hint={`${Math.round(o.turns.llmShare * 100)}% used a language model`} />
-        <Stat icon={<FolderOpen />} label="Cases tracked" value={o.cases.tracked} hint={`${o.cases.upcoming7d} hearings in the next 7 days`} />
-        <Stat icon={<BellRing />} label="Reminders sent" value={o.outbox.sent + o.outbox.simulated} hint={`${o.outbox.pending} due · ${o.outbox.failed} failed`} tone={o.outbox.failed ? "warn" : undefined} />
-        <Stat icon={<ShieldCheck />} label="Advice redirected" value={o.turns.adviceDeflected} hint="sent to free legal aid" />
-        <Stat icon={<Timer />} label="Median reply" value={ms(o.turns.p50)} hint={`p95 ${ms(o.turns.p95)}`} />
+      <section aria-label="Key numbers" className="overflow-hidden rounded-2xl border border-rule bg-sheet">
+        <div className="-mr-px -mb-px grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 [&>*]:border-r [&>*]:border-b [&>*]:border-rule">
+          <StatTile
+            icon={<MessagesSquare aria-hidden />}
+            label="Conversations"
+            value={<AnimatedNumber value={sessions} />}
+            hint={range === "today" ? onYesterday(spark.sessions[6] ?? 0, spark.sessions[5] ?? 0) : `${inRange.length.toLocaleString("en-IN")} turns ${rangeWord}`}
+            bars={spark.sessions}
+          />
+          <StatTile icon={<Sparkles aria-hidden />} label="Answers given" value={<AnimatedNumber value={answered} />} hint={`${sessions ? Math.round((answeredSessions / sessions) * 100) : 0}% of conversations`} bars={spark.answers} />
+          <StatTile icon={<FolderOpen aria-hidden />} label="Cases tracked" value={<AnimatedNumber value={o.cases.tracked} />} hint={`+${spark.tracked.reduce((a, b) => a + b, 0)} this week`} bars={spark.tracked} />
+          <StatTile
+            icon={<BellRing aria-hidden />}
+            label="Reminders sent"
+            value={<AnimatedNumber value={delivered.length} />}
+            hint={failed.length ? `${failed.length} failed, see below` : `${o.outbox.pending} due next`}
+            warn={failed.length > 0}
+            bars={spark.reminders}
+          />
+          <StatTile icon={<ShieldCheck aria-hidden />} label="Advice redirected" value={<AnimatedNumber value={advice} />} hint="Sent to 15100 or a volunteer" bars={spark.advice} />
+          <StatTile icon={<Timer aria-hidden />} label="Median reply" value={ms(median(timings))} hint="Listening to speaking" bars={spark.median} />
         </div>
-      </section>
-
-      {/* Needs attention */}
-      <section aria-labelledby="attention-h" className={cn("mt-6 overflow-hidden rounded-xl border shadow-soft", attention.length ? "border-signal/60 bg-card" : "bg-card")}>
-        <div className={cn("flex items-center gap-2.5 px-5 py-3", attention.length && "border-b border-signal bg-amber-soft text-amber-ink")}>
-          {attention.length ? (
-            <span className="size-2.5 rounded-full bg-amber-ink" aria-hidden />
-          ) : (
-            <CircleCheck className="size-5 text-seal" aria-hidden />
-          )}
-          <h2 id="attention-h" className="text-base font-semibold">
-            {attention.length ? `Needs attention (${attention.length})` : "Nothing needs attention right now"}
-          </h2>
-        </div>
-        {attention.length > 0 && (
-          <ul className="divide-y">
-            {attention.map((a) => (
-              <li key={a.href + a.text} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
-                <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg [&_svg]:size-[1.15rem]", a.tone === "bad" ? "bg-tareekh/10 text-tareekh" : "bg-amber-soft text-amber-ink")} aria-hidden>
-                  {a.icon}
-                </span>
-                <div className="min-w-0 flex-1 basis-64">
-                  <p className="font-semibold">{a.text}</p>
-                  <p className="text-sm text-muted-foreground">{a.detail}</p>
-                </div>
-                <Link href={a.href} className="press inline-flex h-9 items-center gap-1.5 rounded-lg border bg-card px-3 text-sm font-medium text-stamp hover:bg-stamp-soft">
-                  {a.cta}
-                  <ArrowRight className="size-4" aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
       </section>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        {/* Upcoming hearings as an agenda */}
-        <Panel title="Upcoming hearings" count={upcoming.length} action={<Link href="/console/cases" className="text-sm font-medium text-stamp hover:underline">All cases</Link>}>
-          {upcoming.length === 0 ? (
-            <Empty>No tracked case has a hearing coming up. Cases are tracked once someone asks for a reminder or confirms their case.</Empty>
+        <section aria-labelledby="attention-h" className="min-w-0 overflow-hidden rounded-2xl border border-rule bg-sheet">
+          <div className="flex min-h-13 items-center gap-2.5 border-b border-rule px-5 py-3">
+            {attention.length ? <TriangleAlert className="size-4.5 text-ink2" aria-hidden /> : <CircleCheck className="size-5 text-forest" aria-hidden />}
+            <h2 id="attention-h" className="flex items-center gap-2 text-[0.9375rem] font-semibold">
+              {attention.length ? "Needs attention" : "Nothing needs attention right now"}
+              {attention.length > 0 && <span className="tnum rounded-full bg-ledger px-2 text-xs font-medium text-ink2">{attention.length}</span>}
+            </h2>
+          </div>
+          {attention.length === 0 ? (
+            <Empty>Failed reminders, people waiting for a volunteer and errors show up here.</Empty>
           ) : (
-            <ol className="divide-y">
+            <ul className="divide-y divide-rule">
+              {attention.map((a) => (
+                <li key={a.text} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+                  <span className={cn("w-1 self-stretch rounded-full", a.tone === "verm" ? "bg-verm" : a.tone === "marigold" ? "bg-marigold" : "bg-forest")} aria-hidden />
+                  <div className="min-w-0 flex-1 basis-56">
+                    <p className="text-[0.9375rem] font-semibold">{a.text}</p>
+                    <p className="line-clamp-2 text-[0.8125rem] text-ink2">{a.detail}</p>
+                  </div>
+                  {a.action}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="upcoming-h" className="min-w-0 overflow-hidden rounded-2xl border border-rule bg-sheet">
+          <div className="flex min-h-13 items-center justify-between gap-2 border-b border-rule px-5 py-3">
+            <h2 id="upcoming-h" className="text-[0.9375rem] font-semibold">
+              Upcoming hearings
+            </h2>
+            <Link href="/console/cases?view=week" className="text-[0.8125rem] font-semibold text-forest hover:underline">
+              All cases
+            </Link>
+          </div>
+          {upcoming.length === 0 ? (
+            <Empty>No tracked case has a hearing coming up.</Empty>
+          ) : (
+            <ol className="divide-y divide-rule">
               {upcoming.map(({ record: r }) => {
                 const date = r.nextHearing!.date;
-                const d = new Date(`${date}T00:00:00+05:30`);
-                const soon = daysBetween(today, date) <= 2;
+                const left = daysBetween(today, date);
+                const note = left <= 1 ? "Reminder goes out today" : "Reminder set";
                 return (
-                  <li key={r.cnr} className="flex gap-4 px-5 py-3.5">
-                    <div className={cn("tnum flex w-14 shrink-0 flex-col items-center rounded-lg border py-1.5 leading-none", soon ? "border-transparent bg-amber-soft [&>span]:text-amber-ink" : "bg-muted/50")}>
-                      <span className="text-[0.8125rem] font-medium text-muted-foreground">{d.toLocaleDateString("en-IN", { month: "short", timeZone: "Asia/Kolkata" })}</span>
-                      <span className="mt-1 text-xl font-semibold text-ink">{d.toLocaleDateString("en-IN", { day: "numeric", timeZone: "Asia/Kolkata" })}</span>
-                      <span className="mt-1 text-[0.8125rem] text-muted-foreground">{d.toLocaleDateString("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" })}</span>
-                    </div>
+                  <li key={r.cnr} className="flex items-center gap-3.5 px-5 py-3">
+                    <DateTile date={date} tone={left <= 2 ? "marigold" : "ledger"} />
                     <div className="min-w-0 flex-1">
-                      <p className={cn("text-sm font-semibold", soon ? "text-ink" : "text-stamp")}>
-                        {soon && <span className="mr-1.5 inline-block size-2 rounded-full bg-signal align-middle" aria-hidden />}
-                        {relDay(today, date)}
-                      </p>
-                      <Link href={`/case/${r.cnr}?lang=en`} className="mt-0.5 block font-semibold hover:text-stamp hover:underline">
-                        {r.petitioners[0]?.name} vs {r.respondents[0]?.name}
+                      <Link href={`/case/${r.cnr}?lang=en`} className="block truncate text-[0.9375rem] font-semibold hover:text-forest hover:underline">
+                        {r.petitioners[0]?.name} v. {r.respondents[0]?.name}
                       </Link>
-                      <p className="truncate text-sm text-muted-foreground">
-                        <span className="tnum">{r.cnr}</span> · {r.court.name}
-                      </p>
+                      <p className="truncate text-[0.8125rem] text-ink2">{r.court.name}</p>
                     </div>
-                    <div className="hidden shrink-0 sm:block">
-                      {r.source.kind !== "sample" && <Pill value={r.source.kind} />}
-                    </div>
+                    <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", left <= 1 ? "bg-verm-soft text-verm" : "text-ink2")} title={note}>
+                      <Bell className="size-4" aria-hidden />
+                      <span className="sr-only">{note}</span>
+                    </span>
                   </li>
                 );
               })}
             </ol>
           )}
-        </Panel>
-
-        <div className="min-w-0 space-y-6">
-          <Panel title="What is serving each step" action={<Link href="/console/system" className="text-sm font-medium text-stamp hover:underline">Full ladder and logs</Link>}>
-            <ul className="divide-y">
-              {Object.entries(ladder).map(([cap, list]) => {
-                const s = cap === "courts" ? courts : serving(list);
-                return (
-                  <li key={cap} className="flex items-center justify-between gap-3 px-5 py-3">
-                    <Dot tone={s.tone}>
-                      <span className="font-medium">{CAPABILITY[cap] ?? cap}</span>
-                    </Dot>
-                    <span className="min-w-0 text-right text-sm">
-                      <span className="block truncate">{s.label}</span>
-                      <span className={cn("text-[0.8125rem]", s.tone === "good" ? "text-seal" : s.tone === "warn" ? "text-amber" : "text-tareekh")}>{s.note}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </Panel>
-
-          <Panel title="Recent case changes">
-            {o.recentEvents.length === 0 ? (
-              <Empty>Changes found by Case Watch will appear here.</Empty>
-            ) : (
-              <ol className="relative px-5 py-3 before:absolute before:inset-y-5 before:left-[1.6rem] before:w-px before:bg-border">
-                {o.recentEvents.map((e) => (
-                  <li key={e.id} className="relative flex gap-3 py-2">
-                    <span className="relative z-10 mt-1.5 size-2.5 shrink-0 rounded-full border-2 border-card bg-stamp ring-1 ring-stamp/40" aria-hidden />
-                    <div className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
-                      <span className="min-w-0">
-                        <span className="font-medium">{EVENT_LABEL[e.type] ?? e.type}</span>
-                        <span className="tnum block text-sm text-muted-foreground">{e.cnr}</span>
-                      </span>
-                      <span className="tnum text-sm whitespace-nowrap text-muted-foreground">{fmtTime(e.detectedAt)}</span>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </Panel>
-        </div>
+        </section>
       </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Card title="What is serving each step" aside={<Link href="/console/system" className="text-[0.8125rem] font-semibold text-forest hover:underline">Full ladder</Link>}>
+          <ul className="space-y-3">
+            {STEPS.map(({ cap, label }) => {
+              const list = ladder[cap] ?? [];
+              const at = activeIndex(cap, list);
+              const active = list[at];
+              return (
+                <li key={cap} className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-3">
+                  <span className="label text-[0.625rem]">{label}</span>
+                  <ol className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    {list.slice(0, 4).map((p, i) => (
+                      <li key={p.id} className="flex items-center gap-1.5">
+                        {i > 0 && (
+                          <span className="text-[0.75rem] text-ink2" aria-hidden>
+                            ›
+                          </span>
+                        )}
+                        <span
+                          className={cn(
+                            "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[0.75rem] font-medium whitespace-nowrap",
+                            i === at ? (STAND_IN.has(p.id) && cap === "messaging" ? "border border-marigold bg-marigold-soft text-ink" : "bg-forest text-on-forest") : "border border-dashed border-rule text-ink2",
+                          )}
+                          title={i === at ? "Serving now" : p.state === "key_not_set" ? "Key not set" : "Standby"}
+                        >
+                          {i === at && <span className="live-dot size-1.5 rounded-full bg-marigold text-marigold" aria-hidden />}
+                          {p.label}
+                          {i === at && <span className="sr-only"> (serving now)</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                  <span className="tnum font-mono text-[0.6875rem] text-ink2">{active?.lastLatencyMs !== undefined ? ms(active.lastLatencyMs) : "—"}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+
+        <Card title="Conversations by language" aside={<span className="label text-[0.625rem]">{RANGES[range].label}</span>}>
+          {langRows.length === 0 ? <Empty>No conversations {rangeWord} yet.</Empty> : <HBars rows={langRows} />}
+        </Card>
+      </div>
+
+      <Card title="Recent case changes" className="mt-6" aside={<span className="label text-[0.625rem]">Found by Case Watch</span>}>
+        {o.recentEvents.length === 0 ? (
+          <Empty>Changes found by Case Watch will appear here.</Empty>
+        ) : (
+          <ol className="divide-y divide-rule">
+            {o.recentEvents.map((e) => {
+              const ev = EVENT[e.type] ?? { label: e.type, tone: "ledger" as const };
+              const p = e.payload as { to?: unknown; from?: unknown };
+              return (
+                <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+                  <Tag tone={ev.tone} className="min-w-24 justify-center">
+                    {ev.label}
+                  </Tag>
+                  <Link href={`/case/${e.cnr}?lang=en`} className="text-[0.875rem] font-medium hover:text-forest hover:underline" title={e.cnr}>
+                    {titleOf.get(e.cnr) ?? <span className="tnum font-mono text-[0.8125rem]">{e.cnr}</span>}
+                  </Link>
+                  {typeof p.to === "string" && (
+                    <span className="tnum text-[0.8125rem] text-ink2">
+                      · {typeof p.from === "string" ? `${fmtDate(p.from)} → ${fmtDate(p.to)}` : fmtDate(p.to)}
+                    </span>
+                  )}
+                  <span className="tnum ml-auto font-mono text-[0.6875rem] text-ink2">{fmtTime(e.detectedAt)}</span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </Card>
     </>
   );
 }

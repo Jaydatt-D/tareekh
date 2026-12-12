@@ -15,13 +15,18 @@
 // and the person was speaking, the mic re-opens by itself: no reading needed.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { History, PanelRightOpen, SquarePen, Volume2, WifiOff } from "lucide-react";
+import { FolderOpen, History, PanelRightOpen, SquarePen, UserPlus, Volume2, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import type { TurnResult } from "@/services/turn-service";
 import type { OfflinePack } from "@/services/offline-pack";
 import { offlineKey } from "@/core/offline-key";
 import type { Lang, PhraseLang } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
+import { ASK } from "@/core/i18n/ask-words";
+import { shortDate } from "@/core/speech/format";
+import { CaseTopActions } from "@/components/app/case-top-actions";
+import { forgetAllCases, type RecentCase } from "@/components/app/recent-cases";
+import { newSession } from "@/components/app/session";
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { CaseFile } from "@/components/app/case-file";
@@ -35,7 +40,7 @@ import { Button } from "@/components/ui/button";
 import { LanguageButton, LanguageSheet } from "@/components/app/language-sheet";
 import { browserRecognize, browserSpeechSupported, MicDeniedError, micSupported, readTurn, recordUtterance, speak, stopSpeaking, unlockAudio, type ListenHandle, type Spoken } from "@/components/app/voice-io";
 import { recentCases, rememberCase } from "@/components/app/recent-cases";
-import { chatForCase, listChats, removeChat, saveChat, titleFor, type SavedChat } from "@/components/app/chats";
+import { chatForCase, listChats, OPEN_CHAT, removeChat, saveChat, titleFor, type SavedChat } from "@/components/app/chats";
 import { ChatList } from "@/components/app/chat/chat-list";
 import { shrinkPhoto } from "@/components/app/shrink-photo";
 import { announceLink, sessionId } from "@/components/app/session";
@@ -45,7 +50,7 @@ import { cn } from "@/lib/utils";
 const restUrls = new WeakMap<object, Promise<string | null>>();
 
 type HistoryLine = { at: string; channel: string; who: "you" | "tareekh"; text: string };
-type Capabilities = { serverStt: boolean; serverTts: boolean };
+type Capabilities = { serverStt: boolean; serverTts: boolean; liveCourts?: boolean };
 type TurnInput = { text?: string; audio?: Blob; image?: File; action?: string; choice?: string; source?: string; cnr?: string };
 /** A case the server accepts as a chat's case: a court CNR, or one the person added (PAPER-…). */
 const isCourtCnr = (cnr: string | undefined): cnr is string => Boolean(cnr && /^(?:[A-Z]{4}\d{12}|PAPER-[A-F0-9]{10})$/.test(cnr));
@@ -100,6 +105,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const [listedFrom, setListedFrom] = useState("");
   // A case page's "new question": the case to open once the screen is ready.
   const [askCase, setAskCase] = useState<string | null>(null);
+  const [askChat, setAskChat] = useState<string | null>(null);
   const langButtonWrap = useRef<HTMLSpanElement>(null);
   const closeLang = useCallback(() => {
     setLangOpen(false);
@@ -133,6 +139,18 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const relisten = useRef<number | undefined>(undefined);
 
   const l = ui(lang);
+  const a = ASK[lang];
+  // The laptop top bar's "new person" question, open or not.
+  const [askingFresh, setAskingFresh] = useState(false);
+  // The cases saved on this device, for the side panel; read again after each answer.
+  const [others, setOthers] = useState<RecentCase[]>([]);
+  // Seconds since the mic opened, shown while listening.
+  const [secs, setSecs] = useState(0);
+  // The phase, for key handlers set up once.
+  const phaseRef = useRef<Phase>("idle");
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
   const latest = useMemo(() => [...messages].reverse().find((m) => m.turn)?.turn, [messages]);
   const caseTurn = useMemo(() => [...messages].reverse().find((m) => m.turn?.card)?.turn, [messages]);
   // The newest answer is shown large and keeps its buttons; older ones step back.
@@ -202,6 +220,13 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       url.searchParams.delete("case");
       window.history.replaceState(null, "", url.pathname + url.search + url.hash);
       if (isCourtCnr(caseParam)) setAskCase(caseParam);
+    }
+    // ?chat= (the sidebar's list, from another page): that chat, reopened.
+    const chatParam = url.searchParams.get("chat");
+    if (chatParam !== null) {
+      url.searchParams.delete("chat");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      setAskChat(chatParam);
     }
     setChats(listChats());
     void checkLinked();
@@ -381,7 +406,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       const timer = window.setTimeout(() => ctrl.abort(), input.image ? 45_000 : 25_000);
       // What was asked; a recording shows "…" until its words come back.
       const asked = shown ? nextId.current++ : undefined;
-      if (shown) setMessages((prev) => [...prev, { id: asked!, who: "you", text: shown, lang }]);
+      if (shown) setMessages((prev) => [...prev, { id: asked!, who: "you", text: shown, lang, at: new Date().toISOString() }]);
       setPhase("thinking");
       const form = new FormData();
       form.set("sessionId", sid.current);
@@ -440,6 +465,8 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       if (!fresh()) return false;
       confirming.current = turn.confirm?.cnr;
       setLang(turn.lang);
+      // The person's words were in the language the answer came back in.
+      if (asked !== undefined) setMessages((prev) => prev.map((m) => (m.id === asked ? { ...m, lang: turn.lang } : m)));
       push({ who: "tareekh", text: turn.text, lang: turn.lang, turn, focus: fromList && focusFree(thread.current) });
       if (turn.card) rememberCase(turn.card, turn.lang);
       if (isCourtCnr(turn.card?.cnr)) chatCnr.current = turn.card.cnr;
@@ -577,6 +604,27 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     [leaveChat, pinned],
   );
 
+  // The sidebar's conversations: open one, or start afresh, from beside the page.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const id = (e as CustomEvent<string | undefined>).detail;
+      const kept = id ? listChats().find((c) => c.id === id) : undefined;
+      if (kept) openChat(kept);
+      else newChat();
+    };
+    window.addEventListener(OPEN_CHAT, on);
+    return () => window.removeEventListener(OPEN_CHAT, on);
+  }, [newChat, openChat]);
+
+  // A chat asked for in the address (?chat=), once the first load is done.
+  useEffect(() => {
+    if (!askChat) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAskChat(null);
+    const kept = listChats().find((c) => c.id === askChat);
+    if (kept) openChat(kept);
+  }, [askChat, openChat]);
+
   const deleteChat = (id: string) => {
     removeChat(id);
     setChats(listChats());
@@ -596,6 +644,48 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     usedVoice.current = false;
     void send({ action: "open_case", cnr: askCase, source: "typed" }, title ?? askCase);
   }, [askCase, openChat, send]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOthers(recentCases());
+  }, [messages.length]);
+
+  // The listening clock: from 0:00 each time the mic opens.
+  useEffect(() => {
+    if (phase !== "listening") return;
+    const start = performance.now();
+    const tick = window.setInterval(() => setSecs(Math.floor((performance.now() - start) / 1000)), 250);
+    return () => {
+      window.clearInterval(tick);
+      setSecs(0);
+    };
+  }, [phase]);
+
+  // Laptops: hold Space to speak, let go to stop. Not while typing in a box or on a button.
+  useEffect(() => {
+    let held = false;
+    const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(el.tagName) || el.getAttribute("role") === "button");
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || e.repeat || e.altKey || e.ctrlKey || e.metaKey || typing(e.target) || document.querySelector("[role=dialog]")) return;
+      e.preventDefault();
+      if (phaseRef.current !== "idle" && phaseRef.current !== "speaking") return;
+      held = true;
+      unlockAudio();
+      startListeningRef.current();
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || !held) return;
+      held = false;
+      e.preventDefault();
+      if (phaseRef.current === "listening") startListeningRef.current();
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, []);
 
   const pickLang = (next: PhraseLang | null) => {
     setPinned(next);
@@ -649,14 +739,60 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const reopenCase = Boolean(shownCard) && !messages.find((m) => m.id === latestTareekhId)?.turn?.card;
 
   return (
-    <div className="mx-auto flex w-full max-w-[90rem] flex-1 gap-8 px-4 sm:px-6">
+    <div className="mx-auto flex w-full max-w-[90rem] flex-1 gap-8 px-4 sm:px-6 lg:px-10 min-[1400px]:pr-0">
       <h1 className="sr-only">Tareekh: {l.tagline}</h1>
 
       {/* The conversation */}
       <section aria-label={l.conversation} className={cn("relative mx-auto flex w-full max-w-[46rem] min-w-0 flex-1 flex-col", !started && "lg:justify-center")}>
+        {/* Laptops: where you are, where the answers come from, and the case's own buttons. */}
+        <div className={cn("hidden items-center justify-between gap-3 pt-5 pb-1 lg:flex", !started && "lg:absolute lg:inset-x-0 lg:top-0")}>
+          <nav aria-label={l.ask} className="label flex min-w-0 items-center gap-2">
+            <span className="shrink-0">{l.ask}</span>
+            <span aria-hidden>/</span>
+            <span className="truncate text-ink">{started ? titleFor(messages) || l.newQuestion : l.newQuestion}</span>
+            <span className={cn("ml-1 inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 normal-case tracking-normal", capabilities.liveCourts ? "bg-forest-soft text-forest" : "bg-ledger text-ink2")}>
+              <span aria-hidden className={cn("size-1.5 rounded-full", capabilities.liveCourts ? "bg-forest motion-safe:animate-pulse" : "bg-ink2/60")} />
+              {capabilities.liveCourts ? a.live : a.sample}
+            </span>
+          </nav>
+          <div className="flex shrink-0 items-center gap-2">
+            {shownCard ? (
+              <CaseTopActions lang={caseTurn.lang} title={shownCard.title} text={messages.find((m) => m.id === latestTareekhId)?.text ?? shownCard.title} url={`/case/${shownCard.cnr}?lang=${caseTurn.lang}`} remind={false} />
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setAskingFresh((x) => !x)}
+              aria-expanded={askingFresh}
+              className="press inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink2 hover:bg-ledger/70 hover:text-ink"
+            >
+              <UserPlus className="size-4" aria-hidden /> {l.newPerson}
+            </button>
+          </div>
+        </div>
+        {askingFresh && (
+          // A shared laptop passed to the next person: asked once, here, before it happens.
+          <div role="group" aria-label={l.newPerson} className="enter z-10 mt-2 hidden rounded-2xl border bg-sheet p-4 shadow-soft lg:block">
+            <p className="text-[1rem] text-ink">{l.newPersonAsk}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                onClick={() => {
+                  newSession();
+                  forgetAllCases();
+                  window.location.reload();
+                }}
+                className="h-11 rounded-lg px-5"
+              >
+                {l.newPersonYes}
+              </Button>
+              <Button variant="ghost" onClick={() => setAskingFresh(false)} className="h-11 rounded-lg px-5">
+                {l.no}
+              </Button>
+            </div>
+          </div>
+        )}
         {(started || chats.length > 0) && (
           // Older chats, and a new one: always one tap away, just under the header.
-          <div className={cn("z-10 -mx-1 flex items-center justify-between gap-2 px-1 py-2", started ? "sticky top-16 bg-paper" : "lg:absolute lg:inset-x-0 lg:top-2")}>
+          <div className={cn("z-10 -mx-1 flex items-center justify-between gap-2 px-1 py-2", started ? "sticky top-[var(--header-h)] border-b border-rule bg-paper" : "lg:absolute lg:inset-x-0 lg:top-14")}>
             <button
               type="button"
               onClick={() => {
@@ -665,7 +801,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
                 setChatsOpen(true);
               }}
               aria-haspopup="dialog"
-              className="press inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-ink/80 hover:bg-ink/5 hover:text-ink"
+              className="press inline-flex h-10 items-center gap-2 rounded-lg px-3 font-mono text-[0.75rem] tracking-[0.04em] text-ink2 uppercase hover:bg-ledger/70 hover:text-ink"
             >
               <History className="size-4" aria-hidden /> {l.chats}
             </button>
@@ -673,7 +809,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
               <button
                 type="button"
                 onClick={newChat}
-                className="press inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-ink/80 hover:bg-ink/5 hover:text-ink"
+                className="press inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-forest hover:bg-forest-soft"
               >
                 <SquarePen className="size-4" aria-hidden /> {l.newChat}
               </button>
@@ -682,7 +818,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         )}
         <div ref={thread} className={cn("flex-1", !started && "lg:flex-none")} aria-live="polite">
           {claim && (
-            <div className="enter mt-6 rounded-xl border bg-card p-5 shadow-soft" role="alertdialog" aria-label={l.tgContinue}>
+            <div className="enter mt-6 rounded-2xl border bg-sheet p-5 shadow-soft" role="alertdialog" aria-label={l.tgContinue}>
               <p className="text-[1.05rem] text-ink">{l.tgClaimAsk}</p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button onClick={() => void answerClaim(true)} className="h-11 rounded-lg px-6">
@@ -706,18 +842,27 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
                 usedVoice.current = false;
                 send({ action: "sample_order" }, `📄 ${l.sampleOrder}`);
               }}
+              onMic={() => {
+                unlockAudio();
+                void startListening();
+              }}
+              onPhoto={() => {
+                unlockAudio();
+                fileInput.current?.click();
+              }}
+              onType={focusTyping}
             />
           ) : (
             <div className="pt-6 pb-8">
               {earlier.length > 0 && (
                 // What was said before (both channels): the same bubbles, smaller and quieter.
-                <ol className="mb-8 space-y-2 border-b pb-6" aria-label={l.tgLinked}>
+                <ol className="mb-8 space-y-2 border-b border-rule pb-6" aria-label={l.tgLinked}>
                   {earlier.map((m, i) => (
                     <li
                       key={`${m.at}-${i}`}
                       className={cn(
                         "w-fit max-w-[min(85%,34rem)] rounded-2xl px-3.5 py-2 text-sm [overflow-wrap:anywhere]",
-                        m.who === "you" ? "ml-auto rounded-br-md bg-board/85 text-board-ink" : "rounded-tl-md border bg-card text-ink/80",
+                        m.who === "you" ? "ml-auto rounded-br-md bg-ledger text-ink" : "rounded-tl-md border bg-sheet text-ink/80",
                       )}
                     >
                       {m.text}
@@ -740,7 +885,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
                   >
                     {m.turn?.card && m.id === latestTareekhId && (
                       // On wide screens the full case file is already open beside the conversation.
-                      <div className="2xl:hidden">
+                      <div className="min-[1400px]:hidden">
                         <CasePreview card={m.turn.card} lang={m.turn.lang} onOpen={() => setCaseOpen(true)} onRemind={() => sayChip(ui(m.turn!.lang).remind)} />
                       </div>
                     )}
@@ -749,13 +894,14 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
               ))}
               {phase === "listening" && partial && (
                 // Words heard so far: the person's own bubble, still being written.
-                <p className="enter mt-7 ml-auto w-fit max-w-[min(85%,34rem)] rounded-2xl rounded-br-md border border-dashed border-board/40 bg-board/5 px-4 py-3 text-base leading-relaxed text-ink/70 [overflow-wrap:anywhere]">
+                <p className="enter mt-7 ml-auto w-fit max-w-[min(85%,34rem)] rounded-2xl rounded-br-md border border-dashed border-verm/40 bg-verm-soft/40 px-4 py-3 text-base leading-relaxed text-ink/70 [overflow-wrap:anywhere]">
                   {partial}
                 </p>
               )}
               {busy && (
                 <div className="mt-7">
-                  <Typing label={l.thinking} />
+                  {/* About a case already open here: the steps it takes; otherwise the dots. */}
+                  <Typing label={l.thinking} title={caseTurn ? a.lookingUp : undefined} steps={caseTurn ? a.steps : undefined} />
                 </div>
               )}
             </div>
@@ -765,14 +911,14 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         {/* The input bar stays at the bottom edge while the conversation scrolls. */}
         <div className="sticky bottom-0 z-20 -mx-1 bg-gradient-to-t from-paper from-70% to-transparent px-1 pt-6 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
           {!online && (
-            <p className="mb-2 flex items-center gap-2 rounded-lg bg-tareekh/10 px-4 py-2.5 text-[0.95rem] text-tareekh" role="alert">
+            <p className="mb-2 flex items-center gap-2 rounded-lg bg-verm-soft px-4 py-2.5 text-[0.95rem] text-verm" role="alert">
               <WifiOff className="size-4" aria-hidden /> {l.offline}
             </p>
           )}
           {((blocked && !muted) || (reopenCase && shownCard)) && (
             <div className="mb-2 flex flex-wrap items-center gap-2">
               {blocked && !muted && (
-                <button type="button" onClick={playBlocked} lang={blocked.lang} className="press enter inline-flex h-11 items-center gap-2 rounded-lg bg-stamp px-5 font-semibold text-stamp-foreground hover:bg-stamp/90">
+                <button type="button" onClick={playBlocked} lang={blocked.lang} className="press enter inline-flex h-11 items-center gap-2 rounded-lg bg-forest px-5 font-semibold text-on-forest hover:bg-forest/90">
                   <Volume2 className="size-5" aria-hidden /> {ui(blocked.lang).tapToListen}
                 </button>
               )}
@@ -782,9 +928,9 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
                   type="button"
                   onClick={() => setCaseOpen(true)}
                   aria-haspopup="dialog"
-                  className="press inline-flex h-10 max-w-full min-w-0 items-center gap-2 rounded-lg border bg-card px-3.5 text-sm font-medium text-ink/85 shadow-soft hover:border-stamp/40 hover:text-ink 2xl:hidden"
+                  className="press inline-flex h-10 max-w-full min-w-0 items-center gap-2 rounded-lg border bg-sheet px-3.5 text-sm font-medium text-ink/85 shadow-soft hover:border-forest/40 hover:text-ink min-[1400px]:hidden"
                 >
-                  <PanelRightOpen className="size-4 shrink-0 text-stamp" aria-hidden />
+                  <PanelRightOpen className="size-4 shrink-0 text-forest" aria-hidden />
                   <span className="truncate">
                     {l.openCase} · <span lang={caseTurn?.lang}>{shownCard.title}</span>
                   </span>
@@ -822,9 +968,20 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
             labels={l}
             focusKey={focusKey}
           />
-          <p className={cn("mt-2 text-center text-xs font-medium", phase === "listening" ? "text-tareekh" : "text-muted-foreground")} aria-live="polite">
-            {phase === "listening" ? l.listening : phase === "speaking" ? l.speaking : phase === "thinking" ? l.thinking : l.tapToSpeak}
-            <span className="hidden text-muted-foreground/80 sm:inline"> · {l.disclaimer}</span>
+          <p className={cn("mt-2 text-center text-xs font-medium", phase === "listening" ? "text-verm" : "text-ink2")} aria-live="polite">
+            {phase === "listening" ? (
+              <>
+                <span className="tnum">
+                  {a.listeningIn(LANGS[pinned ?? lang].native, !pinned)} · {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
+                </span>
+                <span className="block text-ink2">{a.stopHint}</span>
+              </>
+            ) : (
+              <>
+                {phase === "speaking" ? l.speaking : phase === "thinking" ? l.thinking : l.tapToSpeak}
+                <span className="hidden text-ink2/80 sm:inline"> · {l.disclaimer}</span>
+              </>
+            )}
           </p>
           <input ref={fileInput} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPhoto} />
         </div>
@@ -832,8 +989,44 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
 
       {/* Wide screens: the full case file stays open beside the conversation. */}
       {shownCard && (
-        <aside aria-label={l.caseFile} className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-[30rem] shrink-0 overflow-y-auto py-6 [scrollbar-width:thin] 2xl:block">
-          <CaseFile key={shownCard.cnr + shownCard.next?.date} card={shownCard} lang={caseTurn.lang} onSay={sayChip} />
+        <aside aria-label={l.caseFile} className="sticky top-[var(--header-h)] hidden h-[calc(100dvh-var(--header-h))] w-[25rem] shrink-0 overflow-y-auto border-l border-rule bg-sheet/60 px-6 py-6 [scrollbar-width:thin] min-[1400px]:block 2xl:w-[28rem]">
+          <div className="mb-4 flex items-center justify-between">
+            <p className="label">{l.caseFile}</p>
+          </div>
+          <CaseFile key={shownCard.cnr + shownCard.next?.date} card={shownCard} lang={caseTurn.lang} onSay={sayChip} others={others.filter((c) => c.cnr !== shownCard.cnr)} />
+        </aside>
+      )}
+      {!shownCard && (
+        // Before a case is found: where it will open, and the cases already saved here.
+        <aside aria-label={l.caseFile} className="sticky top-[var(--header-h)] hidden h-[calc(100dvh-var(--header-h))] w-[25rem] shrink-0 overflow-y-auto border-l border-rule bg-sheet/60 px-6 py-6 [scrollbar-width:thin] min-[1400px]:block 2xl:w-[28rem]">
+          <p className="label mb-4">{l.caseFile}</p>
+          <div className="grid place-items-center rounded-2xl border border-dashed px-6 py-12 text-center">
+            <span className="grid size-12 place-items-center rounded-full bg-ledger text-ink2">
+              <FolderOpen className="size-5" aria-hidden />
+            </span>
+            <p className="mt-4 font-semibold text-ink">{a.opensHere}</p>
+            <p className="mt-1.5 max-w-[28ch] text-sm leading-relaxed text-ink2">{a.opensHereText}</p>
+          </div>
+          {others.length > 0 && (
+            <section aria-label={a.otherCases} className="mt-6">
+              <h2 className="label mb-2">{a.otherCases}</h2>
+              <ul className="divide-y divide-rule rounded-2xl border bg-sheet px-4">
+                {others.slice(0, 5).map((c) => (
+                  <li key={c.cnr}>
+                    <a href={`/case/${c.cnr}?lang=${lang}`} className="press -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-3 hover:bg-paper">
+                      <span className="min-w-0">
+                        <span lang={c.lang} className="block truncate text-[0.95rem] font-medium text-ink">
+                          {c.title}
+                        </span>
+                        <span className="block truncate text-xs text-ink2">{c.court}</span>
+                      </span>
+                      <span className="tnum shrink-0 text-sm text-ink2">{c.nextDate ? shortDate(c.nextDate, lang) : a.decided}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </aside>
       )}
 

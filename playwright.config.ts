@@ -13,8 +13,10 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: { baseURL: `http://localhost:${port}`, trace: "retain-on-failure" },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /screens\.spec\.ts/ },
     { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /mobile\.spec\.ts/ },
+    // Pictures of every screen for a pull request; only with SHOTS=1.
+    ...(process.env.SHOTS ? [{ name: "screens", use: { ...devices["Desktop Chrome"] }, testMatch: /screens\.spec\.ts/, retries: 0 }] : []),
   ],
   webServer: {
     command: `npx next start -p ${port}`,

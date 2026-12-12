@@ -5,24 +5,26 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  Tareekh design tokens. Black and white carry the whole product, with no
-  tint of any hue:
-  - Ink, the base. In light mode it is the text and the strong surfaces
-    (buttons, your own words, the date) on white; in dark mode the canvas
-    is a dark grey-black (not jet black) and the strong surfaces are white
-    or a lifted grey.
-  - Yellow, the one colour, with two jobs: "act here, this matters now"
-    (the mic, the next date's "in two days", the step the case is on), and
-    "look at this" (warnings, running low). Text on yellow is always dark.
-  Green and red only say done and wrong. One family, Noto Sans, for all
-  ten scripts and every size; body text is 17px.
+  The Docket: Tareekh as a personal court diary. Paper and ink, one forest
+  green that acts (buttons, the step you are on, done), one marigold that says
+  "this matters now" (the next date, the mic, running low), and vermillion
+  for a deadline or something wrong, set like a court stamp.
+  - Instrument Serif for the big things a person reads first: the date, the
+    case name, the answer.
+  - Instrument Sans for everything else; Geist Mono for small labels, dates
+    and CNRs, in capitals.
+  - Indian scripts fall through to Noto Sans in every role, so all ten
+    languages keep one even voice. Body text stays 17px.
 */
 
 @theme inline {
-  --font-sans: "Noto Sans Variable", "Noto Sans Devanagari Variable", "Noto Sans Bengali Variable", "Noto Sans Tamil Variable", "Noto Sans Telugu Variable", "Noto Sans Gujarati Variable", "Noto Sans Kannada Variable", "Noto Sans Malayalam Variable", "Noto Sans Gurmukhi Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-sans);
-  /* One family everywhere: even "mono" (CNRs, codes) is the same face with even figures. */
-  --font-mono: var(--font-sans);
+  --font-indic: "Noto Sans Devanagari Variable", "Noto Sans Bengali Variable", "Noto Sans Tamil Variable", "Noto Sans Telugu Variable", "Noto Sans Gujarati Variable", "Noto Sans Kannada Variable", "Noto Sans Malayalam Variable", "Noto Sans Gurmukhi Variable", "Noto Sans Variable";
+  --font-sans: "Instrument Sans Variable", var(--font-indic), ui-sans-serif, system-ui, sans-serif;
+  /* The display face: dates, case names, page titles and the spoken answer. */
+  --font-serif: "Instrument Serif", var(--font-indic), ui-serif, Georgia, serif;
+  --font-heading: var(--font-serif);
+  /* Labels, dates, CNRs and codes: small capitals in a mono face. */
+  --font-mono: "Geist Mono Variable", ui-monospace, var(--font-indic), monospace;
 
   /* Type scale: body 17px; nothing a person reads is under 13px. */
   --text-xs: 0.8125rem;
@@ -52,7 +54,19 @@
   --color-amber: var(--amber);
   --color-amber-soft: var(--amber-soft);
   /* Text on a yellow chip or banner: dark in both themes. */
-  --color-amber-ink: #1a1a1a;
+  --color-amber-ink: #17201b;
+  --color-sheet: var(--sheet);
+  --color-ledger: var(--ledger);
+  --color-rule: var(--rule);
+  --color-ink2: var(--ink2);
+  --color-forest: var(--forest);
+  --color-forest-soft: var(--forest-soft);
+  --color-on-forest: var(--on-forest);
+  --color-marigold: var(--marigold);
+  --color-on-marigold: #17201b;
+  --color-verm: var(--verm);
+  --color-verm-soft: var(--verm-soft);
+  --color-marigold-soft: var(--marigold-soft);
 
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -86,7 +100,7 @@
   --shadow-soft: 0 1px 2px color-mix(in srgb, var(--shadow-tint) 6%, transparent), 0 6px 16px -10px color-mix(in srgb, var(--shadow-tint) 22%, transparent);
   --shadow-float: 0 1px 2px color-mix(in srgb, var(--shadow-tint) 7%, transparent), 0 20px 40px -24px color-mix(in srgb, var(--shadow-tint) 34%, transparent);
   /* Text on yellow: dark in both themes. */
-  --color-signal-ink: #141414;
+  --color-signal-ink: #17201b;
 
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.75);
@@ -99,102 +113,101 @@
 
 :root {
   color-scheme: light;
-  /* Neutral black and white, one yellow. Every text pair passes WCAG AA. */
-  --paper: #f6f6f6;
-  --ink: #141414;
-  --stamp: #141414;
-  --stamp-soft: #ececec;
-  --stamp-foreground: #ffffff;
-  --tareekh: #b3261e;
-  --tareekh-foreground: #ffffff;
-  --board: #141414;
-  /* Text on the board (the strong surfaces). */
-  --board-ink: #ffffff;
-  --signal: #facc15;
-  --route: #3a3a3a;
-  --route-todo: #dedede;
-  --seal: #2d6a3e;
-  --seal-soft: #e1efe4;
-  --seal-foreground: #ffffff;
-  /* Warning text on its own (5.1:1 on white); chips and banners use amber-soft with amber-ink. */
-  --amber: #8f6400;
-  --amber-soft: #fde047;
-  --shadow-tint: #000000;
+  /* The Docket, light. Every text pair passes WCAG AA on paper and sheet. */
+  --paper: #f3efe6;
+  --sheet: #fbf9f4;
+  --ledger: #e8e1d2;
+  --rule: #d6cdba;
+  --ink: #17201b;
+  --ink2: #535a52;
+  --forest: #1e4d3a;
+  --forest-soft: #d7e4d8;
+  --on-forest: #f6f2e9;
+  --marigold: #f0b43c;
+  --verm: #b23c1c;
+  --verm-soft: #f6e0d6;
+  --marigold-soft: #fbedcd;
 
-  /* Motion: strong ease-out for responses, an iOS-like curve for sheets. */
+  --stamp: var(--forest);
+  --stamp-soft: var(--forest-soft);
+  --stamp-foreground: var(--on-forest);
+  --tareekh: var(--verm);
+  --tareekh-foreground: #ffffff;
+  /* The strong surfaces (the free-help card, the trust band): forest. */
+  --board: var(--forest);
+  --board-ink: var(--on-forest);
+  --signal: var(--marigold);
+  --route: var(--forest);
+  --route-todo: var(--ledger);
+  --seal: var(--forest);
+  --seal-soft: var(--forest-soft);
+  --seal-foreground: var(--on-forest);
+  /* Warning text on its own (5.2:1 on sheet); chips and banners use amber-soft with amber-ink. */
+  --amber: #8a5a00;
+  --amber-soft: var(--marigold);
+  --shadow-tint: #3b2f17;
+
+  /* Motion: paper settles (strong ease-out), sheets slide (drawer curve). */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   --background: var(--paper);
   --foreground: var(--ink);
-  --card: #ffffff;
+  --card: var(--sheet);
   --card-foreground: var(--ink);
-  --popover: #ffffff;
+  --popover: var(--sheet);
   --popover-foreground: var(--ink);
   --primary: var(--stamp);
   --primary-foreground: var(--stamp-foreground);
-  --secondary: #efefef;
+  --secondary: var(--ledger);
   --secondary-foreground: var(--ink);
-  --muted: #efefef;
-  --muted-foreground: #5c5c5c;
+  --muted: var(--ledger);
+  --muted-foreground: var(--ink2);
   --accent: var(--stamp-soft);
   --accent-foreground: var(--stamp);
   --destructive: var(--tareekh);
-  --border: #e3e3e3;
-  --input: #d2d2d2;
+  --border: var(--rule);
+  --input: var(--rule);
   --ring: var(--stamp);
-  /* Cards 15px, rows and buttons 10px, badges 7px. */
-  --radius: 0.625rem;
+  /* Sheets 18px, rows and buttons 9px, chips 6px. */
+  --radius: 0.75rem;
 
-  --sidebar: #f0f0f0;
+  --sidebar: var(--sheet);
   --sidebar-foreground: var(--ink);
-  --sidebar-border: #e3e3e3;
-  --sidebar-accent: #e5e5e5;
-  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--rule);
+  --sidebar-accent: var(--forest-soft);
+  --sidebar-accent-foreground: var(--forest);
   --sidebar-primary: var(--stamp);
   --sidebar-primary-foreground: var(--stamp-foreground);
   --sidebar-ring: var(--stamp);
 }
 
 /*
-  Dark: a dark grey-black canvas (not jet black), cards a step lighter,
-  text off-white. Buttons turn white with dark text; your own words and the
-  date sit on a lifted grey. Yellow keeps its jobs. Contrast against the
-  card (#1e1e1e): muted text 7.3:1, warning yellow 13:1.
+  The Docket, dark: a green-black desk, sheets a step lighter, warm off-white
+  ink. Forest turns into a light sage that carries dark text, so buttons stay
+  the strongest thing on the page. Marigold keeps its job; the date is marked
+  with a marigold underline (light text on marigold fails contrast).
 */
 .dark {
   color-scheme: dark;
-  --paper: #161616;
-  --ink: #ececec;
-  --stamp: #f2f2f2;
-  --stamp-soft: #2a2a2a;
-  --stamp-foreground: #161616;
-  --tareekh: #ff8a7a;
-  --tareekh-foreground: #3a0a05;
-  --board: #2e2e2e;
-  --board-ink: #ffffff;
-  --signal: #facc15;
-  --route: #cfcfcf;
-  --route-todo: #333333;
-  --seal: #7fcf94;
-  --seal-soft: #142a1c;
-  --seal-foreground: #072511;
-  --amber: #fde047;
-  --amber-soft: #facc15;
+  --paper: #111512;
+  --sheet: #191e1a;
+  --ledger: #232a24;
+  --rule: #323a33;
+  --ink: #ece6d8;
+  --ink2: #a7ad9f;
+  --forest: #8fc6a4;
+  --forest-soft: #1e3329;
+  --on-forest: #0e1a13;
+  --marigold: #f2be52;
+  --verm: #f08a6c;
+  --verm-soft: #3a1e15;
+  --marigold-soft: #352a12;
+
+  --tareekh-foreground: #2a0d05;
+  --amber: #f2be52;
   --shadow-tint: #000000;
-
-  --card: #1e1e1e;
-  --popover: #232323;
-  --secondary: #262626;
-  --muted: #262626;
-  --muted-foreground: #a6a6a6;
-  --border: #2d2d2d;
-  --input: #3d3d3d;
-
-  --sidebar: #121212;
-  --sidebar-border: #262626;
-  --sidebar-accent: #262626;
 }
 
 @layer base {
@@ -214,7 +227,6 @@
   }
   h1,
   h2 {
-    letter-spacing: -0.018em;
     text-wrap: balance;
   }
   p {
@@ -258,6 +270,81 @@
   :lang(ml),
   :lang(pa) {
     line-height: 1.6;
+  }
+}
+
+/* In the components layer, so a utility (a colour, a size) can still change them. */
+@layer components {
+/* The serif display face: big dates, case names, page titles, the answer. */
+.display {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.02;
+  font-feature-settings: "lnum";
+}
+/* Indian scripts have no serif cut here: give them the sans at a calmer weight and line. */
+.display:is(:lang(hi), :lang(mr), :lang(bn), :lang(ta), :lang(te), :lang(gu), :lang(kn), :lang(ml), :lang(pa)) {
+  letter-spacing: 0;
+  line-height: 1.3;
+  font-weight: 500;
+}
+/* Small capitals labels: "NEXT HEARING", "CASE FILE", dates in lists. */
+.label {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink2);
+}
+.label:is(:lang(hi), :lang(mr), :lang(bn), :lang(ta), :lang(te), :lang(gu), :lang(kn), :lang(ml), :lang(pa)) {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  letter-spacing: 0;
+}
+}
+/*
+  The date, marked like a diary entry: a marigold band behind the lower half
+  of the numerals in light, a marigold underline in dark (text on marigold
+  is dark, and the date is light there).
+*/
+.date-mark {
+  background-image: linear-gradient(to top, transparent 0.06em, var(--marigold) 0.06em, var(--marigold) 0.42em, transparent 0.42em);
+  background-repeat: no-repeat;
+  padding-inline: 0.04em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.dark .date-mark {
+  background-image: linear-gradient(to top, transparent 0.02em, var(--marigold) 0.02em, var(--marigold) 0.08em, transparent 0.08em);
+}
+/* A deadline, set like a court stamp: vermillion, outlined, a slight turn. */
+.stamp-mark {
+  display: inline-flex;
+  align-items: center;
+  border: 1.5px solid var(--verm);
+  border-radius: 0.3rem;
+  padding: 0.3rem 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--verm);
+  white-space: nowrap;
+}
+.stamp-land {
+  animation: stamp-land 380ms var(--ease-out) 200ms both;
+}
+@keyframes stamp-land {
+  from {
+    opacity: 0;
+    transform: scale(1.35) rotate(var(--stamp-turn, -6deg));
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(var(--stamp-turn, -6deg));
   }
 }
 
@@ -401,6 +488,9 @@ textarea {
   .think-dot {
     animation: none;
   }
+  .stamp-land {
+    animation: fade 150ms ease both;
+  }
   .reveal {
     animation: fade 200ms ease both;
   }
@@ -437,4 +527,79 @@ textarea {
 /* Shown only if the wait lasts: a quick page change never flashes it. */
 .late-in {
   animation: fade 200ms ease-out 150ms both;
+}
+
+/* Journey segments fill in from the left, one after another. */
+@keyframes seg-fill {
+  from { transform: scaleX(0); }
+}
+.seg {
+  transform-origin: left;
+  animation: seg-fill 420ms var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seg { animation: fade 150ms ease both; }
+}
+
+/* Console charts: bars grow up (or across) once, staggered by inline delay. */
+@keyframes bar-grow {
+  from { transform: scaleY(0); }
+}
+@keyframes bar-grow-x {
+  from { transform: scaleX(0); }
+}
+.bar-grow {
+  transform-origin: bottom;
+  animation: bar-grow 520ms var(--ease-out) both;
+}
+.bar-grow-x {
+  transform-origin: left;
+  animation: bar-grow-x 520ms var(--ease-out) both;
+}
+/* A donut ring draws itself in. */
+@keyframes ring-draw {
+  from { stroke-dashoffset: var(--len, 300); }
+}
+.ring-draw {
+  animation: ring-draw 700ms var(--ease-out) both;
+}
+/* Live: a soft pulse on a status dot. */
+@keyframes live-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 45%, transparent); }
+  60% { box-shadow: 0 0 0 5px transparent; }
+}
+.live-dot {
+  animation: live-pulse 2.4s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar-grow,
+  .bar-grow-x,
+  .ring-draw { animation: fade 150ms ease both; }
+  .live-dot { animation: none; }
+}
+
+/* Laptop motion "Approval answer": when a client has just said yes (or no),
+   the pill cross-fades from Waiting to its answer and the row warms briefly. */
+@keyframes pill-swap {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes row-warm {
+  0% {
+    background-color: var(--forest-soft);
+  }
+}
+.pill-swap {
+  animation: pill-swap 400ms var(--ease-out) both;
+}
+.row-warm {
+  animation: row-warm 1200ms var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill-swap,
+  .row-warm {
+    animation: fade 150ms ease both;
+  }
 }

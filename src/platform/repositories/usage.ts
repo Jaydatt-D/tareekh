@@ -43,6 +43,17 @@ export const usage = {
     );
   },
 
+  /** Calls per provider per UTC day over the last `days` days, for the charts. */
+  async byDay(days: number, now = new Date()): Promise<{ day: string; provider: string; calls: number; failures: number }[]> {
+    const from = new Date(now.getTime() - (days - 1) * 86_400_000);
+    const rows = await (await store()).all<Record<string, unknown>>(
+      "SELECT day, provider, SUM(calls) AS calls, SUM(failures) AS failures FROM usage_daily WHERE day >= ? AND day <= ? GROUP BY day, provider ORDER BY day",
+      dayOf(from),
+      dayOf(now),
+    );
+    return rows.map((r) => ({ day: String(r.day), provider: String(r.provider), calls: num(r.calls), failures: num(r.failures) }));
+  },
+
   /** Totals over the last `days` days, today included. */
   async summary(days: number, now = new Date()): Promise<UsageRow[]> {
     const from = new Date(now.getTime() - (days - 1) * 86_400_000);

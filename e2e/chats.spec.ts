@@ -10,7 +10,7 @@ test("a case's chat, an update from the chat, a new chat, and back to the old on
   await page.getByRole("link", { name: /new question/i }).click();
   await expect(page).toHaveURL(/\/\?lang=en$/);
   const latest = page.locator("[data-message]").last();
-  await expect(latest).toContainText(/13 December/);
+  await expect(latest).toContainText(/Your next date is \d{1,2} [A-Z][a-z]+/);
 
   // "Update my case": asked for the details, then a bare date is read back to save.
   const box = page.getByRole("textbox").first();

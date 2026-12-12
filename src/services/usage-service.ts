@@ -18,7 +18,7 @@ import { config } from "@/platform/config";
 import { usage, type UsageRow } from "@/platform/repositories/usage";
 
 export type Totals = { calls: number; failures: number; units: number };
-export type ServiceUsage = { id: string; name: string; what: string; live: LiveCheck; today: Totals; week: Totals; quota: boolean; lastError?: string };
+export type ServiceUsage = { id: string; name: string; what: string; live: LiveCheck; today: Totals; week: Totals; quota: boolean; lastError?: string; providers: string[] };
 export type UsageReport = { checkedAt: string; services: ServiceUsage[] };
 
 /** optional: a backup the app works without; with no key it is "not used", not missing. */
@@ -124,6 +124,7 @@ export async function usageReport({ fresh = false }: { fresh?: boolean } = {}): 
       id: s.id,
       name: s.name,
       what: s.what,
+      providers: s.providers,
       live,
       today: { calls: t.calls, failures: t.failures, units: t.units },
       week: { calls: w.calls, failures: w.failures, units: w.units },
@@ -132,4 +133,37 @@ export async function usageReport({ fresh = false }: { fresh?: boolean } = {}): 
     };
   });
   return scrub({ checkedAt: new Date(cached.at).toISOString(), services });
+}
+
+/** From the last live check, if any (never starts one): the services whose credits are running low. */
+export function lastUsageLow(): { id: string; name: string; headline: string }[] {
+  if (!cached) return [];
+  const checks = cached.checks;
+  return SERVICES.flatMap((s, i) => (checks[i]?.status === "low" ? [{ id: s.id, name: s.name, headline: checks[i].headline }] : []));
+}
+
+/** From the last live check, if any (never starts one): how many keys are low, out of credit or failing. */
+export function lastUsageWarnings(): number {
+  if (!cached) return 0;
+  return cached.checks.filter((c) => c.status === "low" || c.status === "error").length;
+}
+
+/** Calls per service per UTC day over the last `days` days (oldest first), for the usage charts. */
+export async function usageByDay(days: number): Promise<{ day: string; values: Record<string, number>; failed: number }[]> {
+  const rows = await usage.byDay(days).catch(() => []);
+  const out: { day: string; values: Record<string, number>; failed: number }[] = [];
+  const now = Date.now();
+  for (let i = days - 1; i >= 0; i--) {
+    const day = new Date(now - i * 86_400_000).toISOString().slice(0, 10);
+    const values: Record<string, number> = {};
+    let failed = 0;
+    for (const r of rows.filter((x) => x.day === day)) {
+      const svc = SERVICES.find((s) => s.providers.includes(r.provider));
+      const key = svc?.id ?? "other";
+      values[key] = (values[key] ?? 0) + r.calls;
+      failed += r.failures;
+    }
+    out.push({ day, values, failed });
+  }
+  return out;
 }

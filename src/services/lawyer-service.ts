@@ -431,6 +431,13 @@ export const lawyerSide = {
     return toRequest((await db.get<RequestRow>("SELECT * FROM case_update_requests WHERE id = ?", num(row!.id)))!);
   },
 
+  /** Takes back an update the client has not answered yet (the toast's Undo). */
+  async withdraw(lawyerId: string, linkId: number, requestId: number): Promise<void> {
+    await ownLink(lawyerId, linkId);
+    const n = await (await store()).run("DELETE FROM case_update_requests WHERE id = ? AND link_id = ? AND lawyer_id = ? AND status = 'pending'", requestId, linkId, lawyerId);
+    if (!n) throw new AppError("INVALID_INPUT", "Your client has already answered this update, or it has expired.");
+  },
+
   /** A reminder or note for the client's case page, today or on a later day. */
   async message(lawyerId: string, linkId: number, input: { kind: MessageKind; text: string; sendOn?: string }, now = nowIso()): Promise<LawyerMessage> {
     const link = await ownLink(lawyerId, linkId);
@@ -559,4 +566,12 @@ export async function lawyerOverview(lawyerId: string): Promise<LawyerOverview> 
     queueMine: queue.filter((a) => a.claimedBy === lawyerId).length,
     disposed: cases.filter((c) => c.disposed).length,
   };
+}
+
+/** Two pilot-wide counts for the sign-in page: clients sharing a case, updates waiting for a client. */
+export async function lawyerTotals(): Promise<{ clients: number; waiting: number }> {
+  const db = await store();
+  const c = await db.get<{ n: number | string }>("SELECT COUNT(*) AS n FROM lawyer_clients WHERE status = 'active'");
+  const w = await db.get<{ n: number | string }>("SELECT COUNT(*) AS n FROM case_update_requests WHERE status = 'pending' AND created_at >= ?", new Date(Date.now() - REQUEST_DAYS * 86_400_000).toISOString());
+  return { clients: num(c?.n), waiting: num(w?.n) };
 }

@@ -1,38 +1,43 @@
-// The Tareekh mark and wordmark. The mark is a calendar leaf with the date
-// "11" on it: the hearing date is the product. The top band and the date are
-// in ink, the page in the card colour, so dark mode flips it: a light band
-// and date on a dark page. The wordmark is the name in Devanagari with the
-// Latin name beside it, quieter.
+// The Tareekh mark and wordmark, The Docket: a forest seal with "ता" (the
+// first letter of तारीख़) in paper colour, the name set in the serif beside
+// it, and a small capitals line under it saying whose diary this is. In dark
+// mode the seal turns sage with dark letters, like every forest surface.
 
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-export function BrandMark({ className = "size-8" }: { className?: string }) {
+export function BrandMark({ className = "size-9" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      {/* The page, outlined so a white page still shows on a light screen. */}
-      <rect x="2" y="2.5" width="28" height="28.5" rx="6" style={{ fill: "var(--card)", stroke: "var(--ink)" }} strokeWidth="2" />
-      <path d="M2 8.5a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v1.5H2z" style={{ fill: "var(--ink)" }} />
-      <rect x="8.75" y="0.5" width="3" height="5.5" rx="1.5" style={{ fill: "var(--ink)", stroke: "var(--card)" }} strokeWidth="1" />
-      <rect x="20.25" y="0.5" width="3" height="5.5" rx="1.5" style={{ fill: "var(--ink)", stroke: "var(--card)" }} strokeWidth="1" />
-      <text x="16" y="24.6" textAnchor="middle" fontFamily="inherit" fontSize="12.5" fontWeight="800" style={{ fill: "var(--ink)" }}>
-        11
-      </text>
-    </svg>
+    <span aria-hidden className={cn("grid shrink-0 place-items-center rounded-[28%] bg-forest text-on-forest", className)}>
+      <svg viewBox="0 0 32 32" className="size-full">
+        <text x="16" y="21.5" textAnchor="middle" fontSize="15" fontWeight="500" style={{ fill: "currentColor", fontFamily: "var(--font-indic)" }}>
+          ता
+        </text>
+      </svg>
+    </span>
   );
 }
 
-export function Brand({ href = "/", sub, className }: { href?: string; sub?: string; className?: string }) {
+/** "Tareekh" in the serif with a marigold dot: the phone header's wordmark. */
+export function Wordmark({ className }: { className?: string }) {
   return (
-    <Link href={href} aria-label="Tareekh, home" className={cn("flex min-h-11 items-center gap-2.5 rounded-lg outline-offset-4", className)}>
+    <span className={cn("display inline-flex items-baseline text-[1.75rem] leading-none text-ink", className)}>
+      Tareekh
+      <span aria-hidden className="ml-1 inline-block size-[0.28em] rounded-full bg-marigold" />
+    </span>
+  );
+}
+
+export function Brand({ href = "/", sub = "Your court diary", className }: { href?: string; sub?: string; className?: string }) {
+  return (
+    <Link href={href} aria-label="Tareekh, home" className={cn("flex min-h-11 items-center gap-3 rounded-lg outline-offset-4", className)}>
       <BrandMark />
-      <span className="flex items-baseline gap-1.5 leading-none">
-        <span lang="hi" className="text-[1.3rem] font-semibold whitespace-nowrap text-ink">
-          तारीख़
+      <span className="flex min-w-0 flex-col leading-none">
+        <span className="display text-[1.55rem] leading-[0.95] whitespace-nowrap text-ink">Tareekh</span>
+        <span lang="en" className="label mt-1 text-[0.625rem] whitespace-nowrap text-ink2">
+          {sub}
         </span>
-        <span className="text-[0.8rem] font-medium text-muted-foreground max-sm:hidden">Tareekh</span>
       </span>
-      {sub && <span className="ml-1 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{sub}</span>}
     </Link>
   );
 }

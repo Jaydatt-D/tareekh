@@ -1,19 +1,24 @@
-import { SiteFooter, SiteHeader } from "@/components/app/app-nav";
+import { MobileDock, SiteFooter, SiteHeader, SiteSidebar } from "@/components/app/app-nav";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="flex min-h-dvh flex-col">
+      {/* --header-h: what sticky things sit under (the phone header; nothing on laptops). */}
+      <div className="flex min-h-dvh [--header-h:4rem] lg:[--header-h:0px]">
+        <SiteSidebar />
+        <div className="flex min-w-0 flex-1 flex-col">
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-ink focus:px-4 focus:py-2.5 focus:font-semibold focus:text-paper">
           Skip to content
         </a>
-        <SiteHeader />
-        <main id="main" className="flex min-w-0 flex-1 flex-col *:w-full">
-          {children}
-        </main>
-        <SiteFooter />
+          <SiteHeader />
+          <main id="main" className="flex min-w-0 flex-1 flex-col *:w-full">
+            {children}
+          </main>
+          <SiteFooter />
+          <MobileDock />
+        </div>
       </div>
       <Toaster position="top-center" />
     </TooltipProvider>

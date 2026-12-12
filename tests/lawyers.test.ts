@@ -103,6 +103,21 @@ describe("updates need the client's yes", () => {
     expect((await lawyerSide.requests(l.id))[0].status).toBe("declined");
   });
 
+  it("a lawyer can take back an update only while it waits", async () => {
+    const l = await lawyerWithPassword();
+    const me = owner();
+    const { code } = await clientSide.shareCode(me, CNR, "hi");
+    const link = await lawyerSide.addClient(l.id, code);
+    const first = await lawyerSide.propose(l.id, link.id, { happenedOn: today(), note: "Wrong client." });
+    await lawyerSide.withdraw(l.id, link.id, first.id);
+    expect(await lawyerSide.requests(l.id)).toHaveLength(0);
+    const second = await lawyerSide.propose(l.id, link.id, { happenedOn: today(), note: "Settlement talks." });
+    await clientSide.decide(me, second.id, false);
+    await expect(lawyerSide.withdraw(l.id, link.id, second.id)).rejects.toThrow(/already answered/);
+    const other = await lawyerWithPassword();
+    await expect(lawyerSide.withdraw(other.id, link.id, second.id)).rejects.toThrow();
+  });
+
   it("refuses an update that makes no sense", async () => {
     const l = await lawyerWithPassword();
     const { code } = await clientSide.shareCode(owner(), CNR, "hi");

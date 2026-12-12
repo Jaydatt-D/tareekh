@@ -16,6 +16,33 @@ export type SavedChat = {
 };
 
 const KEY = "tareekh.chats";
+/** Fired on this page when the list changes, so the sidebar's list keeps up. */
+export const CHATS_CHANGED = "tareekh:chats";
+/** Asks the conversation on the home screen to open a chat (detail: its id) or, with no id, start a new one. */
+export const OPEN_CHAT = "tareekh:open-chat";
+
+function changed() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(CHATS_CHANGED));
+}
+
+/** The kept list, unparsed: a stable value for useSyncExternalStore. */
+export function chatsSnapshot(): string {
+  try {
+    return localStorage.getItem(KEY) ?? "[]";
+  } catch {
+    return "[]";
+  }
+}
+
+export function subscribeChats(on: () => void): () => void {
+  const storage = (e: StorageEvent) => e.key === KEY && on();
+  window.addEventListener(CHATS_CHANGED, on);
+  window.addEventListener("storage", storage);
+  return () => {
+    window.removeEventListener(CHATS_CHANGED, on);
+    window.removeEventListener("storage", storage);
+  };
+}
 const KEEP_CHATS = 20;
 const KEEP_MESSAGES = 40;
 const LONGEST_TITLE = 60;
@@ -63,11 +90,12 @@ export function saveChat(chat: SavedChat): void {
   while (all.length) {
     try {
       localStorage.setItem(KEY, JSON.stringify(all));
-      return;
+      break;
     } catch {
       all = all.slice(0, -1);
     }
   }
+  changed();
 }
 
 export function removeChat(id: string): void {
@@ -76,6 +104,7 @@ export function removeChat(id: string): void {
   } catch {
     // Nothing to do: the list stays as it was.
   }
+  changed();
 }
 
 /** A chat is named after its case, else after the first thing asked. */

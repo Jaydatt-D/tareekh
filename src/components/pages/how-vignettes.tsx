@@ -1,6 +1,6 @@
 // Small pictures of the product for the "How it works" page, built from the
-// same shapes the app uses (your words in navy, Tareekh's in grey, the date
-// on a calendar leaf). They are illustrations: hidden from screen readers,
+// same shapes the app uses (the voice bar, the read-back card, the date on
+// a marigold tile). They are illustrations: hidden from screen readers,
 // whose users get the caption under each one instead.
 
 import { BellRing, Check, Mic } from "lucide-react";
@@ -14,7 +14,7 @@ function Frame({ children, className }: { children: React.ReactNode; className?:
     <div
       aria-hidden
       className={cn(
-        "relative flex min-h-[13.5rem] flex-col justify-center gap-3 overflow-hidden rounded-2xl border bg-card p-4 shadow-soft sm:p-5",
+        "relative flex min-h-[12rem] flex-col justify-center gap-3 overflow-hidden",
         className,
       )}
     >
@@ -27,24 +27,24 @@ function Frame({ children, className }: { children: React.ReactNode; className?:
 export function SpeakVignette() {
   return (
     <Frame>
-      <div className="ml-auto flex max-w-full items-center gap-2.5 rounded-2xl rounded-br-md bg-stamp px-3 py-2.5 text-stamp-foreground">
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-stamp-foreground/15">
+      <div className="mx-auto flex max-w-full items-center gap-2.5 rounded-full border bg-sheet py-2 pr-4 pl-2 text-forest shadow-soft">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest text-on-forest">
           <Mic className="size-4" />
         </span>
         <span className="flex h-7 items-center gap-[3px]">
           {WAVE.map((h, i) => (
-            <span key={i} className={cn("w-[3px] rounded-full bg-stamp-foreground/85", i >= 14 && "hidden sm:block")} style={{ height: `${h}px` }} />
+            <span key={i} className={cn("w-[3px] rounded-full bg-forest/80", i >= 14 && "hidden sm:block")} style={{ height: `${h}px` }} />
           ))}
         </span>
-        <span className="tnum text-xs font-medium">0:04</span>
+        <span className="label tnum">0:04</span>
       </div>
-      <p className="ml-auto max-w-[16rem] text-right text-sm text-ink/80">
+      <p className="mx-auto max-w-[16rem] text-center text-sm text-ink2">
         <span lang="hi">“राम प्रसाद बनाम श्याम लाल, पटना”</span>
       </p>
-      <div className="mt-1 flex flex-wrap justify-end gap-1.5 text-xs text-muted-foreground">
-        <span className="rounded-md bg-muted px-2 py-0.5">CNR</span>
-        <span className="rounded-md bg-muted px-2 py-0.5">Names</span>
-        <span className="rounded-md bg-muted px-2 py-0.5">Photo</span>
+      <div className="mt-1 flex flex-wrap justify-center gap-1.5">
+        <span className="label rounded-md bg-sheet px-2 py-0.5">CNR</span>
+        <span className="label rounded-md bg-sheet px-2 py-0.5">Names</span>
+        <span className="label rounded-md bg-sheet px-2 py-0.5">Photo</span>
       </div>
     </Frame>
   );
@@ -54,19 +54,16 @@ export function SpeakVignette() {
 export function CheckVignette() {
   return (
     <Frame>
-      <div className="mr-auto w-full max-w-[17rem] rounded-2xl rounded-bl-md bg-muted px-3.5 py-3">
-        <p className="text-xs font-semibold text-muted-foreground">Tareekh</p>
-        <p className="mt-0.5 text-sm font-semibold text-ink">Is this your case?</p>
-        <div className="mt-2 rounded-lg border bg-card px-3 py-2">
-          <p className="truncate text-sm font-medium text-ink">Ram Prasad – Shyam Lal</p>
-          <p className="truncate text-xs text-muted-foreground">Civil Court, Patna</p>
-        </div>
+      <div className="mx-auto w-full max-w-[17rem] rounded-xl border bg-sheet px-4 py-3.5 shadow-soft">
+        <p className="label">Is this your case?</p>
+        <p className="display mt-1.5 truncate text-[1.4rem] text-ink">Ram Prasad v. Shyam Lal</p>
+        <p className="truncate text-xs text-ink2">Civil Court, Patna</p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-lg bg-stamp px-3 py-1.5 text-sm font-semibold text-stamp-foreground ring-4 ring-stamp/20">
+      <div className="mx-auto flex flex-wrap justify-center gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-lg bg-forest px-3 py-1.5 text-sm font-semibold text-on-forest ring-4 ring-forest/15">
           <Check className="size-4" /> Yes, that’s right
         </span>
-        <span className="inline-flex items-center rounded-lg border bg-card px-3 py-1.5 text-sm font-medium text-ink">No</span>
+        <span className="inline-flex items-center rounded-lg border bg-sheet px-3 py-1.5 text-sm font-medium text-ink">No</span>
       </div>
     </Frame>
   );
@@ -77,24 +74,24 @@ export function DateVignette() {
   return (
     <Frame>
       <div className="flex items-center gap-4">
-        <div className="w-[5.5rem] shrink-0 overflow-hidden rounded-xl border bg-card text-center shadow-soft">
-          <p className="bg-board py-1 text-xs font-semibold text-board-ink">Jan</p>
-          <p className="tnum pt-1 text-[2.5rem] leading-none font-semibold text-ink">14</p>
-          <p className="pb-2 text-xs text-muted-foreground">Wed</p>
+        <div className="w-[5rem] shrink-0 overflow-hidden rounded-xl bg-marigold text-center text-on-marigold shadow-soft">
+          <p className="pt-2 font-mono text-[0.625rem] uppercase">Jan</p>
+          <p className="display tnum text-[2.75rem] leading-none">14</p>
+          <p className="pb-2 font-mono text-[0.625rem] uppercase">Wed</p>
         </div>
         <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">Next hearing</p>
-          <p className="text-base font-semibold text-ink">Evidence</p>
-          <p className="mt-1.5 inline-flex rounded-full bg-signal px-2.5 py-0.5 text-xs font-semibold text-signal-ink">in 2 days</p>
+          <p className="label">Next hearing</p>
+          <p className="display text-[1.4rem] text-ink">Evidence</p>
+          <p className="stamp-mark mt-1.5 inline-flex">in 2 days</p>
         </div>
       </div>
-      <div className="flex items-start gap-2.5 rounded-xl border bg-paper px-3 py-2.5">
-        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-stamp-soft text-stamp">
+      <div className="flex items-start gap-2.5 rounded-xl border bg-sheet px-3 py-2.5">
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-forest-soft text-forest">
           <BellRing className="size-3.5" />
         </span>
         <div className="min-w-0">
           <p className="text-xs font-semibold text-ink">Reminder · WhatsApp</p>
-          <p className="text-xs text-muted-foreground">Your hearing is on Wed 14 Jan, Civil Court, Patna.</p>
+          <p className="text-xs text-ink2">Your hearing is on Wed 14 Jan, Civil Court, Patna.</p>
         </div>
       </div>
     </Frame>

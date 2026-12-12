@@ -21,6 +21,10 @@ const WATCH_BUDGET_MS = 40_000;
 export type WatchReport = { checked: number; changed: number; notified: number; failed: number; ms: number };
 
 let running = false;
+let last: { at: string; report: WatchReport } | undefined;
+
+/** When Case Watch last finished in this process, and what it found (for the console). */
+export const lastCaseWatch = () => last;
 
 /** budgetMs: less time than usual (what is left of a cron tick); never more than 40 s. */
 export async function runCaseWatch(opts: { budgetMs?: number } = {}): Promise<WatchReport> {
@@ -50,6 +54,7 @@ export async function runCaseWatch(opts: { budgetMs?: number } = {}): Promise<Wa
     running = false;
   }
   report.ms = Date.now() - started;
+  last = { at: new Date().toISOString(), report };
   logger.info("case watch finished", { ...report });
   return report;
 }

@@ -22,11 +22,11 @@ export function SourceStamp({
   if (kind === "sample" || kind === "mine") return null;
   const when = new Intl.DateTimeFormat(bcp47, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(observedAt));
   const label = kind === "live" && !outdated ? labels.liveData : labels.savedCopy;
-  const tone = outdated ? "bg-tareekh/10 text-tareekh" : "bg-seal-soft text-seal";
+  const tone = outdated ? "bg-verm-soft text-verm" : "bg-forest-soft text-forest";
   return (
-    <span className={cn("inline-flex max-w-full flex-wrap items-center gap-x-1.5 rounded-md px-2.5 py-1 text-xs leading-tight", tone, className)}>
+    <span className={cn("inline-flex max-w-full flex-wrap items-center gap-x-1.5 rounded-full px-2.5 py-1 font-mono text-[0.6875rem] leading-tight uppercase", tone, className)}>
       <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden />
-      <span className="font-semibold">{label}</span>
+      <span>{label}</span>
       <span className="tnum" suppressHydrationWarning>
         · {labels.checked} {when}
       </span>
