@@ -49,8 +49,8 @@ export function courtName(record: CaseRecord, lang: Lang): string {
   const local = record.court.local?.[lang] ?? record.court.local?.[phraseLang(lang)];
   if (local) return local;
   // Not one of the hand-written courts: its type in the spoken language.
-  if (lang !== "en") return localizeCourtName(record.court.name, lang, record.court);
-  return record.court.local?.en ?? record.court.name;
+  // In English, the name as the court wrote it, out of capitals.
+  return localizeCourtName(record.court.name, lang, record.court);
 }
 
 /** The judge as the record names them (usually a designation), in the spoken language. */

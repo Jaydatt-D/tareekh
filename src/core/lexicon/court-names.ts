@@ -5,6 +5,7 @@
 // written. A name with no known court type is left as the court wrote it.
 
 import type { Lang, LocalNames } from "@/core/domain/types";
+import { localizePlaces, tidyCaps } from "@/core/lexicon/places";
 
 type Words = Record<Exclude<Lang, "en">, string>;
 
@@ -77,12 +78,15 @@ const ORDINAL = /^\s*(?:[-–,]\s*)?(?:(?:court\s*)?no\.?\s*)?([IVX]{1,4}|\d{1,3
 export type CourtPlace = { district?: string; districtLocal?: LocalNames };
 
 /**
- * "District and Sessions Court, Pune" → "पुणे जिला एवं सत्र न्यायालय" when the
- * record has Pune's Hindi name, else "Pune जिला एवं सत्र न्यायालय". English,
- * or a court type not in the list: the name as the court wrote it.
+ * "District and Sessions Court, Pune" → "पुणे जिला एवं सत्र न्यायालय": the
+ * record's own Hindi name for Pune, else the list of places (places.ts), else
+ * "Pune" as written. English, or a court type not in the list: the name as
+ * the court wrote it, out of capitals.
  */
 export function localizeCourtName(name: string, lang: Lang, place: CourtPlace = {}): string {
-  if (lang === "en" || !name) return name;
+  if (!name) return name;
+  // English: as the court wrote it, but out of capitals ("CIVIL COURT PUNE" → "Civil Court Pune").
+  if (lang === "en") return tidyCaps(name);
   for (const [re, words] of TYPES) {
     const m = re.exec(name);
     if (!m) continue;
@@ -99,8 +103,9 @@ export function localizeCourtName(name: string, lang: Lang, place: CourtPlace = 
     rest = rest.replace(/[(),.\-–]/g, " ").replace(/\b(?:at|of|the|court|courts|complex)\b/gi, " ").replace(/\s+/g, " ").trim();
     const district = place.district?.trim();
     const sameAsDistrict = district && rest.toLowerCase() === district.toLowerCase();
-    const where = sameAsDistrict ? (place.districtLocal?.[lang] ?? rest) : rest;
+    // The record's own local name for its district first, then the list of places.
+    const where = sameAsDistrict ? (place.districtLocal?.[lang] ?? localizePlaces(rest, lang)) : localizePlaces(rest, lang);
     return [where, `${typed}${ordinal}`].filter(Boolean).join(" ");
   }
-  return name;
+  return tidyCaps(name);
 }
