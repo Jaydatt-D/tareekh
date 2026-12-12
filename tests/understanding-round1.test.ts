@@ -283,18 +283,40 @@ describe("spoken dates and court names", () => {
     expect(shortDate("2027-01-15", "hi", now)).toMatch(/2027/);
   });
 
-  it("translates the court type and keeps the place", () => {
+  it("translates the court type and the place", () => {
     expect(localizeCourtName("District and Sessions Court, Pune", "hi", { district: "Pune", districtLocal: { hi: "पुणे" } })).toBe("पुणे जिला एवं सत्र न्यायालय");
-    expect(localizeCourtName("District and Sessions Court, Pune", "mr", { district: "Pune" })).toBe("Pune जिल्हा व सत्र न्यायालय");
+    expect(localizeCourtName("District and Sessions Court, Pune", "mr", { district: "Pune" })).toBe("पुणे जिल्हा व सत्र न्यायालय");
     expect(localizeCourtName("Civil Judge (Senior Division)-I", "hi")).toBe("सिविल जज (सीनियर डिवीजन) I");
-    expect(localizeCourtName("Chief Judicial Magistrate, Gaya", "bn")).toBe("Gaya মুখ্য বিচারবিভাগীয় ম্যাজিস্ট্রেট");
-    expect(localizeCourtName("Family Court, Chennai", "ta")).toBe("Chennai குடும்ப நல நீதிமன்றம்");
+    expect(localizeCourtName("Chief Judicial Magistrate, Gaya", "bn")).toBe("গয়া মুখ্য বিচারবিভাগীয় ম্যাজিস্ট্রেট");
+    expect(localizeCourtName("Family Court, Chennai", "ta")).toBe("சென்னை குடும்ப நல நீதிமன்றம்");
     expect(localizeCourtName("Family Court, Chennai", "en")).toBe("Family Court, Chennai");
     // An unknown court type: as the court wrote it.
     expect(localizeCourtName("Special Court (NDPS)", "hi")).toBe("Special Court (NDPS)");
     for (const lang of ALL.filter((l) => l !== "en")) {
       expect(localizeCourtName("Civil Judge Junior Division", lang)).not.toMatch(/[A-Za-z]{3}/);
     }
+  });
+
+  it("says a live record's place in the spoken language, never in English capitals", () => {
+    // The live Pune demo case (MHPU020050242021) as eCourtsIndia writes it.
+    const pune = "CIVIL COURT PUNE MAHARASHTRA";
+    expect(localizeCourtName(pune, "hi")).toBe("पुणे, महाराष्ट्र सिविल कोर्ट");
+    expect(localizeCourtName(pune, "kn")).toBe("ಪುಣೆ, ಮಹಾರಾಷ್ಟ್ರ ಸಿವಿಲ್ ನ್ಯಾಯಾಲಯ");
+    expect(localizeCourtName(pune, "en")).toBe("Civil Court Pune Maharashtra");
+    // The other demo districts, and a state of several words.
+    expect(localizeCourtName("District Court, Karimnagar, Telangana", "te")).toBe("కరీంనగర్, తెలంగాణ జిల్లా కోర్టు");
+    expect(localizeCourtName("CIVIL JUDGE SENIOR DIVISION HARDOI UTTAR PRADESH", "hi")).toBe("हरदोई, उत्तर प्रदेश सिविल जज (सीनियर डिवीजन)");
+    expect(localizeCourtName("Family Court, Jammu & Kashmir", "pa")).toBe("ਜੰਮੂ ਅਤੇ ਕਸ਼ਮੀਰ ਪਰਿਵਾਰਕ ਅਦਾਲਤ");
+    // Old spellings.
+    expect(localizeCourtName("City Civil Court, Bangalore", "kn")).toBe("ಬೆಂಗಳೂರು ನಗರ ಸಿವಿಲ್ ನ್ಯಾಯಾಲಯ");
+    // A place not in the list: kept, but as a word, not capitals spelt out.
+    expect(localizeCourtName("CHIEF JUDICIAL MAGISTRATE SAKET", "hi")).toBe("Saket मुख्य न्यायिक मजिस्ट्रेट");
+    // Every language has a name for every place in the record, with no English left.
+    for (const lang of ALL.filter((l) => l !== "en")) {
+      expect(localizeCourtName(pune, lang)).not.toMatch(/[A-Za-z]/);
+    }
+    // Short codes stay as written.
+    expect(localizeCourtName("SPECIAL COURT NDPS", "en")).toBe("Special Court NDPS");
   });
 });
 
