@@ -7,6 +7,7 @@ import { daysBetween, td, th } from "@/components/console/ui";
 import { MessageForm } from "@/components/lawyer/forms";
 import { currentLawyer } from "@/services/lawyer-auth";
 import { lawyerSide, MESSAGES_PER_DAY } from "@/services/lawyer-service";
+import { RemindersVoiceActions } from "@/components/voice/lawyer-actions";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -36,9 +37,16 @@ export default async function LawyerReminders({ searchParams }: { searchParams: 
   const rows = (show === "upcoming" ? upcoming : show === "sent" ? past : sent).slice().sort((a, b) => (show === "upcoming" ? a.sendOn.localeCompare(b.sendOn) : b.sendOn.localeCompare(a.sendOn)));
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   const seen = past.filter((m) => m.seenAt).length;
+  // "Read my reminders", for the page mic: the next few coming up.
+  const coming = upcoming.slice().sort((a, b) => a.sendOn.localeCompare(b.sendOn)).slice(0, 5);
+  const fmtDay = (iso: string) => new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" }).format(new Date(`${iso}T12:00:00+05:30`));
+  const readOut = coming.length
+    ? `${coming.length === 1 ? "One reminder" : `${upcoming.length} reminders`} coming up. ${coming.map((m) => `${m.sendOn === today ? "Today" : fmtDay(m.sendOn)}, to ${m.clientName}: ${m.text}`).join(". ")}.`
+    : `No reminders coming up. You have sent ${past.length}.`;
 
   return (
     <>
+      <RemindersVoiceActions answer={readOut.slice(0, 780)} />
       <TopActions>
         <Link href="#new-reminder" className={btn.forest}>
           <Plus aria-hidden /> New reminder

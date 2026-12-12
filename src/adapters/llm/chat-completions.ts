@@ -32,6 +32,7 @@ import {
   toUnderstanding,
   understandRequest,
 } from "./jobs";
+import { COMMAND_SYSTEM, CommandSchema, commandRequest } from "./command-job";
 
 const logger = log.child("llm");
 
@@ -232,6 +233,10 @@ export function chatCompletionsLlm(ep: ChatEndpoint): LlmProvider {
     async speak(input) {
       const out = await ask(ep, "speak", SpeakSchema, SPEAK_SYSTEM, speakRequest(input), TALK, input.deadline);
       return out.text.trim() ? { text: out.text.trim() } : null;
+    },
+
+    async pickAction(input) {
+      return ask(ep, "understand", CommandSchema, COMMAND_SYSTEM, commandRequest(input));
     },
   };
 }
