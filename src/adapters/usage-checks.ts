@@ -8,7 +8,8 @@ import path from "node:path";
 import { config } from "@/platform/config";
 import { store } from "@/platform/db";
 
-export type LiveCheck = { status: "ok" | "low" | "not_set" | "not_used" | "no_api" | "error"; headline: string; lines: string[]; dashboardUrl: string };
+/** left: share of the allowance still left (0 to 1), where the service says it. */
+export type LiveCheck = { status: "ok" | "low" | "not_set" | "not_used" | "no_api" | "error"; headline: string; lines: string[]; dashboardUrl: string; left?: number };
 
 const TIMEOUT_MS = 5_000;
 /** Supabase's free plan: 500 MB of database. */
@@ -81,7 +82,7 @@ export function elevenlabsCheck(): Promise<LiveCheck> {
     const left = Math.max(0, limit - Number(d.character_count ?? 0));
     const lines = [`${count(left)} characters left of ${count(limit)}`, `Plan: ${d.tier ?? "unknown"}`];
     if (d.next_character_count_reset_unix) lines.push(`Resets on ${new Date(d.next_character_count_reset_unix * 1000).toISOString().slice(0, 10)}`);
-    return { status: share(left, limit) < 0.1 ? "low" : "ok", headline: `${count(left)} characters left`, lines, dashboardUrl: url };
+    return { status: share(left, limit) < 0.1 ? "low" : "ok", headline: `${count(left)} characters left`, lines, dashboardUrl: url, ...(limit > 0 ? { left: share(left, limit) } : {}) };
   });
 }
 
@@ -113,7 +114,7 @@ export function firecrawlCheck(): Promise<LiveCheck> {
     const plan = typeof d.plan_credits === "number" ? d.plan_credits : undefined;
     const lines = plan ? [`${count(left)} of ${count(plan)} credits left this period`] : [];
     const low = plan ? share(left, plan) < 0.1 : left <= 0;
-    return { status: low ? "low" : "ok", headline: `${count(left)} credits left`, lines, dashboardUrl: url };
+    return { status: low ? "low" : "ok", headline: `${count(left)} credits left`, lines, dashboardUrl: url, ...(plan ? { left: share(left, plan) } : {}) };
   });
 }
 
@@ -153,6 +154,7 @@ export function databaseCheck(): Promise<LiveCheck> {
       headline: `${size(total)} of 500 MB (${Math.round(used * 100)}%)`,
       lines: tables.map((t) => `${String(t.name)}: ${size(Number(t.bytes ?? 0))}`),
       dashboardUrl: url,
+      left: Math.max(0, 1 - used),
     };
   });
 }

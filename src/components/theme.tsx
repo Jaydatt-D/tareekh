@@ -82,10 +82,10 @@ export function ThemeSync() {
 export const THEME_ICONS = { light: Sun, dark: Moon, system: Monitor } as const;
 
 /** Three small segments (light, dark, device), for menus and the console sidebar. */
-export function ThemeSegments({ labels, className }: { labels: { theme: string; light: string; dark: string; system: string }; className?: string }) {
+export function ThemeSegments({ labels, className, withText = false }: { labels: { theme: string; light: string; dark: string; system: string }; className?: string; withText?: boolean }) {
   const { theme } = useTheme();
   return (
-    <div role="radiogroup" aria-label={labels.theme} className={cn("grid grid-cols-3 gap-1 rounded-lg bg-muted p-1", className)}>
+    <div role="radiogroup" aria-label={labels.theme} className={cn("grid grid-cols-3 gap-1 rounded-lg bg-muted p-1", withText && "gap-0.5 bg-ledger p-0.5", className)}>
       {(["light", "dark", "system"] as const).map((t) => {
         const Icon = THEME_ICONS[t];
         return (
@@ -97,9 +97,14 @@ export function ThemeSegments({ labels, className }: { labels: { theme: string; 
             aria-label={labels[t]}
             title={labels[t]}
             onClick={() => setTheme(t)}
-            className={cn("press grid h-8 place-items-center rounded-md text-muted-foreground hover:text-ink", theme === t && "bg-card text-ink shadow-soft")}
+            className={cn(
+              "press grid h-8 place-items-center rounded-md text-muted-foreground hover:text-ink",
+              withText && "flex items-center justify-center gap-1.5 text-[0.75rem] font-medium",
+              theme === t && "bg-card text-ink shadow-soft",
+            )}
           >
-            <Icon className="size-4" aria-hidden />
+            <Icon className={withText ? "size-3.5" : "size-4"} aria-hidden />
+            {withText && <span aria-hidden>{t === "system" ? "Device" : labels[t]}</span>}
           </button>
         );
       })}

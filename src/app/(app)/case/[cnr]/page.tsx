@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies, headers } from "next/headers";
 import { notFound, unstable_rethrow } from "next/navigation";
-import { ArrowLeft, Bell, Mic } from "lucide-react";
+import { ArrowLeft, Bell, Mic, ShieldCheck } from "lucide-react";
 import { speech } from "@/adapters";
 import { isCaseId, normalizeCnr } from "@/core/cnr/cnr";
 import { MORE } from "@/core/diary/words-more";
@@ -14,6 +14,8 @@ import { CaseWorkspace } from "@/components/app/case-workspace";
 import { ListenButton, RemindForm } from "@/components/app/case-actions";
 import { TelegramLink } from "@/components/app/telegram-link";
 import { DocLang } from "@/components/app/doc-lang";
+import { CaseTopActions } from "@/components/app/case-top-actions";
+import { CASE_PAGE } from "@/core/i18n/case-page";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +53,9 @@ export default async function CasePage({ params, searchParams }: Props) {
   const bcp47 = LANGS[lang].bcp47;
   const nextShort = card.next ? new Intl.DateTimeFormat(bcp47, { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(`${card.next.date}T00:00:00+05:30`)) : undefined;
   const meta = [own ? undefined : `CNR ${card.displayCnr}`, card.court, card.caseType].filter(Boolean).join(" · ");
+  const c = CASE_PAGE[lang];
+  const parties = card.petitioner && card.respondent ? c.against(card.petitioner, card.respondent) : undefined;
+  const running = runningFor(card.stats.daysPending, bcp47, l.days);
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-16 sm:px-6 lg:px-10 lg:pt-0" lang={lang}>
@@ -66,10 +71,13 @@ export default async function CasePage({ params, searchParams }: Props) {
           </span>
           <span className="text-ink">{card.title}</span>
         </p>
-        <Link href={`/?case=${res.record.cnr}&lang=${lang}`} className="press -ml-2 inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-forest hover:bg-forest-soft sm:ml-0">
-          <ArrowLeft className="size-4 sm:hidden" aria-hidden />
-          <Mic className="hidden size-4 sm:block" aria-hidden /> {l.newQuestion}
-        </Link>
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <Link href={`/?case=${res.record.cnr}&lang=${lang}`} className="press -ml-2 inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-forest hover:bg-forest-soft sm:ml-0">
+            <ArrowLeft className="size-4 sm:hidden" aria-hidden />
+            <Mic className="hidden size-4 sm:block" aria-hidden /> {l.newQuestion}
+          </Link>
+          <CaseTopActions lang={lang} title={card.title} text={summary} />
+        </div>
       </div>
 
       {/* The case, as the diary's page heading: its number, its name, the three numbers that matter. */}
@@ -77,49 +85,48 @@ export default async function CasePage({ params, searchParams }: Props) {
         <div className="min-w-0">
           <p className="label tnum [overflow-wrap:anywhere]">{meta}</p>
           <h1 className="display mt-2 text-[2.6rem] leading-[1] text-ink [overflow-wrap:anywhere] sm:text-[4rem]">{card.title}</h1>
+          {parties && <p className="mt-3 text-[1rem] text-ink2 [overflow-wrap:anywhere]">{parties}</p>}
         </div>
         <dl className="tnum grid w-full grid-cols-3 divide-x divide-rule rounded-2xl border bg-sheet sm:w-auto sm:shrink-0">
           <Stat label={l.nextDate} value={nextShort ?? "—"} />
           <Stat label={l.hearings} value={String(card.stats.hearings)} />
-          <Stat label={l.pending} value={card.stats.daysPending !== undefined ? l.days(card.stats.daysPending) : "—"} />
+          <Stat label={c.running} value={running ?? "—"} />
         </dl>
       </header>
 
-      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
-        {/* What Tareekh would say, then the case file */}
-        <div className="min-w-0 space-y-5">
-          <section className="rounded-2xl border bg-sheet p-5 sm:p-6" aria-label={l.listen}>
-            <p className="label text-forest">{l.listen}</p>
-            <p className="mt-2 text-[1.15rem] leading-relaxed text-ink sm:text-[1.25rem]">{summary}</p>
-            <div className="mt-4">
-              <ListenButton text={summary} lang={lang} audioUrl={audio?.url} cnr={cnr} />
-            </div>
-          </section>
-          <CaseWorkspace initial={card} lang={lang} tab={tab} />
-        </div>
-
-        {/* Things to do: stays in view beside the file on wide screens */}
-        <aside className="space-y-5 lg:sticky lg:top-6 lg:row-span-2" aria-label={l.remind}>
-          <section className="rounded-2xl border bg-sheet p-5" aria-labelledby="remind">
-            <h2 id="remind" className="label flex items-center gap-2">
-              <Bell className="size-3.5 text-forest" aria-hidden /> {l.remind}
-            </h2>
-            <p className="mt-2 text-sm text-ink2">{l.remindHint}</p>
-            <div className="mt-4">
+      <div className="mt-8">
+        <CaseWorkspace
+          initial={card}
+          lang={lang}
+          tab={tab}
+          summary={summary}
+          listen={<ListenButton text={summary} lang={lang} audioUrl={audio?.url} cnr={cnr} />}
+          remind={
+            <section id="remind" className="scroll-mt-6 space-y-4 rounded-2xl border bg-sheet p-5" aria-labelledby="remind-title">
+              <h2 id="remind-title" className="label flex items-center gap-2">
+                <Bell className="size-3.5 text-forest" aria-hidden /> {c.reminders}
+              </h2>
+              <p className="text-sm text-ink2">{l.remindHint}</p>
               {res.own ? <p className="text-sm text-ink/80">{MORE[lang].ownRemind}</p> : <RemindForm cnr={cnr} lang={lang} disabled={!card.next} />}
-            </div>
-          </section>
-          <TelegramLink cnr={cnr} lang={lang} framed />
-          {/* Free legal help: the one dark panel, the number large. */}
-          <a href="tel:15100" className="press block rounded-2xl bg-forest p-5 text-on-forest hover:bg-forest/95">
-            <span className="block font-mono text-[0.6875rem] tracking-[0.06em] uppercase opacity-80">{l.legalHelp}</span>
-            <span className="display tnum mt-1 block text-[2.75rem] leading-none">15100</span>
-            <span className="mt-2 block text-sm leading-snug opacity-90">
-              {l.lsa} · {l.callNow}
-            </span>
-          </a>
-        </aside>
+              <TelegramLink cnr={cnr} lang={lang} />
+            </section>
+          }
+          help={
+            /* Free legal help: the one dark panel, the number large. */
+            <a href="tel:15100" className="press block rounded-2xl bg-forest p-5 text-on-forest hover:bg-forest/95">
+              <span className="block font-mono text-[0.6875rem] tracking-[0.06em] uppercase opacity-80">{l.legalHelp}</span>
+              <span className="display tnum mt-1 block text-[2.75rem] leading-none">15100</span>
+              <span className="mt-2 block text-sm leading-snug opacity-90">
+                {l.lsa} · {l.callNow}
+              </span>
+            </a>
+          }
+        />
       </div>
+
+      <p className="mt-10 flex items-start gap-2 text-sm text-muted-foreground">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden /> {l.disclaimer}
+      </p>
     </div>
   );
 }
@@ -131,4 +138,13 @@ function Stat({ label, value }: { label: string; value: string }) {
       <dd className="display order-1 text-[1.5rem] leading-none text-ink [overflow-wrap:anywhere] sm:text-[2rem] sm:whitespace-nowrap">{value}</dd>
     </div>
   );
+}
+
+/** How long the case has run: days for a new one, then months, then years. */
+function runningFor(days: number | undefined, bcp47: string, dayWords: (n: number) => string): string | undefined {
+  if (days === undefined) return undefined;
+  if (days < 60) return dayWords(days);
+  const months = Math.round(days / 30.44);
+  const unit = months < 36 ? { unit: "month", n: months } : { unit: "year", n: Math.round((days / 365.25) * 10) / 10 };
+  return new Intl.NumberFormat(bcp47, { style: "unit", unit: unit.unit, unitDisplay: "short", maximumFractionDigits: 1 }).format(unit.n);
 }

@@ -18,7 +18,7 @@ test("a client chooses a lawyer, the lawyer sends an update, the client accepts 
   await lawyer.getByLabel("Code").fill(invite.code);
   await lawyer.getByLabel(/new password/i).fill(crypto.randomBytes(9).toString("base64url"));
   await lawyer.getByRole("button", { name: /set password/i }).click();
-  await expect(lawyer.getByRole("heading", { name: /good to see you/i })).toBeVisible();
+  await expect(lawyer.getByRole("heading", { name: /good (morning|afternoon|evening)/i })).toBeVisible();
   await expect(lawyer.getByText("Hearings in the next 7 days")).toBeVisible();
 
   // The client opens their case and gets a code for their lawyer.

@@ -8,12 +8,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Bell, Briefcase, CalendarClock, ChevronDown, FileText, History, Hourglass, Landmark, ListOrdered, PencilLine, Phone, Scale, Volume2 } from "lucide-react";
+import { ArrowUpRight, Bell, Briefcase, FolderOpen, CalendarClock, ChevronDown, FileText, History, Hourglass, Landmark, ListOrdered, PencilLine, Phone, Scale, Volume2 } from "lucide-react";
 import { ORDER_PHRASES } from "@/core/orders/phrases";
 import type { CaseCard } from "@/services/case-card";
 import type { Lang } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
+import { ASK } from "@/core/i18n/ask-words";
+import { addDays, shortDate } from "@/core/speech/format";
+import type { RecentCase } from "@/components/app/recent-cases";
 import { CalendarLeaf } from "@/components/app/calendar-leaf";
 import { Journey } from "@/components/app/journey";
 import { CaseTimeline } from "@/components/app/case-timeline";
@@ -32,6 +35,7 @@ export function CaseFile({
   showOpenLink = true,
   showTimeline = true,
   onSetStage,
+  others,
 }: {
   card: CaseCard;
   lang: Lang;
@@ -42,6 +46,8 @@ export function CaseFile({
   showTimeline?: boolean;
   /** The case page: a step on the progress can be picked as where the case is now. */
   onSetStage?: (stage: string) => void;
+  /** The ask screen: the person's other saved cases, under this one. */
+  others?: RecentCase[];
 }) {
   const l = ui(lang);
   const bcp47 = LANGS[lang].bcp47;
@@ -50,6 +56,9 @@ export function CaseFile({
   const w = DIARY[lang];
   const m = MORE[lang];
   const own = card.cnr.startsWith("PAPER-");
+  const a = ASK[lang];
+  // A reminder goes two days before: name that day when there is time for it.
+  const remindLabel = card.next && card.next.daysAway > 2 ? a.remindOn(shortDate(addDays(card.next.date, -2), lang)) : l.remind;
 
   return (
     <article lang={lang} className="overflow-hidden rounded-2xl border bg-sheet">
@@ -200,11 +209,34 @@ export function CaseFile({
         </Section>
       )}
 
+      {others && others.length > 0 && (
+        <Section>
+          <h3 className="label mb-2 flex items-center gap-1.5">
+            <FolderOpen className="size-4" aria-hidden /> {a.otherCases}
+          </h3>
+          <ul className="divide-y divide-rule">
+            {others.slice(0, 4).map((c) => (
+              <li key={c.cnr}>
+                <Link href={`/case/${c.cnr}?lang=${lang}`} className="press -mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 hover:bg-paper">
+                  <span className="min-w-0">
+                    <span lang={c.lang} className="block truncate text-[0.95rem] font-medium text-ink">
+                      {c.title}
+                    </span>
+                    <span className="block truncate text-xs text-ink2">{c.court}</span>
+                  </span>
+                  <span className="tnum shrink-0 text-sm text-ink2">{c.nextDate ? shortDate(c.nextDate, lang) : a.decided}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
       {(onSay || showOpenLink) && (
         <footer className="flex flex-wrap gap-2 border-t px-4 pt-4 pb-4">
           {onSay && card.next && (
             <Button onClick={() => onSay(l.remind)} className="h-11 rounded-lg bg-forest px-5 text-on-forest hover:bg-forest/90">
-              <Bell aria-hidden /> {l.remind}
+              <Bell aria-hidden /> {remindLabel}
             </Button>
           )}
           {onSay && (
@@ -226,6 +258,7 @@ export function CaseFile({
               </Link>
             </Button>
           )}
+          {onSay && card.next && <p className="basis-full text-xs leading-snug text-muted-foreground">{l.remindHint}</p>}
         </footer>
       )}
     </article>

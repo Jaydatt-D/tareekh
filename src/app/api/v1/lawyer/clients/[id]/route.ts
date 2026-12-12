@@ -1,5 +1,6 @@
 // Actions on one client's case: propose an update (the client must accept it)
-// or leave a reminder or note on their case page.
+// (or take it back before they answer), or leave a reminder or note on their
+// case page.
 
 import { z } from "zod";
 import { STAGE_CODES } from "@/core/domain/types";
@@ -21,6 +22,7 @@ const Body = z.discriminatedUnion("action", [
     nextStage: stage.optional(),
     note: z.string().max(200).optional(),
   }),
+  z.object({ action: z.literal("withdraw"), requestId: z.number().int().positive() }),
   z.object({ action: z.literal("message"), kind: z.enum(["reminder", "note"]), text: z.string().min(1).max(300), sendOn: day.optional() }),
 ]);
 
@@ -31,6 +33,10 @@ export const POST = route<{ params: Promise<{ id: string }> }>("lawyer.client", 
   if (body.action === "propose") {
     const draft = { happenedOn: body.happenedOn, stage: body.stage, nextDate: body.nextDate, nextStage: body.nextStage, note: body.note };
     return Response.json({ request: await lawyerSide.propose(lawyer.id, id, draft as Parameters<typeof lawyerSide.propose>[2]) });
+  }
+  if (body.action === "withdraw") {
+    await lawyerSide.withdraw(lawyer.id, id, body.requestId);
+    return Response.json({ ok: true });
   }
   return Response.json({ message: await lawyerSide.message(lawyer.id, id, body) });
 });

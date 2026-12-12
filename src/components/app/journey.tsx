@@ -29,6 +29,8 @@ export function Journey({
   words,
   onSetStage,
   setHereLabel,
+  dates,
+  footer,
 }: {
   steps: Step[];
   index: number;
@@ -42,6 +44,10 @@ export function Journey({
   words?: { here: string; movedByYou: string; courtRecord: string; tapStep: string };
   onSetStage?: (stage: string) => void;
   setHereLabel?: string;
+  /** A short date for each step (when the case reached it), shown at its right. */
+  dates?: (string | undefined)[];
+  /** Below the route: a link of the page's own. */
+  footer?: React.ReactNode;
 }) {
   const [open, setOpen] = useState<number | null>(null);
   const progress = done ? 1 : steps.length > 1 ? index / (steps.length - 1) : 0;
@@ -120,6 +126,7 @@ export function Journey({
                     )}
                     {isCourt && words && <span className="ml-2 inline-block rounded-full bg-ledger px-2 py-0.5 align-middle font-mono text-[0.6875rem] text-ink2 uppercase">{words.courtRecord}</span>}
                   </span>
+                  {dates?.[i] && <span className="label tnum ml-auto shrink-0 font-normal">{dates[i]}</span>}
                   <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200", shown && "rotate-180")} aria-hidden />
                 </button>
                 <div className="expand" data-open={shown} inert={!shown}>
@@ -142,6 +149,7 @@ export function Journey({
           );
         })}
       </ol>
+      {footer}
     </section>
   );
 }

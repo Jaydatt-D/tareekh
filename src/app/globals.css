@@ -66,6 +66,7 @@
   --color-on-marigold: #17201b;
   --color-verm: var(--verm);
   --color-verm-soft: var(--verm-soft);
+  --color-marigold-soft: var(--marigold-soft);
 
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -125,6 +126,7 @@
   --marigold: #f0b43c;
   --verm: #b23c1c;
   --verm-soft: #f6e0d6;
+  --marigold-soft: #fbedcd;
 
   --stamp: var(--forest);
   --stamp-soft: var(--forest-soft);
@@ -201,6 +203,7 @@
   --marigold: #f2be52;
   --verm: #f08a6c;
   --verm-soft: #3a1e15;
+  --marigold-soft: #352a12;
 
   --tareekh-foreground: #2a0d05;
   --amber: #f2be52;
@@ -536,4 +539,67 @@ textarea {
 }
 @media (prefers-reduced-motion: reduce) {
   .seg { animation: fade 150ms ease both; }
+}
+
+/* Console charts: bars grow up (or across) once, staggered by inline delay. */
+@keyframes bar-grow {
+  from { transform: scaleY(0); }
+}
+@keyframes bar-grow-x {
+  from { transform: scaleX(0); }
+}
+.bar-grow {
+  transform-origin: bottom;
+  animation: bar-grow 520ms var(--ease-out) both;
+}
+.bar-grow-x {
+  transform-origin: left;
+  animation: bar-grow-x 520ms var(--ease-out) both;
+}
+/* A donut ring draws itself in. */
+@keyframes ring-draw {
+  from { stroke-dashoffset: var(--len, 300); }
+}
+.ring-draw {
+  animation: ring-draw 700ms var(--ease-out) both;
+}
+/* Live: a soft pulse on a status dot. */
+@keyframes live-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 45%, transparent); }
+  60% { box-shadow: 0 0 0 5px transparent; }
+}
+.live-dot {
+  animation: live-pulse 2.4s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar-grow,
+  .bar-grow-x,
+  .ring-draw { animation: fade 150ms ease both; }
+  .live-dot { animation: none; }
+}
+
+/* Laptop motion "Approval answer": when a client has just said yes (or no),
+   the pill cross-fades from Waiting to its answer and the row warms briefly. */
+@keyframes pill-swap {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes row-warm {
+  0% {
+    background-color: var(--forest-soft);
+  }
+}
+.pill-swap {
+  animation: pill-swap 400ms var(--ease-out) both;
+}
+.row-warm {
+  animation: row-warm 1200ms var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill-swap,
+  .row-warm {
+    animation: fade 150ms ease both;
+  }
 }

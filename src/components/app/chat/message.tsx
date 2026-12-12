@@ -8,16 +8,24 @@
 // newest reply keeps its buttons.
 
 import { useEffect, useRef } from "react";
-import { FileText, Phone, Volume2 } from "lucide-react";
+import { Bell, FileText, Phone, Volume2 } from "lucide-react";
 import type { TurnResult } from "@/services/turn-service";
 import type { Lang } from "@/core/domain/types";
 import { displayCnr } from "@/core/cnr/cnr";
 import { ui } from "@/core/i18n/ui";
+import { ASK } from "@/core/i18n/ask-words";
+import { LANGS } from "@/core/i18n/languages";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/app/brand";
 import { Button } from "@/components/ui/button";
 import { Collapsible } from "@/components/app/chat/collapsible";
 import { Dots } from "@/components/app/chat/typing";
+import { SourceStamp } from "@/components/app/source-stamp";
+
+/** 10:42, in India's time and the person's own way of writing it. */
+function timeOf(iso: string, lang: Lang): string {
+  return new Intl.DateTimeFormat(LANGS[lang].bcp47, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(iso));
+}
 
 export type Msg = {
   id: number;
@@ -29,6 +37,8 @@ export type Msg = {
   error?: { code: string; requestId?: string };
   /** Take keyboard focus when shown: the reply to a button pressed among the messages. */
   focus?: boolean;
+  /** When it was said (the person's own words), for the "You said · 10:42" line. */
+  at?: string;
 };
 
 /** Things under a reply come in one after another, 40ms apart. */
@@ -80,7 +90,9 @@ export function Message({
           </>
         ) : (
           <>
-            <span className="label mb-1 block">{ui(msg.lang).youSaid}</span>
+            <span className="label tnum mb-1 block" suppressHydrationWarning>
+              {[ui(msg.lang).youSaid, msg.at && timeOf(msg.at, msg.lang), LANGS[msg.lang].native].filter(Boolean).join(" · ")}
+            </span>
             {msg.text}
           </>
         )}
@@ -169,6 +181,9 @@ export function Message({
           {children}
         </div>
 
+        {isLatest && t?.card && (
+          <SourceStamp kind={t.card.source.kind} observedAt={t.card.source.observedAt} bcp47={LANGS[msg.lang].bcp47} outdated={t.card.outdated} labels={l} className="mt-3" />
+        )}
         {(canListen || followUps.length > 0) && (
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             {canListen && (
@@ -181,6 +196,21 @@ export function Message({
                   <Volume2 className="size-4" aria-hidden /> {replayLabel}
                 </button>
               </span>
+            )}
+            {isLatest && t?.card?.next && !t.card.disposed && (
+              // Wide screens: the case preview with its own Remind button is in the side panel.
+              <span className="enter hidden min-[1400px]:inline" style={stagger(1)}>
+                <button
+                  type="button"
+                  onClick={() => onSay(l.remind)}
+                  className="press inline-flex h-10 items-center gap-1.5 rounded-lg border bg-sheet px-3.5 text-sm font-medium text-ink hover:border-forest/40"
+                >
+                  <Bell className="size-4" aria-hidden /> {l.remind}
+                </button>
+              </span>
+            )}
+            {followUps.length > 0 && (
+              <span className="label basis-full pt-2 sm:basis-auto sm:pt-0 sm:pl-1">{ASK[msg.lang].followUp}</span>
             )}
             {followUps.map((f, i) => (
               <span key={f.key} className="enter" style={stagger(i + 1)}>

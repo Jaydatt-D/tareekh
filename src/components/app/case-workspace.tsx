@@ -1,7 +1,8 @@
 "use client";
 
-// The case page's working area: the case file, then tabs for the full
-// timeline, "update my case", general rules and where each fact came from.
+// The case page's working area: tabs for the case file (the Docket's DL04
+// layout), the full timeline, "update my case", the person's lawyer, general
+// rules and where each fact came from.
 // The page is drawn from the case as this person knows it (their updates
 // applied); after they change something the page is drawn again, so the
 // summary, the card and the reminder form all follow.
@@ -9,7 +10,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { BookOpen, BriefcaseBusiness, ListOrdered, PencilLine, ShieldCheck } from "lucide-react";
+import { BookOpen, BriefcaseBusiness, FolderOpen, ListOrdered, PencilLine, ShieldCheck } from "lucide-react";
 import type { CaseCard } from "@/services/case-card";
 import type { Lang } from "@/core/domain/types";
 import { DIARY } from "@/core/diary/words";
@@ -18,26 +19,43 @@ import { todayIst } from "@/core/speech/format";
 import { RULES_UI } from "@/core/rules/topics";
 import { factLabels } from "@/core/i18n/fact-labels";
 import { ui } from "@/core/i18n/ui";
-import { CaseFile } from "@/components/app/case-file";
+import { CaseFileTab, type FileTabTarget } from "@/components/app/case-page-file";
 import { CaseTimeline } from "@/components/app/case-timeline";
 import { GeneralRules } from "@/components/app/general-rules";
 import { UpdateCase } from "@/components/app/update-case";
 import { LawyerPanel, useLawyerView } from "@/components/app/lawyer-panel";
 import { LAWYER_WORDS } from "@/core/i18n/lawyer-words";
 import { sessionId } from "@/components/app/session";
+import { OPEN_FILE_EVENT } from "@/components/app/case-top-actions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
-const TABS = ["hearings", "update", "lawyer", "rules", "sources"] as const;
+const TABS = ["file", "hearings", "update", "lawyer", "rules", "sources"] as const;
 type Tab = (typeof TABS)[number];
 const trigger = "h-auto min-h-11 max-w-full flex-initial rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 py-2 whitespace-normal text-ink2 shadow-none hover:text-ink data-[state=active]:border-forest data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-ink data-[state=active]:shadow-none dark:data-[state=active]:border-forest dark:data-[state=active]:bg-transparent sm:whitespace-nowrap";
 
-export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang: Lang; tab?: string }) {
+export function CaseWorkspace({
+  initial,
+  lang,
+  tab,
+  summary,
+  listen,
+  remind,
+  help,
+}: {
+  initial: CaseCard;
+  lang: Lang;
+  tab?: string;
+  summary: string;
+  listen: React.ReactNode;
+  remind: React.ReactNode;
+  help: React.ReactNode;
+}) {
   const [card, setCardOnly] = useState(initial);
   const [editing, setEditing] = useState<CaseCard["diary"][number] | undefined>();
   const router = useRouter();
   const m = MORE[lang];
-  const [active, setActive] = useState<Tab>((TABS as readonly string[]).includes(tab ?? "") ? (tab as Tab) : "hearings");
+  const [active, setActive] = useState<Tab>((TABS as readonly string[]).includes(tab ?? "") ? (tab as Tab) : "file");
   const l = ui(lang);
   const w = DIARY[lang];
   const fl = factLabels(lang);
@@ -97,14 +115,32 @@ export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang:
     [url, setCard, w],
   );
 
+  // A link in the case file to another tab: open it, and bring the tabs into view.
+  const goTo = useCallback((t: FileTabTarget) => {
+    setActive(t);
+    requestAnimationFrame(() => document.getElementById("case-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }, []);
+
+  // The top bar's "Remind me": the case file, scrolled to its reminder form.
+  useEffect(() => {
+    const open = (e: Event) => {
+      setActive("file");
+      const id = (e as CustomEvent<string>).detail;
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+    };
+    window.addEventListener(OPEN_FILE_EVENT, open);
+    return () => window.removeEventListener(OPEN_FILE_EVENT, open);
+  }, []);
+
   const facts = card.facts.filter((f) => f.key !== "latest_order");
 
   return (
     <>
-      <CaseFile card={card} lang={lang} showOpenLink={false} showTimeline={false} onSetStage={setStage} />
-
-      <Tabs value={active} onValueChange={(v) => setActive(v as Tab)} className="min-w-0 gap-4">
+      <Tabs id="case-tabs" value={active} onValueChange={(v) => setActive(v as Tab)} className="min-w-0 scroll-mt-4 gap-5">
         <TabsList className="min-h-11 w-full flex-wrap justify-start gap-x-6 rounded-none border-b border-rule bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto">
+          <TabsTrigger value="file" className={trigger}>
+            <FolderOpen aria-hidden /> {l.caseFile}
+          </TabsTrigger>
           <TabsTrigger value="hearings" className={trigger}>
             <ListOrdered aria-hidden /> {w.timeline} <span className="tnum text-muted-foreground">{card.timeline.length}</span>
           </TabsTrigger>
@@ -123,6 +159,20 @@ export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang:
             <ShieldCheck aria-hidden /> {l.whySays}
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="file">
+          <CaseFileTab
+            card={card}
+            lang={lang}
+            summary={summary}
+            listen={listen}
+            remind={remind}
+            help={help}
+            lawyers={lawyer.view?.lawyers}
+            onSetStage={setStage}
+            onTab={goTo}
+          />
+        </TabsContent>
 
         <TabsContent value="hearings" className="enter rounded-2xl border bg-sheet p-5">
           <CaseTimeline items={card.timeline} words={w} onRemove={remove} />

@@ -8,7 +8,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, FilePlus2, FolderOpen, LoaderCircle, Mic, Plus, Trash2, UserPlus } from "lucide-react";
+import { BriefcaseBusiness, ChevronRight, FilePlus2, FolderOpen, LoaderCircle, Mic, Plus, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { BrandMark } from "@/components/app/brand";
 import { DocLang } from "@/components/app/doc-lang";
@@ -22,11 +22,23 @@ import { ui } from "@/core/i18n/ui";
 import { phrases } from "@/core/i18n/phrases";
 import { displayCnr } from "@/core/cnr/cnr";
 import { MORE } from "@/core/diary/words-more";
+import { isOutcome } from "@/core/diary/overlay";
+import { CASES_PAGE } from "@/core/i18n/case-page";
+import { relativeDay } from "@/core/speech/format";
 import { datePassed, forgetAllCases, forgetCase, recentCases, type RecentCase } from "@/components/app/recent-cases";
 import { newSession, sessionId } from "@/components/app/session";
 
-type Row = RecentCase & { kept?: "paper" | "said"; opens?: boolean };
-type ServerCase = { cnr: string; title: string; court?: string; nextDate?: string; source: "court" | "paper" | "said"; lookedUpAt: string; opens?: boolean };
+type Detail = {
+  step: number;
+  steps: number;
+  stageName: string;
+  hearings: number;
+  disposed?: { label?: string; nature?: string };
+  waiting: number;
+  update?: { lawyer: string; note: string; nextLabel?: string };
+};
+type Row = RecentCase & { kept?: "paper" | "said"; opens?: boolean; detail?: Detail };
+type ServerCase = { cnr: string; title: string; court?: string; nextDate?: string; source: "court" | "paper" | "said"; lookedUpAt: string; opens?: boolean; detail?: Detail };
 
 function merge(local: RecentCase[], server: ServerCase[]): Row[] {
   const lang = local[0]?.lang ?? "hi";
@@ -35,10 +47,10 @@ function merge(local: RecentCase[], server: ServerCase[]): Row[] {
     const seen = byCnr.get(s.cnr);
     // The server's next date follows the person's own updates (moved, none, decided): it wins.
     if (seen) {
-      byCnr.set(s.cnr, { ...seen, nextDate: s.nextDate ?? undefined });
+      byCnr.set(s.cnr, { ...seen, nextDate: s.nextDate ?? undefined, ...(s.detail ? { detail: s.detail } : {}) });
       continue;
     }
-    byCnr.set(s.cnr, { cnr: s.cnr, title: s.title, court: s.court ?? "", nextDate: s.nextDate, lang, sample: false, savedAt: s.lookedUpAt, ...(s.source !== "court" ? { kept: s.source, opens: s.opens } : {}) });
+    byCnr.set(s.cnr, { cnr: s.cnr, title: s.title, court: s.court ?? "", nextDate: s.nextDate, lang, sample: false, savedAt: s.lookedUpAt, ...(s.source !== "court" ? { kept: s.source, opens: s.opens } : {}), ...(s.detail ? { detail: s.detail } : {}) });
   }
   return [...byCnr.values()].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
 }
@@ -67,7 +79,8 @@ export function MyCases() {
     const saved = localStorage.getItem("tareekh.lang");
     if (saved && saved in LANGS) setChosen(saved as Lang);
     let live = true;
-    fetch("/api/v1/cases/mine", { headers: { "X-Session-Id": sessionId() } })
+    const want = saved && saved in LANGS ? saved : (recentCases()[0]?.lang ?? "hi");
+    fetch(`/api/v1/cases/mine?lang=${want}`, { headers: { "X-Session-Id": sessionId() } })
       .then((r) => (r.ok ? r.json() : { cases: [] }))
       .then((b: { cases: ServerCase[] }) => {
         if (!live) return;
@@ -84,6 +97,17 @@ export function MyCases() {
   // The chosen language; on Automatic, the language of the latest lookup.
   const lang: Lang = chosen ?? list?.[0]?.lang ?? "hi";
   const l = ui(lang);
+  const cw = CASES_PAGE[lang];
+  const bcp47 = LANGS[lang].bcp47;
+  const closed = (list ?? []).filter((c) => c.detail?.disposed);
+  const active = (list ?? []).filter((c) => !c.detail?.disposed);
+  // The nearest date still ahead, across the active cases.
+  const upcoming = today ? active.filter((c) => c.nextDate && !datePassed(c.nextDate, today)).sort((a, b) => a.nextDate!.localeCompare(b.nextDate!)) : [];
+  const soonest = upcoming[0];
+  const hearingsSoFar = active.reduce((n, c) => n + (c.detail?.hearings ?? 0), 0);
+  const waiting = (list ?? []).reduce((n, c) => n + (c.detail?.waiting ?? 0), 0);
+  const update = (list ?? []).find((c) => c.detail?.update);
+  const fmtShort = (iso: string) => new Intl.DateTimeFormat(bcp47, { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(`${iso}T00:00:00+05:30`));
 
   const remove = async (c: Row) => {
     setRemoving((r) => [...r, c.cnr]);
@@ -119,10 +143,11 @@ export function MyCases() {
     <div lang={lang}>
       {list && <DocLang lang={lang} />}
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="label tnum h-4">{list && list.length > 0 ? `${list.length} · ${l.myCases}` : ""}</p>
+        <div className="min-w-0">
+          <p className="label tnum h-4">{list && list.length > 0 ? cw.counts(active.length, closed.length) : ""}</p>
           <h1 className="display mt-2 text-[2.75rem] leading-none text-ink sm:text-[3.5rem]">{l.myCases}</h1>
-          <p role="status" className="mt-2 flex h-5 items-center gap-1.5 text-sm text-ink2">
+          {list && list.length > 0 && <p className="mt-2.5 max-w-2xl text-[0.95rem] text-ink2">{cw.saved}</p>}
+          <p role="status" className="mt-1 flex h-5 items-center gap-1.5 text-sm text-ink2">
             {list && syncing && (
               <span className="enter inline-flex items-center gap-1.5">
                 <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> {l.syncing}
@@ -131,18 +156,55 @@ export function MyCases() {
           </p>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button asChild className="h-10 rounded-lg bg-forest px-4 text-on-forest hover:bg-forest/90">
-            <Link href={`/cases/add?lang=${lang}`}>
-              <FilePlus2 aria-hidden /> {MORE[lang].addCta}
-            </Link>
-          </Button>
+          {list && (
+            <Button ref={newPersonButton} variant="ghost" aria-expanded={asking} onClick={() => setAsking((a) => !a)} className="h-10 rounded-lg px-3 text-ink/80">
+              <UserPlus aria-hidden /> {l.newPerson}
+            </Button>
+          )}
           <Button asChild variant="outline" className="h-10 rounded-lg bg-sheet px-4">
             <Link href="/">
               <Plus aria-hidden /> {l.newQuestion}
             </Link>
           </Button>
+          <Button asChild className="h-10 rounded-lg bg-forest px-4 text-on-forest hover:bg-forest/90">
+            <Link href={`/cases/add?lang=${lang}`}>
+              <FilePlus2 aria-hidden /> {MORE[lang].addCta}
+            </Link>
+          </Button>
         </div>
       </div>
+
+      {asking && (
+        // A family phone passed to someone else: their own, empty list (asked once, here, before it happens).
+        <div role="group" aria-label={l.newPerson} className="enter mt-4 rounded-2xl border bg-sheet p-4">
+          <p className="text-[1rem] text-ink">{l.newPersonAsk}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button onClick={startFresh} className="h-11 rounded-lg px-5">
+              {l.newPersonYes}
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setAsking(false);
+                newPersonButton.current?.focus();
+              }}
+              className="h-11 rounded-lg px-5"
+            >
+              {l.no}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* The four numbers that matter across every case. */}
+      {list && list.length > 0 && (
+        <dl className="enter tnum mt-6 grid grid-cols-2 divide-rule overflow-hidden rounded-2xl border bg-sheet lg:grid-cols-4 lg:divide-x [&>div]:border-rule max-lg:[&>div:nth-child(-n+2)]:border-b max-lg:[&>div:nth-child(odd)]:border-r">
+          <Stat label={l.nextDate} value={soonest ? relativeDay(soonest.nextDate!, lang) : cw.noDate} note={soonest ? `${fmtShort(soonest.nextDate!)} · ${soonest.title}` : undefined} tone={soonest ? "marigold" : undefined} />
+          <Stat label={cw.hearingsSoFar} value={String(hearingsSoFar)} note={cw.inActive} />
+          <Stat label={cw.activeCases} value={String(active.length)} note={cw.closedN(closed.length)} />
+          <Stat label={cw.waitingForYou} value={String(waiting)} note={waiting > 0 ? cw.lawyerUpdates : cw.nothingWaiting} tone={waiting > 0 ? "forest" : undefined} />
+        </dl>
+      )}
 
       {!list ? (
         <div className="mt-6 grid gap-4 sm:grid-cols-2" aria-hidden>
@@ -202,16 +264,38 @@ export function MyCases() {
                         {c.court}
                       </span>
                     </Link>
+                    {c.detail && (
+                      <p className="mt-3 flex items-center gap-2">
+                        <span className="flex gap-0.5" aria-hidden>
+                          {Array.from({ length: c.detail.steps }, (_, k) => (
+                            <span key={k} className={cn("h-1.5 w-4 rounded-full", c.detail!.disposed || k < c.detail!.step - 1 ? "bg-forest" : k === c.detail!.step - 1 ? "bg-marigold" : "bg-ledger")} />
+                          ))}
+                        </span>
+                        <span className="label tnum truncate">
+                          {c.detail.disposed ? l.disposedOn : `${l.stepOf(c.detail.step, c.detail.steps)} · ${c.detail.stageName}`}
+                        </span>
+                        {c.detail.waiting > 0 && (
+                          <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-forest-soft px-2 py-0.5 text-xs font-medium text-forest">
+                            <BriefcaseBusiness className="size-3" aria-hidden /> {c.detail.waiting}
+                          </span>
+                        )}
+                      </p>
+                    )}
                     <div className="mt-auto flex items-center justify-between gap-3 border-t border-rule pt-3.5 [margin-top:max(1rem,auto)]">
                       <span className="flex min-w-0 items-center gap-2 text-[0.95rem] font-medium text-ink">
-                        {when ? (
+                        {c.detail?.disposed ? (
+                          <span className="tnum truncate text-forest">
+                            {c.detail.disposed.nature && isOutcome(c.detail.disposed.nature) ? MORE[lang].outcomes[c.detail.disposed.nature] : l.disposedOn}
+                            {c.detail.disposed.label ? ` · ${c.detail.disposed.label}` : ""}
+                          </span>
+                        ) : when ? (
                           <span className={cn("tnum truncate", passed && "text-ink2 line-through decoration-ink2/40")}>
                             {cl.nextDate}: {when}
                           </span>
                         ) : (
                           <span className="text-ink2">—</span>
                         )}
-                        {soon && <span className="stamp-mark stamp-land shrink-0 text-[0.625rem]">{days === 0 ? "•" : `${days}d`}</span>}
+                        {soon && !c.detail?.disposed && <span className="stamp-mark stamp-land shrink-0 text-[0.625rem]">{days === 0 ? "•" : `${days}d`}</span>}
                         {passed && <Pill tone="amber">{cl.datePassed}</Pill>}
                       </span>
                       <ChevronRight className="size-5 shrink-0 text-ink2 transition-transform group-hover:translate-x-0.5" aria-hidden />
@@ -241,40 +325,49 @@ export function MyCases() {
               </Link>
             </li>
           </ul>
-          <MonthCalendar dates={list.filter((c) => c.nextDate && !datePassed(c.nextDate, today)).map((c) => ({ date: c.nextDate!, title: c.title }))} today={today} bcp47={LANGS[lang].bcp47} />
-        </div>
-      )}
-      {list && (
-        // A family phone passed to someone else: their own, empty list (asked once, here, before it happens).
-        <div className="mt-8 border-t border-rule pt-5">
-          <Button ref={newPersonButton} variant="ghost" aria-expanded={asking} onClick={() => setAsking((a) => !a)} className="h-11 rounded-lg px-4 text-ink/80">
-            <UserPlus aria-hidden /> {l.newPerson}
-          </Button>
-          {asking && (
-            <div role="group" aria-label={l.newPerson} className="enter mt-2 rounded-2xl border bg-sheet p-4">
-              <p className="text-[1rem] text-ink">{l.newPersonAsk}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button onClick={startFresh} className="h-11 rounded-lg px-5">
-                  {l.newPersonYes}
+          <div className="space-y-5 lg:sticky lg:top-6">
+            <MonthCalendar dates={upcoming.map((c) => ({ date: c.nextDate!, title: c.title }))} today={today} bcp47={bcp47} />
+            {/* The newest update a lawyer sent, waiting for the person's yes. */}
+            {update?.detail?.update && (
+              <section className="enter rounded-2xl border bg-sheet p-5" aria-labelledby="lawyer-update">
+                <h2 id="lawyer-update" className="label flex items-center gap-1.5">
+                  <span className="live-dot size-1.5 rounded-full bg-forest" aria-hidden /> {cw.updateFromLawyer}
+                </h2>
+                <p className="mt-3 truncate text-sm text-ink2">
+                  {update.detail.update.lawyer} · {update.title}
+                </p>
+                {(update.detail.update.note || update.detail.update.nextLabel) && (
+                  <p className="display mt-2 text-[1.25rem] leading-snug text-ink">
+                    {update.detail.update.note ? `“${update.detail.update.note}”` : `${l.nextDate}: ${update.detail.update.nextLabel}`}
+                  </p>
+                )}
+                <Button asChild className="mt-4 h-10 rounded-full bg-forest px-4 text-on-forest hover:bg-forest/90">
+                  <Link href={`/case/${update.cnr}?lang=${lang}&tab=lawyer`}>
+                    <BriefcaseBusiness aria-hidden /> {cw.seeIt}
+                  </Link>
                 </Button>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setAsking(false);
-                    newPersonButton.current?.focus();
-                  }}
-                  className="h-11 rounded-lg px-5"
-                >
-                  {l.no}
-                </Button>
-              </div>
-            </div>
-          )}
+                <p className="mt-3 text-xs text-muted-foreground">{cw.untilAccept}</p>
+              </section>
+            )}
+          </div>
         </div>
       )}
       <p className="label mt-8 flex items-center justify-center gap-2">
         <BrandMark className="size-4" /> {l.tagline}
       </p>
+    </div>
+  );
+}
+
+function Stat({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: "marigold" | "forest" }) {
+  return (
+    <div className="min-w-0 px-5 py-4">
+      <dt className="label truncate">{label}</dt>
+      <dd className={cn("display mt-1.5 truncate text-[2rem] leading-none", tone === "forest" ? "text-forest" : "text-ink")}>
+        {tone === "marigold" && <span className="mr-2 inline-block size-2.5 rounded-full bg-marigold align-middle" aria-hidden />}
+        {value}
+      </dd>
+      {note && <dd className="mt-2 truncate text-xs text-ink2">{note}</dd>}
     </div>
   );
 }

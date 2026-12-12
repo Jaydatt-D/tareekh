@@ -315,3 +315,23 @@ const W: Record<Lang, HelpWords> = {
 export function helpWords(lang: Lang): HelpWords {
   return W[lang] ?? W.en;
 }
+
+/** The few words the laptop help page (DL07) adds around the main ones. */
+export type HelpExtra = { eyebrow: string; daily: string; things: (n: number) => string; print: string; more: (n: number) => string; whatDoes: string };
+
+const X: Record<Lang, HelpExtra> = {
+  en: { eyebrow: "Help · works without an account", daily: "Every day · free call", things: (n) => `${n} things`, print: "Print", more: (n) => `+${n} more`, whatDoes: "What Tareekh does" },
+  hi: { eyebrow: "मदद · बिना खाते के", daily: "हर दिन · मुफ़्त", things: (n) => `${n} चीज़ें`, print: "प्रिंट करें", more: (n) => `+${n} और`, whatDoes: "तारीख़ क्या करता है" },
+  mr: { eyebrow: "मदत · खात्याशिवाय", daily: "दररोज · मोफत कॉल", things: (n) => `${n} गोष्टी`, print: "प्रिंट करा", more: (n) => `+${n} आणखी`, whatDoes: "तारीख काय करते" },
+  bn: { eyebrow: "সাহায্য · অ্যাকাউন্ট ছাড়াই", daily: "প্রতিদিন · বিনামূল্যে কল", things: (n) => `${n}টি জিনিস`, print: "প্রিন্ট করুন", more: (n) => `আরও ${n}টি`, whatDoes: "তারিখ কী করে" },
+  ta: { eyebrow: "உதவி · கணக்கு இல்லாமலே", daily: "தினமும் · இலவச அழைப்பு", things: (n) => `${n} பொருட்கள்`, print: "அச்சிடு", more: (n) => `+${n} மேலும்`, whatDoes: "தாரீக் என்ன செய்கிறது" },
+  te: { eyebrow: "సహాయం · ఖాతా లేకుండానే", daily: "ప్రతిరోజూ · ఉచిత కాల్", things: (n) => `${n} వస్తువులు`, print: "ప్రింట్ చేయండి", more: (n) => `+${n} మరిన్ని`, whatDoes: "తారీఖ్ ఏం చేస్తుంది" },
+  gu: { eyebrow: "મદદ · ખાતા વગર", daily: "દરરોજ · મફત કૉલ", things: (n) => `${n} વસ્તુઓ`, print: "પ્રિન્ટ કરો", more: (n) => `+${n} વધુ`, whatDoes: "તારીખ શું કરે છે" },
+  kn: { eyebrow: "ಸಹಾಯ · ಖಾತೆ ಇಲ್ಲದೆಯೇ", daily: "ಪ್ರತಿದಿನ · ಉಚಿತ ಕರೆ", things: (n) => `${n} ವಸ್ತುಗಳು`, print: "ಮುದ್ರಿಸಿ", more: (n) => `+${n} ಇನ್ನಷ್ಟು`, whatDoes: "ತಾರೀಖ್ ಏನು ಮಾಡುತ್ತದೆ" },
+  ml: { eyebrow: "സഹായം · അക്കൗണ്ട് ഇല്ലാതെ", daily: "എല്ലാ ദിവസവും · സൗജന്യ കോൾ", things: (n) => `${n} കാര്യങ്ങൾ`, print: "പ്രിന്റ് ചെയ്യുക", more: (n) => `+${n} കൂടി`, whatDoes: "താരീഖ് എന്ത് ചെയ്യുന്നു" },
+  pa: { eyebrow: "ਮਦਦ · ਖਾਤੇ ਤੋਂ ਬਿਨਾਂ", daily: "ਹਰ ਰੋਜ਼ · ਮੁਫ਼ਤ ਕਾਲ", things: (n) => `${n} ਚੀਜ਼ਾਂ`, print: "ਪ੍ਰਿੰਟ ਕਰੋ", more: (n) => `+${n} ਹੋਰ`, whatDoes: "ਤਾਰੀਖ਼ ਕੀ ਕਰਦਾ ਹੈ" },
+};
+
+export function helpExtra(lang: Lang): HelpExtra {
+  return X[lang];
+}

@@ -1,9 +1,12 @@
 import Link from "next/link";
-import { Building2, Briefcase, Phone, Video } from "lucide-react";
+import { Building2, Briefcase, Info, Phone, Video } from "lucide-react";
+import { ListenButton } from "@/components/app/case-actions";
+import { PrintButton } from "@/components/pages/print-button";
 import { DocLang } from "@/components/app/doc-lang";
 import { Reveal } from "@/components/pages/reveal";
 import { LANG_CODES } from "@/core/domain/types";
-import { helpWords } from "@/core/i18n/help-words";
+import { helpExtra, helpWords } from "@/core/i18n/help-words";
+import { ui } from "@/core/i18n/ui";
 import { LANGS } from "@/core/i18n/languages";
 import type { Lang } from "@/core/domain/types";
 import { cn } from "@/lib/utils";
@@ -16,12 +19,32 @@ const WAY_ICONS = [Phone, Building2, Video];
 // language. Prerendered once per language (/help and /help/hi … /help/pa).
 export function HelpView({ lang }: { lang: Lang }) {
   const w = helpWords(lang);
+  const x = helpExtra(lang);
+  const l = ui(lang);
+  const spoken = [w.title, w.lead, w.callFirst, "15100.", w.callNote, w.waysTitle, ...w.ways.map((v) => `${v.title}. ${v.line}`), w.carryTitle, ...w.carry].join(" ");
+  // Four languages in view and the rest one tap away, the current one always shown.
+  const top: Lang[] = ["en", "hi", "mr", "ta"];
+  if (!top.includes(lang)) top[3] = lang;
+  const rest = LANG_CODES.filter((c) => !top.includes(c));
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pt-6 pb-20 sm:px-6 sm:pt-10 lg:px-10" lang={lang}>
       <DocLang lang={lang} />
 
-      <h1 className="display text-[3rem] leading-[0.95] text-ink sm:text-[4.5rem] lg:text-[5.25rem]">{w.title}</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <nav aria-label={w.title} className="label flex items-center gap-2">
+          <span className="text-ink">{w.title}</span>
+          <span aria-hidden>/</span>
+          <span>{LANGS[lang].native}</span>
+        </nav>
+        <div className="flex items-center gap-2">
+          <ListenButton text={spoken} lang={lang} quiet />
+          <PrintButton label={x.print} />
+        </div>
+      </div>
+
+      <p className="label">{x.eyebrow}</p>
+      <h1 className="mt-3 display text-[3rem] leading-[0.95] text-ink sm:text-[4.5rem] lg:text-[5.25rem]">{w.title}</h1>
       <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink2 sm:text-lg">{w.lead}</p>
 
       <div className="mt-8 grid items-start gap-6 sm:mt-10 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-8">
@@ -45,7 +68,7 @@ export function HelpView({ lang }: { lang: Lang }) {
                     {w.call} <span className="tnum">15100</span>
                   </span>
                 </a>
-                <span className="label text-on-forest/70">{w.free}</span>
+                <span className="label text-on-forest/70">{x.daily}</span>
               </div>
             </div>
             <p className="mt-5 max-w-xl text-[0.95rem] leading-relaxed text-on-forest/85">{w.callNote}</p>
@@ -83,9 +106,7 @@ export function HelpView({ lang }: { lang: Lang }) {
               <h2 id="carry" className="flex items-center gap-2.5 text-lg font-semibold text-ink">
                 <Briefcase className="size-5 text-ink2" aria-hidden /> {w.carryTitle}
               </h2>
-              <span aria-hidden className="label tnum">
-                {w.carry.length}
-              </span>
+              <span className="label tnum">{x.things(w.carry.length)}</span>
             </div>
             <ul className="divide-y divide-rule">
               {w.carry.map((item) => (
@@ -119,25 +140,49 @@ export function HelpView({ lang }: { lang: Lang }) {
           <nav aria-label={w.readIn} className="rounded-2xl bg-ledger p-5">
             <p className="font-semibold text-ink">{w.readIn}</p>
             <ul className="mt-3 flex flex-wrap gap-1.5">
-              {LANG_CODES.map((code) => (
+              {top.map((code) => (
                 <li key={code}>
-                  <Link
-                    href={code === "en" ? "/help" : `/help/${code}`}
-                    lang={code}
-                    aria-current={code === lang ? "page" : undefined}
-                    className={cn(
-                      "press inline-flex h-9 items-center rounded-full border px-3.5 text-sm font-medium",
-                      code === lang ? "border-ink bg-ink text-paper" : "bg-sheet text-ink hover:border-forest/40 hover:bg-forest-soft",
-                    )}
-                  >
-                    {LANGS[code].native}
-                  </Link>
+                  <LangLink code={code} current={lang} />
                 </li>
               ))}
             </ul>
+            <details className="group mt-1.5">
+              <summary className="press label inline-flex h-9 cursor-pointer list-none items-center rounded-full px-2 hover:text-ink [&::-webkit-details-marker]:hidden">{x.more(rest.length)}</summary>
+              <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                {rest.map((code) => (
+                  <li key={code}>
+                    <LangLink code={code} current={lang} />
+                  </li>
+                ))}
+              </ul>
+            </details>
           </nav>
+
+          {/* What Tareekh is, and what it is not. */}
+          <section aria-labelledby="what-does" className="rounded-2xl border bg-sheet p-5">
+            <h2 id="what-does" className="flex items-center gap-2 font-semibold text-ink">
+              <Info className="size-4 text-ink2" aria-hidden /> {x.whatDoes}
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink2">{l.disclaimer}</p>
+          </section>
         </aside>
       </div>
     </div>
+  );
+}
+
+function LangLink({ code, current }: { code: Lang; current: Lang }) {
+  return (
+    <Link
+      href={code === "en" ? "/help" : `/help/${code}`}
+      lang={code}
+      aria-current={code === current ? "page" : undefined}
+      className={cn(
+        "press inline-flex h-9 items-center rounded-full border px-3.5 text-sm font-medium",
+        code === current ? "border-ink bg-ink text-paper" : "bg-sheet text-ink hover:border-forest/40 hover:bg-forest-soft",
+      )}
+    >
+      {LANGS[code].native}
+    </Link>
   );
 }

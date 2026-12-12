@@ -5,11 +5,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, LockKeyhole } from "lucide-react";
+import { ArrowRight, BellRing, Copy, HeartHandshake, IdCard, KeyRound, Check, Link2, Loader2, LockKeyhole, LogOut, Plus, Send, TriangleAlert, Users, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { STAGE_CODES } from "@/core/domain/types";
 import { stageText } from "@/core/lexicon/stages";
-import { Brand } from "@/components/app/brand";
+import { AuthAside } from "@/components/app/auth-aside";
+import { speak } from "@/components/app/voice-io";
+import { LANGS, isLang } from "@/core/i18n/languages";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,9 +47,63 @@ function useCall() {
   return { busy, error, call };
 }
 
-const field = "mt-1.5 h-11 rounded-xl";
-const select = "mt-1.5 h-11 w-full rounded-xl border bg-card px-3 text-[0.9375rem]";
+const field = "mt-2 h-10 w-full rounded-lg border border-rule bg-paper px-3 text-[0.9375rem] text-ink transition-colors duration-200 focus-visible:border-forest focus-visible:ring-2 focus-visible:ring-forest/20 focus-visible:outline-none";
+const select = field;
+const lbl = "block text-[0.8125rem] font-semibold text-ink";
 const STAGES = STAGE_CODES.map((s) => ({ value: s, label: stageText(s, "en").name }));
+
+const authInput = (bad: boolean) =>
+  cn(
+    "h-11 w-full rounded-xl border bg-sheet pr-3 pl-10 text-[0.9375rem] text-ink transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-forest/20 focus-visible:outline-none",
+    bad ? "border-verm" : "border-rule focus-visible:border-forest",
+  );
+
+function AuthField({ id, label, icon: Icon, ...rest }: { id: string; label: string; icon: typeof LockKeyhole } & React.InputHTMLAttributes<HTMLInputElement> & { bad?: boolean }) {
+  const { bad, ...input } = rest;
+  return (
+    <div className="mt-5">
+      <label htmlFor={id} className="label block text-[0.625rem] text-ink2">
+        {label}
+      </label>
+      <span className="relative mt-2 block">
+        <Icon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink2" aria-hidden />
+        <input id={id} aria-invalid={bad || undefined} className={authInput(Boolean(bad))} {...input} />
+      </span>
+    </div>
+  );
+}
+
+function AuthError({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <p id={id} className="enter mt-3 flex items-center gap-2 rounded-lg bg-verm-soft px-3 py-2 text-[0.8125rem] text-verm" role="alert">
+      <TriangleAlert className="size-4 shrink-0" aria-hidden />
+      {children}
+    </p>
+  );
+}
+
+const authButton = "press mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest text-[0.9375rem] font-semibold text-on-forest hover:bg-forest/90 disabled:opacity-60";
+
+/** The lawyer sign-in and first-time pages (frames L00, L00b): the forest panel, then the form. */
+export function LawyerAuthPage({ stats, children }: { stats?: { clients: number; waiting: number }; children: React.ReactNode }) {
+  return (
+    <div className="grid min-h-dvh bg-paper lg:grid-cols-[43%_1fr]" lang="en">
+      <AuthAside
+        sub="For lawyers"
+        line="Tareekh for lawyers · Pune pilot"
+        stats={
+          stats
+            ? [
+                { value: stats.clients, label: "clients sharing a case" },
+                { value: stats.waiting, label: "updates waiting" },
+              ]
+            : undefined
+        }
+      />
+      <main className="grid place-items-center px-4 py-10 sm:px-8">{children}</main>
+    </div>
+  );
+}
 
 export function LawyerLogin() {
   const router = useRouter();
@@ -61,46 +118,24 @@ export function LawyerLogin() {
     const res = await fetch("/api/v1/lawyer/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ enrolment, password }) }).catch(() => null);
     setBusy(false);
     if (res?.ok) router.refresh();
-    else setError(res?.status === 429 ? "Too many attempts. Wait a minute and try again." : "Wrong enrolment number or password.");
+    else setError(res?.status === 429 ? "Too many attempts. Wait a minute and try again." : "That enrolment number and password don't match. Try again.");
   };
   return (
-    <div className="grid min-h-dvh place-items-center bg-paper px-4" lang="en">
-      <div className="w-full max-w-sm">
-        <div className="flex justify-center">
-          <Brand href="/" sub="For lawyers" />
-        </div>
-        <form onSubmit={submit} className="mt-6 rounded-2xl border bg-sheet p-6 sm:p-7">
-          <span className="grid size-10 place-items-center rounded-xl bg-forest-soft text-forest">
-            <LockKeyhole className="size-5" aria-hidden />
-          </span>
-          <h1 className="display mt-4 text-[2.25rem] leading-none text-ink">Lawyer sign in</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Follow your clients&apos; cases. They choose you from their case page.</p>
-          <Label htmlFor="enrolment" className="mt-5">
-            Enrolment number
-          </Label>
-          <Input id="enrolment" value={enrolment} onChange={(e) => setEnrolment(e.target.value)} autoFocus autoComplete="username" placeholder="D/1234/2015" className={field} />
-          <Label htmlFor="pw" className="mt-4">
-            Password
-          </Label>
-          <Input id="pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" className={field} aria-invalid={Boolean(error)} />
-          {error && (
-            <p className="mt-2 text-sm text-tareekh" role="alert">
-              {error}
-            </p>
-          )}
-          <Button type="submit" disabled={busy || !enrolment || !password} className="mt-4 h-11 w-full rounded-xl">
-            {busy && <Loader2 className="animate-spin" aria-hidden />}
-            {busy ? "Signing in…" : "Sign in"}
-          </Button>
-          <p className="mt-4 text-center text-sm text-muted-foreground">
-            New here?{" "}
-            <a href="/lawyer-join" className="font-medium text-ink underline underline-offset-4">
-              Set your password with your code
-            </a>
-          </p>
-        </form>
-      </div>
-    </div>
+    <form onSubmit={submit} className="enter w-full max-w-[25rem]">
+      <p className="label text-[0.625rem] text-ink2">For lawyers · sign in</p>
+      <h1 className="display mt-3 text-[2.75rem] leading-none text-ink">Lawyer sign in</h1>
+      <p className="mt-3 text-[0.9375rem] text-ink2">Follow your clients&apos; cases. A client chooses you from their case page, and accepts every update you send.</p>
+      <AuthField id="enrolment" label="Enrolment number" icon={IdCard} value={enrolment} onChange={(e) => setEnrolment(e.target.value)} autoFocus autoComplete="username" placeholder="D/1234/2015" />
+      <AuthField id="pw" label="Password" icon={LockKeyhole} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" bad={Boolean(error)} aria-describedby={error ? "login-error" : undefined} />
+      <button type="submit" disabled={busy || !enrolment || !password} className={authButton}>
+        {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ArrowRight className="size-4" aria-hidden />}
+        {busy ? "Signing in…" : "Sign in"}
+      </button>
+      {error && <AuthError id="login-error">{error}</AuthError>}
+      <a href="/lawyer-join" className="mt-5 inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-forest hover:underline">
+        First time? Set your password with a code <ArrowRight className="size-3.5" aria-hidden />
+      </a>
+    </form>
   );
 }
 
@@ -114,66 +149,94 @@ export function JoinForm() {
     if (await call("/api/v1/lawyer/join", { code, password }, "Password set")) router.push("/lawyer");
   };
   return (
-    <form onSubmit={submit} className="mt-6 rounded-2xl border bg-sheet p-6 sm:p-7">
-      <h1 className="display text-[2.25rem] leading-none text-ink">Set your password</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Use the one-time code the Tareekh team gave you.</p>
-      <Label htmlFor="code" className="mt-5">
-        Code
-      </Label>
-      <Input id="code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoFocus autoComplete="one-time-code" className={`${field} tnum tracking-widest`} />
-      <Label htmlFor="pw" className="mt-4">
-        New password (at least 10 characters)
-      </Label>
-      <Input id="pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" className={field} />
-      {error && (
-        <p className="mt-2 text-sm text-tareekh" role="alert">
-          {error}
-        </p>
-      )}
-      <Button type="submit" disabled={busy || code.length < 4 || password.length < 10} className="mt-4 h-11 w-full rounded-xl">
-        {busy && <Loader2 className="animate-spin" aria-hidden />} Set password and sign in
-      </Button>
+    <form onSubmit={submit} className="enter w-full max-w-[25rem]">
+      <p className="label text-[0.625rem] text-ink2">For lawyers · first time</p>
+      <h1 className="display mt-3 text-[2.75rem] leading-none text-ink">Set your password</h1>
+      <p className="mt-3 text-[0.9375rem] text-ink2">Use the one-time code the Tareekh team gave you. It works once.</p>
+      <AuthField id="code" label="One-time code" icon={KeyRound} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoFocus autoComplete="one-time-code" className={cn(authInput(false), "tnum tracking-widest")} />
+      <AuthField id="pw" label="New password (at least 10 characters)" icon={LockKeyhole} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" bad={Boolean(error)} aria-describedby={error ? "join-error" : undefined} />
+      <button type="submit" disabled={busy || code.length < 4 || password.length < 10} className={authButton}>
+        {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ArrowRight className="size-4" aria-hidden />}
+        Set password
+      </button>
+      {error && <AuthError id="join-error">{error}</AuthError>}
+      <a href="/lawyer" className="mt-5 inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-forest hover:underline">
+        Already have a password? Sign in <ArrowRight className="size-3.5" aria-hidden />
+      </a>
     </form>
   );
 }
 
-export function SignOut() {
-  const router = useRouter();
+export function SignOut({ icon = false }: { icon?: boolean }) {
+  const out = async () => {
+    await fetch("/api/v1/lawyer/session", { method: "DELETE" }).catch(() => null);
+    // A full reload, so the server layout shows the sign-in page again.
+    window.location.reload();
+  };
+  if (icon)
+    return (
+      <button type="button" onClick={out} aria-label="Sign out" title="Sign out" className="press grid size-8 shrink-0 place-items-center rounded-lg text-ink2 hover:bg-ink/5 hover:text-ink">
+        <LogOut className="size-4" aria-hidden />
+      </button>
+    );
   return (
-    <button
-      type="button"
-      onClick={async () => {
-        await fetch("/api/v1/lawyer/session", { method: "DELETE" }).catch(() => null);
-        router.refresh();
-      }}
-      className="press h-10 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink"
-    >
+    <button type="button" onClick={out} className="press h-10 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink">
       Sign out
     </button>
   );
 }
 
+/** Six boxes for the client's code (frame L02); one real input sits over them, so paste and autofill work. */
 export function AddClientForm() {
   const { busy, error, call } = useCall();
   const [code, setCode] = useState("");
+  const [focus, setFocus] = useState(false);
   return (
     <form
       onSubmit={async (e) => {
         e.preventDefault();
         if (await call("/api/v1/lawyer/clients", { code }, "Client added")) setCode("");
       }}
-      className="flex flex-wrap items-end gap-3 px-5 py-4"
     >
-      <div className="min-w-48 flex-1">
-        <Label htmlFor="client-code">Code from your client</Label>
-        <Input id="client-code" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6 digits" className={`${field} tnum tracking-widest`} />
+      <label htmlFor="client-code" className="sr-only">
+        Code from your client
+      </label>
+      <div className="relative">
+        <div className="grid grid-cols-6 gap-2" aria-hidden>
+          {Array.from({ length: 6 }, (_, i) => {
+            const here = focus && (i === code.length || (code.length === 6 && i === 5));
+            return (
+              <span
+                key={i}
+                className={cn(
+                  "tnum grid h-13 place-items-center rounded-xl border text-[1.375rem] font-medium transition-colors duration-150",
+                  here ? "border-forest ring-2 ring-forest/20" : code[i] ? "border-rule bg-sheet" : "border-rule bg-ledger/40",
+                )}
+              >
+                {code[i] ?? (here ? <span className="h-6 w-px animate-pulse bg-ink" /> : "")}
+              </span>
+            );
+          })}
+        </div>
+        <input
+          id="client-code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          value={code}
+          onFocus={() => setFocus(true)}
+          onBlur={() => setFocus(false)}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          aria-invalid={Boolean(error) || undefined}
+          className="absolute inset-0 w-full cursor-text bg-transparent text-transparent caret-transparent opacity-0 outline-none"
+        />
       </div>
-      <Button type="submit" disabled={busy || code.length !== 6} className="h-11 rounded-xl">
-        {busy && <Loader2 className="animate-spin" aria-hidden />} Add client
-      </Button>
-      <p className="w-full text-sm text-muted-foreground">Your client opens their case in Tareekh, goes to “Your lawyer” and taps “Give my lawyer a code”. The code is their consent.</p>
+      <button type="submit" disabled={busy || code.length !== 6} className="press mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest text-[0.9375rem] font-semibold text-on-forest hover:bg-forest/90 disabled:opacity-45">
+        {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Plus className="size-4" aria-hidden />} Add client
+      </button>
       {error && (
-        <p className="w-full text-sm text-tareekh" role="alert">
+        <p className="enter mt-3 flex items-center gap-2 rounded-lg bg-verm-soft px-3 py-2 text-[0.8125rem] text-verm" role="alert">
+          <TriangleAlert className="size-4 shrink-0" aria-hidden />
           {error}
         </p>
       )}
@@ -181,67 +244,111 @@ export function AddClientForm() {
   );
 }
 
-export function ProposeForm({ linkId, today }: { linkId: number; today: string }) {
+const QUICK_STAGES = ["evidence", "arguments", "orders", "judgment"] as const;
+
+function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T12:00:00+05:30`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Frame L03's "Send an update for approval": the hearing day, the next date, where the case is, and a line for the client. */
+export function ProposeForm({ linkId, today, current }: { linkId: number; today: string; current?: string }) {
   const { busy, error, call } = useCall();
+  const router = useRouter();
   const [happenedOn, setHappenedOn] = useState(today);
   const [stage, setStage] = useState("");
   const [nextDate, setNextDate] = useState("");
-  const [nextStage, setNextStage] = useState("");
   const [note, setNote] = useState("");
+  const quick = QUICK_STAGES.includes(stage as (typeof QUICK_STAGES)[number]) || !stage;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const body = { action: "propose", happenedOn, ...(stage ? { stage } : {}), ...(nextDate ? { nextDate } : {}), ...(nextStage ? { nextStage } : {}), ...(note.trim() ? { note: note.trim() } : {}) };
-    if (await call(`/api/v1/lawyer/clients/${linkId}`, body, "Sent to your client to accept")) {
+    const body = { action: "propose", happenedOn, ...(stage ? { stage } : {}), ...(nextDate ? { nextDate } : {}), ...(note.trim() ? { note: note.trim() } : {}) };
+    const sent = (await call(`/api/v1/lawyer/clients/${linkId}`, body)) as { request?: { id: number } } | null;
+    if (sent) {
+      const requestId = sent.request?.id;
+      toast.success("Sent to your client to accept", {
+        ...(requestId
+          ? {
+              action: {
+                label: "Undo",
+                onClick: async () => {
+                  const res = await fetch(`/api/v1/lawyer/clients/${linkId}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "withdraw", requestId }) });
+                  const json = await res.json().catch(() => null);
+                  if (res.ok) toast("Taken back. Your client won't see it.");
+                  else toast.error(json?.error?.message ?? "Could not take it back.");
+                  router.refresh();
+                },
+              },
+            }
+          : {}),
+      });
       setStage("");
       setNextDate("");
-      setNextStage("");
       setNote("");
     }
   };
   return (
-    <form onSubmit={submit} className="grid gap-4 px-5 py-4 sm:grid-cols-2">
+    <form onSubmit={submit} className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label htmlFor="happened" className={lbl}>
+            Hearing day
+          </label>
+          <input id="happened" type="date" max={today} value={happenedOn} onChange={(e) => setHappenedOn(e.target.value)} className={field} />
+        </div>
+        <div>
+          <label htmlFor="next" className={lbl}>
+            Next hearing
+          </label>
+          <input id="next" type="date" min={happenedOn} value={nextDate} onChange={(e) => setNextDate(e.target.value)} className={field} />
+        </div>
+      </div>
+      <fieldset>
+        <legend className={lbl}>Stage</legend>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <div role="radiogroup" aria-label="Stage" className="inline-flex flex-wrap gap-0.5 rounded-lg bg-ledger p-0.5">
+            {QUICK_STAGES.map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={stage === v}
+                onClick={() => setStage(stage === v ? "" : v)}
+                className={cn("press h-8 rounded-md px-2.5 text-[0.8125rem] font-medium transition-colors duration-200", stage === v ? "bg-sheet text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-ink2 hover:text-ink")}
+              >
+                {stageText(v, "en").name}
+                {current === v && <span className="sr-only"> (now)</span>}
+              </button>
+            ))}
+          </div>
+          <label htmlFor="stage" className="sr-only">
+            Another stage
+          </label>
+          <select id="stage" value={quick ? "" : stage} onChange={(e) => setStage(e.target.value)} className="h-9 rounded-lg border border-rule bg-paper px-2 text-[0.8125rem] text-ink2">
+            <option value="">Other…</option>
+            {STAGES.filter((s) => !QUICK_STAGES.includes(s.value as (typeof QUICK_STAGES)[number])).map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </fieldset>
       <div>
-        <Label htmlFor="happened">Hearing day</Label>
-        <Input id="happened" type="date" max={today} value={happenedOn} onChange={(e) => setHappenedOn(e.target.value)} className={field} />
+        <label htmlFor="note" className={lbl}>
+          Note for your client
+        </label>
+        <input id="note" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Witness examined; bring the sale deed next time." className={field} />
       </div>
-      <div>
-        <Label htmlFor="stage">What happened</Label>
-        <select id="stage" value={stage} onChange={(e) => setStage(e.target.value)} className={select}>
-          <option value="">—</option>
-          {STAGES.map((s) => (
-            <option key={s.value} value={s.value}>
-              {s.label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <Label htmlFor="next">Next date</Label>
-        <Input id="next" type="date" min={happenedOn} value={nextDate} onChange={(e) => setNextDate(e.target.value)} className={field} />
-      </div>
-      <div>
-        <Label htmlFor="next-stage">Next date is for</Label>
-        <select id="next-stage" value={nextStage} onChange={(e) => setNextStage(e.target.value)} className={select}>
-          <option value="">—</option>
-          {STAGES.map((s) => (
-            <option key={s.value} value={s.value}>
-              {s.label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="sm:col-span-2">
-        <Label htmlFor="note">Note for your client</Label>
-        <Input id="note" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Witness examined; bring the sale deed next time." className={field} />
-      </div>
-      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-        <Button type="submit" disabled={busy} className="h-11 rounded-xl">
-          {busy && <Loader2 className="animate-spin" aria-hidden />} Send for approval
-        </Button>
-        <span className="text-sm text-muted-foreground">Nothing changes until your client accepts it.</span>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={busy} className="press inline-flex h-10 items-center gap-2 rounded-lg bg-forest px-4 text-[0.875rem] font-semibold text-on-forest hover:bg-forest/90 disabled:opacity-60">
+          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />} Send for approval
+        </button>
+        <span className="ml-auto font-mono text-[0.625rem] tracking-[0.05em] text-ink2 uppercase">Expires in 7 days</span>
       </div>
       {error && (
-        <p className="text-sm text-tareekh sm:col-span-2" role="alert">
+        <p className="text-sm text-verm" role="alert">
           {error}
         </p>
       )}
@@ -249,55 +356,129 @@ export function ProposeForm({ linkId, today }: { linkId: number; today: string }
   );
 }
 
-export function MessageForm({ clients, linkId, today }: { clients?: { id: number; label: string }[]; linkId?: number; today: string }) {
+const MESSAGE_MAX = 300;
+export type ReminderClient = { id: number; label: string; nextDate?: string; lang?: string };
+
+/** Frame L05 "Preview the voice note": reads the message aloud the way their case page does, in their language. */
+function previewVoice(text: string, lang?: string) {
+  const code = lang && isLang(lang) ? lang : "en";
+  void speak({ text, bcp47: LANGS[code].bcp47 });
+}
+
+/** A reminder or note for a client's case page (frames L03 and L05). */
+export function MessageForm({ clients, linkId, today, nextDate, lang: linkLang, onCancelHref }: { clients?: ReminderClient[]; linkId?: number; today: string; nextDate?: string; lang?: string; onCancelHref?: string }) {
   const { busy, error, call } = useCall();
   const [to, setTo] = useState<number | "">(linkId ?? "");
   const [kind, setKind] = useState<"reminder" | "note">("reminder");
   const [text, setText] = useState("");
   const [sendOn, setSendOn] = useState(today);
+  const chosen = clients?.find((c) => c.id === to);
+  const next = nextDate ?? chosen?.nextDate;
+  const code = linkLang ?? chosen?.lang;
+  const lang = code && isLang(code) ? LANGS[code].english : undefined;
+  const quick = [
+    ...(next && addDays(next, -1) >= today ? [{ label: "Day before", day: addDays(next, -1) }] : []),
+    ...(next && next >= today ? [{ label: "Morning of", day: next }] : []),
+    { label: "In a week", day: addDays(today, 7) },
+  ];
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!to) return;
-    if (await call(`/api/v1/lawyer/clients/${to}`, { action: "message", kind, text, sendOn }, kind === "reminder" ? "Reminder set" : "Note sent")) setText("");
+    if (await call(`/api/v1/lawyer/clients/${to}`, { action: "message", kind, text, sendOn }, kind === "reminder" ? "Reminder scheduled" : "Note saved")) setText("");
   };
   return (
-    <form onSubmit={submit} className="grid gap-4 px-5 py-4 sm:grid-cols-2">
+    <form onSubmit={submit} className="space-y-4">
+      <div role="radiogroup" aria-label="Type" className="inline-flex gap-0.5 rounded-lg bg-ledger p-0.5">
+        {(["reminder", "note"] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={kind === k}
+            onClick={() => setKind(k)}
+            className={cn("press h-8 rounded-md px-3 text-[0.8125rem] font-medium capitalize transition-colors duration-200", kind === k ? "bg-sheet text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-ink2 hover:text-ink")}
+          >
+            {k}
+          </button>
+        ))}
+      </div>
       {clients && (
-        <div className="sm:col-span-2">
-          <Label htmlFor="to">Client</Label>
-          <select id="to" value={to} onChange={(e) => setTo(e.target.value ? Number(e.target.value) : "")} className={select}>
-            <option value="">Choose a client…</option>
-            {clients.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+        <div>
+          <label htmlFor="to" className={lbl}>
+            Client
+          </label>
+          <span className="relative block">
+            <Users className="pointer-events-none absolute top-1/2 left-3 mt-1 size-4 -translate-y-1/2 text-ink2" aria-hidden />
+            <select id="to" value={to} onChange={(e) => setTo(e.target.value ? Number(e.target.value) : "")} className={cn(select, "pl-9")}>
+              <option value="">Choose a client…</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </span>
         </div>
       )}
-      <div className="sm:col-span-2">
-        <Label htmlFor="text">Message</Label>
-        <Input id="text" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} placeholder="Your hearing is on Monday; bring your Aadhaar card." className={field} />
+      <div>
+        <label htmlFor="send-on" className={lbl}>
+          Show on
+        </label>
+        <input id="send-on" type="date" min={today} value={sendOn} onChange={(e) => setSendOn(e.target.value)} className={field} />
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {quick.map((q) => (
+            <button
+              key={q.label}
+              type="button"
+              onClick={() => setSendOn(q.day)}
+              aria-pressed={sendOn === q.day}
+              className={cn("press rounded-md px-2 py-1 font-mono text-[0.625rem] tracking-[0.05em] uppercase transition-colors duration-200", sendOn === q.day ? "bg-forest text-on-forest" : "bg-ledger text-ink2 hover:text-ink")}
+            >
+              {q.label}
+            </button>
+          ))}
+        </div>
       </div>
       <div>
-        <Label htmlFor="kind">Type</Label>
-        <select id="kind" value={kind} onChange={(e) => setKind(e.target.value as "reminder" | "note")} className={select}>
-          <option value="reminder">Reminder</option>
-          <option value="note">Note</option>
-        </select>
+        <label htmlFor="text" className={lbl}>
+          Message
+        </label>
+        <textarea
+          id="text"
+          rows={3}
+          maxLength={MESSAGE_MAX}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Your hearing is on Monday; bring your Aadhaar card."
+          className={cn(field, "h-auto resize-y py-2.5 leading-snug")}
+        />
+        <p className="tnum mt-1.5 font-mono text-[0.625rem] tracking-[0.05em] text-ink2 uppercase">
+          {text.length} / {MESSAGE_MAX}
+          {lang ? ` · read aloud in ${lang} on their page` : ""}
+        </p>
+        <button
+          type="button"
+          disabled={!text.trim()}
+          onClick={() => previewVoice(text, code)}
+          className="press mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-rule px-2.5 text-[0.8125rem] font-semibold text-ink hover:bg-ledger disabled:opacity-50"
+        >
+          <Volume2 className="size-4" aria-hidden /> Preview the voice note
+        </button>
       </div>
-      <div>
-        <Label htmlFor="send-on">Show on</Label>
-        <Input id="send-on" type="date" min={today} value={sendOn} onChange={(e) => setSendOn(e.target.value)} className={field} />
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="submit" disabled={busy || !to || !text.trim()} className="press inline-flex h-10 items-center gap-2 rounded-lg bg-forest px-4 text-[0.875rem] font-semibold text-on-forest hover:bg-forest/90 disabled:opacity-60">
+          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
+          {kind === "reminder" ? (sendOn > today ? "Schedule" : "Save reminder") : "Save note"}
+        </button>
+        {onCancelHref && (
+          <a href={onCancelHref} className="press inline-flex h-10 items-center rounded-lg border border-rule px-4 text-[0.875rem] font-semibold text-ink hover:bg-ledger/60">
+            Cancel
+          </a>
+        )}
       </div>
-      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-        <Button type="submit" disabled={busy || !to || !text.trim()} className="h-11 rounded-xl">
-          {busy && <Loader2 className="animate-spin" aria-hidden />} Send
-        </Button>
-        <span className="text-sm text-muted-foreground">Shown on your client&apos;s case page in Tareekh.</span>
-      </div>
+      <p className="text-[0.8125rem] text-ink2">Shows on their case page in Tareekh on the day you choose.</p>
       {error && (
-        <p className="text-sm text-tareekh sm:col-span-2" role="alert">
+        <p className="text-sm text-verm" role="alert">
           {error}
         </p>
       )}
@@ -309,21 +490,38 @@ export function QueueActions({ id, mine, taken }: { id: number; mine: boolean; t
   const { busy, call } = useCall();
   const [cnr, setCnr] = useState("");
   if (taken && !mine) return null;
+  const small = "press inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[0.8125rem] font-semibold disabled:opacity-60";
   if (!mine)
     return (
-      <Button type="button" disabled={busy} onClick={() => call(`/api/v1/lawyer/queue/${id}`, { action: "take" }, "Taken: it's yours now")} className="h-10 rounded-xl">
-        I&apos;ll help
-      </Button>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.currentTarget.closest("li")?.setAttribute("hidden", "");
+            toast("Passed. It stays in the queue for other lawyers.");
+          }}
+          className={cn(small, "border border-rule text-ink hover:bg-ledger")}
+        >
+          Pass
+        </button>
+        <button type="button" disabled={busy} onClick={() => call(`/api/v1/lawyer/queue/${id}`, { action: "take" }, "Taken: it's yours now")} className={cn(small, "bg-forest text-on-forest hover:bg-forest/90")}>
+          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <HeartHandshake className="size-4" aria-hidden />}
+          Take this case
+        </button>
+      </div>
     );
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Input value={cnr} onChange={(e) => setCnr(e.target.value.toUpperCase())} placeholder="CNR found (optional)" className="tnum h-10 w-52 rounded-xl" />
-      <Button type="button" disabled={busy} onClick={() => call(`/api/v1/lawyer/queue/${id}`, { action: "resolve", ...(cnr.trim() ? { cnr: cnr.trim() } : {}) }, "Marked done")} className="h-10 rounded-xl">
-        Done
-      </Button>
-      <Button type="button" variant="outline" disabled={busy} onClick={() => call(`/api/v1/lawyer/queue/${id}`, { action: "release" }, "Given back to the queue")} className="h-10 rounded-xl">
+      <label htmlFor={`cnr-${id}`} className="sr-only">
+        CNR you found
+      </label>
+      <input id={`cnr-${id}`} value={cnr} onChange={(e) => setCnr(e.target.value.toUpperCase())} placeholder="CNR found (optional)" className="tnum h-8 w-48 rounded-lg border border-rule bg-paper px-2.5 font-mono text-[0.75rem] outline-none focus:border-forest focus:ring-2 focus:ring-forest/20" />
+      <button type="button" disabled={busy} onClick={() => call(`/api/v1/lawyer/queue/${id}`, { action: "resolve", ...(cnr.trim() ? { cnr: cnr.trim() } : {}) }, "Marked done")} className={cn(small, "bg-forest text-on-forest hover:bg-forest/90")}>
+        <Check className="size-4" aria-hidden /> Done
+      </button>
+      <button type="button" disabled={busy} onClick={() => call(`/api/v1/lawyer/queue/${id}`, { action: "release" }, "Given back to the queue")} className={cn(small, "border border-rule text-ink hover:bg-ledger")}>
         Give back
-      </Button>
+      </button>
     </div>
   );
 }
@@ -332,66 +530,156 @@ export function NewLawyerForm() {
   const { busy, error, call } = useCall();
   const [name, setName] = useState("");
   const [enrolment, setEnrolment] = useState("");
-  const [code, setCode] = useState<string | null>(null);
+  const [phone, setPhone] = useState("");
+  const [invite, setInvite] = useState<{ code: string; expiresAt: string; name: string } | null>(null);
+  const cls = "mt-1.5 h-10 rounded-lg border-rule bg-sheet";
   return (
-    <form
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const b = (await call("/api/v1/console/lawyers", { name, enrolment }, "Lawyer added")) as { invite?: { code: string } } | null;
-        if (b?.invite) {
-          setCode(b.invite.code);
-          setName("");
-          setEnrolment("");
-        }
-      }}
-      className="grid gap-4 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
-    >
-      <div>
-        <Label htmlFor="lname">Name</Label>
-        <Input id="lname" value={name} onChange={(e) => setName(e.target.value)} placeholder="Adv. …" className={field} />
-      </div>
-      <div>
-        <Label htmlFor="lenr">Enrolment number</Label>
-        <Input id="lenr" value={enrolment} onChange={(e) => setEnrolment(e.target.value)} placeholder="D/1234/2015" className={field} />
-      </div>
-      <Button type="submit" disabled={busy || name.length < 2 || enrolment.length < 3} className="h-11 rounded-xl">
-        Add lawyer
-      </Button>
-      {code && <InviteCode code={code} />}
-      {error && (
-        <p className="text-sm text-tareekh sm:col-span-3" role="alert">
-          {error}
-        </p>
-      )}
-    </form>
-  );
-}
-
-function InviteCode({ code }: { code: string }) {
-  return (
-    <div className="rounded-xl bg-muted p-4 sm:col-span-3" aria-live="polite">
-      <p className="text-sm text-muted-foreground">One-time code (48 hours). Give it to the lawyer; they set their password at /lawyer-join. It is shown only now.</p>
-      <p className="tnum mt-1 text-2xl font-semibold tracking-[0.2em]">{code}</p>
+    <div className="space-y-4">
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const b = (await call("/api/v1/console/lawyers", { name, enrolment, ...(phone.trim() ? { phone: phone.trim() } : {}) }, "Lawyer added")) as { invite?: { code: string; expiresAt: string } } | null;
+          if (b?.invite) {
+            setInvite({ ...b.invite, name });
+            setName("");
+            setEnrolment("");
+            setPhone("");
+          }
+        }}
+        className="space-y-3.5"
+      >
+        <div>
+          <Label htmlFor="lname">Name</Label>
+          <Input id="lname" value={name} onChange={(e) => setName(e.target.value)} placeholder="Adv. …" className={cls} />
+        </div>
+        <div>
+          <Label htmlFor="lenr">Enrolment number</Label>
+          <Input id="lenr" value={enrolment} onChange={(e) => setEnrolment(e.target.value)} placeholder="D/1234/2015" className={`${cls} font-mono`} />
+        </div>
+        <div>
+          <Label htmlFor="lphone">
+            Phone <span className="font-normal text-ink2">(optional)</span>
+          </Label>
+          <Input id="lphone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 …" className={`${cls} font-mono`} />
+        </div>
+        <Button type="submit" disabled={busy || name.length < 2 || enrolment.length < 3} className="press h-10 w-full rounded-lg bg-forest text-on-forest hover:bg-forest/90">
+          {busy && <Loader2 className="animate-spin" aria-hidden />} Add lawyer
+        </Button>
+        {error && (
+          <p className="text-sm text-verm" role="alert">
+            {error}
+          </p>
+        )}
+      </form>
+      {invite && <InviteCode code={invite.code} expiresAt={invite.expiresAt} who={invite.name} />}
     </div>
   );
 }
 
-export function InviteButton({ id }: { id: string }) {
-  const { busy, call } = useCall();
-  const [code, setCode] = useState<string | null>(null);
-  if (code) return <InviteCode code={code} />;
+const INVITE_MS = 48 * 3600_000;
+
+/** The one-time code on a dark card: tiles, time left, and copy buttons. Shown only once. */
+export function InviteCode({ code, expiresAt, who }: { code: string; expiresAt: string; who?: string }) {
+  const [now] = useState(() => Date.now());
+  const left = Math.max(0, Date.parse(expiresAt) - now);
+  const h = Math.floor(left / 3600_000);
+  const m = Math.floor((left % 3600_000) / 60_000);
+  const copy = async (text: string, done: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(done);
+    } catch {
+      toast.error("Could not copy");
+    }
+  };
   return (
-    <Button
+    <div className="enter rounded-2xl bg-ink p-5 text-paper" aria-live="polite">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-mono text-[0.6875rem] tracking-[0.08em] text-paper/70 uppercase">One-time code{who ? ` · ${who}` : ""}</p>
+        <span className="rounded-md bg-marigold px-1.5 py-0.5 font-mono text-[0.625rem] tracking-[0.06em] text-on-marigold uppercase">Once only</span>
+      </div>
+      <p className="sr-only">{code}</p>
+      <p className="mt-3 flex flex-wrap gap-1.5 tracking-[0.2em]" aria-hidden>
+        {code.split("").map((c, i) => (
+          <span key={i} className="grid h-11 w-9 place-items-center rounded-lg bg-paper/10 font-mono text-xl text-paper ring-1 ring-paper/15">
+            {c}
+          </span>
+        ))}
+      </p>
+      <p className="tnum mt-3 text-[0.8125rem] text-paper/75">
+        Works for {h} h {m} min. They set their password at /lawyer-join. It is shown only now.
+      </p>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-paper/15" role="meter" aria-label="Time left on the code" aria-valuemin={0} aria-valuemax={48} aria-valuenow={h}>
+        <span className="bar-grow-x block h-full rounded-full bg-marigold" style={{ width: `${(left / INVITE_MS) * 100}%` }} />
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={() => copy(code, "Code copied")} className="press inline-flex h-9 items-center gap-1.5 rounded-lg bg-paper px-3.5 text-[0.8125rem] font-semibold text-ink hover:bg-paper/90">
+          <Copy className="size-4" aria-hidden /> Copy code
+        </button>
+        <button
+          type="button"
+          onClick={() => copy(`${window.location.origin}/lawyer-join`, "Sign-up link copied")}
+          className="press inline-flex h-9 items-center gap-1.5 rounded-lg border border-paper/25 px-3.5 text-[0.8125rem] font-semibold text-paper hover:bg-paper/10"
+        >
+          <Link2 className="size-4" aria-hidden /> Copy sign-up link
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function InviteButton({ id, name }: { id: string; name?: string }) {
+  const { busy, call } = useCall();
+  const [invite, setInvite] = useState<{ code: string; expiresAt: string } | null>(null);
+  if (invite) return <InviteCode code={invite.code} expiresAt={invite.expiresAt} who={name} />;
+  return (
+    <button
       type="button"
-      variant="outline"
       disabled={busy}
       onClick={async () => {
-        const b = (await call(`/api/v1/console/lawyers/${id}`, {})) as { invite?: { code: string } } | null;
-        if (b?.invite) setCode(b.invite.code);
+        const b = (await call(`/api/v1/console/lawyers/${id}`, {})) as { invite?: { code: string; expiresAt: string } } | null;
+        if (b?.invite) setInvite(b.invite);
       }}
-      className="h-10 rounded-xl"
+      className="press inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[0.8125rem] font-semibold text-forest hover:bg-forest-soft disabled:opacity-60"
     >
+      {busy && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
       New sign-in code
-    </Button>
+    </button>
+  );
+}
+
+/** Frame L04's "Remind": a short note on the client's case page asking them to answer the waiting update. */
+export function RemindButton({ linkId, name }: { linkId: number; name: string }) {
+  const { busy, call } = useCall();
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={busy || done}
+      onClick={async () => {
+        const ok = await call(`/api/v1/lawyer/clients/${linkId}`, { action: "message", kind: "reminder", text: "Your lawyer sent an update about your case. Please open Tareekh and say yes or no to it." }, `Reminder sent to ${name}`);
+        if (ok) setDone(true);
+      }}
+      className="press inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[0.8125rem] font-semibold text-forest hover:bg-forest-soft disabled:opacity-60"
+    >
+      {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : done ? <Check className="size-4" aria-hidden /> : <BellRing className="size-4" aria-hidden />}
+      {done ? "Reminded" : "Remind"}
+      <span className="sr-only"> {name}</span>
+    </button>
+  );
+}
+
+/** Frames L03/L04 "Sent again": puts an expired or declined update in front of the client once more. */
+export function SendAgainButton({ linkId, draft }: { linkId: number; draft: { happenedOn: string; stage?: string; nextDate?: string; nextStage?: string; note?: string } }) {
+  const { busy, call } = useCall();
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => call(`/api/v1/lawyer/clients/${linkId}`, { action: "propose", ...Object.fromEntries(Object.entries(draft).filter((e) => e[1])) }, "Sent again to your client")}
+      className="press mt-1 inline-flex h-7 items-center gap-1 rounded-md px-2 text-[0.75rem] font-semibold text-forest hover:bg-forest-soft disabled:opacity-60"
+    >
+      {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Send className="size-3.5" aria-hidden />} Send again
+    </button>
   );
 }

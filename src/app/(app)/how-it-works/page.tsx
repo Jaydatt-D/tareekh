@@ -68,7 +68,12 @@ export default function HowItWorks() {
       <div className="mx-auto max-w-6xl">
         {/* Headline */}
         <section className="pt-8 sm:pt-14" aria-labelledby="top">
-          <p className="label">How it works</p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="label">How it works</p>
+            <Link href="/" className="press inline-flex h-10 items-center gap-2 rounded-full bg-forest px-4 text-sm font-semibold text-on-forest hover:bg-forest/90">
+              <Mic className="size-4" aria-hidden /> Ask now
+            </Link>
+          </div>
           <h1 id="top" className="display mt-4 max-w-4xl text-[3rem] leading-[0.98] text-ink sm:text-[4.5rem] lg:text-[5.5rem]">
             Ask by voice.{" "}
             <span className="block italic text-forest">
