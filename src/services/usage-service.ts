@@ -135,6 +135,13 @@ export async function usageReport({ fresh = false }: { fresh?: boolean } = {}): 
   return scrub({ checkedAt: new Date(cached.at).toISOString(), services });
 }
 
+/** From the last live check, if any (never starts one): the services whose credits are running low. */
+export function lastUsageLow(): { id: string; name: string; headline: string }[] {
+  if (!cached) return [];
+  const checks = cached.checks;
+  return SERVICES.flatMap((s, i) => (checks[i]?.status === "low" ? [{ id: s.id, name: s.name, headline: checks[i].headline }] : []));
+}
+
 /** From the last live check, if any (never starts one): how many keys are low, out of credit or failing. */
 export function lastUsageWarnings(): number {
   if (!cached) return 0;

@@ -4,15 +4,17 @@ import { todayIst } from "@/core/speech/format";
 import { isLang, LANGS } from "@/core/i18n/languages";
 import { LADDER_ORDER } from "@/adapters";
 import { ladderStatus, type ProviderStatus } from "@/platform/registry";
+import { assist } from "@/platform/repositories/assist";
 import { cases } from "@/platform/repositories/cases";
 import { outbox } from "@/platform/repositories/outbox";
 import { turns, type TurnLog } from "@/platform/repositories/turns";
 import { overview } from "@/services/console-service";
-import { ActionButton, AutoRefresh } from "@/components/console/actions";
+import { lastUsageLow } from "@/services/usage-service";
+import { ActionButton, AutoRefresh, RetryAll } from "@/components/console/actions";
 import { AnimatedNumber } from "@/components/console/animated-number";
 import { Bars, btn, Card, DateTile, HBars, lastDays, perDay, Seg, Tag } from "@/components/console/kit";
 import { TopActions } from "@/components/console/topbar";
-import { daysBetween, Empty, fmtClock, fmtTime, istDay, PageTitle } from "@/components/console/ui";
+import { daysBetween, Empty, fmtClock, fmtDate, fmtTime, istDay, PageTitle } from "@/components/console/ui";
 import { cn } from "@/lib/utils";
 import { consoleAllowed } from "@/app/console/guard";
 
@@ -29,12 +31,33 @@ const EVENT: Record<string, { label: string; tone: "marigold" | "soft" | "ledger
 
 /** The five steps of a conversation, in the order they happen. */
 const STEPS: { cap: "stt" | "llm" | "courts" | "tts" | "messaging"; label: string }[] = [
-  { cap: "stt", label: "Listen" },
-  { cap: "llm", label: "Understand" },
-  { cap: "courts", label: "Look up" },
-  { cap: "tts", label: "Speak" },
-  { cap: "messaging", label: "Remind" },
+  { cap: "stt", label: "Listening" },
+  { cap: "llm", label: "Understanding" },
+  { cap: "courts", label: "Case records" },
+  { cap: "tts", label: "Speaking" },
+  { cap: "messaging", label: "Reminders" },
 ];
+
+/** The time this request is served (a server page renders once per request). */
+const clock = () => Date.now();
+
+const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+/** "Two", "Three"… up to ten, then the number: how the overview's cards count. */
+const say = (n: number) => WORDS[n] ?? n.toLocaleString("en-IN");
+
+function waited(iso: string, now: number): string {
+  const min = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  return h < 48 ? `${h} h ${min % 60} min` : `${Math.floor(h / 24)} days`;
+}
+
+/** "+12% on yesterday", from yesterday's count and today's. */
+function onYesterday(today: number, yesterday: number): string {
+  if (yesterday === 0) return today === 0 ? "None yesterday either" : "None yesterday";
+  const pct = Math.round(((today - yesterday) / yesterday) * 100);
+  return pct === 0 ? "Same as yesterday" : `${pct > 0 ? "+" : "−"}${Math.abs(pct)}% on yesterday`;
+}
 /** Providers that keep Tareekh working but stand in for the real thing. */
 const STAND_IN = new Set(["sample", "outbox", "rules", "browser"]);
 
@@ -80,17 +103,21 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
   // From IST midnight, `n` days back including today.
   const startOf = (n: number) => new Date(Date.parse(`${today}T00:00:00+05:30`) - (n - 1) * 86_400_000).toISOString();
   const from = startOf(RANGES[range].days);
-  const [recent, all, tracked, events] = await Promise.all([
+  const [recent, all, tracked, events, waiting] = await Promise.all([
     turns.since(startOf(Math.max(RANGES[range].days, 7))).catch((): TurnLog[] => []),
     outbox.list({ limit: 1000 }).catch(() => []),
     cases.list({ trackedOnly: true, limit: 60 }),
     cases.events({ limit: 300 }).catch(() => []),
+    assist.list("open").catch(() => []),
   ]);
+  const now = clock();
+  const titleOf = new Map(tracked.map(({ record: r }) => [r.cnr, r.petitioners[0] && r.respondents[0] ? `${r.petitioners[0].name} v. ${r.respondents[0].name}` : r.cnr]));
   const inRange = recent.filter((t) => t.createdAt >= from);
   const sessions = new Set(inRange.map((t) => t.sessionId)).size;
   const isAnswer = (t: TurnLog) => t.replyKind === "answer";
   const isAdvice = (t: TurnLog) => t.replyKind === "advice" || t.replyKind === "legal_help";
   const answered = inRange.filter(isAnswer).length;
+  const answeredSessions = new Set(inRange.filter(isAnswer).map((t) => t.sessionId)).size;
   const advice = inRange.filter(isAdvice).length;
   const timings = inRange.map((t) => t.timings.total).filter((n): n is number => typeof n === "number");
   const delivered = all.filter((m) => (m.status === "sent" || m.status === "simulated") && m.sentAt && m.sentAt >= from);
@@ -132,28 +159,60 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
   if (failed.length > 0)
     attention.push({
       tone: "verm",
-      text: `${failed.length} ${failed.length === 1 ? "reminder" : "reminders"} failed to send`,
-      detail: failed[0]?.error ? `Last error: ${failed[0].error}` : "Open each one to see the error, then send it again.",
+      text: `${say(failed.length)} ${failed.length === 1 ? "reminder" : "reminders"} did not send`,
+      detail: failed[0]?.error ? `${failed[0].error}. Fix it, then send ${failed.length === 1 ? "it" : "them"} again.` : "Open each one to see the error, then send it again.",
       action:
-        failed.length === 1 ? (
-          <ActionButton url={`/api/v1/console/outbox/${failed[0].id}/send`} label="Retry" variant="forest" />
+        failed.length <= 10 ? (
+          <RetryAll ids={failed.map((m) => m.id)} label={failed.length === 1 ? "Retry" : failed.length === 2 ? "Retry both" : "Retry all"} />
         ) : (
           <Link href="/console/outbox" className={btn.forest}>
             Retry on Reminders
           </Link>
         ),
     });
-  if (o.assistOpen > 0)
+  const queue = waiting.length ? waiting : [];
+  if (o.assistOpen > 0) {
+    const oldest = queue.reduce<string | undefined>((a, r) => (!a || r.createdAt < a ? r.createdAt : a), undefined);
+    const byLang: Record<string, number> = {};
+    for (const r of queue) byLang[r.lang] = (byLang[r.lang] ?? 0) + 1;
+    const [topLang, topN] = Object.entries(byLang).sort((a, b) => b[1] - a[1])[0] ?? [];
+    const many = topLang && topN && topN > 1 && isLang(topLang) ? ` ${say(topN)} in ${LANGS[topLang].english}.` : "";
     attention.push({
       tone: "marigold",
-      text: `${o.assistOpen} ${o.assistOpen === 1 ? "person is" : "people are"} waiting for a volunteer`,
-      detail: "Tareekh couldn't find their case twice, or they asked for legal advice.",
+      text: `${say(o.assistOpen)} ${o.assistOpen === 1 ? "person is" : "people are"} waiting for a volunteer`,
+      detail: oldest ? `${o.assistOpen === 1 ? "They have" : "Oldest has"} waited ${waited(oldest, now)}.${many}` : "Tareekh couldn't find their case twice, or they asked for legal advice.",
       action: (
         <Link href="/console/assist" className={btn.outline}>
-          Open the queue
+          Open queue
         </Link>
       ),
     });
+  }
+  for (const low of lastUsageLow())
+    attention.push({
+      tone: "marigold",
+      text: `${low.name} credits are running low`,
+      detail: `${low.headline}.`,
+      action: (
+        <Link href="/console/usage" className={btn.outline}>
+          See usage
+        </Link>
+      ),
+    });
+  const moved = events.find((e) => e.type === "next_date_changed" && now - Date.parse(e.detectedAt) < 86_400_000);
+  if (moved) {
+    const p = moved.payload as { from?: unknown; to?: unknown };
+    attention.push({
+      tone: "forest",
+      text: "Case Watch found a new date",
+      detail: typeof p.from === "string" && typeof p.to === "string" ? `${moved.cnr} moved from ${fmtDate(p.from)} to ${fmtDate(p.to)}.` : `${moved.cnr} has a new next date.`,
+      action: (
+        <Link href={`/case/${moved.cnr}?lang=en`} className={btn.outline}>
+          View case
+        </Link>
+      ),
+    });
+  }
   if (o.errors24h > 0)
     attention.push({
       tone: "verm",
@@ -188,15 +247,21 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
       <PageTitle
         title="Overview"
         eyebrow={new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" }).format(new Date(`${today}T00:00:00+05:30`))}
-        description="How people are using Tareekh, what needs a person, and which hearings are coming up."
+        description={`What Tareekh did ${range === "today" ? "today" : `in the last ${RANGES[range].label}`}, and what needs a person.`}
         actions={<Seg label="Range" items={(Object.keys(RANGES) as Range[]).map((r) => ({ href: r === "today" ? "/console" : `/console?range=${r}`, label: RANGES[r].label, active: r === range }))} />}
       />
 
       <section aria-label="Key numbers" className="overflow-hidden rounded-2xl border border-rule bg-sheet">
         <div className="-mr-px -mb-px grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 [&>*]:border-r [&>*]:border-b [&>*]:border-rule">
-          <StatTile icon={<MessagesSquare aria-hidden />} label="Conversations" value={<AnimatedNumber value={sessions} />} hint={`${inRange.length.toLocaleString("en-IN")} turns ${rangeWord}`} bars={spark.sessions} />
-          <StatTile icon={<Sparkles aria-hidden />} label="Answers given" value={<AnimatedNumber value={answered} />} hint={`${inRange.length ? Math.round((answered / inRange.length) * 100) : 0}% of turns got an answer`} bars={spark.answers} />
-          <StatTile icon={<FolderOpen aria-hidden />} label="Cases tracked" value={<AnimatedNumber value={o.cases.tracked} />} hint={`${o.cases.upcoming7d} hearings in the next 7 days`} bars={spark.tracked} />
+          <StatTile
+            icon={<MessagesSquare aria-hidden />}
+            label="Conversations"
+            value={<AnimatedNumber value={sessions} />}
+            hint={range === "today" ? onYesterday(spark.sessions[6] ?? 0, spark.sessions[5] ?? 0) : `${inRange.length.toLocaleString("en-IN")} turns ${rangeWord}`}
+            bars={spark.sessions}
+          />
+          <StatTile icon={<Sparkles aria-hidden />} label="Answers given" value={<AnimatedNumber value={answered} />} hint={`${sessions ? Math.round((answeredSessions / sessions) * 100) : 0}% of conversations`} bars={spark.answers} />
+          <StatTile icon={<FolderOpen aria-hidden />} label="Cases tracked" value={<AnimatedNumber value={o.cases.tracked} />} hint={`+${spark.tracked.reduce((a, b) => a + b, 0)} this week`} bars={spark.tracked} />
           <StatTile
             icon={<BellRing aria-hidden />}
             label="Reminders sent"
@@ -205,8 +270,8 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
             warn={failed.length > 0}
             bars={spark.reminders}
           />
-          <StatTile icon={<ShieldCheck aria-hidden />} label="Advice redirected" value={<AnimatedNumber value={advice} />} hint="Sent to free legal aid" bars={spark.advice} />
-          <StatTile icon={<Timer aria-hidden />} label="Median reply" value={ms(median(timings))} hint="From their last word to our first" bars={spark.median} />
+          <StatTile icon={<ShieldCheck aria-hidden />} label="Advice redirected" value={<AnimatedNumber value={advice} />} hint="Sent to 15100 or a volunteer" bars={spark.advice} />
+          <StatTile icon={<Timer aria-hidden />} label="Median reply" value={ms(median(timings))} hint="Listening to speaking" bars={spark.median} />
         </div>
       </section>
 
@@ -332,10 +397,14 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
                   <Tag tone={ev.tone} className="min-w-24 justify-center">
                     {ev.label}
                   </Tag>
-                  <Link href={`/case/${e.cnr}?lang=en`} className="tnum font-mono text-[0.8125rem] hover:text-forest hover:underline">
-                    {e.cnr}
+                  <Link href={`/case/${e.cnr}?lang=en`} className="text-[0.875rem] font-medium hover:text-forest hover:underline" title={e.cnr}>
+                    {titleOf.get(e.cnr) ?? <span className="tnum font-mono text-[0.8125rem]">{e.cnr}</span>}
                   </Link>
-                  {typeof p.to === "string" && <span className="text-[0.8125rem] text-ink2">{typeof p.from === "string" ? `${p.from} → ${p.to}` : `→ ${p.to}`}</span>}
+                  {typeof p.to === "string" && (
+                    <span className="tnum text-[0.8125rem] text-ink2">
+                      · {typeof p.from === "string" ? `${fmtDate(p.from)} → ${fmtDate(p.to)}` : fmtDate(p.to)}
+                    </span>
+                  )}
                   <span className="tnum ml-auto font-mono text-[0.6875rem] text-ink2">{fmtTime(e.detectedAt)}</span>
                 </li>
               );

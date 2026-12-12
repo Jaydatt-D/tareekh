@@ -132,7 +132,7 @@ export default async function ConsoleUsage({ searchParams }: { searchParams: Pro
       <header className="enter mb-5">
         <p className="label tnum text-ink2">{todayCalls.toLocaleString("en-IN")} calls today</p>
         <h1 className="display mt-1 text-[2.5rem] leading-none">API usage</h1>
-        <p className="mt-2 max-w-2xl text-[0.9375rem] text-ink2">How much of each key is used and left. Checked at {checked} IST. Key values are never shown.</p>
+        <p className="mt-2 max-w-2xl text-[0.9375rem] text-ink2">Calls each service made, and how much is left. Checked at {checked} IST. Key values are never shown.</p>
       </header>
 
       <div className="mb-4 space-y-1 text-sm" role="status">

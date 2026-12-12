@@ -102,7 +102,7 @@ export default async function ConsoleSystem() {
       <header className="enter mb-6">
         <p className="label text-ink2">Resilience ladder</p>
         <h1 className="display mt-1 text-[2.5rem] leading-none">System</h1>
-        <p className="mt-2 max-w-2xl text-[0.9375rem] text-ink2">For each step, the services Tareekh tries in order. When one fails or has no key, the next one takes over; the free floor at the bottom always answers. Key values are never shown.</p>
+        <p className="mt-2 max-w-2xl text-[0.9375rem] text-ink2">Each step has a ladder of fallbacks. If one fails or has no key, the next takes over, and the free floor at the bottom always answers. Key values are never shown.</p>
       </header>
 
       <Card

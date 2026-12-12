@@ -150,3 +150,27 @@ export function ResolveAssist({ id, taken = false, contact }: { id: number; take
     </form>
   );
 }
+
+/** Sends each failed reminder again, one after another (the overview's "Retry both"). */
+export function RetryAll({ ids, label }: { ids: number[]; label: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const retry = async () => {
+    setBusy(true);
+    let ok = 0;
+    for (const id of ids) {
+      const res = await fetch(`/api/v1/console/outbox/${id}/send`, { method: "POST" }).catch(() => null);
+      if (res?.ok) ok++;
+    }
+    if (ok === ids.length) toast.success(ok === 1 ? "Sent again" : `${ok} sent again`);
+    else toast.error(`${ids.length - ok} of ${ids.length} still did not send`);
+    setBusy(false);
+    router.refresh();
+  };
+  return (
+    <button type="button" disabled={busy} onClick={() => void retry()} className={cn(btn.forest, "disabled:opacity-60")}>
+      {busy && <Loader2 className="animate-spin" aria-hidden />}
+      {label}
+    </button>
+  );
+}

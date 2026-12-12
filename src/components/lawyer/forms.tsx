@@ -563,8 +563,9 @@ export function NewLawyerForm() {
           <Input id="lphone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 …" className={`${cls} font-mono`} />
         </div>
         <Button type="submit" disabled={busy || name.length < 2 || enrolment.length < 3} className="press h-10 w-full rounded-lg bg-forest text-on-forest hover:bg-forest/90">
-          {busy && <Loader2 className="animate-spin" aria-hidden />} Add lawyer
+          {busy && <Loader2 className="animate-spin" aria-hidden />} Create one-time code
         </Button>
+        <p className="text-center text-[0.75rem] text-ink2">They set their own password with it.</p>
         {error && (
           <p className="text-sm text-verm" role="alert">
             {error}
@@ -607,7 +608,7 @@ export function InviteCode({ code, expiresAt, who }: { code: string; expiresAt: 
         ))}
       </p>
       <p className="tnum mt-3 text-[0.8125rem] text-paper/75">
-        Works for {h} h {m} min. They set their password at /lawyer-join. It is shown only now.
+        Works for {h} h {m} min. We show this once. If it&apos;s lost, make a new one.
       </p>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-paper/15" role="meter" aria-label="Time left on the code" aria-valuemin={0} aria-valuemax={48} aria-valuenow={h}>
         <span className="bar-grow-x block h-full rounded-full bg-marigold" style={{ width: `${(left / INVITE_MS) * 100}%` }} />

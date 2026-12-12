@@ -93,7 +93,7 @@ export default async function ConsoleAssist() {
         <p className="label text-ink2">Saathi</p>
         <h1 className="display mt-1 text-[2.5rem] leading-none">Volunteer queue</h1>
         <p className="mt-2 max-w-2xl text-[0.9375rem] text-ink2">
-          People Tareekh could not help alone. Find the case on the eCourts website, enter the CNR, and they are told by message and subscribed to reminders.
+          When Tareekh can&apos;t find a case twice, or someone asks for a lawyer, a person takes over here. Find the case on eCourts, enter the CNR, and they get a message and reminders.
         </p>
       </header>
 

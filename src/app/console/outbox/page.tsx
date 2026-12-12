@@ -165,7 +165,7 @@ export default async function ConsoleOutbox() {
       <header className="enter mb-5">
         <p className="label text-ink2">Outbox</p>
         <h1 className="display mt-1 text-[2.5rem] leading-none">Reminders</h1>
-        <p className="mt-2 max-w-2xl text-[0.9375rem] text-ink2">Every message Tareekh plans to send. Reminders go out the morning two days before a hearing; updates go out when Case Watch sees a change.</p>
+        <p className="mt-2 max-w-2xl text-[0.9375rem] text-ink2">Two days before each hearing, in the person&apos;s own language, on the channel they chose. Updates go out when Case Watch sees a change.</p>
       </header>
 
       {(!whatsapp || !voice) && (

@@ -22,9 +22,9 @@ const initials = (name: string) =>
     .join("");
 
 const CAN = [
-  "See a client's case only after the client gives a 6-digit code",
-  "Send an update (a new date, stage or note) for the client to accept",
-  "See their clients' hearings for the week and reminders sent",
+  "See only clients who gave them a code",
+  "Send updates; the client accepts each one",
+  "Set reminders for their clients",
   "Help with the volunteer queue",
 ];
 const CANNOT = ["See anyone's phone number", "Change a case without the client's yes"];
@@ -56,7 +56,7 @@ export default async function ConsoleLawyers() {
           {lawyers.length} {lawyers.length === 1 ? "lawyer" : "lawyers"} · {totalClients} {totalClients === 1 ? "client" : "clients"}
         </p>
         <h1 className="display mt-1 text-[2.5rem] leading-none">Lawyers</h1>
-        <p className="mt-2 max-w-2xl text-[0.9375rem] text-ink2">Add a lawyer and give them the one-time code; they set their own password at /lawyer-join. A lawyer sees a client&apos;s case only after the client gives them a code.</p>
+        <p className="mt-2 max-w-2xl text-[0.9375rem] text-ink2">Lawyers who can send updates to their clients. Give each one a one-time code; they set their own password with it at /lawyer-join.</p>
       </header>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
