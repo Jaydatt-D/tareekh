@@ -16,6 +16,8 @@ import { TelegramLink } from "@/components/app/telegram-link";
 import { DocLang } from "@/components/app/doc-lang";
 import { CaseTopActions } from "@/components/app/case-top-actions";
 import { CASE_PAGE } from "@/core/i18n/case-page";
+import { COMMAND_WORDS } from "@/core/voice-commands/words";
+import { CaseVoiceActions } from "@/components/voice/app-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -56,10 +58,18 @@ export default async function CasePage({ params, searchParams }: Props) {
   const c = CASE_PAGE[lang];
   const parties = card.petitioner && card.respondent ? c.against(card.petitioner, card.respondent) : undefined;
   const running = runningFor(card.stats.daysPending, bcp47, l.days);
+  // What the page mic says for "next date", "last time" and "the order".
+  const cw = COMMAND_WORDS[lang];
+  const voice = {
+    next: card.next ? cw.nextIs(`${card.next.label}, ${card.next.relative}`, card.next.what) : undefined,
+    last: card.last ? cw.lastWas(card.last.label, card.last.what) : undefined,
+    order: card.latestOrder ? cw.orderSays(card.latestOrder.label, (card.latestOrder.plain ?? card.latestOrder.text).slice(0, 600)) : undefined,
+  };
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-16 sm:px-6 lg:px-10 lg:pt-0" lang={lang}>
       <DocLang lang={lang} />
+      <CaseVoiceActions lang={lang} cnr={res.record.cnr} next={voice.next} last={voice.last} order={voice.order} canRemind={!res.own && Boolean(card.next)} />
       {/* Where this page sits, and a question about this case: its own chat, opened on this case. */}
       <div className="-mx-4 flex min-h-14 items-center justify-between gap-3 border-b border-rule px-4 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
         <p className="label hidden min-w-0 truncate sm:block">

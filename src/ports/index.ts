@@ -84,7 +84,19 @@ export interface LlmProvider {
   explain(input: { lang: Lang; facts: { id: string; key: string; spoken: string }[]; question: string }): Promise<ExplainOutput | null>;
   converse(input: ConverseInput): Promise<Conversed | null>;
   speak(input: SpeakInput): Promise<{ text: string } | null>;
+  /** A page command the rules didn't catch. Optional: providers without it are skipped. */
+  pickAction?(input: CommandPickInput): Promise<CommandPick | null>;
 }
+
+/** One spoken command and what the page on screen offers. */
+export type CommandPickInput = {
+  transcript: string;
+  lang: Lang;
+  today: string;
+  actions: { id: string; label: string; needs?: string[]; targets?: { id: string; name: string }[] }[];
+};
+/** The model's pick: an action id from the list (or null), and what it applies to. */
+export type CommandPick = { action: string | null; target: string | null; date: string | null; stage: string | null; text: string | null };
 
 export interface CourtDataProvider {
   id: string;
