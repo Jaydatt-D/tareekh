@@ -34,7 +34,10 @@ import { leases } from "@/platform/repositories/leases";
 import { isCaseId, isValidCnr, normalizeCnr, spokenCnr, withoutClockTimes } from "@/core/cnr/cnr";
 import { establishmentFor } from "@/core/gazetteer/courts";
 import { checkAgainstLedger } from "@/core/grounding/guard";
-import { courtName, partyName } from "@/core/grounding/ledger";
+import { advocatesOf, courtName, judgeName, partyName } from "@/core/grounding/ledger";
+import { situationOf, TALK, type Chip } from "@/core/i18n/talk-words";
+import { withoutLeadingNo } from "@/core/nlu/asks";
+import type { CaseFact } from "@/core/domain/types";
 import { composeAdvice, composeAnswer, composeJourney, composeLast, composeMeaning, composeNextDate, composeNextStep, composeHearingDay, composeOrder, composeOrderText, type Composed } from "@/core/grounding/templates";
 import type { Ledger } from "@/core/grounding/ledger";
 import { readOrder } from "@/core/orders/reader";
@@ -138,7 +141,17 @@ export type TurnKind =
   | "rule"
   | "no_case"
   /** Nothing a person said (noise heard when the mic opened by itself): nothing to say back. */
-  | "silent";
+  | "silent"
+  /** "Who built you?" */
+  | "about"
+  /** A fact from the open case's record (judge, lawyers, court number...). */
+  | "fact"
+  /** How to find a case without a CNR; offers a volunteer. */
+  | "find_case_help"
+  /** Not in the court records: "save it as you told me?" */
+  | "keep_offer"
+  /** A case is open and the words weren't understood: "say it another way". */
+  | "rephrase";
 
 export type TurnResult = {
   kind: TurnKind;
@@ -334,6 +347,7 @@ function closeQuestion(session: Session): void {
   session.partialCnr = undefined;
   session.pendingPhone = undefined;
   session.pendingDiary = undefined;
+  session.pendingKeep = undefined;
 }
 
 function keptDetails(c: { title: string; court?: string; nextDate?: string }, lang: Lang): string {
@@ -346,25 +360,38 @@ function keptDetails(c: { title: string; court?: string; nextDate?: string }, la
  * can open, update and get reminders for like any other. It says plainly
  * that it isn't checked with the court. Too little to go on: nothing is kept.
  */
-async function keepUnmatched(session: Session, channel: Channel, paper: NoticeReading | null, u: Understanding | null, said: string): Promise<{ text: string; reminder?: Draft["reminder"]; card?: CaseCard } | null> {
+type Keep = NonNullable<Session["pendingKeep"]>;
+
+/** What the paper or the words give to keep a case by, if enough (a valid CNR, or both parties). */
+function keepable(paper: NoticeReading | null, u: Understanding | null, said: string): Keep | null {
   const words = paper ? null : partiesFrom(said);
+  const k: Keep = {
+    cnr: paper?.cnr ?? u?.slots.cnr,
+    petitioner: paper?.petitioner ?? u?.slots.petitioner ?? words?.petitioner,
+    respondent: paper?.respondent ?? u?.slots.respondent ?? words?.respondent,
+    court: paper?.court ?? words?.court ?? u?.slots.court,
+    district: paper?.district ?? u?.slots.district,
+  };
+  // "Nahi, Ramesh Patel": the "no" is not part of a name.
+  if (k.petitioner) k.petitioner = withoutLeadingNo(k.petitioner);
+  const cnr = normalizeCnr(k.cnr ?? "");
+  return isValidCnr(cnr) || (k.petitioner?.trim() && k.respondent?.trim()) ? k : null;
+}
+
+/** "Ramesh Patel vs Mahesh Shah, Gaya civil court": the read-back before keeping. */
+function keepReadBack(k: Keep, lang: Lang): string {
+  const title = k.petitioner && k.respondent ? `${k.petitioner} vs ${k.respondent}` : k.cnr ? spokenCnr(normalizeCnr(k.cnr)) : "";
+  return [title, k.court ?? k.district].filter(Boolean).join(", ") || TALK[lang].keepDropped;
+}
+
+async function keepUnmatched(session: Session, channel: Channel, paper: NoticeReading | null, u: Understanding | null, said: string, told?: Keep): Promise<{ text: string; reminder?: Draft["reminder"]; card?: CaseCard } | null> {
   // A date read off a photo is used only when both reads saw it.
   // ("single": the second read came too late to compare.)
   const nextDate = paper?.nextDate && /^\d{4}-\d{2}-\d{2}$/.test(paper.nextDate) && paper.check !== "single" && paper.check !== "disagreed" && paper.nextDate > todayIst() ? paper.nextDate : undefined;
   const source = paper ? "paper" : "said";
-  const kept = await registerCase(
-    session.id,
-    {
-      cnr: paper?.cnr ?? u?.slots.cnr,
-      petitioner: paper?.petitioner ?? u?.slots.petitioner ?? words?.petitioner,
-      respondent: paper?.respondent ?? u?.slots.respondent ?? words?.respondent,
-      court: paper?.court ?? words?.court ?? u?.slots.court,
-      district: paper?.district ?? u?.slots.district,
-      nextDate,
-    },
-    source,
-    { checked: true },
-  ).catch((err) => {
+  const toKeep = told ?? keepable(paper, u, said);
+  if (!toKeep) return null;
+  const kept = await registerCase(session.id, { ...toKeep, nextDate }, source, { checked: true }).catch((err) => {
     logger.warn("case not kept", { err });
     return null;
   });
@@ -394,6 +421,52 @@ async function keepUnmatched(session: Session, channel: Channel, paper: NoticeRe
 function followUps(lang: Lang) {
   const l = ui(lang);
   return [...l.followUps, { key: "remind", label: l.remind, say: l.remind }, { key: "legal_help", label: l.legalHelp, say: l.legalHelp }];
+}
+
+/** No case open: how to find one, what Tareekh can do, a free lawyer. Never case questions. */
+function startChips(lang: Lang): Chip[] {
+  const t = TALK[lang].chips;
+  const l = ui(lang);
+  return [t.findCase, t.canDo, { key: "legal_help", label: l.legalHelp, say: l.legalHelp }];
+}
+
+/** A case is open: the questions it can answer. */
+function openChips(lang: Lang): Chip[] {
+  const t = TALK[lang].chips;
+  return [t.next, t.last, t.judge, t.lawyer];
+}
+
+function yesNoChips(lang: Lang): Chip[] {
+  const l = ui(lang);
+  return [
+    { key: "yes", label: l.yes, say: l.yes },
+    { key: "no", label: l.no, say: l.no },
+  ];
+}
+
+/** A fact from the case record, in the reply language. Only what the record says. */
+export function composeFact(record: CaseRecord, fact: CaseFact, lang: Lang): string {
+  const f = TALK[lang].fact;
+  const pl = phraseLang(lang);
+  const court = courtName(record, pl);
+  switch (fact) {
+    case "judge": {
+      const judge = judgeName(record, pl);
+      return judge ? f.judge(judge, court) : f.judgeUnknown(court);
+    }
+    case "lawyer": {
+      const list = advocatesOf(record, pl);
+      return list.length ? f.lawyers(list.map((a) => f.lawyerFor(a.party, a.advocate)).join("; ")) : f.lawyerUnknown;
+    }
+    case "court":
+      return record.court.courtNumber ? f.court(court, record.court.courtNumber) : f.courtNoNumber(court);
+    case "case_number":
+      return f.caseNumber(spokenCnr(record.cnr), record.caseNumber);
+    case "filed":
+      return record.filedOn ? f.filed(shortDate(record.filedOn, pl)) : f.filedUnknown;
+    case "parties":
+      return f.parties(partyName(record.petitioners[0], pl), partyName(record.respondents[0], pl));
+  }
 }
 
 function confirmDraft(session: Session, record: CaseRecord): Draft {
@@ -439,7 +512,55 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       session.stage = "idle";
       return say("greet", p.greet, true);
     case "help":
-      return say("help", p.help, true);
+      // What Tareekh can do, with a way to start.
+      return say("help", TALK[session.lang].canDo, true, { followUps: session.lastCnr ? openChips(session.lang) : startChips(session.lang) });
+
+    case "about":
+      return say("about", TALK[session.lang].about, true, { followUps: [TALK[session.lang].chips.canDo, TALK[session.lang].chips.findCase] });
+
+    case "find_case_help":
+      // Where the CNR is printed, a photo, names; then "shall a volunteer look?"
+      session.stage = "assist_offer";
+      session.lastQuery = session.lastQuery ?? text;
+      return say("find_case_help", TALK[session.lang].findCase, true, { followUps: yesNoChips(session.lang) });
+
+    case "find_by_name": {
+      // The hook for a party-name search (eCourts). Until one is wired in:
+      // the cases Tareekh knows, searched by the names said.
+      if (partiesFrom(text) || u.slots.petitioner || u.slots.respondent) return execute({ do: "resolve", query: text }, session, u, text, timings, providers, channel);
+      return say("no_case", TALK[session.lang].noCase, true, { followUps: startChips(session.lang) });
+    }
+
+    case "fact": {
+      const res = await lookup(decision.cnr);
+      if (!res) return say("no_case", TALK[session.lang].noCase, true, { followUps: startChips(session.lang) });
+      providers.compose = "templates";
+      return say("fact", composeFact(res.record, decision.fact, session.lang), false, {
+        card: await cardFor(res),
+        followUps: openChips(session.lang).filter((c) => c.key !== decision.fact),
+        groundedBy: "template",
+      });
+    }
+
+    case "keep_save": {
+      const told = session.pendingKeep;
+      session.pendingKeep = undefined;
+      session.stage = "idle";
+      const kept = told ? await keepUnmatched(session, channel, null, null, "", told) : null;
+      if (!kept) return say("no", TALK[session.lang].keepDropped, true);
+      session.misses = 0;
+      return say("case_saved", kept.text, false, { reminder: kept.reminder, ...(kept.card ? { card: kept.card } : {}) });
+    }
+
+    case "keep_dropped":
+      session.pendingKeep = undefined;
+      // Twice not found: a volunteer can look for it.
+      if (session.misses >= 2) {
+        session.stage = "assist_offer";
+        return say("assist_offer", `${TALK[session.lang].keepDropped} ${p.assistOffer}`, true, { followUps: yesNoChips(session.lang) });
+      }
+      session.stage = "idle";
+      return say("no", TALK[session.lang].keepDropped, true, { followUps: startChips(session.lang) });
     case "retry":
       return say("retry", p.retry, true);
 
@@ -469,10 +590,14 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       // Picking from cases found by name in the court records: those are not in `known`.
       const fromSearch = decision.within ? (session.nameHits ?? []).filter((h) => decision.within!.includes(h.cnr)).map(recordFromHit) : [];
       const pool = decision.within ? [...known.filter((c) => decision.within!.includes(c.cnr)), ...fromSearch] : known;
-      const query = [text, u.slots.petitioner, u.slots.respondent, u.slots.district, u.slots.court].filter(Boolean).join(" ");
-      let r = resolve(matchCases(query, pool), query);
+      // "Nahi, Ramesh Patel versus Mahesh Shah": the "no" is not a name.
+      const said = withoutLeadingNo(text);
+      const query = [said, u.slots.petitioner, u.slots.respondent, u.slots.district, u.slots.court].filter(Boolean).join(" ");
+      // Both sides named: a case is theirs only if a name matches, never on the district alone.
+      const namesSaid = Boolean(partiesFrom(said) || (u.slots.petitioner && u.slots.respondent));
+      let r = resolve(matchCases(query, pool), query, { namesSaid });
       // Nothing in the open list: they may mean another case altogether.
-      if (decision.within && r.kind !== "match" && r.kind !== "ambiguous") r = resolve(matchCases(query, known), query);
+      if (decision.within && r.kind !== "match" && r.kind !== "ambiguous") r = resolve(matchCases(query, known), query, { namesSaid });
       if (r.kind === "match") return confirmDraft(session, r.record);
       if (r.kind === "ambiguous") {
         const pl = phraseLang(session.lang);
@@ -484,8 +609,14 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
         session.candidates = r.records.map((c) => c.cnr);
         return say("choose", p.choice(options.map((o) => o.label)), true, { options });
       }
+      // A case is open and this wasn't a search (no names, no number, no
+      // place): not understood. Ask again, with what can be asked.
+      const searched = namesSaid || u.slots.petitioner || u.slots.respondent || u.slots.cnr || u.slots.district || u.slots.court;
+      if (session.lastCnr && !searched && !decision.within) {
+        return say("rephrase", TALK[session.lang].rephrase, true, { followUps: openChips(session.lang) });
+      }
       // Not among the cases Tareekh knows: ask the court records by name (when that source is set).
-      const hits = decision.within ? [] : await findByName(u.slots, text).catch(() => []);
+      const hits = decision.within ? [] : await findByName(u.slots, said).catch(() => []);
       if (hits.length === 1) return execute({ do: "confirm_known", cnr: hits[0].cnr }, session, u, text, timings, providers, channel);
       if (hits.length > 1) {
         const pl = phraseLang(session.lang);
@@ -624,9 +755,13 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       session.stage = "idle";
       const res = session.lastCnr ? await lookup(session.lastCnr).catch(() => null) : null;
       providers.compose = "templates";
-      return say("advice", composeAdvice(res?.record, session.lang), false, {
+      // No case open: advice for the situation they describe ("my landlord is
+      // evicting me"), when the words tell; and no questions about a case.
+      const situation = res ? undefined : situationOf(text);
+      const advice = composeAdvice(res?.record, session.lang);
+      return say("advice", situation ? `${TALK[session.lang].situation[situation]} ${advice}` : advice, false, {
         ...(res ? { card: await cardFor(res) } : {}),
-        followUps: followUps(session.lang),
+        followUps: res ? followUps(session.lang) : startChips(session.lang),
         groundedBy: "template",
       });
     }
@@ -709,7 +844,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
     }
 
     case "no_case_yet":
-      return say("no_case", p.noCaseYet, true);
+      return say("no_case", TALK[session.lang].noCase, true, { followUps: startChips(session.lang) });
 
     case "ask_language":
       // "Bhasha badal do" without saying which: ask. A bare "Tamil" next switches.
@@ -1036,7 +1171,9 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
       // speaker who pastes a case number is still answered in Hindi. A short
       // "haan" or "ji" does say something, so it may switch to Hindi, never
       // to English.
-      const tooShort = isLatin(text) && text.trim().split(/\s+/).length < 3;
+      // Nor do two names ("Ram versus Shyam"): names are written the same in
+      // every language, so the conversation's language stands.
+      const tooShort = isLatin(text) && (text.trim().split(/\s+/).length < 3 || (Boolean(partiesFrom(text)) && recent(session).length > 0));
       if (!session.langPinned) {
         const detected = detectLang(text, session.lang);
         if (detected && !(tooShort && detected === "en")) session.lang = detected;
@@ -1094,9 +1231,18 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
     draft = await execute(decision, session, understanding, text, timings, providers, input.channel);
     // Not in the court records, but enough to know it again: keep it.
     // The not-found flow goes on (a second miss still offers a volunteer).
-    if (draft.kind === "not_found" || draft.kind === "assist_offer") {
+    if ((draft.kind === "not_found" || draft.kind === "assist_offer") && paperReading) {
       const kept = await keepUnmatched(session, input.channel, paperReading, understanding, text);
       if (kept) draft = { ...draft, text: draft.kind === "assist_offer" ? `${kept.text} ${phrases(session.lang).assistOffer}` : kept.text, reminder: kept.reminder, ...(kept.card ? { card: kept.card } : {}) };
+    } else if (draft.kind === "not_found" || draft.kind === "assist_offer") {
+      // Only said, never seen: read it back and ask before keeping it (a
+      // misheard name would be saved as their case).
+      const told = keepable(null, understanding, text);
+      if (told) {
+        session.pendingKeep = told;
+        session.stage = "keep_offer";
+        draft = say("keep_offer", TALK[session.lang].keepOffer(keepReadBack(told, session.lang)), true, { followUps: yesNoChips(session.lang) });
+      }
     }
     // The reminder offer stands for one reply only: "yes" later means something else.
     if (draft.kind !== "answer" && session.stage === "remind_offer") session.stage = "idle";

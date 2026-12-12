@@ -64,6 +64,19 @@ export const PATTERNS: Pattern[] = [
   { stage: "appearance", re: /\b(appearance|appear(ed)?|absent|presence|attendance|vakalat(nama)?|admission)\b/i },
   { stage: "filing", re: /\b(filing|registration|registered|institution|fresh|scrutiny)\b/i },
   { stage: "adjourned", re: /\b(adjourn(ed|ment)?|not taken up|on leave|p\.?\s?o\.?\s*(on )?leave|holiday|no time|strike|paucity of time|boycott)\b/i },
+  // Common eCourts purposes that used to read only as "Hearing".
+  // "Steps", "P.F.", "R.P.A.D.", "Dasti", "Paper publication": getting the notice served.
+  { stage: "notice", re: /(\bsteps?\b|\bp\.?\s?f\.?(?=[\s,.)]|$)|\bprocess\s*fee|\br\.?\s?p\.?\s?a\.?\s?d\.?(?=[\s,.)]|$)|\bdasti\b|\bpaper\s*publication|\btalbana\b|\bcompliance\b)/i },
+  // A bare "Order(s)" or "Final order": the court is to pass its order.
+  { stage: "orders", re: /^\s*(?:for\s+)?(?:final\s+)?orders?\s*\.?\s*$/i },
+  { stage: "issues", re: /\b(framing of points|points for determination)\b/i },
+  { stage: "evidence", re: /\b(marking of (documents|exhibits)|exhibits?)\b/i },
+  // "Consideration": of an application, a side matter; in a criminal case, taking up the police report.
+  { stage: "interim_application", re: /\bconsideration\b.*\b(application|petition|amendment)\b|\bamendment\b/i },
+  { stage: "cognizance", re: /\b(for\s+)?consideration\b/i, families: CRIMINAL },
+  { stage: "appearance", re: /\b(production of (the )?accused|remand)\b/i, families: CRIMINAL },
+  // A bare "Hearing": the court hears the sides on the case.
+  { stage: "arguments", re: /^\s*(?:for\s+)?(?:further\s+)?hearing\s*\.?\s*$/i },
 ];
 
 /** Map a court's purpose text to a canonical stage. */

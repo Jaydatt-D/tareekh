@@ -58,11 +58,20 @@ export type Resolution =
 /** "X versus Y" in any of the ten languages: the person named both sides. */
 const VERSUS = /(\bvs\b\.?|\bv\/s\b|\bversus\b|\bagainst\b|\bbanam\b|बनाम|विरुद्ध|বনাম|বিরুদ্ধে|எதிர்|వర్సెస్|విరుద్ధంగా|વિરુદ્ધ|ವಿರುದ್ಧ|എതിരെ|ਬਨਾਮ|ਵਿਰੁੱਧ)/i;
 
-export function resolve(results: MatchResult[], query = ""): Resolution {
+/**
+ * namesSaid: both parties were named (by "X versus Y", or the understanding
+ * step filled both names).
+ */
+export function resolve(results: MatchResult[], query = "", opts: { namesSaid?: boolean } = {}): Resolution {
   if (!results.length) return { kind: "none" };
   const [top, second] = results;
   const hasName = top.fields.includes("petitioner") || top.fields.includes("respondent");
   if (!hasName && top.score < 0.7) return { kind: "none" };
+  // Both sides named and neither matches: a case from the same district or
+  // court is someone else's. "Pune court, Anil Kulkarni versus Vijay
+  // Deshmukh" must not read back "Sunita Pawar versus Ganesh Shinde, Pune".
+  const namesSaid = opts.namesSaid || VERSUS.test(query);
+  if (namesSaid && !hasName) return { kind: "none" };
   // Both sides named, but only one matches and nothing else does (no district,
   // no court): "Govind Rao vs Lakshmi Bai, Nagpur" is not "Lakshmi vs Rajan,
   // Ernakulam". One shared first name is not enough.

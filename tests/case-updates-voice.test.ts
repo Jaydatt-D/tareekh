@@ -2,6 +2,7 @@
 // conversation fixes from the code review: closed questions, "don't stop",
 // "haan na", "thank you", unknown legal words, partial CNRs.
 
+import { shortDate } from "@/core/speech/format";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Session, Understanding } from "@/core/domain/types";
 import { answersStage, decide } from "@/core/dialogue/policy";
@@ -46,8 +47,10 @@ describe("a case update by voice", () => {
     const saved = await runTurn({ sessionId: s, channel: "web", text: "haan", source: "browser" });
     expect(saved.kind).toBe("diary_saved");
     // Saved, and the new date is the one reminders follow now.
-    expect(saved.text).toContain(MORE.hi.savedNext("15 जनवरी"));
     const entries = await caseDiary.list(s, "BRPT010012342023");
+    // "15 जनवरी", with the year when that is not this year.
+    expect(saved.text).toContain(MORE.hi.savedNext(shortDate(entries[0].nextDate!, "hi")));
+    expect(entries[0].nextDate).toMatch(/-01-15$/);
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ stage: "evidence", by: "said" });
     expect(saved.card?.diary).toHaveLength(1);
