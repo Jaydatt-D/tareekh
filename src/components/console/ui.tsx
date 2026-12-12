@@ -5,12 +5,13 @@ import { Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AnimatedNumber } from "@/components/console/animated-number";
 
-export function PageTitle({ title, description, actions }: { title: string; description?: string; actions?: React.ReactNode }) {
+export function PageTitle({ title, description, actions, eyebrow }: { title: string; description?: string; actions?: React.ReactNode; eyebrow?: React.ReactNode }) {
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-[1.65rem] leading-tight font-semibold tracking-tight">{title}</h1>
-        {description && <p className="mt-1.5 max-w-2xl text-[0.95rem] text-muted-foreground">{description}</p>}
+        {eyebrow && <p className="label mb-2 text-forest">{eyebrow}</p>}
+        <h1 className="display text-[2.5rem] leading-none text-ink sm:text-[3rem]">{title}</h1>
+        {description && <p className="mt-2.5 max-w-2xl text-[0.95rem] text-ink2">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-start gap-2">{actions}</div>}
     </div>
@@ -19,12 +20,12 @@ export function PageTitle({ title, description, actions }: { title: string; desc
 
 export function Panel({ title, children, className, action, count }: { title?: string; children: React.ReactNode; className?: string; action?: React.ReactNode; count?: number }) {
   return (
-    <section className={cn("min-w-0 overflow-hidden rounded-xl border bg-card shadow-soft", className)}>
+    <section className={cn("min-w-0 overflow-hidden rounded-2xl border bg-sheet", className)}>
       {title && (
-        <div className="flex min-h-13 items-center justify-between gap-3 border-b px-5 py-3">
+        <div className="flex min-h-13 items-center justify-between gap-3 border-b border-rule px-5 py-3">
           <h2 className="flex items-center gap-2 text-base font-semibold">
             {title}
-            {count !== undefined && <span className="tnum rounded-md bg-muted px-1.5 text-sm font-medium text-muted-foreground">{count}</span>}
+            {count !== undefined && <span className="tnum rounded-full bg-ledger px-2 text-xs font-medium text-ink2">{count}</span>}
           </h2>
           {action}
         </div>
@@ -37,14 +38,14 @@ export function Panel({ title, children, className, action, count }: { title?: s
 export function Stat({ label, value, hint, tone, icon, className }: { label: string; value: React.ReactNode; hint?: string; tone?: "warn" | "good"; icon?: React.ReactNode; className?: string }) {
   return (
     <div className={cn("min-w-0 px-5 py-4", className)}>
-      <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-        {icon && <span className="text-stamp [&_svg]:size-4">{icon}</span>}
+      <div className="label flex items-center gap-2">
+        {icon && <span className="text-ink2 [&_svg]:size-3.5">{icon}</span>}
         {label}
       </div>
-      <div className={cn("tnum mt-2 text-[2rem] leading-none font-semibold tracking-tight", tone === "warn" && "text-tareekh", tone === "good" && "text-seal")}>
+      <div className={cn("display tnum mt-2.5 text-[2.6rem] leading-none text-ink", tone === "warn" && "text-verm", tone === "good" && "text-forest")}>
         {typeof value === "number" ? <AnimatedNumber value={value} /> : value}
       </div>
-      {hint && <div className="mt-2 text-xs text-muted-foreground">{hint}</div>}
+      {hint && <div className={cn("mt-2 text-[0.8125rem] text-ink2", tone === "warn" && "text-verm")}>{hint}</div>}
     </div>
   );
 }
@@ -68,7 +69,7 @@ const STATUS_STYLE: Record<string, string> = {
 /** A status badge: a tinted chip with a dot. `value` picks the colour, `label` the words. */
 export function Pill({ value, label, className }: { value: string; label?: string; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[0.8125rem] font-medium whitespace-nowrap capitalize", STATUS_STYLE[value] ?? "bg-muted text-muted-foreground", className)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 font-mono text-[0.6875rem] tracking-[0.04em] whitespace-nowrap uppercase", STATUS_STYLE[value] ?? "bg-muted text-muted-foreground", className)}>
       <span className="size-1.5 rounded-full bg-current opacity-80" aria-hidden />
       {label ?? value}
     </span>
@@ -97,20 +98,20 @@ export function Dot({ tone, children, className }: { tone: "good" | "warn" | "ba
 export function Empty({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-col items-center px-6 py-12 text-center">
-      <span className="grid size-10 place-items-center rounded-xl bg-muted text-muted-foreground">
+      <span className="grid size-10 place-items-center rounded-xl bg-ledger text-ink2">
         <Inbox className="size-5" aria-hidden />
       </span>
-      <p className="mt-3 max-w-sm text-sm text-muted-foreground">{children}</p>
+      <p className="mt-3 max-w-sm text-sm text-ink2">{children}</p>
     </div>
   );
 }
 
-/** Table header cell: 15px, medium weight, ink at a readable strength. */
-export const th = "border-b bg-muted/60 px-5 py-3 text-left text-[0.9375rem] font-medium whitespace-nowrap text-ink/80";
+/** Table header cell: the mono label hand, on a ledger band. */
+export const th = "border-b border-rule bg-ledger/50 px-5 py-3 text-left font-mono text-[0.6875rem] font-normal tracking-[0.06em] whitespace-nowrap text-ink2 uppercase";
 /** Table body cell: 15px, room to breathe, top-aligned so two-line cells line up. */
 export const td = "px-5 py-3.5 align-top text-[0.9375rem]";
 /** A table row: hover tint, divider. */
-export const tr = "border-b last:border-0 transition-colors duration-200 hover:bg-muted/40";
+export const tr = "border-b border-rule last:border-0 transition-colors duration-200 hover:bg-ledger/40";
 
 export function fmtTime(iso: string): string {
   return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(iso));

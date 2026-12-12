@@ -35,7 +35,7 @@ function Card({ m, when }: { m: OutboxItem; when: string }) {
   const c = CHANNEL[m.channel] ?? CHANNEL.whatsapp;
   const resend = ["pending", "failed", "simulated"].includes(m.status);
   return (
-    <article className={cn("rounded-lg border bg-card p-3.5 shadow-soft", m.status === "failed" && "border-tareekh/40")}>
+    <article className={cn("rounded-lg border bg-card p-3.5", m.status === "failed" && "border-tareekh/40")}>
       <div className="flex items-start gap-3">
         <ChannelIcon channel={m.channel} />
         <div className="min-w-0 flex-1">
@@ -193,7 +193,7 @@ export default async function ConsoleOutbox() {
       )}
 
       {items.length === 0 ? (
-        <div className="rounded-xl border bg-card shadow-soft">
+        <div className="rounded-2xl border bg-sheet">
           <Empty>No reminders yet. Ask for a reminder in the voice app (say “yaad dilao” after an answer) and it will appear here.</Empty>
         </div>
       ) : (
@@ -205,7 +205,7 @@ export default async function ConsoleOutbox() {
       )}
 
       {cancelled.length > 0 && (
-        <details className="mt-6 rounded-xl border bg-card shadow-soft">
+        <details className="mt-6 rounded-2xl border bg-sheet">
           <summary className="cursor-pointer px-5 py-3 text-sm font-medium">
             Cancelled <span className="tnum text-muted-foreground">({cancelled.length})</span>
             <span className="ml-2 font-normal text-muted-foreground">replaced by a newer date, or the person unsubscribed</span>

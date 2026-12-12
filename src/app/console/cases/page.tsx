@@ -84,7 +84,7 @@ export default async function ConsoleCases() {
       {rows.length > 0 && (
         <ul className="mb-4 flex flex-wrap gap-2" aria-label="Summary">
           {summary.map((s) => (
-            <li key={s.label} className="rounded-lg border bg-card px-3 py-1.5 text-sm shadow-soft">
+            <li key={s.label} className="rounded-lg border bg-card px-3 py-1.5 text-sm">
               <span className="tnum font-semibold">{s.n}</span> <span className="text-muted-foreground">{s.label}</span>
             </li>
           ))}

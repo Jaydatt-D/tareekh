@@ -30,11 +30,11 @@ export function ConsoleLogin() {
         <div className="flex justify-center">
           <Brand href="/" sub="Operator console" />
         </div>
-        <form onSubmit={submit} className="mt-6 rounded-xl border bg-card p-6 shadow-float">
+        <form onSubmit={submit} className="mt-6 rounded-2xl border bg-sheet p-6 sm:p-7">
           <span className="grid size-10 place-items-center rounded-xl bg-stamp-soft text-stamp">
             <LockKeyhole className="size-5" aria-hidden />
           </span>
-          <h1 className="mt-4 text-xl font-semibold">Operator sign in</h1>
+          <h1 className="display mt-4 text-[2.25rem] leading-none text-ink">Operator sign in</h1>
           <p className="mt-1 text-sm text-muted-foreground">For legal-aid volunteers and the team running Tareekh.</p>
           <Label htmlFor="pw" className="mt-5">
             Console password

@@ -69,11 +69,11 @@ export function LawyerLogin() {
         <div className="flex justify-center">
           <Brand href="/" sub="For lawyers" />
         </div>
-        <form onSubmit={submit} className="mt-6 rounded-xl border bg-card p-6 shadow-float">
-          <span className="grid size-10 place-items-center rounded-xl bg-muted text-ink">
+        <form onSubmit={submit} className="mt-6 rounded-2xl border bg-sheet p-6 sm:p-7">
+          <span className="grid size-10 place-items-center rounded-xl bg-forest-soft text-forest">
             <LockKeyhole className="size-5" aria-hidden />
           </span>
-          <h1 className="mt-4 text-xl font-semibold">Lawyer sign in</h1>
+          <h1 className="display mt-4 text-[2.25rem] leading-none text-ink">Lawyer sign in</h1>
           <p className="mt-1 text-sm text-muted-foreground">Follow your clients&apos; cases. They choose you from their case page.</p>
           <Label htmlFor="enrolment" className="mt-5">
             Enrolment number
@@ -114,8 +114,8 @@ export function JoinForm() {
     if (await call("/api/v1/lawyer/join", { code, password }, "Password set")) router.push("/lawyer");
   };
   return (
-    <form onSubmit={submit} className="mt-6 rounded-xl border bg-card p-6 shadow-float">
-      <h1 className="text-xl font-semibold">Set your password</h1>
+    <form onSubmit={submit} className="mt-6 rounded-2xl border bg-sheet p-6 sm:p-7">
+      <h1 className="display text-[2.25rem] leading-none text-ink">Set your password</h1>
       <p className="mt-1 text-sm text-muted-foreground">Use the one-time code the Tareekh team gave you.</p>
       <Label htmlFor="code" className="mt-5">
         Code

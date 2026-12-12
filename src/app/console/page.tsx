@@ -81,13 +81,14 @@ export default async function ConsoleOverview() {
     <>
       <PageTitle
         title="Overview"
+        eyebrow={new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" }).format(new Date(`${today}T00:00:00+05:30`))}
         description="How people are using Tareekh, what needs a person, and which hearings are coming up."
         actions={<ActionButton url="/api/v1/console/watch" label="Run Case Watch now" variant="signal" icon={<Radar aria-hidden />} />}
       />
 
       {/* Headline numbers */}
-      <section aria-label="Key numbers" className="overflow-hidden rounded-xl border bg-card shadow-soft">
-        <div className="-mr-px -mb-px grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 [&>*]:border-r [&>*]:border-b">
+      <section aria-label="Key numbers" className="overflow-hidden rounded-2xl border bg-sheet">
+        <div className="-mr-px -mb-px grid grid-cols-2 md:grid-cols-3 [&>*]:border-r [&>*]:border-b [&>*]:border-rule">
         <Stat icon={<MessagesSquare />} label="Conversations" value={o.turns.sessions} hint={`${o.turns.turns.toLocaleString("en-IN")} turns`} />
         <Stat icon={<Sparkles />} label="Answers given" value={o.turns.answered} hint={`${Math.round(o.turns.llmShare * 100)}% used a language model`} />
         <Stat icon={<FolderOpen />} label="Cases tracked" value={o.cases.tracked} hint={`${o.cases.upcoming7d} hearings in the next 7 days`} />
@@ -98,29 +99,34 @@ export default async function ConsoleOverview() {
       </section>
 
       {/* Needs attention */}
-      <section aria-labelledby="attention-h" className={cn("mt-6 overflow-hidden rounded-xl border shadow-soft", attention.length ? "border-signal/60 bg-card" : "bg-card")}>
-        <div className={cn("flex items-center gap-2.5 px-5 py-3", attention.length && "border-b border-signal bg-amber-soft text-amber-ink")}>
+      <section aria-labelledby="attention-h" className="mt-6 overflow-hidden rounded-2xl border bg-sheet">
+        <div className={cn("flex min-h-13 items-center gap-2.5 px-5 py-3", attention.length && "border-b border-rule")}>
           {attention.length ? (
-            <span className="size-2.5 rounded-full bg-amber-ink" aria-hidden />
+            <TriangleAlert className="size-4.5 text-ink2" aria-hidden />
           ) : (
-            <CircleCheck className="size-5 text-seal" aria-hidden />
+            <CircleCheck className="size-5 text-forest" aria-hidden />
           )}
-          <h2 id="attention-h" className="text-base font-semibold">
-            {attention.length ? `Needs attention (${attention.length})` : "Nothing needs attention right now"}
+          <h2 id="attention-h" className="flex items-center gap-2 text-base font-semibold">
+            {attention.length ? (
+              <>
+                Needs attention <span className="tnum rounded-full bg-ledger px-2 text-xs font-medium text-ink2">{attention.length}</span>
+              </>
+            ) : (
+              "Nothing needs attention right now"
+            )}
           </h2>
         </div>
         {attention.length > 0 && (
-          <ul className="divide-y">
+          <ul className="divide-y divide-rule">
             {attention.map((a) => (
               <li key={a.href + a.text} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
-                <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg [&_svg]:size-[1.15rem]", a.tone === "bad" ? "bg-tareekh/10 text-tareekh" : "bg-amber-soft text-amber-ink")} aria-hidden>
-                  {a.icon}
-                </span>
+                {/* A bar in the margin, red for what failed, marigold for what waits. */}
+                <span className={cn("w-1 self-stretch rounded-full", a.tone === "bad" ? "bg-verm" : "bg-marigold")} aria-hidden />
                 <div className="min-w-0 flex-1 basis-64">
                   <p className="font-semibold">{a.text}</p>
-                  <p className="text-sm text-muted-foreground">{a.detail}</p>
+                  <p className="text-sm text-ink2">{a.detail}</p>
                 </div>
-                <Link href={a.href} className="press inline-flex h-9 items-center gap-1.5 rounded-lg border bg-card px-3 text-sm font-medium text-stamp hover:bg-stamp-soft">
+                <Link href={a.href} className="press inline-flex h-9 items-center gap-1.5 rounded-lg border bg-paper px-3 text-sm font-semibold text-ink hover:border-forest/40 hover:bg-forest-soft">
                   {a.cta}
                   <ArrowRight className="size-4" aria-hidden />
                 </Link>
@@ -136,17 +142,17 @@ export default async function ConsoleOverview() {
           {upcoming.length === 0 ? (
             <Empty>No tracked case has a hearing coming up. Cases are tracked once someone asks for a reminder or confirms their case.</Empty>
           ) : (
-            <ol className="divide-y">
+            <ol className="divide-y divide-rule">
               {upcoming.map(({ record: r }) => {
                 const date = r.nextHearing!.date;
                 const d = new Date(`${date}T00:00:00+05:30`);
                 const soon = daysBetween(today, date) <= 2;
                 return (
                   <li key={r.cnr} className="flex gap-4 px-5 py-3.5">
-                    <div className={cn("tnum flex w-14 shrink-0 flex-col items-center rounded-lg border py-1.5 leading-none", soon ? "border-transparent bg-amber-soft [&>span]:text-amber-ink" : "bg-muted/50")}>
-                      <span className="text-[0.8125rem] font-medium text-muted-foreground">{d.toLocaleDateString("en-IN", { month: "short", timeZone: "Asia/Kolkata" })}</span>
-                      <span className="mt-1 text-xl font-semibold text-ink">{d.toLocaleDateString("en-IN", { day: "numeric", timeZone: "Asia/Kolkata" })}</span>
-                      <span className="mt-1 text-[0.8125rem] text-muted-foreground">{d.toLocaleDateString("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" })}</span>
+                    <div className={cn("tnum flex w-14 shrink-0 flex-col items-center rounded-lg py-1.5 leading-none", soon ? "bg-marigold text-on-marigold" : "bg-ledger text-ink")}>
+                      <span className="font-mono text-[0.625rem] uppercase opacity-80">{d.toLocaleDateString("en-IN", { month: "short", timeZone: "Asia/Kolkata" })}</span>
+                      <span className="display mt-1 text-[1.75rem]">{d.toLocaleDateString("en-IN", { day: "numeric", timeZone: "Asia/Kolkata" })}</span>
+                      <span className="mt-1 font-mono text-[0.625rem] uppercase opacity-80">{d.toLocaleDateString("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" })}</span>
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className={cn("text-sm font-semibold", soon ? "text-ink" : "text-stamp")}>
@@ -172,7 +178,7 @@ export default async function ConsoleOverview() {
 
         <div className="min-w-0 space-y-6">
           <Panel title="What is serving each step" action={<Link href="/console/system" className="text-sm font-medium text-stamp hover:underline">Full ladder and logs</Link>}>
-            <ul className="divide-y">
+            <ul className="divide-y divide-rule">
               {Object.entries(ladder).map(([cap, list]) => {
                 const s = cap === "courts" ? courts : serving(list);
                 return (

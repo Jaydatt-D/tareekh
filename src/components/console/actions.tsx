@@ -49,7 +49,7 @@ export function ActionButton({ url, label, variant = "default", body, icon, clas
         disabled={busy}
         variant={variant === "quiet" ? "outline" : "default"}
         onClick={() => run(url, body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined, `${label}: done`)}
-        className={cn("press h-9 rounded-lg text-sm", variant === "signal" && "h-10 bg-signal px-4 font-semibold text-signal-ink shadow-soft hover:bg-signal/90", className)}
+        className={cn("press h-9 rounded-lg text-sm", variant === "signal" && "h-10 bg-signal px-4 font-semibold text-signal-ink hover:bg-signal/90", className)}
       >
         {busy ? <Loader2 className="animate-spin" aria-hidden /> : icon}
         {label}

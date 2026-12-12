@@ -21,7 +21,7 @@ export default async function ConsoleLawyers() {
         title="Lawyers"
         description="Lawyers sign in at /lawyer. Add one here and give them the one-time code; they set their own password. A lawyer sees a client's case only after the client gives them a code from their case page."
         actions={
-          <Link href="/lawyer" className="inline-flex h-10 items-center rounded-xl border bg-card px-4 text-sm font-medium shadow-soft hover:bg-muted">
+          <Link href="/lawyer" className="inline-flex h-10 items-center rounded-xl border bg-card px-4 text-sm font-medium hover:bg-muted">
             Open the lawyer console
           </Link>
         }

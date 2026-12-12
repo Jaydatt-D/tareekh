@@ -140,7 +140,7 @@ function NavList({ onNavigate, rail = false }: { onNavigate?: () => void; rail?:
     <nav className="flex flex-col gap-4 px-3" aria-label="Console">
       {GROUPS.map((g) => (
         <div key={g.label}>
-          <p className={cn("h-6 px-3.5 text-[0.8125rem] font-medium text-muted-foreground", RAIL_FADE)}>{g.label}</p>
+          <p className={cn("label flex h-6 items-center px-3.5", RAIL_FADE)}>{g.label}</p>
           <ul className="space-y-1">
             {g.items.map((item) => {
               const active = isActive(path, item.href);
@@ -154,11 +154,11 @@ function NavList({ onNavigate, rail = false }: { onNavigate?: () => void; rail?:
                       className={cn(
                         "relative flex h-10 items-center gap-3 overflow-hidden rounded-lg px-3.5 text-[0.9375rem]",
                         active
-                          ? "bg-card font-semibold text-ink shadow-soft ring-1 ring-border before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-signal"
+                          ? "bg-forest-soft font-semibold text-forest"
                           : "font-medium text-ink/75 hover:bg-ink/5 hover:text-ink",
                       )}
                     >
-                      <item.icon className={cn("size-[1.15rem] shrink-0", active ? "text-stamp" : "text-ink/55")} aria-hidden />
+                      <item.icon className={cn("size-[1.15rem] shrink-0", active ? "text-forest" : "text-ink/55")} aria-hidden />
                       <span className={RAIL_FADE}>{item.label}</span>
                     </Link>
                   </RailTip>
@@ -180,7 +180,7 @@ function ThemeCycle({ rail }: { rail: boolean }) {
   const label = `Theme: ${THEME_LABELS[theme]}. Switch to ${THEME_LABELS[next]}`;
   return (
     <RailTip rail={rail} label={label}>
-      <button type="button" onClick={() => setTheme(next)} aria-label={label} className="press grid h-10 w-full place-items-center rounded-lg bg-muted text-ink/75 hover:text-ink">
+      <button type="button" onClick={() => setTheme(next)} aria-label={label} className="press grid h-10 w-full place-items-center rounded-lg bg-ledger text-ink/75 hover:text-ink">
         <Icon className="size-[1.15rem]" aria-hidden />
       </button>
     </RailTip>
@@ -195,6 +195,28 @@ function SidebarFooterLink({ rail, className }: { rail: boolean; className?: str
         <span className={RAIL_FADE}>Open the voice app</span>
       </Link>
     </RailTip>
+  );
+}
+
+function Crumbs() {
+  const path = usePathname();
+  const here = ITEMS.filter((i) => isActive(path, i.href)).at(-1);
+  return (
+    <div className="sticky top-0 z-30 hidden h-14 items-center border-b border-rule bg-paper/90 px-10 backdrop-blur lg:flex">
+      <nav aria-label="Breadcrumb" className="label flex items-center gap-2">
+        <Link href="/console" className="hover:text-ink">
+          Console
+        </Link>
+        {here && (
+          <>
+            <span aria-hidden>/</span>
+            <span className="text-ink" aria-current="page">
+              {here.label}
+            </span>
+          </>
+        )}
+      </nav>
+    </div>
   );
 }
 
@@ -234,7 +256,7 @@ export function ConsoleShell({ children, banner }: { children: React.ReactNode; 
           id="console-sidebar"
           data-state={collapsed === null ? "auto" : collapsed ? "collapsed" : "expanded"}
           className={cn(
-            "group/side sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-hidden border-r bg-sidebar lg:flex",
+            "group/side sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-hidden border-r border-rule bg-sheet lg:flex",
             "data-[state=collapsed]:w-[4.5rem] max-xl:data-[state=auto]:w-[4.5rem]",
             settled && "transition-[width] duration-300 ease-(--ease-out) motion-reduce:transition-none",
           )}
@@ -250,18 +272,18 @@ export function ConsoleShell({ children, banner }: { children: React.ReactNode; 
               <button
                 type="button"
                 onClick={() => setPalette(true)}
-                className="flex h-10 w-full items-center gap-3 overflow-hidden rounded-lg border bg-card px-3.5 text-[0.9375rem] text-muted-foreground shadow-soft hover:text-ink"
+                className="flex h-10 w-full items-center gap-3 overflow-hidden rounded-lg border bg-paper px-3.5 text-[0.9375rem] text-ink2 hover:border-forest/40 hover:text-ink"
               >
                 <Search className="size-[1.15rem] shrink-0" aria-hidden />
                 <span className={cn("min-w-0 flex-1 truncate text-left", RAIL_FADE)}>Search…</span>
-                <kbd className={cn("shrink-0 whitespace-nowrap rounded border bg-muted px-1.5 font-sans text-[0.8125rem] font-medium", RAIL_FADE)}>Ctrl K</kbd>
+                <kbd className={cn("shrink-0 whitespace-nowrap rounded border bg-ledger px-1.5 font-mono text-[0.6875rem]", RAIL_FADE)}>Ctrl K</kbd>
               </button>
             </RailTip>
           </div>
           <div className="flex-1 overflow-x-hidden overflow-y-auto">
             <NavList rail={rail} />
           </div>
-          <div className="space-y-1.5 border-t p-3">
+          <div className="space-y-1.5 border-t border-rule p-3">
             <ThemeSegments labels={THEME_LABELS} className={RAIL_HIDE} />
             <div className={RAIL_SHOW}>
               <ThemeCycle rail={rail} />
@@ -296,12 +318,14 @@ export function ConsoleShell({ children, banner }: { children: React.ReactNode; 
               <Search className="size-5" aria-hidden />
             </button>
           </div>
+          {/* Laptop top bar: where you are, in the diary's mono hand. */}
+          <Crumbs />
           {banner}
-          <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 xl:px-8">{children}</div>
+          <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 xl:px-10">{children}</div>
         </div>
 
         <Sheet open={menu} onOpenChange={setMenu}>
-          <SheetContent side="left" className="w-72 gap-0 bg-sidebar p-0">
+          <SheetContent side="left" className="w-72 gap-0 bg-sheet p-0">
             <SheetTitle className="sr-only">Console menu</SheetTitle>
             <SheetDescription className="sr-only">Pages of the operator console</SheetDescription>
             <div className="flex h-16 items-center px-5">
