@@ -36,6 +36,8 @@ export function Composer({
   languageButton,
   labels: l,
   focusKey,
+  intro,
+  switches,
 }: {
   draft: string;
   onDraft: (v: string) => void;
@@ -53,6 +55,10 @@ export function Composer({
   labels: ReturnType<typeof ui>;
   /** Changes when the box should take focus (e.g. the mic isn't available). */
   focusKey?: number;
+  /** Before the first question: the mic stretches into these words once, then settles back. */
+  intro?: { label: string; short: string };
+  /** The mic's switches (hands-free, headset), after the tools. */
+  switches?: React.ReactNode;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
   const busy = phase === "thinking";
@@ -70,6 +76,32 @@ export function Composer({
   useEffect(() => {
     if (focusKey) box.current?.focus();
   }, [focusKey]);
+
+  // The mic introduces itself once: a beat after the page settles it stretches
+  // into "Tap and speak", holds while it's read, and goes back to a round mic.
+  // Any tap or key elsewhere sends it back at once, so it never sits over the tools.
+  const hasIntro = Boolean(intro);
+  const [introOpen, setIntroOpen] = useState(false);
+  useEffect(() => {
+    if (!hasIntro) return;
+    const open = window.setTimeout(() => setIntroOpen(true), 500);
+    const close = window.setTimeout(() => setIntroOpen(false), 500 + 3800);
+    return () => {
+      window.clearTimeout(open);
+      window.clearTimeout(close);
+    };
+  }, [hasIntro]);
+  useEffect(() => {
+    if (!introOpen) return;
+    const settle = () => setIntroOpen(false);
+    window.addEventListener("keydown", settle);
+    window.addEventListener("pointerdown", settle);
+    return () => {
+      window.removeEventListener("keydown", settle);
+      window.removeEventListener("pointerdown", settle);
+    };
+  }, [introOpen]);
+  const introShown = introOpen && hasIntro && phase === "idle" && !typed;
 
   return (
     <form
@@ -102,7 +134,8 @@ export function Composer({
       />
       <div className="flex items-center gap-0.5 px-2.5 pt-1 pb-2.5">
         {listening && <Wave level={level} />}
-        <span className={cn("contents", listening && "hidden")}>
+        {/* The tools; on the narrowest phones they scroll sideways rather than wrap. */}
+        <span className={cn("-my-1 flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", listening && "hidden")}>
         <ToolButton label={l.photo} onClick={onPhoto} disabled={busy}>
           <Camera aria-hidden />
         </ToolButton>
@@ -111,10 +144,20 @@ export function Composer({
         <ToolButton label={muted ? l.soundOn : l.soundOff} onClick={onToggleMute} active={muted}>
           {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
         </ToolButton>
+        {switches && <span className="ml-1 flex shrink-0 items-center">{switches}</span>}
         </span>
         {/* Mic and Send share one spot and crossfade: the one leaving shrinks and fades
             a little faster than the one arriving grows in. */}
         <div className="relative ml-auto grid size-14 place-items-center *:[grid-area:1/1]">
+          {intro && (
+            // The mic, stretched: decoration for the eye (the mic button itself is the control).
+            <span aria-hidden data-open={introShown} className="mic-intro absolute top-0 right-0 flex h-14 items-center rounded-full bg-forest pr-[4.25rem] pl-6 font-semibold whitespace-nowrap text-on-forest">
+              <span className="mic-intro-label">
+                <span className="sm:hidden">{intro.short}</span>
+                <span className="hidden sm:inline">{intro.label}</span>
+              </span>
+            </span>
+          )}
           <MicButton listening={listening} level={level} disabled={busy} mic={onMic} label={listening ? l.stop : (micLabel ?? l.tapToSpeak)} hidden={typed} />
           <button
             type="submit"
@@ -194,23 +237,58 @@ function MicButton({ listening, level, disabled, mic, label, hidden }: { listeni
 }
 
 /**
- * The voice as it arrives: a row of bars, the newest on the right, each as tall
- * as the level was when it came in. Reduced motion: the bars hold still.
+ * The voice as it arrives: a row of bars drifting left, the newest on the
+ * right, each as tall as the voice was when it came in. Drawn every frame:
+ * the level is eased (no jumps between readings) and the row slides by a
+ * fraction of a bar between new ones, so it flows instead of stepping.
+ * Reduced motion: the row doesn't slide; the bars only change height.
  */
+const BARS = 64;
+const PITCH = 6; // 3px bar + 3px gap
+const STEP_MS = 90; // a new bar this often
+
 function Wave({ level }: { level: number }) {
-  const bar = (v: number) => Math.max(0.12, Math.min(1, v * 1.6));
-  const [wave, setWave] = useState({ level, bars: Array.from({ length: 28 }, () => 0.12) });
-  // A new level pushes a bar in on the right (React's "adjust state while rendering").
-  if (wave.level !== level) setWave({ level, bars: [...wave.bars.slice(1), bar(level)] });
+  const row = useRef<HTMLSpanElement>(null);
+  const target = useRef(level);
+  useEffect(() => {
+    target.current = level;
+  }, [level]);
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const bars = Array.from(el.children) as HTMLElement[];
+    const heights = bars.map(() => 0.1);
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let eased = 0;
+    let last = performance.now();
+    let since = 0;
+    let frame = 0;
+    const draw = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      eased += (target.current - eased) * (1 - Math.exp(-dt / 60));
+      since += dt;
+      while (since >= STEP_MS) {
+        since -= STEP_MS;
+        heights.shift();
+        heights.push(Math.max(0.1, Math.min(1, eased * 1.6)));
+      }
+      // The newest bar breathes with the voice until the next one arrives.
+      heights[heights.length - 1] = Math.max(heights[heights.length - 1], Math.min(1, eased * 1.6));
+      el.style.transform = still ? "" : `translate3d(${(-since / STEP_MS) * PITCH}px,0,0)`;
+      for (let i = 0; i < bars.length; i++) bars[i].style.transform = `scaleY(${heights[i].toFixed(3)})`;
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, []);
   return (
-    <span aria-hidden className="flex h-10 flex-1 items-center gap-[3px] px-3">
-      {wave.bars.map((h, i) => (
-        <span
-          key={i}
-          className="w-[3px] rounded-full bg-verm transition-[height] duration-100 ease-out motion-reduce:transition-none"
-          style={{ height: `${Math.round(h * 100)}%`, opacity: 0.35 + (i / wave.bars.length) * 0.65 }}
-        />
-      ))}
+    <span aria-hidden className="flex h-10 flex-1 items-center justify-end overflow-hidden px-3 [mask-image:linear-gradient(to_right,transparent,black_18%,black_94%,transparent)]">
+      <span ref={row} className="flex h-full items-center gap-[3px] will-change-transform">
+        {Array.from({ length: BARS }, (_, i) => (
+          <span key={i} className="h-full w-[3px] shrink-0 origin-center rounded-full bg-verm" style={{ opacity: 0.45 + (i / BARS) * 0.55, transform: "scaleY(0.1)" }} />
+        ))}
+      </span>
     </span>
   );
 }

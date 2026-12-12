@@ -19,6 +19,7 @@ import { ADD_CASE } from "@/core/i18n/case-page";
 import { JOURNEYS } from "@/core/lexicon/journeys";
 import { stageText } from "@/core/lexicon/stages";
 import { todayIst } from "@/core/speech/format";
+import { onLangChange } from "@/components/app/app-lang";
 import { DocLang } from "@/components/app/doc-lang";
 import { sessionId } from "@/components/app/session";
 import { shrinkPhoto } from "@/components/app/shrink-photo";
@@ -54,6 +55,8 @@ export function AddCase({ lang: given }: { lang?: Lang }) {
     const saved = localStorage.getItem("tareekh.lang");
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!given && saved && saved in LANGS) setLang(saved as Lang);
+    // Changed from the sidebar or header while the form is open: the words follow.
+    return onLangChange((next) => next && setLang(next));
   }, [given]);
 
   const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value || undefined }));

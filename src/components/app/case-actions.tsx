@@ -11,6 +11,7 @@ import { ui } from "@/core/i18n/ui";
 import { phrases } from "@/core/i18n/phrases";
 import { speak, stopSpeaking, unlockAudio } from "@/components/app/voice-io";
 import { cn } from "@/lib/utils";
+import { SlideMarker } from "@/components/ui/slide-marker";
 import {
   LINK_EVENT,
   sessionId,
@@ -217,10 +218,11 @@ export function RemindForm({
         </>
       )}
       <div
-        className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-sm"
+        className="relative grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-sm"
         role="radiogroup"
         aria-label={l.remindBy}
       >
+        <SlideMarker match='[aria-checked="true"]' className="rounded-md bg-card shadow-soft" />
         {(["whatsapp", "call"] as const).map((c) => (
           <button
             key={c}
@@ -229,10 +231,10 @@ export function RemindForm({
             aria-checked={channel === c}
             onClick={() => setChannel(c)}
             className={cn(
-              "press h-9 rounded-md px-3 font-medium",
+              "press relative z-[1] h-9 rounded-md px-3 font-medium",
               channel === c
-                ? "bg-card text-ink shadow-soft"
-                : "text-muted-foreground hover:text-ink",
+                ? "text-ink"
+                : "text-muted-foreground hover:bg-ink/5 hover:text-ink",
             )}
           >
             {c === "whatsapp" ? "WhatsApp" : l.phoneCall}

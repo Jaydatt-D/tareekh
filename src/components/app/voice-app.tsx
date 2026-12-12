@@ -39,7 +39,8 @@ import { Typing } from "@/components/app/chat/typing";
 import { Welcome } from "@/components/app/chat/welcome";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { Button } from "@/components/ui/button";
-import { LanguageButton, LanguageSheet } from "@/components/app/language-sheet";
+import { LANG_CHOICES, LanguageButton, LanguageSheet } from "@/components/app/language-sheet";
+import { onLangChange, setChosenLang, setPageLang } from "@/components/app/app-lang";
 import { browserSpeechSupported, micSupported, readTurn, speak, stopSpeaking, unlockAudio, type Spoken, type Utterance } from "@/components/app/voice-io";
 import { useMic, type HeardInfo, type MicApi } from "@/components/app/use-mic";
 import { MicModeSwitches, micHintText, StopButton } from "@/components/app/mic-controls";
@@ -63,7 +64,7 @@ const isCourtCnr = (cnr: string | undefined): cnr is string => Boolean(cnr && /^
 /** Anything that can be spoken: a reply, or the greeting. */
 type Sayable = Pick<TurnResult, "speech" | "text" | "lang"> & { meta?: TurnResult["meta"] };
 
-const CHIP_LANGS: PhraseLang[] = ["hi", "en", "bn", "mr", "ta", "te", "kn", "ml", "gu", "pa"];
+const CHIP_LANGS: PhraseLang[] = LANG_CHOICES;
 
 /** Whether keyboard focus is among the messages (on the button just pressed, say). */
 const focusIn = (list: HTMLElement | null) => Boolean(list?.contains(document.activeElement));
@@ -304,7 +305,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   }, [notice]);
 
   useEffect(() => {
-    document.documentElement.lang = lang;
+    setPageLang(lang);
   }, [lang]);
 
   useEffect(() => {
@@ -675,16 +676,23 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     };
   }, []);
 
-  const pickLang = (next: PhraseLang | null) => {
-    setPinned(next);
-    if (next) {
-      setLang(next);
-      localStorage.setItem("tareekh.lang", next);
-      if (next !== lang) greet(next);
-    } else {
-      localStorage.removeItem("tareekh.lang");
-    }
-  };
+  // One language for the whole app: this picker, the sidebar and the header
+  // all save it the same way, and the screen follows whichever was used.
+  const pickLang = (next: PhraseLang | null) => setChosenLang(next);
+  const langNow = useRef(lang);
+  useEffect(() => {
+    langNow.current = lang;
+  }, [lang]);
+  useEffect(
+    () =>
+      onLangChange((next) => {
+        setPinned(next);
+        if (!next) return;
+        if (next !== langNow.current) greet(next);
+        setLang(next);
+      }),
+    [greet],
+  );
 
   const submitTyped = async () => {
     const text = draft.trim();
@@ -722,6 +730,11 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     unlockAudio();
     void say(blocked, { tapped: true });
   };
+  const openChats = () => {
+    setChats(listChats());
+    setListedFrom(chatId.current);
+    setChatsOpen(true);
+  };
   const shownCard = caseTurn?.card;
   // Once the newest reply has no case card, the case file stays one tap away.
   const reopenCase = Boolean(shownCard) && !messages.find((m) => m.id === latestTareekhId)?.turn?.card;
@@ -744,6 +757,12 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
             </span>
           </nav>
           <div className="flex shrink-0 items-center gap-2">
+            {!started && chats.length > 0 && (
+              // Before the first question the older chats sit up here, clear of the greeting.
+              <button type="button" onClick={openChats} aria-haspopup="dialog" className="press inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink2 hover:bg-ledger/70 hover:text-ink">
+                <History className="size-4" aria-hidden /> {l.chats}
+              </button>
+            )}
             {shownCard ? (
               <CaseTopActions lang={caseTurn.lang} title={shownCard.title} text={messages.find((m) => m.id === latestTareekhId)?.text ?? shownCard.title} url={`/case/${shownCard.cnr}?lang=${caseTurn.lang}`} remind={false} />
             ) : null}
@@ -780,17 +799,8 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         )}
         {(started || chats.length > 0) && (
           // Older chats, and a new one: always one tap away, just under the header.
-          <div className={cn("z-10 -mx-1 flex items-center justify-between gap-2 px-1 py-2", started ? "sticky top-[var(--header-h)] border-b border-rule bg-paper" : "lg:absolute lg:inset-x-0 lg:top-14")}>
-            <button
-              type="button"
-              onClick={() => {
-                setChats(listChats());
-                setListedFrom(chatId.current);
-                setChatsOpen(true);
-              }}
-              aria-haspopup="dialog"
-              className="press inline-flex h-10 items-center gap-2 rounded-lg px-3 font-mono text-[0.75rem] tracking-[0.04em] text-ink2 uppercase hover:bg-ledger/70 hover:text-ink"
-            >
+          <div className={cn("z-10 -mx-1 flex items-center justify-between gap-2 px-1 py-2", started ? "sticky top-[var(--header-h)] border-b border-rule bg-paper" : "lg:hidden")}>
+            <button type="button" onClick={openChats} aria-haspopup="dialog" className="press inline-flex h-10 items-center gap-2 rounded-lg px-3 font-mono text-[0.75rem] tracking-[0.04em] text-ink2 uppercase hover:bg-ledger/70 hover:text-ink">
               <History className="size-4" aria-hidden /> {l.chats}
             </button>
             {started && (
@@ -830,12 +840,6 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
                 usedVoice.current = false;
                 send({ action: "sample_order" }, `📄 ${l.sampleOrder}`);
               }}
-              onMic={tapMic}
-              onPhoto={() => {
-                unlockAudio();
-                fileInput.current?.click();
-              }}
-              onType={focusTyping}
             />
           ) : (
             <div className="pt-6 pb-8">
@@ -893,8 +897,9 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
           )}
         </div>
 
-        {/* The input bar stays at the bottom edge while the conversation scrolls. */}
-        <div className="sticky bottom-0 z-20 -mx-1 bg-gradient-to-t from-paper from-70% to-transparent px-1 pt-6 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
+        {/* The input bar stays at the bottom edge while the conversation scrolls. Only its
+            top edge fades; the mic switches and the box sit on solid paper, never over words. */}
+        <div className="sticky bottom-0 z-20 -mx-1 bg-[linear-gradient(to_top,var(--paper)_calc(100%-1.5rem),transparent)] px-1 pt-6 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
           {!online && (
             <p className="mb-2 flex items-center gap-2 rounded-lg bg-verm-soft px-4 py-2.5 text-[0.95rem] text-verm" role="alert">
               <WifiOff className="size-4" aria-hidden /> {l.offline}
@@ -923,11 +928,10 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
               )}
             </div>
           )}
-          {canListen !== "none" && (
-            // The mic's switches, and a large Stop whenever the mic or the voice is on.
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <MicModeSwitches mic={mic} lang={lang} showHeadset={canListen === "server"} />
-              {(shownPhase === "listening" || shownPhase === "speaking") && <StopButton lang={lang} onStop={() => (mic.stop(), setPhase("idle"))} />}
+          {canListen !== "none" && (shownPhase === "listening" || shownPhase === "speaking") && (
+            // A large Stop whenever the mic or the voice is on (the switches sit in the box).
+            <div className="mb-2 flex justify-end">
+              <StopButton lang={lang} onStop={() => (mic.stop(), setPhase("idle"))} />
             </div>
           )}
           <Composer
@@ -958,11 +962,14 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
             }}
             languageButton={
               <span ref={langButtonWrap}>
-                <LanguageButton lang={lang} pinned={pinned} onOpen={() => setLangOpen(true)} />
+                {/* Phones: just the icon here, to leave room for the mic's switches; its name is read out. */}
+                <LanguageButton lang={lang} pinned={pinned} onOpen={() => setLangOpen(true)} className="max-sm:px-2.5 max-sm:[&>span]:hidden" />
               </span>
             }
             labels={l}
             focusKey={focusKey}
+            switches={canListen !== "none" ? <MicModeSwitches mic={mic} lang={lang} showHeadset={canListen === "server"} className="flex-nowrap" /> : undefined}
+            intro={started ? undefined : mic.mode === "hold" ? { label: MIC_WORDS[lang].holdToTalk, short: MIC_WORDS[lang].holdToTalk } : { label: a.tapSpeak, short: l.tapToSpeak }}
           />
           <p className={cn("mt-2 text-center text-xs font-medium", shownPhase === "listening" ? "text-verm" : "text-ink2")} aria-live="polite">
             {shownPhase === "listening" ? (

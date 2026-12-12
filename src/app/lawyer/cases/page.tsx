@@ -90,7 +90,7 @@ export default async function LawyerCases({ searchParams }: { searchParams: Prom
                     {rows.map((c, i) => {
                       const d = c.nextDate ? daysBetween(today, c.nextDate) : undefined;
                       return (
-                        <tr key={c.id} className="enter group relative border-b border-rule transition-colors duration-200 last:border-0 hover:bg-ledger/40" style={{ animationDelay: `${i * 30}ms` }}>
+                        <tr key={c.id} className="enter group relative border-b border-rule transition-colors duration-220 last:border-0 hover:bg-ledger/40" style={{ animationDelay: `${i * 30}ms` }}>
                           <td className={td}>
                             <Link href={`/lawyer/cases/${c.id}`} className="font-semibold after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
                               {c.clientName}
@@ -122,7 +122,7 @@ export default async function LawyerCases({ searchParams }: { searchParams: Prom
                             </span>
                           </td>
                           <td className={cn(td, "text-right")}>
-                            <ChevronRight className="inline size-4 text-ink2 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
+                            <ChevronRight className="inline size-4 text-ink2 transition-transform duration-220 group-hover:translate-x-0.5" aria-hidden />
                           </td>
                         </tr>
                       );

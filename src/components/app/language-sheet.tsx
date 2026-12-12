@@ -11,6 +11,9 @@ import { ui } from "@/core/i18n/ui";
 import { cn } from "@/lib/utils";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 
+/** The languages a person can choose, in the order the picker shows them. */
+export const LANG_CHOICES: PhraseLang[] = ["hi", "en", "bn", "mr", "ta", "te", "kn", "ml", "gu", "pa"];
+
 export function LanguageButton({ lang, pinned, onOpen, className }: { lang: Lang; pinned: Lang | null; onOpen: () => void; className?: string }) {
   const l = ui(lang);
   return (

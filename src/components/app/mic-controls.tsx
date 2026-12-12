@@ -24,20 +24,21 @@ export function StopButton({ lang, onStop, className }: { lang: Lang; onStop: ()
 }
 
 /** The two switches: hands-free (the mic reopens after a question), and, in hands-free, a headset (talk over Tareekh). */
-export function MicModeSwitches({ mic, lang, showHeadset = true }: { mic: Pick<MicApi, "mode" | "setMode" | "headset" | "setHeadset">; lang: Lang; showHeadset?: boolean }) {
+export function MicModeSwitches({ mic, lang, showHeadset = true, className }: { mic: Pick<MicApi, "mode" | "setMode" | "headset" | "setHeadset">; lang: Lang; showHeadset?: boolean; className?: string }) {
   const w = MIC_WORDS[lang];
   const handsFree = mic.mode === "hands_free";
   return (
-    <div className="flex flex-wrap items-center gap-2" lang={lang}>
+    <div className={cn("flex flex-wrap items-center gap-2", className)} lang={lang}>
       <Switch on={handsFree} onChange={(on) => mic.setMode(on ? "hands_free" : "hold")} label={w.handsFree} />
       {handsFree && showHeadset && (
-        <Switch on={mic.headset} onChange={mic.setHeadset} label={w.headset} icon={<Headphones className="size-3.5" aria-hidden />} />
+        <Switch on={mic.headset} onChange={mic.setHeadset} label={w.headset} icon={<Headphones className="size-3.5" aria-hidden />} compact />
       )}
     </div>
   );
 }
 
-function Switch({ on, onChange, label, icon }: { on: boolean; onChange: (on: boolean) => void; label: string; icon?: React.ReactNode }) {
+/** `compact`: on a phone only the switch and its icon show (the label is still read out). */
+function Switch({ on, onChange, label, icon, compact }: { on: boolean; onChange: (on: boolean) => void; label: string; icon?: React.ReactNode; compact?: boolean }) {
   return (
     <button
       type="button"
@@ -50,10 +51,10 @@ function Switch({ on, onChange, label, icon }: { on: boolean; onChange: (on: boo
       )}
     >
       <span aria-hidden className={cn("relative h-4 w-7 rounded-full transition-colors", on ? "bg-forest" : "bg-ink2/30")}>
-        <span className={cn("absolute top-0.5 size-3 rounded-full bg-paper transition-[left]", on ? "left-3.5" : "left-0.5")} />
+        <span className={cn("absolute top-0.5 left-0.5 size-3 rounded-full bg-paper transition-transform duration-220 ease-[var(--ease-out)]", on && "translate-x-3")} />
       </span>
       {icon}
-      {label}
+      {compact ? <span className="max-sm:sr-only">{label}</span> : label}
     </button>
   );
 }

@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { BrandMark } from "@/components/app/brand";
 import { DocLang } from "@/components/app/doc-lang";
 import { MonthCalendar } from "@/components/app/month-calendar";
+import { onLangChange } from "@/components/app/app-lang";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -80,19 +81,30 @@ export function MyCases() {
     const saved = localStorage.getItem("tareekh.lang");
     if (saved && saved in LANGS) setChosen(saved as Lang);
     let live = true;
-    const want = saved && saved in LANGS ? saved : (recentCases()[0]?.lang ?? "hi");
-    fetch(`/api/v1/cases/mine?lang=${want}`, { headers: { "X-Session-Id": sessionId() } })
-      .then((r) => (r.ok ? r.json() : { cases: [] }))
-      .then((b: { cases: ServerCase[] }) => {
-        if (!live) return;
-        setList(merge(recentCases(), b.cases.filter((s) => !gone.current.has(s.cnr))));
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (live) setSyncing(false);
-      });
+    // The server copy, worded in the chosen language (stage names, dates).
+    const load = (want: string) =>
+      fetch(`/api/v1/cases/mine?lang=${want}`, { headers: { "X-Session-Id": sessionId() } })
+        .then((r) => (r.ok ? r.json() : { cases: [] }))
+        .then((b: { cases: ServerCase[] }) => {
+          if (!live) return;
+          setList(merge(recentCases(), b.cases.filter((s) => !gone.current.has(s.cnr))));
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (live) setSyncing(false);
+        });
+    void load(saved && saved in LANGS ? saved : (recentCases()[0]?.lang ?? "hi"));
+    // The language changed from the sidebar or header: the page follows.
+    const stop = onLangChange((next) => {
+      setChosen(next);
+      if (next) {
+        setSyncing(true);
+        void load(next);
+      }
+    });
     return () => {
       live = false;
+      stop();
     };
   }, []);
   // The chosen language; on Automatic, the language of the latest lookup.
@@ -330,7 +342,11 @@ export function MyCases() {
             </li>
           </ul>
           <div className="space-y-5 lg:sticky lg:top-6">
-            <MonthCalendar dates={upcoming.map((c) => ({ date: c.nextDate!, title: c.title }))} today={today} bcp47={bcp47} />
+            <MonthCalendar
+              dates={upcoming.map((c) => ({ date: c.nextDate!, title: c.title, court: c.court, href: c.kept && !c.opens ? undefined : `/case/${c.cnr}?lang=${chosen ?? c.lang}` }))}
+              today={today}
+              bcp47={bcp47}
+            />
             {/* The newest update a lawyer sent, waiting for the person's yes. */}
             {update?.detail?.update && (
               <section className="enter rounded-2xl border bg-sheet p-5" aria-labelledby="lawyer-update">

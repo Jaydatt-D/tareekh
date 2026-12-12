@@ -193,7 +193,7 @@ export function CaseFile({
               className="press inline-flex h-10 items-center gap-1 rounded-lg px-3 text-sm font-medium text-ink2 hover:bg-ledger hover:text-ink"
             >
               {l.courtWords}
-              <ChevronDown className={cn("size-4 transition-transform duration-200 ease-[var(--ease-out)]", orderOpen && "rotate-180")} aria-hidden />
+              <ChevronDown className={cn("size-4 transition-transform duration-220 ease-[var(--ease-out)]", orderOpen && "rotate-180")} aria-hidden />
             </button>
           </div>
           <div className="expand" data-open={orderOpen} inert={!orderOpen}>

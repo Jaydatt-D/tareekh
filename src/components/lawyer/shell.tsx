@@ -85,7 +85,7 @@ function NavList({ clients, waiting, onNavigate }: { clients: number; waiting: n
                 aria-current={active ? "page" : undefined}
                 title={n.label}
                 className={cn(
-                  "relative flex h-10 items-center gap-3 rounded-lg px-3.5 text-[0.875rem] transition-colors duration-200 group-data-[rail=true]/side:justify-center group-data-[rail=true]/side:px-0",
+                  "relative flex h-10 items-center gap-3 rounded-lg px-3.5 text-[0.875rem] transition-colors duration-220 group-data-[rail=true]/side:justify-center group-data-[rail=true]/side:px-0",
                   active ? "bg-forest-soft font-semibold text-forest" : "font-medium text-ink2 hover:bg-ink/5 hover:text-ink",
                 )}
               >
@@ -204,7 +204,7 @@ export function LawyerShell({ name, enrolment, waiting, clients, children }: { n
       type="button"
       onClick={() => setPalette(true)}
       aria-label={`Find a client (${shortcut})`}
-      className="flex h-10 w-full items-center gap-3 rounded-lg border border-rule bg-paper px-3.5 text-[0.875rem] text-ink2 transition-colors duration-200 hover:border-forest/40 hover:text-ink"
+      className="flex h-10 w-full items-center gap-3 rounded-lg border border-rule bg-paper px-3.5 text-[0.875rem] text-ink2 transition-colors duration-220 hover:border-forest/40 hover:text-ink"
     >
       <Search className="size-[1.0625rem] shrink-0" aria-hidden />
       <span className="min-w-0 flex-1 truncate text-left">Find a client…</span>
@@ -218,7 +218,7 @@ export function LawyerShell({ name, enrolment, waiting, clients, children }: { n
         data-rail={rail}
         className={cn(
           "group/side sticky top-0 hidden h-dvh w-62 shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r border-rule bg-sheet data-[rail=true]:w-18 lg:flex",
-          settled && "transition-[width] duration-240 ease-(--ease-out)",
+          settled && "transition-[width] duration-265 ease-(--ease-out)",
         )}
       >
         <div className="flex h-16 shrink-0 items-center px-5 group-data-[rail=true]/side:justify-center group-data-[rail=true]/side:px-0">
@@ -275,7 +275,7 @@ export function LawyerShell({ name, enrolment, waiting, clients, children }: { n
           </button>
         </div>
         <Crumbs />
-        <main className="mx-auto w-full max-w-[90rem] px-4 py-6 sm:px-6 sm:py-8 xl:px-10">{children}</main>
+        <main className="@container/main mx-auto w-full max-w-[90rem] px-4 py-6 sm:px-6 sm:py-8 xl:px-10">{children}</main>
       </div>
 
       <Sheet open={menu} onOpenChange={setMenu}>

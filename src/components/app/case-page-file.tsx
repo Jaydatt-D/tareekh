@@ -269,7 +269,7 @@ function Ask({ q, lines }: { q: string; lines: string[] }) {
         className="press inline-flex min-h-10 items-center gap-1.5 rounded-full border bg-paper px-4 py-1.5 text-left text-sm font-medium text-ink hover:border-forest/40"
       >
         {q}
-        <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-[var(--ease-out)]", open && "rotate-180")} aria-hidden />
+        <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-220 ease-[var(--ease-out)]", open && "rotate-180")} aria-hidden />
       </button>
       <div id={id} className="expand" data-open={open} inert={!open}>
         <div>
@@ -301,7 +301,7 @@ function Paper({ title, text }: { title: string; text?: string }) {
       >
         <FileText className="size-4 shrink-0 text-forest" aria-hidden />
         <span className="tnum min-w-0 flex-1">{title}</span>
-        {text && <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200", open && "rotate-180")} aria-hidden />}
+        {text && <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-220", open && "rotate-180")} aria-hidden />}
       </button>
       {text && (
         <div id={id} className="expand" data-open={open} inert={!open}>

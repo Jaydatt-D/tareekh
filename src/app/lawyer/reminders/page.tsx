@@ -130,7 +130,7 @@ export default async function LawyerReminders({ searchParams }: { searchParams: 
                         const ahead = m.sendOn > today;
                         const d = daysBetween(today, m.sendOn);
                         return (
-                          <tr key={m.id} className="enter border-b border-rule transition-colors duration-200 last:border-0 hover:bg-ledger/40">
+                          <tr key={m.id} className="enter border-b border-rule transition-colors duration-220 last:border-0 hover:bg-ledger/40">
                             <td className={cn(td, "tnum whitespace-nowrap")}>
                               <span className={cn(ahead && "font-semibold")}>{f(m.sendOn, { weekday: "short", day: "numeric", month: "short" })}</span>
                               <span className="mt-0.5 block font-mono text-[0.625rem] tracking-[0.05em] text-ink2 uppercase">{d === 0 ? "Today" : d === 1 ? "Tomorrow" : d > 1 ? `In ${d} days` : `${-d} days ago`}</span>

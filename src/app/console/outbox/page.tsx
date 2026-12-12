@@ -36,7 +36,7 @@ function MessageCard({ m, when, tone, title, today }: { m: OutboxItem; when: str
   const hearing = hearingOf(m);
   const lang = isLang(m.lang) ? LANGS[m.lang].native : m.lang;
   return (
-    <article className={cn("reveal rounded-xl border bg-sheet p-3.5 transition-shadow duration-200 hover:shadow-[0_2px_10px_rgb(0_0_0/0.06)]", tone === "failed" ? "border-verm/60" : "border-rule", tone === "cancelled" && "opacity-70")}>
+    <article className={cn("reveal rounded-xl border bg-sheet p-3.5 transition-shadow duration-220 hover:shadow-[0_2px_10px_rgb(0_0_0/0.06)]", tone === "failed" ? "border-verm/60" : "border-rule", tone === "cancelled" && "opacity-70")}>
       <div className="flex items-baseline justify-between gap-2">
         <h4 className="min-w-0 truncate font-semibold">{title ?? KIND[m.kind] ?? m.kind}</h4>
         <span className="tnum shrink-0 font-mono text-[0.75rem] text-ink2">{istDay(when) === today ? fmtClock(when) : `${relDay(today, istDay(when))} ${fmtClock(when)}`}</span>

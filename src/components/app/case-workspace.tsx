@@ -28,11 +28,13 @@ import { LAWYER_WORDS } from "@/core/i18n/lawyer-words";
 import { sessionId } from "@/components/app/session";
 import { OPEN_FILE_EVENT } from "@/components/app/case-top-actions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SlideMarker } from "@/components/ui/slide-marker";
 import { cn } from "@/lib/utils";
 
 const TABS = ["file", "hearings", "update", "lawyer", "rules", "sources"] as const;
 type Tab = (typeof TABS)[number];
-const trigger = "h-auto min-h-11 max-w-full flex-initial rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 py-2 whitespace-normal text-ink2 shadow-none hover:text-ink data-[state=active]:border-forest data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-ink data-[state=active]:shadow-none dark:data-[state=active]:border-forest dark:data-[state=active]:bg-transparent sm:whitespace-nowrap";
+// The line under the chosen tab is a SlideMarker, so it glides from tab to tab.
+const trigger = "h-auto min-h-11 flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 py-2 whitespace-nowrap text-ink2 shadow-none hover:text-ink data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-ink data-[state=active]:shadow-none group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-transparent [&_svg]:transition-transform [&_svg]:duration-220 hover:[&_svg]:scale-110";
 
 export function CaseWorkspace({
   initial,
@@ -137,7 +139,9 @@ export function CaseWorkspace({
   return (
     <>
       <Tabs id="case-tabs" value={active} onValueChange={(v) => setActive(v as Tab)} className="min-w-0 scroll-mt-4 gap-5">
-        <TabsList className="min-h-11 w-full flex-wrap justify-start gap-x-6 rounded-none border-b border-rule bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto">
+        {/* Phones: one row you swipe sideways. Wider: the tabs wrap, so a mouse reaches every one. */}
+        <TabsList className="relative min-h-11 w-full flex-wrap justify-start gap-x-6 rounded-none border-b border-rule bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto @max-xl/main:flex-nowrap @max-xl/main:overflow-x-auto @max-xl/main:overflow-y-hidden @max-xl/main:[scrollbar-width:none] @max-xl/main:[&::-webkit-scrollbar]:hidden">
+          <SlideMarker match='[data-state="active"]' variant="underline" />
           <TabsTrigger value="file" className={trigger}>
             <FolderOpen aria-hidden /> {l.caseFile}
           </TabsTrigger>
