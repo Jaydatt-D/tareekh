@@ -36,6 +36,7 @@ const keyVars = (base: string) => [base, ...Array.from({ length: 19 }, (_, i) =>
 const GROQ_KEY_VARS = keyVars("GROQ_API_KEY");
 const GEMINI_KEY_VARS = keyVars("GEMINI_API_KEY");
 const OPENROUTER_KEY_VARS = keyVars("OPENROUTER_API_KEY");
+const ECOURTSINDIA_KEY_VARS = keyVars("ECOURTSINDIA_API_KEY");
 
 /** Extra Cloudflare accounts: CLOUDFLARE_ACCOUNT_ID_2 / CLOUDFLARE_API_TOKEN_2 … _20. */
 const CLOUDFLARE_EXTRA = Array.from({ length: 19 }, (_, i) => i + 2);
@@ -165,7 +166,7 @@ const Schema = z.object({
   TELEGRAM_BOT_USERNAME: optional,
   ...Object.fromEntries(SARVAM_KEY_VARS.slice(1).map((k) => [k, optional])),
   ...Object.fromEntries(FIRECRAWL_KEY_VARS.slice(1).map((k) => [k, optional])),
-  ...Object.fromEntries([...GROQ_KEY_VARS, ...GEMINI_KEY_VARS, ...OPENROUTER_KEY_VARS].map((k) => [k, optional])),
+  ...Object.fromEntries([...GROQ_KEY_VARS, ...GEMINI_KEY_VARS, ...OPENROUTER_KEY_VARS, ...ECOURTSINDIA_KEY_VARS.slice(1)].map((k) => [k, optional])),
   ...Object.fromEntries(CLOUDFLARE_EXTRA.flatMap((n) => [[`CLOUDFLARE_ACCOUNT_ID_${n}`, optional], [`CLOUDFLARE_API_TOKEN_${n}`, optional]])),
 });
 
@@ -399,8 +400,15 @@ export const config = {
     get firecrawlApiKey(): string | undefined {
       return this.firecrawlApiKeys[0];
     },
-    get ecourtsIndiaKey() {
-      return load().ECOURTSINDIA_API_KEY;
+    /** ECOURTSINDIA_API_KEY, _2 … _20 (each may also hold several, comma-separated), in order. */
+    get ecourtsIndiaKeys(): string[] {
+      const c = load() as unknown as Record<string, string | undefined>;
+      const all = ECOURTSINDIA_KEY_VARS.map((k) => c[k]).flatMap((v) => (v ?? "").split(/[\s,]+/));
+      return [...new Set(all.map((k) => k.trim()).filter(Boolean))];
+    },
+    /** The first key: set means eCourtsIndia is configured. */
+    get ecourtsIndiaKey(): string | undefined {
+      return this.ecourtsIndiaKeys[0];
     },
     get ecourtsIndiaUrl() {
       return load().ECOURTSINDIA_API_URL.replace(/\/+$/, "");

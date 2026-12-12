@@ -12,6 +12,7 @@
 // never guessed.
 
 import { config } from "@/platform/config";
+import { keyRing } from "@/adapters/key-ring";
 import type { CaseRecord, CaseSourceKind, NameHit, Order } from "@/core/domain/types";
 import type { CourtDataProvider } from "@/ports";
 import { decodeCnr } from "@/core/cnr/cnr";
@@ -172,13 +173,22 @@ export class EcourtsIndiaError extends Error {
   }
 }
 
+// Several keys, used one after another (see key-ring.ts): a key that is out of
+// credit (402), refused (401/403) or over its rate limit (429) is skipped, and
+// the same lookup goes to the next key.
+const ecourtsIndiaRing = keyRing("ecourtsindia", () => config.courts.ecourtsIndiaKeys, (k) => k);
+
+/** Tests: forget which keys were benched. */
+export const resetEcourtsIndiaKeys = () => ecourtsIndiaRing.reset();
+
 async function call(path: string, timeoutMs: number): Promise<unknown | null> {
-  const key = config.courts.ecourtsIndiaKey;
-  if (!key) return null;
-  const res = await fetch(`${config.courts.ecourtsIndiaUrl}${path}`, {
-    headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  if (!config.courts.ecourtsIndiaKey) return null;
+  // One deadline for the whole lookup, however many keys it tries.
+  const signal = AbortSignal.timeout(timeoutMs);
+  const res = await ecourtsIndiaRing.fetch((key) => ({
+    url: `${config.courts.ecourtsIndiaUrl}${path}`,
+    init: { headers: { Authorization: `Bearer ${key}`, Accept: "application/json" }, signal },
+  }));
   if (res.status === 404) return null;
   if (!res.ok) throw new EcourtsIndiaError(`ecourtsindia HTTP ${res.status}`, res.status);
   const body = (await res.json().catch(() => null)) as Raw | null;

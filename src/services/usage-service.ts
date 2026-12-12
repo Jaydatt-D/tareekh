@@ -82,7 +82,7 @@ function secrets(): string[] {
     config.telegram.botToken,
     config.telegram.webhookSecret,
     ...config.courts.firecrawlApiKeys,
-    config.courts.ecourtsIndiaKey,
+    ...config.courts.ecourtsIndiaKeys,
     config.courts.ecourtsApiKey,
     config.cron.secret,
     config.consolePassword,

@@ -9,7 +9,7 @@ import { reloadConfig } from "@/platform/config";
 import { useMemoryDbForTests } from "@/platform/db";
 import { resetRegistryStats } from "@/platform/registry";
 import { courtData } from "@/adapters";
-import { ecourtsIndia, fromEcourtsIndia, hitFrom } from "@/adapters/courts/ecourtsindia";
+import { ecourtsIndia, fromEcourtsIndia, hitFrom, resetEcourtsIndiaKeys } from "@/adapters/courts/ecourtsindia";
 import { caseService } from "@/services/case-service";
 import { findByName } from "@/services/name-search";
 import { runTurn } from "@/services/turn-service";
@@ -72,12 +72,14 @@ beforeEach(async () => {
   process.env.ECOURTSINDIA_API_KEY = "eci_live_test";
   reloadConfig();
   resetRegistryStats();
+  resetEcourtsIndiaKeys();
   served.length = 0;
   await useMemoryDbForTests();
 });
 
 afterEach(() => {
   delete process.env.ECOURTSINDIA_API_KEY;
+  delete process.env.ECOURTSINDIA_API_KEY_2;
   delete process.env.FIRECRAWL_API_KEY;
   reloadConfig();
   resetRegistryStats();
@@ -258,5 +260,38 @@ describe("order text", () => {
     const rec = firecrawlRecord();
     expect(await caseService.withLatestOrderText(rec)).toBe(rec);
     expect(served).toHaveLength(0);
+  });
+});
+
+describe("eCourtsIndia with two keys", () => {
+  beforeEach(() => {
+    process.env.ECOURTSINDIA_API_KEY_2 = "eci_live_second";
+    reloadConfig();
+  });
+
+  it("a key out of credit (402) hands the same lookup to the next key, and the next lookup starts there", async () => {
+    serve((u) => (u.includes("/case/") ? { status: 200, body: { data: detail() } } : { status: 404 }));
+    const real = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL, init?: RequestInit) => {
+        if (new Headers(init?.headers).get("authorization") === "Bearer eci_live_test") {
+          served.push({ url: String(url), auth: "Bearer eci_live_test" });
+          return new Response('{"error":"out of credit"}', { status: 402 });
+        }
+        return real(url, init);
+      }),
+    );
+    expect((await ecourtsIndia.fetchByCnr(CNR))?.cnr).toBe(CNR);
+    expect(served.map((s) => s.auth)).toEqual(["Bearer eci_live_test", "Bearer eci_live_second"]);
+    served.length = 0;
+    await ecourtsIndia.fetchByCnr(CNR);
+    expect(served.map((s) => s.auth)).toEqual(["Bearer eci_live_second"]);
+  });
+
+  it("a server error (500) does not spend the second key", async () => {
+    serve(() => ({ status: 500 }));
+    await expect(ecourtsIndia.fetchByCnr(CNR)).rejects.toThrow(/HTTP 500/);
+    expect(served.map((s) => s.auth)).toEqual(["Bearer eci_live_test"]);
   });
 });
