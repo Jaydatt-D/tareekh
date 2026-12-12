@@ -1,6 +1,6 @@
 // Screenshots of every screen, light and dark, laptop and phone, for the pull
 // request that brought in The Docket redesign. Not a test of behaviour: run
-// with SHOTS=1 (CI's "screens" job), and the pictures land in shots/.
+// with SHOTS=1 npx playwright test --project=screens, and the pictures land in shots/.
 //   SHOTS=1 npx playwright test --project=screens
 
 import crypto from "node:crypto";
