@@ -33,7 +33,11 @@ const SERIES = [
   { key: "twilio", label: "Twilio", cls: "bg-ink2" },
   { key: "telegram", label: "Telegram", cls: "bg-ink2/45" },
   { key: "firecrawl", label: "Firecrawl", cls: "bg-verm" },
+  { key: "ecourtsindia", label: "eCourtsIndia", cls: "bg-verm/70" },
   { key: "anthropic", label: "Anthropic", cls: "bg-verm/45" },
+  { key: "groq", label: "Groq", cls: "bg-marigold/75" },
+  { key: "gemini", label: "Gemini", cls: "bg-forest/75" },
+  { key: "openrouter", label: "OpenRouter", cls: "bg-ink/50" },
   { key: "wispr", label: "Wispr Flow", cls: "bg-marigold/50" },
   { key: "bhashini", label: "Bhashini", cls: "bg-ink/25" },
 ];

@@ -82,7 +82,8 @@ describe("turn service (no keys)", () => {
 
   it("offers a volunteer after two misses and queues the request", async () => {
     const s = sid();
-    expect((await runTurn({ sessionId: s, channel: "web", text: "Govind Rao vs Lakshmi Bai, Nagpur", source: "browser" })).kind).toBe("not_found");
+    // Not found: read back before keeping it as their own case.
+    expect((await runTurn({ sessionId: s, channel: "web", text: "Govind Rao vs Lakshmi Bai, Nagpur", source: "browser" })).kind).toBe("keep_offer");
     const second = await runTurn({ sessionId: s, channel: "web", text: "Govind Rao ka case Nagpur court", source: "browser" });
     expect(second.kind).toBe("assist_offer");
     const third = await runTurn({ sessionId: s, channel: "web", text: "haan", source: "browser" });

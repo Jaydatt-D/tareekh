@@ -6,6 +6,9 @@ import { enforce } from "@/platform/rate-limit";
 import { requireLawyer } from "@/services/lawyer-auth";
 import { lawyerSide } from "@/services/lawyer-service";
 
+// A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
+export const maxDuration = 60;
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 

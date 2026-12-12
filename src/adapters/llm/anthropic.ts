@@ -13,6 +13,7 @@ import type { z } from "zod";
 import { config } from "@/platform/config";
 import { log } from "@/platform/logger";
 import type { LlmProvider } from "@/ports";
+import { COMMAND_SYSTEM, CommandSchema, commandRequest } from "./command-job";
 import {
   EXPLAIN_SYSTEM,
   ExplainSchema,
@@ -126,5 +127,13 @@ export const anthropicLlm: LlmProvider = {
       messages: [{ role: "user", content: speakRequest(input) }],
     });
     return out?.text.trim() ? { text: out.text.trim() } : null;
+  },
+
+  async pickAction(input) {
+    return parse<z.infer<typeof CommandSchema>>("command", LIMIT_MS.understand, {
+      format: zodOutputFormat(CommandSchema),
+      system: COMMAND_SYSTEM,
+      messages: [{ role: "user", content: commandRequest(input) }],
+    });
   },
 };

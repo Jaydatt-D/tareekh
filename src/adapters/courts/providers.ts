@@ -1,5 +1,7 @@
 // Court-data adapters.
 //
+//   ecourtsindia – eCourtsIndia's partner API (ecourtsindia.ts): case by CNR,
+//                  party-name search and order text, when its key is set.
 //   ecourts-http – a partner service that answers GET {ECOURTS_API_URL}/cases/{CNR}
 //                  with an eCourts-shaped JSON record (the path to an official
 //                  data partnership with eCourts / NJDG).
@@ -9,11 +11,13 @@
 //
 // Tareekh never scrapes CAPTCHA-protected eCourts searches.
 
+import { firecrawlFetch } from "@/adapters/firecrawl-keys";
 import { config } from "@/platform/config";
 import type { CaseRecord } from "@/core/domain/types";
 import type { CourtDataProvider } from "@/ports";
 import { fromEcourts } from "@/adapters/courts/normalize";
 import { sampleCases } from "@/adapters/courts/sample-data";
+import { ecourtsIndia } from "@/adapters/courts/ecourtsindia";
 
 export const ecourtsHttp: CourtDataProvider = {
   id: "ecourts-http",
@@ -52,16 +56,17 @@ function notFound(value: unknown): boolean {
 export const firecrawlEcourts: CourtDataProvider = {
   id: "firecrawl",
   async fetchByCnr(cnr): Promise<CaseRecord | null> {
-    const key = config.courts.firecrawlApiKey;
-    if (!key) return null;
-    const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
+    if (!config.courts.firecrawlApiKey) return null;
+    // One deadline for the lookup, however many keys it takes.
+    const signal = AbortSignal.timeout(25_000);
+    const res = await firecrawlFetch("https://api.firecrawl.dev/v2/scrape", (key) => ({
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "x-request-id": crypto.randomUUID() },
       body: JSON.stringify({
         alexandria: { provider: "services-ecourts-gov-in", capability: "court-cases/get_case_by_cnr", options: { cnr } },
       }),
-      signal: AbortSignal.timeout(25_000),
-    });
+      signal,
+    }));
     const json = (await res.json().catch(() => null)) as unknown;
     if (!res.ok) {
       if (notFound(json)) return null;
@@ -83,4 +88,5 @@ export const sampleCourt: CourtDataProvider = {
   },
 };
 
-export const COURT_PROVIDERS: CourtDataProvider[] = [ecourtsHttp, firecrawlEcourts, sampleCourt];
+/** In the order asked: the richest live source first, the built-in cases last. */
+export const COURT_PROVIDERS: CourtDataProvider[] = [ecourtsIndia, ecourtsHttp, firecrawlEcourts, sampleCourt];

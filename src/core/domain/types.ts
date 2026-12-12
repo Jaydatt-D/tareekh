@@ -78,6 +78,8 @@ export type Order = {
   number?: string;
   kind: "interim" | "final";
   text?: string;
+  /** The order's file at its source ("order-3.pdf"), to fetch its words later. */
+  file?: string;
 };
 
 /** mine: a case the person added themselves (from a paper or typed), private to them. */
@@ -120,7 +122,10 @@ export type CaseRecord = {
   source: CaseSource;
 };
 
-export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer" | "stop_offer" | "confirm_phone" | "diary_offer" | "diary_ask";
+/** One case a party-name search found: as much as a read-back needs. */
+export type NameHit = { cnr: string; petitioner: string; respondent: string; court: string; district?: string; state?: string; nextDate?: string; disposed: boolean };
+
+export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer" | "stop_offer" | "confirm_phone" | "diary_offer" | "diary_ask" | "keep_offer";
 
 export type Session = {
   id: string;
@@ -133,6 +138,8 @@ export type Session = {
   /** The case being confirmed was found on a photographed paper. */
   confirmFromPhoto?: boolean;
   candidates?: string[];
+  /** Cases found in the court records by party name, read back for the person to pick. */
+  nameHits?: NameHit[];
   partialCnr?: string;
   lastCnr?: string;
   failures: number;
@@ -145,6 +152,8 @@ export type Session = {
   pendingPhone?: string;
   /** A case update the person told us, read back and waiting for a yes. */
   pendingDiary?: { happenedOn: string; stage?: StageCode; nextDate?: string; nextStage?: StageCode; note?: string };
+  /** A case the court records don't have, as the person described it, read back and waiting for a yes before it is kept. */
+  pendingKeep?: { cnr?: string; petitioner?: string; respondent?: string; court?: string; district?: string };
   /** The last few messages, for the model to follow the conversation (core/dialogue/memory.ts). */
   history?: { who: "person" | "tareekh"; text: string }[];
   /** Last thing Tareekh said, for "say that again". */
@@ -182,7 +191,19 @@ export type Intent =
   | "stop_reminders"
   | "update_case"
   | "ask_rule"
+  /** A fact from the open case's record: judge, lawyers, court number, case number, filing date, parties. */
+  | "ask_fact"
+  /** "Who are you", "who built you". */
+  | "about"
+  /** "How do I find my case / my CNR", "I don't have a case number". */
+  | "find_case_help"
+  /** "Search by name": find a case from party names (wired to a name search when one is set up). */
+  | "find_by_name"
   | "other";
+
+/** The facts a person can ask about the open case. */
+export const CASE_FACTS = ["judge", "lawyer", "court", "case_number", "filed", "parties"] as const;
+export type CaseFact = (typeof CASE_FACTS)[number];
 
 export type Slots = {
   cnr?: string;
@@ -200,6 +221,8 @@ export type Slots = {
   language?: Lang;
   /** The general rule asked about ("tareekh pe tareekh kyon"). */
   rule?: import("@/core/rules/topics").RuleTopic;
+  /** Which fact of the open case was asked for ("judge kaun hai"). */
+  fact?: CaseFact;
 };
 
 export type Understanding = {

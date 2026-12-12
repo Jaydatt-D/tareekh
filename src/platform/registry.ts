@@ -15,7 +15,7 @@
 // answered within hedgeMs, the next rung starts alongside it and the first good
 // answer wins; deadlineMs bounds the whole walk.
 
-import { log, redact } from "@/platform/logger";
+import { currentContext, log, redact } from "@/platform/logger";
 
 export type Capability = "stt" | "tts" | "llm" | "courts" | "messaging";
 
@@ -45,11 +45,45 @@ type Stats = {
 const FAILURE_THRESHOLD = 3;
 const OPEN_MS = 60_000;
 
-type RegistryState = { providers: Map<string, ProviderInfo>; stats: Map<string, Stats> };
+type RegistryState = { providers: Map<string, ProviderInfo>; stats: Map<string, Stats>; off?: Set<string> };
 const g = globalThis as unknown as { __tareekhRegistry?: RegistryState };
 const state: RegistryState = (g.__tareekhRegistry ??= { providers: new Map(), stats: new Map() });
+state.off ??= new Set();
+const off = state.off;
 
 const keyOf = (cap: Capability, id: string) => `${cap}:${id}`;
+
+/**
+ * Providers the operator switched off in the console (to show a fallback
+ * live). A switched-off rung is skipped as if its key were not set; the free
+ * floor can't be switched off.
+ */
+export function setSwitchedOff(list: { capability: Capability; id: string }[]): void {
+  off.clear();
+  for (const p of list) off.add(keyOf(p.capability, p.id));
+}
+export function isSwitchedOff(cap: Capability, id: string): boolean {
+  return off.has(keyOf(cap, id));
+}
+/** Paid rungs only: the free floor always answers. */
+export function canSwitchOff(cap: Capability, id: string): boolean {
+  const info = state.providers.get(keyOf(cap, id));
+  return Boolean(info && !info.free && info.keys.length > 0);
+}
+
+/**
+ * Note on the current request that a rung later than the first answered (or
+ * none did), so the reply can say a backup was used. `passed`: rungs ahead
+ * of it that are set up but didn't answer (switched off, paused, failed, slow).
+ */
+function noteFallback(cap: Capability, order: string[], provider: string | null): void {
+  const ctx = currentContext();
+  if (!ctx) return;
+  const upTo = provider === null ? order.length : order.indexOf(provider);
+  const passed = order.slice(0, Math.max(0, upTo)).filter((id) => state.providers.get(keyOf(cap, id))?.configured());
+  if (!passed.length) return;
+  (ctx.fallbacks ??= []).push({ capability: cap, provider, passed: [...new Set(passed)] });
+}
 
 function stats(cap: Capability, id: string): Stats {
   const k = keyOf(cap, id);
@@ -148,7 +182,7 @@ export async function runLadder<T>(
   const tried: string[] = [];
   for (const id of order) {
     const info = state.providers.get(keyOf(cap, id));
-    if (!info || !info.configured() || isOpen(cap, id)) continue;
+    if (!info || !info.configured() || isOpen(cap, id) || isSwitchedOff(cap, id)) continue;
     tried.push(id);
     const started = Date.now();
     try {
@@ -159,6 +193,7 @@ export async function runLadder<T>(
         continue;
       }
       recordSuccess(cap, id, ms);
+      noteFallback(cap, order, id);
       return { value, provider: id, ms, tried };
     } catch (err) {
       const ms = Date.now() - started;
@@ -171,6 +206,7 @@ export async function runLadder<T>(
       log.warn("provider failed, trying next", { component: "registry", capability: cap, provider: id, ms, err });
     }
   }
+  noteFallback(cap, order, null);
   return null;
 }
 
@@ -191,7 +227,7 @@ export async function runHedged<T>(
   attempt: (providerId: string, signal: AbortSignal) => Promise<T | null>,
   { hedgeMs, deadlineMs }: HedgeOptions,
 ): Promise<LadderResult<T> | null> {
-  const configured = order.filter((id) => state.providers.get(keyOf(cap, id))?.configured());
+  const configured = order.filter((id) => state.providers.get(keyOf(cap, id))?.configured() && !isSwitchedOff(cap, id));
   const closed = configured.filter((id) => !isOpen(cap, id));
   const rungs = closed.length ? closed : configured.slice(0, 1);
   if (!rungs.length) return null;
@@ -225,6 +261,7 @@ export async function runHedged<T>(
         }
       }
       for (const r of pending) r.abort.abort();
+      noteFallback(cap, order, result?.provider ?? null);
       resolve(result);
     };
 
@@ -276,7 +313,9 @@ export type ProviderStatus = {
   capability: Capability;
   configured: boolean;
   free: boolean;
-  state: "ready" | "key_not_set" | "circuit_open" | "degraded";
+  state: "ready" | "key_not_set" | "circuit_open" | "degraded" | "switched_off";
+  /** The operator may switch it off in the console (paid rungs only). */
+  switchable: boolean;
   keys: string[];
   calls: number;
   failures: number;
@@ -299,7 +338,8 @@ export function ladderStatus(orders: Partial<Record<Capability, string[]>> = {})
       capability: info.capability,
       configured,
       free: Boolean(info.free),
-      state: !configured ? "key_not_set" : open ? "circuit_open" : s.consecutiveFailures > 0 ? "degraded" : "ready",
+      state: !configured ? "key_not_set" : isSwitchedOff(info.capability, info.id) ? "switched_off" : open ? "circuit_open" : s.consecutiveFailures > 0 ? "degraded" : "ready",
+      switchable: canSwitchOff(info.capability, info.id),
       keys: info.keys,
       calls: s.calls,
       failures: s.failures,
@@ -339,4 +379,5 @@ export function publicLadder(orders: Partial<Record<Capability, string[]>> = {})
 /** Tests: forget breaker state. */
 export function resetRegistryStats(): void {
   state.stats.clear();
+  off.clear();
 }

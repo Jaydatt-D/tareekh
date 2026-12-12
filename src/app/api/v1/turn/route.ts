@@ -18,6 +18,9 @@ import { inlineAudio } from "@/services/inline-audio";
 import { outboxService } from "@/services/outbox-service";
 import { runTurn } from "@/services/turn-service";
 
+// A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
+export const maxDuration = 60;
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -33,6 +36,10 @@ const Fields = z.object({
   // A CNR, or a case the person added themselves (PAPER-…).
   cnr: z.string().regex(/^(?:[A-Z]{4}\d{12}|PAPER-[A-F0-9]{10})$/).optional(),
   fresh: z.literal("1").optional(),
+  // The mic opened by itself (after a question): a turn of only noise comes back silent.
+  auto: z.literal("1").optional(),
+  // The browser recognizer's confidence in a spoken text (0–1).
+  confidence: z.coerce.number().min(0).max(1).optional(),
 }).refine((f) => f.action !== "open_case" || f.cnr, "open_case needs a cnr");
 
 const AUDIO_MAX = 3 * 1024 * 1024;
@@ -59,6 +66,8 @@ export const POST = route("turn", async (req, _ctx, { requestId }) => {
     source: get("source"),
     cnr: get("cnr"),
     fresh: get("fresh"),
+    auto: get("auto"),
+    confidence: get("confidence"),
   });
   if (!parsed.success) throw new AppError("INVALID_INPUT", parsed.error.issues[0]?.message);
 
@@ -96,6 +105,8 @@ export const POST = route("turn", async (req, _ctx, { requestId }) => {
     source: parsed.data.source,
     cnr: parsed.data.cnr,
     fresh: parsed.data.fresh === "1",
+    auto: parsed.data.auto === "1",
+    confidence: parsed.data.confidence,
     requestId,
   });
   // A reminder set close to the hearing is already due: send it after replying.

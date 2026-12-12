@@ -48,3 +48,18 @@ describe("hearing speech", () => {
     expect(run([[400, QUIET], [30_000, VOICE]]).stoppedAt).toBeLessThanOrEqual(20_016);
   });
 });
+
+describe("measuring the room", () => {
+  const measure = (room: number) => {
+    const vd = voiceDetector(0);
+    for (let t = 0; t <= 320; t += 16) vd.push(room, t);
+    return vd.noisy;
+  };
+  it("a quiet room is not noisy; a hall is", () => {
+    expect(measure(0.003)).toBe(false);
+    expect(measure(0.05)).toBe(true);
+  });
+  it("isn't known before the room is measured", () => {
+    expect(voiceDetector(0).noisy).toBeUndefined();
+  });
+});

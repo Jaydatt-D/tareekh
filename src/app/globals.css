@@ -383,6 +383,16 @@ textarea {
   }
 }
 
+/* A panel opening from its button (the page mic): grows from that corner. */
+.pop {
+  transform-origin: bottom right;
+  transition: opacity 200ms var(--ease-out), transform 240ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+
 /* The one orchestrated moment: the date is revealed top to bottom. */
 .reveal {
   animation: reveal 770ms var(--ease-out) both;
@@ -600,6 +610,7 @@ html.theme-vt::view-transition-new(root) {
     animation: fade 200ms ease both;
   }
   .enter,
+  .pop,
   .press {
     transition: opacity 200ms ease;
   }

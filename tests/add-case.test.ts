@@ -2,6 +2,7 @@
 // from what the person says. It's saved to their case file, labelled as not
 // checked with the court, and the conversation carries on.
 
+import { TALK } from "@/core/i18n/talk-words";
 import crypto from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { llm } from "@/adapters";
@@ -92,11 +93,38 @@ describe("a paper whose case isn't in the records", () => {
 });
 
 describe("a case described in words", () => {
-  it("'A vs B, Gaya civil court' not found is saved as told", async () => {
+  it("'A vs B, Gaya civil court' not found is read back, and saved as told after a yes", async () => {
     const s = sid();
     const r = await runTurn({ sessionId: s, channel: "web", text: "Zoya Fernandes vs Iqbal Qureshi, Gaya civil court", source: "typed", lang: "en" });
-    expect(r.text).toContain(phrases("en").notCheckedYet);
+    expect(r.kind).toBe("keep_offer");
+    expect(r.text).toContain("Zoya Fernandes vs Iqbal Qureshi, Gaya civil court");
+    expect(r.followUps?.map((f) => f.key)).toEqual(["yes", "no"]);
+    // Nothing saved before the yes: a misheard name would become their case.
+    expect(await caseFile.list(s)).toEqual([]);
+    const yes = await runTurn({ sessionId: s, channel: "web", text: "yes", source: "typed" });
+    expect(yes.kind).toBe("case_saved");
+    expect(yes.text).toContain(phrases("en").notCheckedYet);
     expect((await caseFile.list(s))[0]).toMatchObject({ title: "Zoya Fernandes vs Iqbal Qureshi", court: "Gaya civil court", source: "said" });
+  });
+
+  it("a 'no' to the read-back saves nothing", async () => {
+    const s = sid();
+    await runTurn({ sessionId: s, channel: "web", text: "Zoya Fernandes vs Iqbal Qureshi, Gaya civil court", source: "typed", lang: "en" });
+    const no = await runTurn({ sessionId: s, channel: "web", text: "no", source: "typed" });
+    expect(no.text).toContain(TALK.en.keepDropped);
+    expect(await caseFile.list(s)).toEqual([]);
+  });
+
+  it("the read-back is in the language of the conversation, and drops a leading 'nahi'", async () => {
+    const s = sid();
+    await runTurn({ sessionId: s, channel: "web", text: "मेरा केस ढूंढना है", source: "typed" });
+    const r = await runTurn({ sessionId: s, channel: "web", text: "nahi, Ramesh Patel versus Mahesh Shah", source: "typed" });
+    expect(r.kind).toBe("keep_offer");
+    expect(r.lang).toBe("hi");
+    expect(r.text).toContain("Ramesh Patel vs Mahesh Shah");
+    expect(r.text.toLowerCase()).not.toContain("nahi ramesh");
+    const r2 = await runTurn({ sessionId: s, channel: "web", text: "Ram versus Shyam", source: "typed" });
+    expect(r2.lang).toBe("hi");
   });
 
   it("a case found in the records is not saved twice as 'told'", async () => {

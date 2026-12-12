@@ -23,7 +23,9 @@ export type LogEntry = {
   [key: string]: unknown;
 };
 
-type RequestContext = { requestId: string; sessionId?: string };
+/** A rung that answered after the ones before it didn't (or nothing answered: provider null). */
+export type Fallback = { capability: string; provider: string | null; passed: string[] };
+type RequestContext = { requestId: string; sessionId?: string; fallbacks?: Fallback[] };
 
 const store = new AsyncLocalStorage<RequestContext>();
 const RANK: Record<LogLevel, number> = { debug: 10, info: 20, warn: 30, error: 40 };

@@ -10,6 +10,7 @@ import { istDay } from "@/components/console/ui";
 import { QueueActions } from "@/components/lawyer/forms";
 import { currentLawyer } from "@/services/lawyer-auth";
 import { lawyerQueue } from "@/services/lawyer-service";
+import { VolunteerVoiceActions } from "@/components/voice/lawyer-actions";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -55,11 +56,14 @@ export default async function LawyerVolunteer({ searchParams }: { searchParams: 
     return `/lawyer/volunteer${s.size ? `?${s}` : ""}`;
   };
   const today = todayIst();
+  // "Accept the next request", for the page mic: the one waiting longest that nobody has taken.
+  const waitingLongest = open.find((a) => !a.claimedBy);
 
   const pill = (active: boolean) => cn("press inline-flex h-6 items-center rounded-full border px-2.5 text-[0.75rem] font-medium transition-colors", active ? "border-forest bg-forest text-on-forest" : "border-rule text-ink hover:bg-ledger");
 
   return (
     <>
+      <VolunteerVoiceActions next={waitingLongest ? { id: waitingLongest.id, said: said(waitingLongest).slice(0, 200) } : undefined} />
       <header className="enter mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-3xl">
           <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-forest-soft px-2.5 py-1 text-[0.75rem] font-semibold text-forest">

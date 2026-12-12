@@ -12,7 +12,9 @@
 // Listening uses the server's speech-to-text when a key is set (recorded
 // 16 kHz WAV), the browser's own recognition when it is not, and typing or
 // sample sentences when neither is available. When a reply asks a question
-// and the person was speaking, the mic re-opens by itself: no reading needed.
+// and the person was speaking, the mic re-opens by itself in hands-free
+// (use-mic.ts and turn-taking.ts decide when, so a noisy room can't keep it
+// looping); a noisy room switches to hold-to-talk.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FolderOpen, History, PanelRightOpen, SquarePen, UserPlus, Volume2, WifiOff } from "lucide-react";
@@ -39,7 +41,11 @@ import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { Button } from "@/components/ui/button";
 import { LANG_CHOICES, LanguageButton, LanguageSheet } from "@/components/app/language-sheet";
 import { onLangChange, setChosenLang, setPageLang } from "@/components/app/app-lang";
-import { browserRecognize, browserSpeechSupported, MicDeniedError, micSupported, readTurn, recordUtterance, speak, stopSpeaking, unlockAudio, type ListenHandle, type Spoken } from "@/components/app/voice-io";
+import { browserSpeechSupported, micSupported, readTurn, speak, stopSpeaking, unlockAudio, type Spoken, type Utterance } from "@/components/app/voice-io";
+import { useMic, type HeardInfo, type MicApi } from "@/components/app/use-mic";
+import { MicModeSwitches, micHintText, StopButton } from "@/components/app/mic-controls";
+import { NO_RELISTEN_KINDS } from "@/components/app/turn-taking";
+import { MIC_WORDS } from "@/core/i18n/mic-words";
 import { recentCases, rememberCase } from "@/components/app/recent-cases";
 import { chatForCase, listChats, OPEN_CHAT, removeChat, saveChat, titleFor, type SavedChat } from "@/components/app/chats";
 import { ChatList } from "@/components/app/chat/chat-list";
@@ -52,7 +58,7 @@ const restUrls = new WeakMap<object, Promise<string | null>>();
 
 type HistoryLine = { at: string; channel: string; who: "you" | "tareekh"; text: string };
 type Capabilities = { serverStt: boolean; serverTts: boolean; liveCourts?: boolean };
-type TurnInput = { text?: string; audio?: Blob; image?: File; action?: string; choice?: string; source?: string; cnr?: string };
+type TurnInput = { text?: string; audio?: Blob; image?: File; action?: string; choice?: string; source?: string; cnr?: string; auto?: boolean; confidence?: number };
 /** A case the server accepts as a chat's case: a court CNR, or one the person added (PAPER-…). */
 const isCourtCnr = (cnr: string | undefined): cnr is string => Boolean(cnr && /^(?:[A-Z]{4}\d{12}|PAPER-[A-F0-9]{10})$/.test(cnr));
 /** Anything that can be spoken: a reply, or the greeting. */
@@ -70,9 +76,8 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const [lang, setLang] = useState<Lang>("hi");
   const [pinned, setPinned] = useState<Lang | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
+  // Thinking and speaking; listening is the mic's own (use-mic.ts).
   const [phase, setPhase] = useState<Phase>("idle");
-  const [level, setLevel] = useState(0);
-  const [partial, setPartial] = useState("");
   // Bumped to put the cursor in the text box (no mic, or mic refused).
   const [focusKey, setFocusKey] = useState(0);
   const focusTyping = useCallback(() => setFocusKey((k) => k + 1), []);
@@ -115,7 +120,6 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   }, []);
 
   const sid = useRef<string>("");
-  const listen = useRef<ListenHandle | null>(null);
   const nextId = useRef(1);
   const usedVoice = useRef(false);
   const thread = useRef<HTMLDivElement>(null);
@@ -125,10 +129,8 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   // The case the last answer asked "is this your case?" about.
   const confirming = useRef<string | undefined>(undefined);
   const greeted = useRef(false);
-  // Set when a tap (button, chip) answers while the mic is open: the open
-  // recording is then dropped instead of being sent as an extra turn.
-  const superseded = useRef(false);
-  const startListeningRef = useRef<(auto?: boolean) => void>(() => undefined);
+  // The mic, for callbacks set up before it (say, send).
+  const micRef = useRef<MicApi | null>(null);
   // False once the person leaves this screen: nothing may speak or listen after that.
   const alive = useRef(false);
   // The question on its way, if any (one at a time), and the number of the newest.
@@ -136,8 +138,6 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const turnSeq = useRef(0);
   // The newest thing asked to speak; an older one finishing doesn't touch the status.
   const sayToken = useRef(0);
-  // The mic about to re-open by itself after a question.
-  const relisten = useRef<number | undefined>(undefined);
 
   const l = ui(lang);
   const a = ASK[lang];
@@ -147,11 +147,8 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const [others, setOthers] = useState<RecentCase[]>([]);
   // Seconds since the mic opened, shown while listening.
   const [secs, setSecs] = useState(0);
-  // The phase, for key handlers set up once.
+  // The phase, for key handlers set up once (set below, once the mic is known).
   const phaseRef = useRef<Phase>("idle");
-  useEffect(() => {
-    phaseRef.current = phase;
-  }, [phase]);
   const latest = useMemo(() => [...messages].reverse().find((m) => m.turn)?.turn, [messages]);
   const caseTurn = useMemo(() => [...messages].reverse().find((m) => m.turn?.card)?.turn, [messages]);
   // The newest answer is shown large and keeps its buttons; older ones step back.
@@ -266,9 +263,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     return () => {
       alive.current = false;
       turnSeq.current += 1;
-      window.clearTimeout(relisten.current);
-      superseded.current = true;
-      listen.current?.stop();
+      micRef.current?.stop();
       inFlight.current?.abort();
       stopSpeaking();
     };
@@ -349,6 +344,8 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     }
     setBlocked(null);
     setPhase("speaking");
+    // With a headset in hands-free, someone may talk over it.
+    micRef.current?.speaking();
     const restUrl = restUrls.get(turn);
     const restText = turn.speech.restText;
     const spoken = await speak({ url, text: turn.text, bcp47: LANGS[turn.lang].bcp47, rest: restText && restUrl ? { text: restText, url: restUrl } : undefined });
@@ -385,7 +382,6 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       const fromList = focusIn(thread.current);
       // Most sends come from a tap: the moment to let replies play on iPhones.
       unlockAudio();
-      window.clearTimeout(relisten.current);
       if (!navigator.onLine) {
         if (answerOffline(input, shown, fromList)) return true;
         setNotice(l.offline);
@@ -393,11 +389,10 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       }
       setNotice(null);
       setBlocked(null);
-      stopSpeaking();
-      if (!input.audio && input.source !== "browser" && listen.current) {
-        superseded.current = true;
-        listen.current.stop();
-      }
+      const spokenTurn = Boolean(input.audio) || input.source === "browser";
+      // A tap (button, chip) answers while the mic is open: the open recording is dropped.
+      if (spokenTurn) stopSpeaking();
+      else micRef.current?.stop();
       const seq = ++turnSeq.current;
       // Only the newest question's reply is used (and only while this screen is open).
       const fresh = () => seq === turnSeq.current && alive.current;
@@ -414,6 +409,8 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       if (pinned) form.set("lang", pinned);
       if (input.text) form.set("text", input.text);
       if (input.source) form.set("source", input.source);
+      if (input.auto) form.set("auto", "1");
+      if (input.confidence !== undefined) form.set("confidence", String(input.confidence));
       if (input.action) form.set("action", input.action);
       if (input.choice) form.set("choice", input.choice);
       // The case this chat is about; or, for a new chat's first question, a clean start.
@@ -452,6 +449,16 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       } finally {
         if (inFlight.current === ctrl) inFlight.current = null;
       }
+      // Only noise, heard when the mic opened by itself: nothing to show or say.
+      if (turn?.kind === "silent") {
+        window.clearTimeout(timer);
+        if (asked !== undefined) setMessages((prev) => prev.filter((m) => m.id !== asked));
+        if (fresh()) {
+          setPhase((p) => (p === "thinking" ? "idle" : p));
+          micRef.current?.listened("no_speech", Boolean(input.auto));
+        }
+        return true;
+      }
       // The "…" of a recording never stays: it becomes the words heard, or goes.
       if (input.audio && asked !== undefined) {
         const heard = turn?.transcript;
@@ -472,81 +479,64 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       if (turn.card) rememberCase(turn.card, turn.lang);
       if (isCourtCnr(turn.card?.cnr)) chatCnr.current = turn.card.cnr;
       setPhase("idle");
+      if (spokenTurn) micRef.current?.listened("spoke", Boolean(input.auto));
+      else micRef.current?.noteTap();
       const spoken = await say(turn);
-      // A question was asked of someone who is speaking: listen again, hands-free.
-      // Not when it couldn't be played or was cut short, or something newer started.
-      if (spoken === "done" && fresh() && turn.expectsReply && usedVoice.current && canListen !== "none") {
-        relisten.current = window.setTimeout(() => {
-          if (alive.current) startListeningRef.current(true);
-        }, 250);
-      }
+      // A question asked of someone who is speaking: the mic decides whether to
+      // listen again (hands-free, a real answer, not "say that again").
+      if (fresh() && usedVoice.current) micRef.current?.replyEnded({ spoken, expectsReply: turn.expectsReply, noRelisten: NO_RELISTEN_KINDS.has(turn.kind) });
       return true;
     },
-    [l.offline, lang, pinned, push, say, canListen, answerOffline],
+    [l.offline, lang, pinned, push, say, answerOffline],
   );
 
-  const startListening = useCallback(async (auto = false) => {
-    if (phase === "listening") {
-      listen.current?.stop();
-      return;
-    }
-    stopSpeaking();
-    window.clearTimeout(relisten.current);
-    setNotice(null);
-    setBlocked(null);
-    usedVoice.current = true;
-    superseded.current = false;
-    try {
-      if (canListen === "server") {
-        setPhase("listening");
-        const handle = await recordUtterance({ onLevel: setLevel });
-        // The screen was left while the mic was opening: close it again.
-        if (!alive.current) return handle.stop();
-        listen.current = handle;
-        const u = await handle.done;
-        listen.current = null;
-        if (superseded.current || !alive.current) return;
-        if (!u.heardSpeech || !u.wav) {
-          setPhase("idle");
-          // Re-opened by itself and nobody spoke: just stop listening quietly.
-          if (!auto) push({ who: "tareekh", text: phrases(lang).retry, lang });
-          return;
-        }
-        await send({ audio: u.wav }, "…");
-      } else if (canListen === "browser") {
-        setPhase("listening");
-        setPartial("");
-        const handle = browserRecognize(LANGS[pinned ?? lang].bcp47, { onPartial: setPartial, onLevel: setLevel });
-        listen.current = handle;
-        const u = await handle.done;
-        listen.current = null;
-        setPartial("");
-        if (superseded.current || !alive.current) return;
-        if (!u.text && auto) {
-          setPhase("idle");
-          return;
-        }
-        if (!u.text) {
-          // Nothing was heard: let the server count it, so the second miss suggests a photo.
-          await send({ text: "…", source: "browser" });
-          return;
-        }
-        await send({ text: u.text, source: "browser" }, u.text);
-      } else {
-        focusTyping();
-        setNotice(l.noMic);
-      }
-    } catch (err) {
+  // What the mic heard: sent like anything else, marked when the mic opened by itself.
+  const onUtterance = useCallback(
+    async (u: Utterance, info: HeardInfo) => {
+      usedVoice.current = true;
+      if (u.wav) await send({ audio: u.wav, auto: info.auto }, "…");
+      else if (u.text) await send({ text: u.text, source: "browser", auto: info.auto, confidence: u.confidence }, u.text);
+    },
+    [send],
+  );
+  // The mic closed and no one spoke.
+  const onNothing = useCallback(
+    (info: HeardInfo) => {
+      setPhase("idle");
+      // Opened by itself and nobody spoke: stop listening quietly.
+      if (info.auto) return;
+      // A tap, then nothing: say so. (Browser recognition lets the server count it, so the second miss suggests a photo.)
+      if (canListen === "browser") void send({ text: "…", source: "browser" });
+      else push({ who: "tareekh", text: phrases(lang).retry, lang });
+    },
+    [canListen, lang, push, send],
+  );
+  const onMicError = useCallback(
+    (kind: "denied" | "none") => {
       if (!alive.current) return;
       setPhase("idle");
-      setLevel(0);
-      setNotice(err instanceof MicDeniedError || (err as Error)?.name === "NotAllowedError" ? l.micDenied : l.noMic);
+      setNotice(kind === "denied" ? l.micDenied : l.noMic);
       focusTyping();
-    }
-  }, [canListen, focusTyping, l.micDenied, l.noMic, lang, phase, pinned, push, send]);
+    },
+    [focusTyping, l.micDenied, l.noMic],
+  );
+  const mic = useMic({ canListen, lang: pinned ?? lang, onUtterance, onNothing, onError: onMicError });
   useEffect(() => {
-    startListeningRef.current = (auto?: boolean) => void startListening(auto);
-  }, [startListening]);
+    micRef.current = mic;
+  });
+  const level = mic.level;
+  const partial = mic.partial;
+  // What the screen shows: the mic's listening, else thinking or speaking.
+  const shownPhase: Phase = mic.listening ? "listening" : phase;
+  useEffect(() => {
+    phaseRef.current = shownPhase;
+  }, [shownPhase]);
+  const tapMic = useCallback(() => {
+    // Inside the tap: lets the reply be played later, on iPhones too.
+    unlockAudio();
+    usedVoice.current = true;
+    micRef.current?.toggle();
+  }, []);
 
   // Every chat with a question in it is kept on this device, newest first.
   useEffect(() => {
@@ -561,14 +551,11 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   /** Stop whatever this chat had going: the voice, the mic, a question on its way. */
   const leaveChat = useCallback(() => {
     turnSeq.current += 1;
-    window.clearTimeout(relisten.current);
-    superseded.current = true;
-    listen.current?.stop();
+    micRef.current?.stop();
     inFlight.current?.abort();
     stopSpeaking();
     setPhase("idle");
     setBlocked(null);
-    setPartial("");
     setEarlier([]);
     confirming.current = undefined;
   }, []);
@@ -653,14 +640,14 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
 
   // The listening clock: from 0:00 each time the mic opens.
   useEffect(() => {
-    if (phase !== "listening") return;
+    if (shownPhase !== "listening") return;
     const start = performance.now();
     const tick = window.setInterval(() => setSecs(Math.floor((performance.now() - start) / 1000)), 250);
     return () => {
       window.clearInterval(tick);
       setSecs(0);
     };
-  }, [phase]);
+  }, [shownPhase]);
 
   // Laptops: hold Space to speak, let go to stop. Not while typing in a box or on a button.
   useEffect(() => {
@@ -672,13 +659,14 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       if (phaseRef.current !== "idle" && phaseRef.current !== "speaking") return;
       held = true;
       unlockAudio();
-      startListeningRef.current();
+      usedVoice.current = true;
+      micRef.current?.start({ end: "hold" });
     };
     const up = (e: KeyboardEvent) => {
       if (e.code !== "Space" || !held) return;
       held = false;
       e.preventDefault();
-      if (phaseRef.current === "listening") startListeningRef.current();
+      micRef.current?.finish();
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -723,7 +711,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     send({ image: await shrinkPhoto(file) }, `📷 ${l.photo}`);
   };
 
-  const busy = phase === "thinking";
+  const busy = shownPhase === "thinking";
   const started = messages.length > 1 || messages.some((m) => m.who === "you") || earlier.length > 0;
   const greeting = messages.find((m) => m.who === "tareekh");
   const sayChip = (text: string, label?: string) => {
@@ -850,10 +838,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
                 usedVoice.current = false;
                 send({ action: "sample_order" }, `📄 ${l.sampleOrder}`);
               }}
-              onMic={() => {
-                unlockAudio();
-                void startListening();
-              }}
+              onMic={tapMic}
               onPhoto={() => {
                 unlockAudio();
                 fileInput.current?.click();
@@ -900,7 +885,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
                   </Message>
                 </div>
               ))}
-              {phase === "listening" && partial && (
+              {shownPhase === "listening" && partial && (
                 // Words heard so far: the person's own bubble, still being written.
                 <p className="enter mt-7 ml-auto w-fit max-w-[min(85%,34rem)] rounded-2xl rounded-br-md border border-dashed border-verm/40 bg-verm-soft/40 px-4 py-3 text-base leading-relaxed text-ink/70 [overflow-wrap:anywhere]">
                   {partial}
@@ -946,16 +931,27 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
               )}
             </div>
           )}
+          {canListen !== "none" && (
+            // The mic's switches, and a large Stop whenever the mic or the voice is on.
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <MicModeSwitches mic={mic} lang={lang} showHeadset={canListen === "server"} />
+              {(shownPhase === "listening" || shownPhase === "speaking") && <StopButton lang={lang} onStop={() => (mic.stop(), setPhase("idle"))} />}
+            </div>
+          )}
           <Composer
             draft={draft}
             onDraft={setDraft}
             onSubmit={submitTyped}
-            phase={phase}
+            phase={shownPhase}
             level={level}
-            onMic={() => {
-              // Inside the tap: lets the reply be played later, on iPhones too.
-              unlockAudio();
-              void startListening();
+            micLabel={mic.mode === "hold" ? MIC_WORDS[lang].holdToTalk : undefined}
+            onMic={{
+              press: () => {
+                usedVoice.current = true;
+                mic.press();
+              },
+              release: mic.release,
+              toggle: tapMic,
             }}
             onPhoto={() => {
               unlockAudio();
@@ -976,17 +972,19 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
             labels={l}
             focusKey={focusKey}
           />
-          <p className={cn("mt-2 text-center text-xs font-medium", phase === "listening" ? "text-verm" : "text-ink2")} aria-live="polite">
-            {phase === "listening" ? (
+          <p className={cn("mt-2 text-center text-xs font-medium", shownPhase === "listening" ? "text-verm" : "text-ink2")} aria-live="polite">
+            {shownPhase === "listening" ? (
               <>
                 <span className="tnum">
                   {a.listeningIn(LANGS[pinned ?? lang].native, !pinned)} · {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
                 </span>
-                <span className="block text-ink2">{a.stopHint}</span>
+                <span className="block text-ink2">{mic.mode === "hold" ? MIC_WORDS[lang].holding : a.stopHint}</span>
               </>
+            ) : micHintText(mic.hint, lang) && shownPhase === "idle" ? (
+              <span className="text-ink">{micHintText(mic.hint, lang)}</span>
             ) : (
               <>
-                {phase === "speaking" ? l.speaking : phase === "thinking" ? l.thinking : l.tapToSpeak}
+                {shownPhase === "speaking" ? l.speaking : shownPhase === "thinking" ? l.thinking : mic.mode === "hold" ? MIC_WORDS[lang].holdToTalk : l.tapToSpeak}
                 <span className="hidden text-ink2/80 sm:inline"> · {l.disclaimer}</span>
               </>
             )}
