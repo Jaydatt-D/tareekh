@@ -58,6 +58,25 @@ export function loadSilero(): Promise<VadGlobal | null> {
   return loading;
 }
 
+/**
+ * Get the detector ready before the first tap: its scripts, and the model and
+ * runtime files a turn fetches when it starts. Runs when the page is idle, so
+ * a mentor's first turn in a loud hall is judged by the model, not loudness.
+ */
+let warmed = false;
+export function warmSilero(): void {
+  if (warmed || typeof window === "undefined") return;
+  warmed = true;
+  const go = () =>
+    void loadSilero().then((lib) => {
+      if (!lib) return;
+      for (const f of ["silero_vad_v5.onnx", "ort-wasm-simd-threaded.wasm", "ort-wasm-simd-threaded.mjs", "vad.worklet.bundle.min.js"]) void fetch(`${VAD_BASE}${f}`).catch(() => undefined);
+    });
+  const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void };
+  if (w.requestIdleCallback) w.requestIdleCallback(go, { timeout: 3000 });
+  else setTimeout(go, 1000);
+}
+
 /** Whether the detector has loaded already (no waiting). */
 export function sileroReady(): boolean {
   return typeof window !== "undefined" && Boolean((window as unknown as { vad?: unknown }).vad);

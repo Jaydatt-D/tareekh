@@ -86,8 +86,13 @@ export type RecordOptions = {
   giveUpMs?: number;
 };
 
-/** The neural detector gets this long to start before a turn is judged by loudness instead. */
-const NEURAL_START_MS = 600;
+/**
+ * The neural detector gets this long to start before a turn is judged by
+ * loudness instead. While it starts, loudness can't end the turn: in a loud
+ * hall it takes the crowd for a person. (Usually it's ready at once: the page
+ * loads it when idle.)
+ */
+const NEURAL_START_MS = 3000;
 
 export async function recordUtterance(opts: RecordOptions = {}): Promise<ListenHandle> {
   const end = opts.end ?? "auto";
@@ -212,6 +217,9 @@ export async function recordUtterance(opts: RecordOptions = {}): Promise<ListenH
 export function prepareListening(): void {
   void loadSilero();
 }
+
+/** On a page with a mic: have the neural detector ready before the first tap. */
+export { warmSilero } from "@/components/app/silero";
 
 /**
  * A short rising tone: the mic is open again. Quiet, under a quarter of a

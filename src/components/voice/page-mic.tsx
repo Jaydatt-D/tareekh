@@ -12,7 +12,7 @@ import type { Lang } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
 import type { Chosen, CommandChip, CommandReply } from "@/core/voice-commands/types";
 import { COMMAND_WORDS } from "@/core/voice-commands/words";
-import { speak, stopSpeaking, unlockAudio } from "@/components/app/voice-io";
+import { speak, stopSpeaking, unlockAudio, warmSilero } from "@/components/app/voice-io";
 import { captureMode, listenOnce, type Capture, type CaptureMode, type Heard } from "@/components/voice/capture";
 import { describe, usePageActionList, type RunnableAction } from "@/components/voice/page-actions";
 import { cn } from "@/lib/utils";
@@ -58,6 +58,8 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
   const [typed, setTyped] = useState("");
   const mode = useRef<CaptureMode | null>(null);
   const capture = useRef<Capture | null>(null);
+  // The neural detector, ready before the first tap.
+  useEffect(() => warmSilero(), []);
   const replyLang = useRef<Lang>(lang);
   const [shownLang, setShownLang] = useState<Lang>(lang);
   // Set once listen exists: a read-back listens again for the yes.

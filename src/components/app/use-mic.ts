@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Lang } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
-import { browserRecognize, MicDeniedError, prepareListening, recordUtterance, startTone, stopSpeaking, unlockAudio, type ListenHandle, type Utterance } from "@/components/app/voice-io";
+import { browserRecognize, MicDeniedError, prepareListening, recordUtterance, warmSilero, startTone, stopSpeaking, unlockAudio, type ListenHandle, type Utterance } from "@/components/app/voice-io";
 import {
   afterListen,
   afterTap,
@@ -112,6 +112,11 @@ export function useMic({
   useEffect(() => {
     cb.current = { onUtterance, onNothing, onError, canListen, lang };
   });
+
+  // The neural detector, ready before the first tap.
+  useEffect(() => {
+    if (canListen === "server") warmSilero();
+  }, [canListen]);
 
   // Saved choices, and a guess at a headset from the device names.
   useEffect(() => {
