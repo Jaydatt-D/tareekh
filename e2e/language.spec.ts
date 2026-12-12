@@ -27,6 +27,8 @@ test("?lang=en opens the home screen in English", async ({ page }) => {
 });
 
 test("a Hindi case page has no English left in the reminder form or footer", async ({ page }) => {
+  // No bot in the browser tests: stand one in, so the Telegram card shows.
+  await page.route("**/api/v1/link", (r) => r.fulfill({ json: { linked: false, bot: "TareekhTestBot" } }));
   await page.goto("/case/BRPT010012342023?lang=hi");
   await expect(page.getByRole("button", { name: "Telegram पर जारी रखें" })).toBeVisible();
   await expect(page.locator("footer")).toContainText("सामान्य सलाह देता है");

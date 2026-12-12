@@ -44,6 +44,8 @@ test("Telugu: pick the language and finish a conversation in it", async ({ page 
 });
 
 test("case page: plain-words order, hearing-day help, reminders on Telegram", async ({ page }) => {
+  // No bot in the browser tests: stand one in, so the Telegram card shows.
+  await page.route("**/api/v1/link", (r) => r.fulfill({ json: { linked: false, bot: "TareekhTestBot" } }));
   await page.goto("/case/BRPT010012342023?lang=en");
   await expect(page.getByText("On the hearing day").first()).toBeVisible();
   await expect(page.getByText(/court room 4/)).toBeVisible();
