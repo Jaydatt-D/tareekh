@@ -24,6 +24,9 @@ import { caseCard } from "@/services/case-card";
 import { addUpdate, changeUpdate, removeUpdate } from "@/services/case-updates";
 import { myCase } from "@/services/my-case";
 
+// A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
+export const maxDuration = 60;
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 

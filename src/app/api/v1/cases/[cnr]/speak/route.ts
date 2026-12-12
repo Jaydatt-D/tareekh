@@ -14,6 +14,9 @@ import { route } from "@/platform/http";
 import { clientIp, enforce, LIMITS } from "@/platform/rate-limit";
 import { myCase, ownerOf, sessionFrom, summaryFor } from "@/services/my-case";
 
+// A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
+export const maxDuration = 60;
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 

@@ -3,10 +3,11 @@
 // unit-tested. The turn service carries the decision out (looks up the case,
 // composes the reply, speaks it).
 
-import type { Session, StageCode, Understanding } from "@/core/domain/types";
+import type { CaseFact, Session, StageCode, Understanding } from "@/core/domain/types";
 import { completeCnr } from "@/core/cnr/cnr";
 import { answersUpdate } from "@/core/diary/parse";
 import { termAsked } from "@/core/nlu/rules";
+import { asksAboutDate, asksFindCase } from "@/core/nlu/asks";
 import type { RuleTopic } from "@/core/rules/topics";
 
 export type FollowUp = "next_date" | "last" | "next_step" | "journey" | "meaning";
@@ -51,7 +52,21 @@ export type Decision =
   /** "Ok", "thank you": nothing to look up. */
   | { do: "anything_else" }
   /** A legal word Tareekh has no plain meaning for. */
-  | { do: "meaning_unknown" };
+  | { do: "meaning_unknown" }
+  /** A fact from the open case's record: the judge, lawyers, court number... */
+  | { do: "fact"; cnr: string; fact: CaseFact }
+  /** "Who are you", "who built you". */
+  | { do: "about" }
+  /** "How do I find my case / my CNR": where the CNR is printed, a photo, names, a volunteer. */
+  | { do: "find_case_help" }
+  /**
+   * "Search by name": the hook for a party-name search (eCourts). Until one
+   * is wired in, the turn service searches the cases it knows by name.
+   */
+  | { do: "find_by_name"; query: string }
+  /** "Save the case as you told me?": answered yes. */
+  | { do: "keep_save" }
+  | { do: "keep_dropped" };
 
 const FOLLOW_UPS: Partial<Record<Understanding["intent"], FollowUp>> = {
   ask_next_date: "next_date",
@@ -153,6 +168,12 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
     if (u.intent === "no") return { do: "say_no" };
   }
 
+  // "I couldn't find it. Save it as you told me?"
+  if (stage === "keep_offer" && session.pendingKeep) {
+    if (u.intent === "yes") return { do: "keep_save" };
+    if (u.intent === "no") return carriesDetails(u, text) && (u.slots.petitioner || u.slots.respondent || u.slots.cnr) ? { do: "resolve", query: text } : { do: "keep_dropped" };
+  }
+
   // 2. Things that can be said at any point.
   switch (u.intent) {
     case "history":
@@ -199,6 +220,17 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
       return { do: "greet" };
     case "help":
       return { do: "help" };
+    case "about":
+      return { do: "about" };
+    case "find_case_help":
+      // "How do I find my next date?" with a case open: tell them the date.
+      if (session.lastCnr && asksAboutDate(text)) return { do: "follow_up", cnr: session.lastCnr, kind: "next_date" };
+      return { do: "find_case_help" };
+    case "find_by_name":
+      return { do: "find_by_name", query: text };
+    case "ask_fact":
+      if (u.slots.fact) return session.lastCnr ? { do: "fact", cnr: session.lastCnr, fact: u.slots.fact } : { do: "no_case_yet" };
+      break;
     case "yes":
     case "no":
       // A yes/no with nothing pending: start over gently.
@@ -214,6 +246,8 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
       return { do: "meaning_unknown" };
     }
     if (session.lastCnr) return { do: "follow_up", cnr: session.lastCnr, kind: follow };
+    // "How do I find my next hearing date?" with no case: how to find the case.
+    if (asksFindCase(text)) return { do: "find_case_help" };
     // A follow-up before any case: if it carries names, try to find the case.
     if (carriesDetails(u, text) && (u.slots.petitioner || u.slots.respondent)) return { do: "resolve", query: text };
     return { do: "no_case_yet" };
@@ -251,5 +285,7 @@ export function answersStage(stage: Session["stage"], d: Decision): boolean {
       return d.do === "diary_save" || d.do === "diary_dropped" || d.do === "diary_draft";
     case "diary_ask":
       return d.do === "diary_draft" || d.do === "diary_dropped";
+    case "keep_offer":
+      return d.do === "keep_save" || d.do === "keep_dropped";
   }
 }

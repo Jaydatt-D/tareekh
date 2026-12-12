@@ -5,12 +5,12 @@
 
 import { courtData } from "@/adapters";
 import { sampleCases } from "@/adapters/courts/sample-data";
+import { config } from "@/platform/config";
 import { cases, type CaseEvent } from "@/platform/repositories/cases";
 import { log } from "@/platform/logger";
 import type { CaseRecord } from "@/core/domain/types";
 
 const logger = log.child("cases");
-const FRESH_MS = 6 * 60 * 60 * 1000;
 
 export type CaseLookup = { record: CaseRecord; outdated: boolean; provider: string };
 
@@ -51,7 +51,8 @@ export const caseService = {
    */
   async get(cnr: string, opts: { fresh?: boolean; track?: boolean } = {}): Promise<(CaseLookup & { changes: CaseChange[] }) | null> {
     const stored = await cases.get(cnr);
-    if (!opts.fresh && stored && stored.record.source.kind === "live" && Date.now() - Date.parse(stored.record.source.observedAt) < FRESH_MS) {
+    // A live record read in the last few hours is reused: a repeat lookup is instant and costs nothing.
+    if (!opts.fresh && stored && stored.record.source.kind === "live" && Date.now() - Date.parse(stored.record.source.observedAt) < config.courts.cacheMs) {
       if (opts.track && !stored.tracked) await cases.setTracked(cnr, true);
       return { record: stored.record, outdated: false, provider: "cache", changes: [] };
     }
@@ -77,6 +78,28 @@ export const caseService = {
     const stored = await cases.get(cnr);
     if (stored) return stored.record;
     return (await this.get(cnr))?.record ?? null;
+  },
+
+  /**
+   * The record with its latest order's words, for "explain the order". Court
+   * records from eCourts list orders without their text; eCourtsIndia has the
+   * text. Asked only when someone wants the order explained, and kept with the
+   * saved record so it is fetched once. Anything else returns the record as is.
+   */
+  async withLatestOrderText(record: CaseRecord): Promise<CaseRecord> {
+    const latest = record.orders.at(-1);
+    if (!latest || latest.text || record.source.kind === "sample" || record.source.kind === "mine" || !courtData.orderTextConfigured()) return record;
+    try {
+      const text = await courtData.latestOrderText(record.cnr, latest);
+      if (!text) return record;
+      const orders = record.orders.map((o, i) => (i === record.orders.length - 1 ? { ...o, text } : o));
+      const next = { ...record, orders };
+      if (record.source.kind === "live") await cases.upsert(next, { track: false }).catch(() => undefined);
+      return next;
+    } catch (err) {
+      logger.warn("order text not fetched", { err });
+      return record;
+    }
   },
 
   /** Every case the resolver can match spoken names against. */

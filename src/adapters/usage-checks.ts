@@ -22,8 +22,12 @@ export const DASHBOARDS = {
   telegram: "https://t.me/BotFather",
   database: "https://supabase.com/dashboard/project/_/settings/billing/usage",
   firecrawl: "https://www.firecrawl.dev/app/usage",
+  ecourtsindia: "https://ecourtsindia.com/dashboard/settings",
   cloudflare: "https://dash.cloudflare.com/?to=/:account/ai/workers-ai",
   anthropic: "https://console.anthropic.com/settings/usage",
+  groq: "https://console.groq.com/dashboard/usage",
+  gemini: "https://aistudio.google.com/usage",
+  openrouter: "https://openrouter.ai/activity",
   wispr: "https://wisprflow.ai",
   bhashini: "https://bhashini.gov.in/ulca",
 } as const;
@@ -105,16 +109,29 @@ export function twilioCheck(): Promise<LiveCheck> {
 export function firecrawlCheck(): Promise<LiveCheck> {
   const url = DASHBOARDS.firecrawl;
   return guarded(url, async () => {
-    const key = config.courts.firecrawlApiKey;
-    if (!key) return notSet("FIRECRAWL_API_KEY", url);
-    const { status, body } = await getJson("https://api.firecrawl.dev/v1/team/credit-usage", { Authorization: `Bearer ${key}` });
-    if (status !== 200) return httpError("Firecrawl", status, url);
-    const d = ((body as { data?: Record<string, unknown> })?.data ?? {}) as { remaining_credits?: number; plan_credits?: number };
-    const left = Number(d.remaining_credits ?? 0);
-    const plan = typeof d.plan_credits === "number" ? d.plan_credits : undefined;
-    const lines = plan ? [`${count(left)} of ${count(plan)} credits left this period`] : [];
+    const keys = config.courts.firecrawlApiKeys;
+    if (!keys.length) return notSet("FIRECRAWL_API_KEY", url);
+    // Every key's credits, added up: lookups move to the next key when one runs out.
+    const each = await Promise.all(
+      keys.map(async (key) => {
+        // v2 (v1 answers 410 Gone since late 2026); v2 names its fields in camelCase.
+        const { status, body } = await getJson("https://api.firecrawl.dev/v2/team/credit-usage", { Authorization: `Bearer ${key}` });
+        if (status !== 200) return { status };
+        const d = ((body as { data?: Record<string, unknown> })?.data ?? {}) as { remainingCredits?: number; planCredits?: number; remaining_credits?: number; plan_credits?: number };
+        const plan = d.planCredits ?? d.plan_credits;
+        return { status, left: Number(d.remainingCredits ?? d.remaining_credits ?? 0), plan: typeof plan === "number" ? plan : undefined };
+      }),
+    );
+    const good = each.filter((e): e is { status: number; left: number; plan: number | undefined } => e.status === 200);
+    if (!good.length) return httpError("Firecrawl", each[0]?.status ?? 0, url);
+    const left = good.reduce((n, e) => n + e.left, 0);
+    const plan = good.every((e) => e.plan !== undefined) ? good.reduce((n, e) => n + (e.plan ?? 0), 0) : undefined;
+    const lines = [
+      ...(plan ? [`${count(left)} of ${count(plan)} credits left this period`] : []),
+      ...(keys.length > 1 ? each.map((e, i) => (e.status === 200 ? `Key ${i + 1} of ${keys.length}: ${count((e as { left: number }).left)} credits left` : `Key ${i + 1} of ${keys.length}: refused (HTTP ${e.status})`)) : []),
+    ];
     const low = plan ? share(left, plan) < 0.1 : left <= 0;
-    return { status: low ? "low" : "ok", headline: `${count(left)} credits left`, lines, dashboardUrl: url, ...(plan ? { left: share(left, plan) } : {}) };
+    return { status: low ? "low" : "ok", headline: `${count(left)} credits left${keys.length > 1 ? ` across ${keys.length} keys` : ""}`, lines, dashboardUrl: url, ...(plan ? { left: share(left, plan) } : {}) };
   });
 }
 

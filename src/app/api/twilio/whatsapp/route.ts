@@ -10,6 +10,9 @@ import { take, LIMITS } from "@/platform/rate-limit";
 import { formParams, fromWhatsApp, validTwilioRequest } from "@/services/twilio-glue";
 import { whatsappMessage } from "@/services/phone-service";
 
+// A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
+export const maxDuration = 60;
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 

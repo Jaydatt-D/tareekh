@@ -6,7 +6,7 @@
 // person's case file on the server: cases found from Telegram once linked,
 // and cases kept from a paper or a description (not checked with the court).
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { BriefcaseBusiness, ChevronRight, FilePlus2, FolderOpen, LoaderCircle, Mic, Plus, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ import { CASES_PAGE } from "@/core/i18n/case-page";
 import { relativeDay } from "@/core/speech/format";
 import { datePassed, forgetAllCases, forgetCase, recentCases, type RecentCase } from "@/components/app/recent-cases";
 import { newSession, sessionId } from "@/components/app/session";
+import { MyCasesVoiceActions } from "@/components/voice/app-actions";
 
 type Detail = {
   step: number;
@@ -101,6 +102,8 @@ export function MyCases() {
   const bcp47 = LANGS[lang].bcp47;
   const closed = (list ?? []).filter((c) => c.detail?.disposed);
   const active = (list ?? []).filter((c) => !c.detail?.disposed);
+  // For the page mic: "open the case against Sharma".
+  const spoken = useMemo(() => (list ?? []).map((c) => ({ cnr: c.cnr, title: c.title, href: c.kept && !c.opens ? "/" : `/case/${c.cnr}?lang=${chosen ?? c.lang}` })), [list, chosen]);
   // The nearest date still ahead, across the active cases.
   const upcoming = today ? active.filter((c) => c.nextDate && !datePassed(c.nextDate, today)).sort((a, b) => a.nextDate!.localeCompare(b.nextDate!)) : [];
   const soonest = upcoming[0];
@@ -142,6 +145,7 @@ export function MyCases() {
   return (
     <div lang={lang}>
       {list && <DocLang lang={lang} />}
+      <MyCasesVoiceActions lang={lang} cases={spoken} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="label tnum h-4">{list && list.length > 0 ? cw.counts(active.length, closed.length) : ""}</p>

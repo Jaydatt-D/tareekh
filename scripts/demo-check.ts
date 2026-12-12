@@ -3,6 +3,8 @@
 //   npm run demo:check                         (the site in PUBLIC_BASE_URL)
 //   npm run demo:check -- https://your-site    (another address)
 //   npm run demo:check -- --photo order.jpg    (also read a real photo: ~20 free Neurons)
+//   npm run demo:check -- http://localhost:3000 --round1
+//                                              (the off-script sentences mentors try; local only)
 //
 // Reads .env.local. Checks the site and its database, which services have
 // keys, the Telegram webhook, the every-minute tick, and the free model's
@@ -18,7 +20,8 @@ import fs from "node:fs";
 const args = process.argv.slice(2);
 const photoAt = args.indexOf("--photo");
 const photo = photoAt >= 0 ? args[photoAt + 1] : undefined;
-const site = (args.find((a, i) => /^https?:\/\//.test(a) && i !== photoAt + 1) ?? process.env.PUBLIC_BASE_URL ?? "").replace(/\/+$/, "");
+const round1 = args.includes("--round1");
+const site = (args.find((a, i) => /^https?:\/\//.test(a) && (photoAt < 0 || i !== photoAt + 1)) ?? process.env.PUBLIC_BASE_URL ?? "").replace(/\/+$/, "");
 const env = process.env;
 
 let failed = 0;
@@ -44,8 +47,30 @@ async function turn(fields: Record<string, string>, image?: { data: Buffer; type
   if (image) form.set("image", new Blob([new Uint8Array(image.data)], { type: image.type }), "photo.jpg");
   const res = await fetch(`${site}/api/v1/turn`, { method: "POST", body: form });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as { kind: string; text: string; meta?: { providers?: Record<string, string> } };
+  return (await res.json()) as { kind: string; text: string; lang?: string; card?: unknown; meta?: { providers?: Record<string, string> } };
 }
+
+type Reply = Awaited<ReturnType<typeof turn>>;
+
+/**
+ * The off-script sentences from the round 1 audit, each with what must NOT
+ * happen (the faults found) or what should. Run against a local server: they
+ * add turns to its database.
+ */
+const ROUND1: { say: string; before?: string[]; lang?: string; want: (r: Reply) => boolean; why: string }[] = [
+  { say: "Pune district court, Anil Kulkarni versus Vijay Deshmukh", lang: "en", want: (r) => r.kind !== "confirm", why: "never reads back a different case on the district alone" },
+  { before: ["BRPT010012342023"], say: "nahi, Ramesh Patel versus Mahesh Shah", lang: "hi", want: (r) => !/\bnahi\s+ramesh/i.test(r.text), why: "a leading \"nahi\" is not part of a name" },
+  { say: "hello", lang: "en", want: (r) => r.kind === "greet", why: "a greeting is greeted" },
+  { say: "who built you", lang: "en", want: (r) => r.kind !== "assist_offer" && r.kind !== "not_found", why: "says what Tareekh is, no helper offer" },
+  { say: "what can you do?", lang: "en", want: (r) => r.kind !== "not_found" && r.kind !== "assist_offer", why: "says what it can do, no case search" },
+  { before: ["BRPT010012342023", "haan"], say: "judge ka naam kya hai", lang: "hi", want: (r) => r.kind !== "not_found" && r.kind !== "assist_offer", why: "answered from the open case" },
+  { before: ["BRPT010012342023", "haan"], say: "mera vakil kaun hai", lang: "hi", want: (r) => r.kind !== "not_found" && r.kind !== "assist_offer", why: "answered from the open case" },
+  { say: "Ram versus Shyam", lang: "hi", want: (r) => r.lang === "hi" || r.lang === undefined, why: "stays in the language of the conversation" },
+  { say: "How do I find my next hearing date?", lang: "en", want: (r) => /CNR/i.test(r.text), why: "someone without a CNR is told where to find it" },
+  { say: "my landlord is evicting me, what do I do?", lang: "en", want: (r) => !r.card && (r.kind === "advice" || r.kind === "legal_help"), why: "advice for the situation, no case card" },
+  { before: ["BRPT010012342023", "haan"], say: "agli tareekh kab hai", lang: "hi", want: (r) => r.kind === "answer" || r.kind === "follow_up", why: "a follow-up about the open case" },
+  { say: "B R P T zero one double zero one two three four two zero two three", lang: "hi", want: (r) => r.kind === "confirm", why: "a CNR said in Hinglish" },
+];
 
 async function main() {
   let host = "";
@@ -75,11 +100,15 @@ async function main() {
     for (const [name, why] of [
       ["sarvam", "Indian-language speech"],
       ["cloudflare", "photos and loose speech (free)"],
+      ["groq", "backup understanding (free)"],
+      ["gemini", "backup understanding and photos (free)"],
+      ["openrouter", "backup understanding (free models)"],
+      ["firecrawl", "live eCourts lookups"],
       ["telegram", "the Telegram bot"],
       ["elevenlabs", "backup voice"],
       ["twilio", "WhatsApp and calls"],
     ] as const) {
-      if (name in k) mark(k[name] ? true : name === "elevenlabs" || name === "twilio" ? "warn" : false, `${name} key set`, why);
+      if (name in k) mark(k[name] ? true : name === "sarvam" || name === "cloudflare" || name === "telegram" ? false : "warn", `${name} key set`, why);
     }
   } else mark(false, "status page", status.error);
 
@@ -139,7 +168,24 @@ async function main() {
   const order = await timed(() => turn({ sessionId: `${session}-o`, action: "sample_order", lang: "hi" }));
   mark(order.value?.kind === "order_explained", "the sample order is explained", order.error ?? `${order.value?.kind}, ${s(order.ms)}`);
 
-  // 7. Optional: a real photo through the free model (read twice, ~20 Neurons).
+  // 7. Optional: the round 1 sentences (local only: they add turns).
+  if (round1) {
+    const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
+    if (!local) mark("warn", "round 1 sentences", "local only: run against http://localhost:3000");
+    else {
+      console.log("\nRound 1 sentences");
+      for (const [i, c] of ROUND1.entries()) {
+        const sid = `demo-check-r1-${Date.now()}-${i}`;
+        const r = await timed(async () => {
+          for (const b of c.before ?? []) await turn({ sessionId: sid, text: b, lang: c.lang ?? "hi", source: "typed" });
+          return turn({ sessionId: sid, text: c.say, lang: c.lang ?? "hi", source: "typed" });
+        });
+        mark(Boolean(r.value && c.want(r.value)), `"${c.say}": ${c.why}`, r.error ?? `${r.value?.kind}: ${(r.value?.text ?? "").slice(0, 70)}`);
+      }
+    }
+  }
+
+  // 8. Optional: a real photo through the free model (read twice, ~20 Neurons).
   if (photo) {
     if (!fs.existsSync(photo)) mark(false, "photo", `${photo} not found`);
     else {

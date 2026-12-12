@@ -16,6 +16,9 @@ import { links } from "@/platform/repositories/links";
 import { caseService } from "@/services/case-service";
 import { clientSide } from "@/services/lawyer-service";
 
+// A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
+export const maxDuration = 60;
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 

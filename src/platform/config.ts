@@ -29,6 +29,14 @@ const optional = z.string().optional();
 
 /** SARVAM_API_KEY, then SARVAM_API_KEY_2 … _20: every Sarvam key, tried in this order. */
 const SARVAM_KEY_VARS = ["SARVAM_API_KEY", ...Array.from({ length: 19 }, (_, i) => `SARVAM_API_KEY_${i + 2}`)];
+const FIRECRAWL_KEY_VARS = ["FIRECRAWL_API_KEY", ...Array.from({ length: 19 }, (_, i) => `FIRECRAWL_API_KEY_${i + 2}`)];
+
+/** GROQ_API_KEY, then GROQ_API_KEY_2 … _20 (and the same for Gemini and OpenRouter). */
+const keyVars = (base: string) => [base, ...Array.from({ length: 19 }, (_, i) => `${base}_${i + 2}`)];
+const GROQ_KEY_VARS = keyVars("GROQ_API_KEY");
+const GEMINI_KEY_VARS = keyVars("GEMINI_API_KEY");
+const OPENROUTER_KEY_VARS = keyVars("OPENROUTER_API_KEY");
+const ECOURTSINDIA_KEY_VARS = keyVars("ECOURTSINDIA_API_KEY");
 
 /** Extra Cloudflare accounts: CLOUDFLARE_ACCOUNT_ID_2 / CLOUDFLARE_API_TOKEN_2 … _20. */
 const CLOUDFLARE_EXTRA = Array.from({ length: 19 }, (_, i) => i + 2);
@@ -88,6 +96,21 @@ const Schema = z.object({
    */
   CLOUDFLARE_AI_USE: z.string().optional().default("photo,understand"),
 
+  // More free model rungs, behind Cloudflare and ahead of Claude and the
+  // rules (adapters/llm/hosted.ts). Each takes several keys (_2 … _20); a
+  // refused key is skipped and the same request goes to the next. Models are
+  // tried in order, and the next starts if one is silent after a third of the
+  // time limit. *_AI_USE: the jobs each may do (photo, understand, explain).
+  /** Groq: open models on very fast hardware. https://console.groq.com/keys */
+  GROQ_MODELS: z.string().optional().default("openai/gpt-oss-120b,openai/gpt-oss-20b"),
+  GROQ_AI_USE: z.string().optional().default("understand"),
+  /** Google AI Studio (Gemini), through its OpenAI-compatible endpoint. https://aistudio.google.com/apikey */
+  GEMINI_MODELS: z.string().optional().default("gemini-flash-latest,gemini-flash-lite-latest"),
+  GEMINI_AI_USE: z.string().optional().default("photo,understand"),
+  /** OpenRouter's free models only (openrouter/free picks one); paid models are never named. https://openrouter.ai/keys */
+  OPENROUTER_MODELS: z.string().optional().default("openrouter/free,openrouter/free"),
+  OPENROUTER_AI_USE: z.string().optional().default("understand"),
+
   ANTHROPIC_API_KEY: optional,
   ANTHROPIC_MODEL: z.string().optional().default("claude-opus-5-5"),
 
@@ -105,6 +128,11 @@ const Schema = z.object({
   ECOURTS_API_URL: optional,
   ECOURTS_API_KEY: optional,
   FIRECRAWL_API_KEY: optional,
+  /** eCourtsIndia partner API (eci_live_…): case by CNR, search by party name, order text. */
+  ECOURTSINDIA_API_KEY: optional,
+  ECOURTSINDIA_API_URL: z.string().optional().default("https://webapi.ecourtsindia.com"),
+  /** How long a live court record is reused before asking the source again. */
+  COURT_CACHE_HOURS: intFrom(6, 0, 168),
 
   STT_ORDER: z.string().optional().default("wispr,sarvam,bhashini,elevenlabs"),
   TTS_ORDER: z.string().optional().default("sarvam,bhashini,elevenlabs"),
@@ -137,6 +165,8 @@ const Schema = z.object({
   /** The bot's @username, for t.me links; asked from Telegram when not set. */
   TELEGRAM_BOT_USERNAME: optional,
   ...Object.fromEntries(SARVAM_KEY_VARS.slice(1).map((k) => [k, optional])),
+  ...Object.fromEntries(FIRECRAWL_KEY_VARS.slice(1).map((k) => [k, optional])),
+  ...Object.fromEntries([...GROQ_KEY_VARS, ...GEMINI_KEY_VARS, ...OPENROUTER_KEY_VARS, ...ECOURTSINDIA_KEY_VARS.slice(1)].map((k) => [k, optional])),
   ...Object.fromEntries(CLOUDFLARE_EXTRA.flatMap((n) => [[`CLOUDFLARE_ACCOUNT_ID_${n}`, optional], [`CLOUDFLARE_API_TOKEN_${n}`, optional]])),
 });
 
@@ -173,6 +203,25 @@ const list = (v: string) =>
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
+
+/** Every key of a hosted model service, in order, without repeats; its models; the jobs it may do. */
+function hosted(vars: string[], models: "GROQ_MODELS" | "GEMINI_MODELS" | "OPENROUTER_MODELS", use: "GROQ_AI_USE" | "GEMINI_AI_USE" | "OPENROUTER_AI_USE") {
+  return {
+    get apiKeys(): string[] {
+      const c = load() as unknown as Record<string, string | undefined>;
+      return [...new Set(vars.flatMap((k) => (c[k] ?? "").split(/[\s,]+/)).map((k) => k.trim()).filter(Boolean))];
+    },
+    get configured(): boolean {
+      return this.apiKeys.length > 0;
+    },
+    get models(): string[] {
+      return list(load()[models]);
+    },
+    get use(): string[] {
+      return list(load()[use]);
+    },
+  };
+}
 
 export const config = {
   get env() {
@@ -291,6 +340,9 @@ export const config = {
       return list(load().CLOUDFLARE_AI_USE);
     },
   },
+  groq: hosted(GROQ_KEY_VARS, "GROQ_MODELS", "GROQ_AI_USE"),
+  gemini: hosted(GEMINI_KEY_VARS, "GEMINI_MODELS", "GEMINI_AI_USE"),
+  openrouter: hosted(OPENROUTER_KEY_VARS, "OPENROUTER_MODELS", "OPENROUTER_AI_USE"),
   anthropic: {
     get apiKey() {
       return load().ANTHROPIC_API_KEY;
@@ -338,8 +390,31 @@ export const config = {
     get ecourtsApiKey() {
       return load().ECOURTS_API_KEY;
     },
-    get firecrawlApiKey() {
-      return load().FIRECRAWL_API_KEY;
+    /** Every Firecrawl key, in order, without repeats: tried one after another (adapters/firecrawl-keys.ts). */
+    get firecrawlApiKeys(): string[] {
+      const c = load() as unknown as Record<string, string | undefined>;
+      const all = FIRECRAWL_KEY_VARS.map((k) => c[k]).flatMap((v) => (v ?? "").split(/[\s,]+/));
+      return [...new Set(all.map((k) => k.trim()).filter(Boolean))];
+    },
+    /** The first key: set means Firecrawl is configured. */
+    get firecrawlApiKey(): string | undefined {
+      return this.firecrawlApiKeys[0];
+    },
+    /** ECOURTSINDIA_API_KEY, _2 … _20 (each may also hold several, comma-separated), in order. */
+    get ecourtsIndiaKeys(): string[] {
+      const c = load() as unknown as Record<string, string | undefined>;
+      const all = ECOURTSINDIA_KEY_VARS.map((k) => c[k]).flatMap((v) => (v ?? "").split(/[\s,]+/));
+      return [...new Set(all.map((k) => k.trim()).filter(Boolean))];
+    },
+    /** The first key: set means eCourtsIndia is configured. */
+    get ecourtsIndiaKey(): string | undefined {
+      return this.ecourtsIndiaKeys[0];
+    },
+    get ecourtsIndiaUrl() {
+      return load().ECOURTSINDIA_API_URL.replace(/\/+$/, "");
+    },
+    get cacheMs() {
+      return load().COURT_CACHE_HOURS * 60 * 60 * 1000;
     },
   },
   ladders: {
@@ -415,12 +490,16 @@ export function keyStatus() {
     sarvam: Boolean(config.sarvam.apiKey),
     bhashini: Boolean(config.bhashini.userId && config.bhashini.apiKey),
     cloudflare: config.cloudflare.configured,
+    groq: config.groq.configured,
+    gemini: config.gemini.configured,
+    openrouter: config.openrouter.configured,
     anthropic: Boolean(config.anthropic.apiKey),
     twilioWhatsapp: twilio && Boolean(config.twilio.whatsappFrom),
     twilioVoice: twilio && Boolean(config.twilio.voiceFrom),
     telegram: Boolean(config.telegram.botToken),
     ecourts: Boolean(config.courts.ecourtsApiUrl),
     firecrawl: Boolean(config.courts.firecrawlApiKey),
+    ecourtsIndia: Boolean(config.courts.ecourtsIndiaKey),
     consolePassword: Boolean(config.consolePassword),
   };
 }

@@ -23,6 +23,9 @@ import { myCase } from "@/services/my-case";
 import { clientSide } from "@/services/lawyer-service";
 import type { Lang } from "@/core/domain/types";
 
+// A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
+export const maxDuration = 60;
+
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const text = (max: number) => z.string().trim().max(max).optional();
 const Body = z.object({

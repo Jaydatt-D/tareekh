@@ -6,6 +6,9 @@ import { newRequestId } from "@/platform/http";
 import { formParams, validTwilioRequest } from "@/services/twilio-glue";
 import { callStarted } from "@/services/phone-service";
 
+// A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
+export const maxDuration = 60;
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 

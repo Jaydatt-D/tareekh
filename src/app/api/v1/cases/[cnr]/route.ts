@@ -10,6 +10,9 @@ import { composeAnswer } from "@/core/grounding/templates";
 import { caseCard } from "@/services/case-card";
 import { caseService } from "@/services/case-service";
 
+// A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
+export const maxDuration = 60;
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
