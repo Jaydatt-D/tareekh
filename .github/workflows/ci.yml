@@ -109,3 +109,24 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+
+  screens:
+    name: Screenshots of every screen (light and dark)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: SHOTS=1 npx playwright test --project=screens
+        continue-on-error: true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: shots
+          retention-days: 14
