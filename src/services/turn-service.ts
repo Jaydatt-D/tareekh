@@ -7,10 +7,10 @@
 // The web app, the WhatsApp bot and the phone line all call `runTurn`.
 
 import crypto from "node:crypto";
-import { llm, speech } from "@/adapters";
+import { llm, meaning, speech } from "@/adapters";
 import { AppError } from "@/platform/errors";
 import { config } from "@/platform/config";
-import { log, setSessionInContext } from "@/platform/logger";
+import { currentContext, log, setSessionInContext, type Fallback } from "@/platform/logger";
 import { assist } from "@/platform/repositories/assist";
 import { deliveryChannelFor, subscriptions } from "@/platform/repositories/outbox";
 import { sessions } from "@/platform/repositories/sessions";
@@ -151,7 +151,7 @@ export type TurnResult = {
   /** The general-advice note: shown small under the reply, not in it (a call speaks it). */
   footnote?: string;
   expectsReply: boolean;
-  meta: { requestId?: string; understoodBy: string; groundedBy?: string; guardReasons?: string[]; providers: TurnProviders; timings: TurnTimings };
+  meta: { requestId?: string; understoodBy: string; groundedBy?: string; guardReasons?: string[]; providers: TurnProviders; timings: TurnTimings; /** Backups used on this turn: a later rung answered (registry.ts). */ fallbacks?: Fallback[] };
 };
 
 type Draft = Omit<TurnResult, "speech" | "meta" | "lang" | "transcript"> & { groundedBy?: string; guardReasons?: string[]; /** "Say that again": the same words, not reworded. */ verbatim?: boolean };
@@ -874,6 +874,8 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   const timings: TurnTimings = {};
   const providers: TurnProviders = {};
   setSessionInContext(hashSession(input.sessionId));
+  const ctx = currentContext();
+  if (ctx) ctx.fallbacks = [];
   enforce(`turn:${input.sessionId}`, LIMITS.turnPerSession);
   // A browser never reaches a Telegram, WhatsApp or call conversation by
   // naming it; only a link made with a one-time code joins them.
@@ -1032,11 +1034,23 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
         if (fromLlm) drafted = { reply: fromLlm.reply, guidance: fromLlm.guidance };
       }
       understanding = mergeModelFirst(rules, fromLlm);
+      // No model answered and the rules only guessed a case search: the
+      // meaning match may know better ("tum kya kar sakte ho" is a help question).
+      let byMeaning = false;
+      if (!fromLlm && rules.intent === "case_query" && rules.confidence < 0.5 && !input.silent && meaning.available()) {
+        const m = await meaning.match(text).catch(() => null);
+        if (m) {
+          understanding = { ...rules, intent: m.intent, confidence: m.score, by: "rules" };
+          byMeaning = true;
+          const fb = ctx?.fallbacks?.find((f) => f.capability === "llm" && f.provider === null);
+          if (fb) fb.provider = "meaning";
+        }
+      }
       // The model heard an update in a question ("agli tareekh kab hai?"):
       // a question is answered from the record, never saved as an update.
       if (understanding.intent === "update_case" && rules.intent !== "update_case" && asksSomething(text)) understanding = { ...understanding, intent: rules.intent };
       timings.understand = Date.now() - t0;
-      providers.understand = fromLlm ? `${fromLlm.provider ?? "llm"} + rules` : "rules";
+      providers.understand = fromLlm ? `${fromLlm.provider ?? "llm"} + rules` : byMeaning ? "meaning match + rules" : "rules";
       // Said loosely, understood by the model: "Tamil mein samjhao na",
       // "chhodo ye sab, dusra case". Same as the spoken commands above.
       // The model guesses a language when none was said ("bhasha badal do" →
@@ -1143,6 +1157,7 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
       guardReasons: final.guardReasons,
       providers,
       timings,
+      ...(ctx?.fallbacks?.length ? { fallbacks: ctx.fallbacks } : {}),
     },
   };
   delete (result as Partial<Draft>).groundedBy;

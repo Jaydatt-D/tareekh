@@ -30,6 +30,12 @@ const optional = z.string().optional();
 /** SARVAM_API_KEY, then SARVAM_API_KEY_2 … _20: every Sarvam key, tried in this order. */
 const SARVAM_KEY_VARS = ["SARVAM_API_KEY", ...Array.from({ length: 19 }, (_, i) => `SARVAM_API_KEY_${i + 2}`)];
 
+/** GROQ_API_KEY, then GROQ_API_KEY_2 … _20 (and the same for Gemini and OpenRouter). */
+const keyVars = (base: string) => [base, ...Array.from({ length: 19 }, (_, i) => `${base}_${i + 2}`)];
+const GROQ_KEY_VARS = keyVars("GROQ_API_KEY");
+const GEMINI_KEY_VARS = keyVars("GEMINI_API_KEY");
+const OPENROUTER_KEY_VARS = keyVars("OPENROUTER_API_KEY");
+
 /** Extra Cloudflare accounts: CLOUDFLARE_ACCOUNT_ID_2 / CLOUDFLARE_API_TOKEN_2 … _20. */
 const CLOUDFLARE_EXTRA = Array.from({ length: 19 }, (_, i) => i + 2);
 
@@ -88,6 +94,21 @@ const Schema = z.object({
    */
   CLOUDFLARE_AI_USE: z.string().optional().default("photo,understand"),
 
+  // More free model rungs, behind Cloudflare and ahead of Claude and the
+  // rules (adapters/llm/hosted.ts). Each takes several keys (_2 … _20); a
+  // refused key is skipped and the same request goes to the next. Models are
+  // tried in order, and the next starts if one is silent after a third of the
+  // time limit. *_AI_USE: the jobs each may do (photo, understand, explain).
+  /** Groq: open models on very fast hardware. https://console.groq.com/keys */
+  GROQ_MODELS: z.string().optional().default("openai/gpt-oss-120b,openai/gpt-oss-20b"),
+  GROQ_AI_USE: z.string().optional().default("understand"),
+  /** Google AI Studio (Gemini), through its OpenAI-compatible endpoint. https://aistudio.google.com/apikey */
+  GEMINI_MODELS: z.string().optional().default("gemini-flash-latest,gemini-flash-lite-latest"),
+  GEMINI_AI_USE: z.string().optional().default("photo,understand"),
+  /** OpenRouter's free models only (openrouter/free picks one); paid models are never named. https://openrouter.ai/keys */
+  OPENROUTER_MODELS: z.string().optional().default("openrouter/free,openrouter/free"),
+  OPENROUTER_AI_USE: z.string().optional().default("understand"),
+
   ANTHROPIC_API_KEY: optional,
   ANTHROPIC_MODEL: z.string().optional().default("claude-opus-5-5"),
 
@@ -142,6 +163,7 @@ const Schema = z.object({
   /** The bot's @username, for t.me links; asked from Telegram when not set. */
   TELEGRAM_BOT_USERNAME: optional,
   ...Object.fromEntries(SARVAM_KEY_VARS.slice(1).map((k) => [k, optional])),
+  ...Object.fromEntries([...GROQ_KEY_VARS, ...GEMINI_KEY_VARS, ...OPENROUTER_KEY_VARS].map((k) => [k, optional])),
   ...Object.fromEntries(CLOUDFLARE_EXTRA.flatMap((n) => [[`CLOUDFLARE_ACCOUNT_ID_${n}`, optional], [`CLOUDFLARE_API_TOKEN_${n}`, optional]])),
 });
 
@@ -178,6 +200,25 @@ const list = (v: string) =>
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
+
+/** Every key of a hosted model service, in order, without repeats; its models; the jobs it may do. */
+function hosted(vars: string[], models: "GROQ_MODELS" | "GEMINI_MODELS" | "OPENROUTER_MODELS", use: "GROQ_AI_USE" | "GEMINI_AI_USE" | "OPENROUTER_AI_USE") {
+  return {
+    get apiKeys(): string[] {
+      const c = load() as unknown as Record<string, string | undefined>;
+      return [...new Set(vars.flatMap((k) => (c[k] ?? "").split(/[\s,]+/)).map((k) => k.trim()).filter(Boolean))];
+    },
+    get configured(): boolean {
+      return this.apiKeys.length > 0;
+    },
+    get models(): string[] {
+      return list(load()[models]);
+    },
+    get use(): string[] {
+      return list(load()[use]);
+    },
+  };
+}
 
 export const config = {
   get env() {
@@ -296,6 +337,9 @@ export const config = {
       return list(load().CLOUDFLARE_AI_USE);
     },
   },
+  groq: hosted(GROQ_KEY_VARS, "GROQ_MODELS", "GROQ_AI_USE"),
+  gemini: hosted(GEMINI_KEY_VARS, "GEMINI_MODELS", "GEMINI_AI_USE"),
+  openrouter: hosted(OPENROUTER_KEY_VARS, "OPENROUTER_MODELS", "OPENROUTER_AI_USE"),
   anthropic: {
     get apiKey() {
       return load().ANTHROPIC_API_KEY;
@@ -429,6 +473,9 @@ export function keyStatus() {
     sarvam: Boolean(config.sarvam.apiKey),
     bhashini: Boolean(config.bhashini.userId && config.bhashini.apiKey),
     cloudflare: config.cloudflare.configured,
+    groq: config.groq.configured,
+    gemini: config.gemini.configured,
+    openrouter: config.openrouter.configured,
     anthropic: Boolean(config.anthropic.apiKey),
     twilioWhatsapp: twilio && Boolean(config.twilio.whatsappFrom),
     twilioVoice: twilio && Boolean(config.twilio.voiceFrom),

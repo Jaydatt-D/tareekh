@@ -5,6 +5,7 @@ import { hasFfmpeg } from "@/adapters/audio/ffmpeg";
 import { config, keyStatus } from "@/platform/config";
 import { ladderStatus, type Capability, type ProviderStatus } from "@/platform/registry";
 import { lastCaseWatch } from "@/services/watch-service";
+import { resetSwitchSync, syncSwitches } from "@/platform/repositories/provider-switches";
 import { LogViewer } from "@/components/console/log-viewer";
 import { ActionButton } from "@/components/console/actions";
 import { Card, Tag } from "@/components/console/kit";
@@ -20,7 +21,10 @@ const KEYS: { key: keyof ReturnType<typeof keyStatus>; env: string; what: string
   { key: "sarvam", env: "SARVAM_API_KEY", what: "Indian-language speech to text and voices" },
   { key: "bhashini", env: "BHASHINI_USER_ID + BHASHINI_API_KEY", what: "Free government speech to text and voices" },
   { key: "elevenlabs", env: "ELEVENLABS_API_KEY", what: "Voices; backup speech to text" },
-  { key: "cloudflare", env: "CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN", what: "Photos of court papers (free models on Workers AI)" },
+  { key: "cloudflare", env: "CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN", what: "Understanding and photos (free models on Workers AI)" },
+  { key: "groq", env: "GROQ_API_KEY", what: "Understanding, backup (fast free open models)" },
+  { key: "gemini", env: "GEMINI_API_KEY", what: "Understanding and photos, backup (Google AI Studio)" },
+  { key: "openrouter", env: "OPENROUTER_API_KEY", what: "Understanding, backup (OpenRouter's free models)" },
   { key: "anthropic", env: "ANTHROPIC_API_KEY", what: "Understanding, notice photos, explanations" },
   { key: "ecourtsIndia", env: "ECOURTSINDIA_API_KEY", what: "Live case records, search by party name, order text" },
   { key: "firecrawl", env: "FIRECRAWL_API_KEY", what: "Live eCourts case records by CNR" },
@@ -63,6 +67,7 @@ function uptime(sec: number): string {
 function Node({ p, serving, simulated }: { p: ProviderStatus; serving: boolean; simulated: boolean }) {
   const off = p.state === "key_not_set";
   const tripped = p.state === "circuit_open";
+  const switched = p.state === "switched_off";
   return (
     <li
       className={cn(
@@ -70,17 +75,18 @@ function Node({ p, serving, simulated }: { p: ProviderStatus; serving: boolean; 
         serving && !simulated && "bg-forest text-on-forest",
         serving && simulated && "border-2 border-marigold bg-marigold-soft text-ink",
         !serving && "border border-dashed border-rule bg-sheet text-ink2",
-        off && "opacity-60",
+        (off || switched) && "opacity-60",
+        switched && "line-through decoration-ink2/60",
         tripped && "border-verm/60 text-verm",
       )}
-      title={serving ? (simulated ? "Serving, simulated" : "Serving now") : off ? "Key not set" : tripped ? "Paused after errors" : "Standby"}
+      title={serving ? (simulated ? "Serving, simulated" : "Serving now") : off ? "Key not set" : switched ? "Switched off here" : tripped ? "Paused after errors" : "Standby"}
     >
       <span className="flex items-center gap-1.5">
         {serving && <span className="live-dot size-1.5 shrink-0 rounded-full bg-marigold text-marigold" aria-hidden />}
         <span className="min-w-0 truncate font-medium">{p.label}</span>
       </span>
       <span className={cn("mt-0.5 block font-mono text-[0.625rem] tracking-[0.04em] uppercase", serving && !simulated ? "text-on-forest/75" : "text-ink2")}>
-        {serving ? (simulated ? "Simulated" : ms(p.lastLatencyMs) || "Serving") : off ? "Key not set" : tripped ? "Paused" : p.free ? "Free floor" : "Standby"}
+        {serving ? (simulated ? "Simulated" : ms(p.lastLatencyMs) || "Serving") : off ? "Key not set" : switched ? "Switched off" : tripped ? "Paused" : p.free ? "Free floor" : "Standby"}
       </span>
       <span className="sr-only">{serving ? " (serving now)" : ""}</span>
     </li>
@@ -89,6 +95,9 @@ function Node({ p, serving, simulated }: { p: ProviderStatus; serving: boolean; 
 
 export default async function ConsoleSystem() {
   if (!(await consoleAllowed())) return null;
+  // Fresh from the database: a switch flipped on another server shows here.
+  resetSwitchSync();
+  await syncSwitches();
   const keys = keyStatus();
   const ladder = ladderStatus({ stt: LADDER_ORDER.stt, tts: LADDER_ORDER.tts, llm: LADDER_ORDER.llm, courts: LADDER_ORDER.courts, messaging: LADDER_ORDER.messaging });
   const ffmpeg = hasFfmpeg();
@@ -150,6 +159,31 @@ export default async function ConsoleSystem() {
             })}
           </ol>
         </div>
+      </Card>
+
+      <Card title="Show a fallback" className="enter mt-5" aside={<span className="label text-ink2">Every server, within 5 s</span>}>
+        <p className="max-w-2xl text-[0.875rem] text-ink2">Switch a rung off and ask Tareekh something: the next rung answers, and the reply says a backup was used. Switch it back on when done. The free floor can&apos;t be switched off.</p>
+        <ul className="-mx-5 mt-3 divide-y divide-rule border-t border-rule">
+          {COLUMNS.flatMap(({ cap, label }) =>
+            (ladder[cap] ?? [])
+              .filter((p) => p.switchable && p.configured)
+              .map((p) => (
+                <li key={`${cap}:${p.id}`} className="flex flex-wrap items-center gap-3 px-5 py-2.5">
+                  <span className="label w-20 shrink-0 text-ink2">{label}</span>
+                  <span className="min-w-0 flex-1 text-[0.875rem]">{p.label}</span>
+                  {p.state === "switched_off" ? <Tag tone="marigold">Switched off</Tag> : <Tag tone="soft">On</Tag>}
+                  <ActionButton
+                    url="/api/v1/console/providers"
+                    body={{ capability: cap, id: p.id, on: p.state === "switched_off" }}
+                    label={p.state === "switched_off" ? "Switch on" : "Switch off"}
+                    variant={p.state === "switched_off" ? "signal" : "outline"}
+                    done={p.state === "switched_off" ? `${p.label} is back on` : `${p.label} switched off`}
+                  />
+                </li>
+              )),
+          )}
+          {COLUMNS.every(({ cap }) => !(ladder[cap] ?? []).some((p) => p.switchable && p.configured)) && <li className="px-5 py-3 text-[0.875rem] text-ink2">No paid rung has a key set here.</li>}
+        </ul>
       </Card>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

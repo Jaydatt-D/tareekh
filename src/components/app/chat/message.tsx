@@ -14,6 +14,7 @@ import type { Lang } from "@/core/domain/types";
 import { displayCnr } from "@/core/cnr/cnr";
 import { ui } from "@/core/i18n/ui";
 import { ASK } from "@/core/i18n/ask-words";
+import { fallbackNote } from "@/core/i18n/fallback-words";
 import { LANGS } from "@/core/i18n/languages";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/app/brand";
@@ -108,6 +109,8 @@ export function Message({
   const rich = askYesNo || askChoice || Boolean(children) || Boolean(t?.orderText) || t?.kind === "legal_help";
   const canListen = Boolean((t || msg.speech) && isLatest);
   const followUps = isLatest ? (t?.followUps?.slice(0, 3) ?? []) : [];
+  // A backup answered: a quiet line, so a fallback can be seen happen.
+  const backup = isLatest ? fallbackNote(t?.meta?.fallbacks, msg.lang) : null;
 
   return (
     <div ref={self} tabIndex={focus ? -1 : undefined} lang={msg.lang} className="enter flex items-start gap-3 rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -183,6 +186,13 @@ export function Message({
 
         {isLatest && t?.card && (
           <SourceStamp kind={t.card.source.kind} observedAt={t.card.source.observedAt} bcp47={LANGS[msg.lang].bcp47} outdated={t.card.outdated} labels={l} className="mt-3" />
+        )}
+        {backup && (
+          <p className="label mt-2 flex items-center gap-1.5 text-ink2" title={backup.detail || undefined} data-testid="fallback-note">
+            <span aria-hidden>↻</span>
+            {backup.text}
+            {backup.detail && <span className="sr-only"> ({backup.detail})</span>}
+          </p>
         )}
         {(canListen || followUps.length > 0) && (
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
