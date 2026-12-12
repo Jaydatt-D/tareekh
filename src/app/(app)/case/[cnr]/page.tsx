@@ -71,10 +71,11 @@ export default async function CasePage({ params, searchParams }: Props) {
           </span>
           <span className="text-ink">{card.title}</span>
         </p>
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <Link href={`/?case=${res.record.cnr}&lang=${lang}`} className="press -ml-2 inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-forest hover:bg-forest-soft sm:ml-0">
-            <ArrowLeft className="size-4 sm:hidden" aria-hidden />
-            <Mic className="hidden size-4 sm:block" aria-hidden /> {l.newQuestion}
+        {/* On the smallest phones the question link gives way, so the bar never runs off the screen. */}
+        <div className="flex min-w-0 flex-1 items-center justify-between gap-1 sm:flex-none sm:shrink-0 sm:justify-end sm:gap-2">
+          <Link href={`/?case=${res.record.cnr}&lang=${lang}`} className="press -ml-2 inline-flex h-10 min-w-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-forest hover:bg-forest-soft sm:ml-0">
+            <ArrowLeft className="size-4 shrink-0 sm:hidden" aria-hidden />
+            <Mic className="hidden size-4 shrink-0 sm:block" aria-hidden /> <span className="min-w-0 truncate">{l.newQuestion}</span>
           </Link>
           <CaseTopActions lang={lang} title={card.title} text={summary} />
         </div>
