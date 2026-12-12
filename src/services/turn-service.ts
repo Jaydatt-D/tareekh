@@ -60,6 +60,7 @@ import { findByName, FOUND_IN_RECORDS, recordFromHit } from "@/services/name-sea
 import { outboxService } from "@/services/outbox-service";
 import { insights } from "@/services/insights-service";
 import { readPhoto } from "@/services/photo-service";
+import { noiseTranscript, type NoiseReason } from "@/core/speech/noise-transcript";
 
 const logger = log.child("turn");
 
@@ -95,6 +96,14 @@ export type TurnInput = {
   /** Voice a long reply in two parts; the caller then asks for speech.restText. */
   speakInParts?: boolean;
   requestId?: string;
+  /**
+   * The mic opened by itself (after a question), not by a tap. A transcript
+   * that is only noise then comes back silent: no "say that again", no
+   * language switch, nothing counted.
+   */
+  auto?: boolean;
+  /** The browser recognizer's own confidence (0–1) in a spoken text, when it gives one. */
+  confidence?: number;
 };
 
 export type TurnKind =
@@ -127,7 +136,9 @@ export type TurnKind =
   | "diary_confirm"
   | "diary_saved"
   | "rule"
-  | "no_case";
+  | "no_case"
+  /** Nothing a person said (noise heard when the mic opened by itself): nothing to say back. */
+  | "silent";
 
 export type TurnResult = {
   kind: TurnKind;
@@ -923,6 +934,9 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   const photo = Boolean(input.image) || input.action === "sample_order";
   const inputKind: "text" | "audio" | "image" | "action" = photo ? "image" : input.action ? "action" : input.audio ? "audio" : "text";
   let draft: Draft | null = null;
+  /** The language and confidence speech-to-text gave, applied once the words are known to be a person's. */
+  let heardLang: Lang | undefined;
+  let heardConfidence: number | undefined;
   /** The model's own reply from call 1, used when the app adds no new facts (see reply-words). */
   let drafted: { reply?: string; guidance: boolean } | null = null;
 
@@ -988,13 +1002,22 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
     if (res) {
       text = res.value.text;
       providers.stt = res.provider;
-      if (res.value.lang && !session.langPinned) session.lang = res.value.lang;
+      heardLang = res.value.lang;
+      heardConfidence = res.value.confidence;
     } else if (!speech.serverSttAvailable()) {
       providers.stt = "none (key not set)";
     }
   } else if (input.source) {
     providers.stt = input.source === "browser" ? "browser" : input.source;
+    if (input.source === "browser") heardConfidence = input.confidence;
   }
+
+  // The mic opened by itself and heard only the room: say nothing, change nothing.
+  const spoken = inputKind === "audio" || input.source === "browser";
+  const noise = input.auto && spoken && !draft && !understanding ? noiseTranscript(text, heardConfidence) : null;
+  if (noise) return quietTurn(session, text, noise, input, providers, timings, started);
+  // What speech-to-text heard the language as counts only once it is a person speaking.
+  if (heardLang && !session.langPinned) session.lang = heardLang;
 
   // 2. Understand.
   if (!draft && !understanding) {
@@ -1185,6 +1208,25 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   }
   logger.info("turn", { kind: result.kind, lang: result.lang, intent: understanding?.intent, by: understanding?.by, ms: timings.total, channel: input.channel });
   return result;
+}
+
+/**
+ * A turn the mic opened by itself that heard no one: nothing is said, saved
+ * or counted. The session isn't written, so its failures, language and
+ * question stay as they were.
+ */
+function quietTurn(session: Session, text: string, reason: NoiseReason, input: TurnInput, providers: TurnProviders, timings: TurnTimings, started: number): TurnResult {
+  timings.total = Date.now() - started;
+  logger.info("turn dropped as noise", { reason, channel: input.channel, ms: timings.total });
+  return {
+    kind: "silent",
+    lang: session.lang,
+    text: "",
+    transcript: text || undefined,
+    speech: { engine: "browser" },
+    expectsReply: false,
+    meta: { requestId: input.requestId, understoodBy: "none", providers, timings },
+  };
 }
 
 /** The greeting shown and spoken when the app opens. */

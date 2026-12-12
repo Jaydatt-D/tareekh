@@ -12,7 +12,8 @@ export type AudioInput = {
   wav16k?: Buffer;
 };
 
-export type SttResult = { text: string; lang?: Lang };
+/** confidence: the recognizer's own score (0–1), when it gives one; a low one means it was guessing. */
+export type SttResult = { text: string; lang?: Lang; confidence?: number };
 
 export interface SttProvider {
   id: string;

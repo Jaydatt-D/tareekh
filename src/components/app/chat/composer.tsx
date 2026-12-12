@@ -1,7 +1,10 @@
 "use client";
 
-// The input bar: type, or tap the mic (the one bold mark on the screen,
-// forest ink; vermillion while it listens, with the voice drawn as a wave). Photo, language and sound sit quietly on the left.
+// The input bar: type, or use the mic (the one bold mark on the screen,
+// forest ink; vermillion while it listens, with the voice drawn as a wave).
+// Hands-free: tap to speak, the turn ends when you pause. Hold mode (a noisy
+// room): hold while speaking, let go to send; a quick tap keeps it open until
+// the next tap. Photo, language and sound sit quietly on the left.
 // While someone types, the mic crossfades into Send, and back when the box empties.
 
 import { useEffect, useRef, useState } from "react";
@@ -26,6 +29,7 @@ export function Composer({
   phase,
   level,
   onMic,
+  micLabel,
   onPhoto,
   muted,
   onToggleMute,
@@ -38,7 +42,10 @@ export function Composer({
   onSubmit: () => void;
   phase: Phase;
   level: number;
-  onMic: () => void;
+  /** The mic's press and release (hold mode), and a keyboard press. */
+  onMic: { press: () => void; release: () => void; toggle: () => void };
+  /** What the mic does now ("Hold to talk", "Tap to speak", "Stop"). */
+  micLabel?: string;
   onPhoto: () => void;
   muted: boolean;
   onToggleMute: () => void;
@@ -108,7 +115,7 @@ export function Composer({
         {/* Mic and Send share one spot and crossfade: the one leaving shrinks and fades
             a little faster than the one arriving grows in. */}
         <div className="relative ml-auto grid size-14 place-items-center *:[grid-area:1/1]">
-          <MicButton listening={listening} level={level} disabled={busy} onClick={onMic} label={listening ? l.stop : l.tapToSpeak} hidden={typed} />
+          <MicButton listening={listening} level={level} disabled={busy} mic={onMic} label={listening ? l.stop : (micLabel ?? l.tapToSpeak)} hidden={typed} />
           <button
             type="submit"
             disabled={busy || !typed}
@@ -149,7 +156,7 @@ function ToolButton({ label, onClick, children, active, disabled }: { label: str
   );
 }
 
-function MicButton({ listening, level, disabled, onClick, label, hidden }: { listening: boolean; level: number; disabled: boolean; onClick: () => void; label: string; hidden: boolean }) {
+function MicButton({ listening, level, disabled, mic, label, hidden }: { listening: boolean; level: number; disabled: boolean; mic: { press: () => void; release: () => void; toggle: () => void }; label: string; hidden: boolean }) {
   return (
     <span inert={hidden} className={cn("relative grid size-14 place-items-center", swap, hidden ? gone : shown)}>
       <span
@@ -160,11 +167,23 @@ function MicButton({ listening, level, disabled, onClick, label, hidden }: { lis
       {/* Forest ink: the one place on the screen that says "act here". Vermillion while it listens. */}
       <button
         type="button"
-        onClick={onClick}
+        // A pointer: pressed and let go (hold-to-talk). A keyboard (detail 0): a press.
+        onPointerDown={(e) => {
+          if (disabled || e.button !== 0) return;
+          e.preventDefault();
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          mic.press();
+        }}
+        onPointerUp={() => !disabled && mic.release()}
+        onPointerCancel={() => !disabled && mic.release()}
+        onClick={(e) => {
+          if (e.detail === 0 && !disabled) mic.toggle();
+        }}
+        onContextMenu={(e) => e.preventDefault()}
         disabled={disabled}
         aria-label={label}
         className={cn(
-          "press relative grid size-14 place-items-center rounded-full shadow-soft disabled:opacity-50",
+          "press relative grid size-14 touch-none select-none place-items-center rounded-full shadow-soft disabled:opacity-50 [-webkit-touch-callout:none]",
           listening ? "bg-verm text-paper" : "bg-forest text-on-forest hover:bg-forest/90",
         )}
       >

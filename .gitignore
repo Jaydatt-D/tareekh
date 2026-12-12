@@ -18,3 +18,5 @@ coverage/
 /test-results/
 eval/out/
 shots/
+# The speech detector, copied from node_modules at build time.
+/public/vad/

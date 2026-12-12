@@ -20,12 +20,19 @@ export type VoiceDetector = {
   /** Give the latest level (RMS, 0–1) at time `now` (ms); "stop" when listening should end. */
   push(level: number, now: number): "listening" | "stop";
   readonly heard: boolean;
+  /** Once the room is measured: whether it is louder than this detector can see past (a hall). */
+  readonly noisy: boolean | undefined;
 };
 
 /** Louder than this always counts as voice, whatever the room; quieter never does. */
 const FLOOR = 0.015;
 /** A room measured while someone was already talking must not set the bar out of reach. */
 const CEILING = 0.06;
+/**
+ * A room this loud (measured before anyone speaks) puts the bar at its
+ * ceiling, where neighbours' talk counts as speech: hold-to-talk instead.
+ */
+export const NOISY_ROOM = CEILING / 3;
 
 export function voiceDetector(started: number, { calibrateMs = 300, minVoiceMs = 200, endSilenceMs = 1400, giveUpMs = 7000, maxMs = 20_000 }: Options = {}): VoiceDetector {
   let room = 0;
@@ -34,9 +41,14 @@ export function voiceDetector(started: number, { calibrateMs = 300, minVoiceMs =
   let heard = false;
   let last = started;
   let lastVoice = started;
+  let measured = false;
+  let noisy: boolean | undefined;
   return {
     get heard() {
       return heard;
+    },
+    get noisy() {
+      return noisy;
     },
     push(level, now) {
       // A paused tab can skip frames: one frame never counts for more than 100 ms.
@@ -46,6 +58,10 @@ export function voiceDetector(started: number, { calibrateMs = 300, minVoiceMs =
         room = (room * samples + level) / (samples + 1);
         samples++;
         return "listening";
+      }
+      if (!measured) {
+        measured = true;
+        noisy = samples > 0 && room >= NOISY_ROOM;
       }
       const bar = Math.max(FLOOR, Math.min(room * 3, CEILING));
       if (level > bar) {

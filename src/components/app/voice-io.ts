@@ -4,18 +4,31 @@
 //
 // Listening, two ways:
 //   - recordUtterance(): MediaRecorder with echo cancellation, noise
-//     suppression and auto gain; stops by itself after the speaker goes quiet
-//     (voice-detect.ts: a voice, not a cough or a fan; nothing is sent when
-//     no one spoke), and encodes 16 kHz mono WAV on the device for the
-//     server's speech-to-text.
+//     suppression and auto gain, encoded on the device as 16 kHz mono WAV for
+//     the server's speech-to-text. Whether a person spoke is judged by a
+//     neural detector (silero.ts) when it has loaded, else by loudness
+//     (voice-detect.ts): a voice, not a cough, a fan or a hall's chatter.
+//     Nothing is sent when no one spoke. Two ways to end a turn: by itself
+//     after the speaker goes quiet ("auto"), or when the button is let go
+//     ("hold", for a noisy room).
 //   - browserRecognize(): the browser's own speech recognition, used when no
 //     speech key is set on the server (the free floor of the ladder).
 //
 // Speaking: play server audio when there is a URL, else the browser's voice.
 
 import { voiceDetector } from "@/components/app/voice-detect";
+import { loadSilero, sileroOptions, sileroReady } from "@/components/app/silero";
 
-export type Utterance = { wav?: Blob; text?: string; heardSpeech: boolean; durationMs: number };
+export type Utterance = {
+  wav?: Blob;
+  text?: string;
+  heardSpeech: boolean;
+  durationMs: number;
+  /** What judged it: the neural detector, or loudness (its fallback). */
+  judge?: "silero" | "loudness";
+  /** The browser's own recognizer's confidence (0–1), when it gives one. */
+  confidence?: number;
+};
 export type ListenHandle = { stop: () => void; done: Promise<Utterance> };
 
 type Level = (level: number) => void;
@@ -58,7 +71,26 @@ export function micSupported(): boolean {
   return typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== "undefined";
 }
 
-export async function recordUtterance(opts: { onLevel?: Level; maxMs?: number } = {}): Promise<ListenHandle> {
+export type RecordOptions = {
+  onLevel?: Level;
+  maxMs?: number;
+  /** "auto": the turn ends when the speaker goes quiet. "hold": only when stop() is called (the button let go). */
+  end?: "auto" | "hold";
+  /** Use the neural detector when it can load (default true). */
+  neural?: boolean;
+  /** Called once, after the first 300 ms: whether the room is too loud for the loudness detector. */
+  onRoom?: (noisy: boolean) => void;
+  /** Called when real speech starts (not a misfire): used to stop Tareekh talking over someone. */
+  onSpeech?: () => void;
+  /** No speech by then: stop listening (auto only). */
+  giveUpMs?: number;
+};
+
+/** The neural detector gets this long to start before a turn is judged by loudness instead. */
+const NEURAL_START_MS = 600;
+
+export async function recordUtterance(opts: RecordOptions = {}): Promise<ListenHandle> {
+  const end = opts.end ?? "auto";
   const stream = await openMic();
   const { ctx, rms } = meter(stream, opts.onLevel);
   const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((m) => MediaRecorder.isTypeSupported(m));
@@ -67,10 +99,57 @@ export async function recordUtterance(opts: { onLevel?: Level; maxMs?: number } 
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
 
   const started = performance.now();
-  const voice = voiceDetector(started, { maxMs: opts.maxMs ?? 20_000 });
-  let heard = false;
+  const maxMs = opts.maxMs ?? (end === "hold" ? 30_000 : 20_000);
+  const giveUpMs = opts.giveUpMs ?? 7000;
+  // Loudness: always measured (the room, the level drawn on screen, and the fallback judge).
+  const loud = voiceDetector(started, { maxMs, giveUpMs: end === "hold" ? maxMs : giveUpMs });
+  let roomTold = false;
   let raf = 0;
   let stopped = false;
+
+  // The neural judge, when it loads in time.
+  let neural: { heard: boolean; speaking: boolean; lastSpeechEnd: number; destroy: () => void } | null = null;
+  let neuralFailed = opts.neural === false;
+  let spoke = false;
+  const told = () => {
+    if (spoke) return;
+    spoke = true;
+    opts.onSpeech?.();
+  };
+  if (!neuralFailed) {
+    void (async () => {
+      const lib = sileroReady() ? await loadSilero() : await Promise.race([loadSilero(), new Promise<null>((r) => setTimeout(() => r(null), NEURAL_START_MS))]);
+      if (!lib || stopped) {
+        if (!lib) neuralFailed = true;
+        return;
+      }
+      const state = { heard: false, speaking: false, lastSpeechEnd: 0, destroy: () => undefined as void };
+      try {
+        const vad = await lib.MicVAD.new({
+          ...sileroOptions(stream, ctx),
+          onSpeechStart: () => {
+            state.speaking = true;
+          },
+          onSpeechRealStart: () => {
+            state.heard = true;
+            told();
+          },
+          onVADMisfire: () => {
+            state.speaking = false;
+          },
+          onSpeechEnd: () => {
+            state.speaking = false;
+            state.lastSpeechEnd = performance.now();
+          },
+        });
+        if (stopped) return void vad.destroy();
+        state.destroy = () => void vad.destroy().catch(() => undefined);
+        neural = state;
+      } catch {
+        neuralFailed = true;
+      }
+    })();
+  }
 
   const stop = () => {
     if (stopped) return;
@@ -80,9 +159,25 @@ export async function recordUtterance(opts: { onLevel?: Level; maxMs?: number } 
   };
 
   const tick = () => {
-    const next = voice.push(rms(), performance.now());
-    heard = voice.heard;
-    if (next === "stop") return stop();
+    const now = performance.now();
+    const byLoudness = loud.push(rms(), now);
+    if (!roomTold && loud.noisy !== undefined) {
+      roomTold = true;
+      opts.onRoom?.(loud.noisy);
+    }
+    const n = neural as typeof neural;
+    if (n) {
+      // The neural judge decides; loudness only draws the level.
+      if (end === "auto") {
+        if (n.heard && !n.speaking && n.lastSpeechEnd > 0) return stop();
+        if (!n.heard && !n.speaking && now - started > giveUpMs) return stop();
+      }
+      if (now - started > maxMs) return stop();
+    } else if (neuralFailed || now - started > NEURAL_START_MS) {
+      if (loud.heard) told();
+      if (end === "auto" && byLoudness === "stop") return stop();
+      if (now - started > maxMs) return stop();
+    }
     raf = requestAnimationFrame(tick);
   };
 
@@ -90,10 +185,17 @@ export async function recordUtterance(opts: { onLevel?: Level; maxMs?: number } 
     recorder.onstop = async () => {
       stream.getTracks().forEach((t) => t.stop());
       opts.onLevel?.(0);
+      const n = neural as typeof neural;
+      n?.destroy();
+      const judge = n ? "silero" : "loudness";
+      // Which detector judged the last turn: for anyone checking the mic on the day (and the browser tests).
+      document.documentElement.dataset.listenJudge = judge;
+      // A turn the neural judge listened to counts only if it heard a person; else loudness.
+      const heard = n ? n.heard : loud.heard;
       try {
         const blob = new Blob(chunks, { type: recorder.mimeType });
         const wav = heard ? await toWav16k(blob, ctx) : undefined;
-        resolve({ wav, heardSpeech: heard, durationMs: performance.now() - started });
+        resolve({ wav, heardSpeech: heard, durationMs: performance.now() - started, judge });
       } catch (err) {
         reject(err);
       } finally {
@@ -104,6 +206,42 @@ export async function recordUtterance(opts: { onLevel?: Level; maxMs?: number } 
   recorder.start(250);
   raf = requestAnimationFrame(tick);
   return { stop, done };
+}
+
+/** Start fetching the neural detector (after the first tap), so the next turn has it. */
+export function prepareListening(): void {
+  void loadSilero();
+}
+
+/**
+ * A short rising tone: the mic is open again. Quiet, under a quarter of a
+ * second, and finished before the mic opens, so it is never heard as speech.
+ */
+export function startTone(): Promise<void> {
+  return new Promise((resolve) => {
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, ctx.currentTime);
+      osc.frequency.linearRampToValueAtTime(780, ctx.currentTime + 0.12);
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.16);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.17);
+      osc.onended = () => {
+        ctx.close().catch(() => undefined);
+        resolve();
+      };
+      window.setTimeout(resolve, 400);
+    } catch {
+      resolve();
+    }
+  });
 }
 
 async function toWav16k(blob: Blob, ctx: AudioContext): Promise<Blob> {
@@ -148,7 +286,7 @@ type SR = {
   interimResults: boolean;
   maxAlternatives: number;
   continuous: boolean;
-  onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+  onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string; confidence?: number }> & { isFinal: boolean }> }) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -175,6 +313,7 @@ export function browserRecognize(lang: string, opts: { onPartial?: (text: string
   let finalText = "";
   let interim = "";
   let denied = false;
+  let confidence: number | undefined;
   let level: { stream: MediaStream; ctx: AudioContext; raf: number } | null = null;
 
   // A level meter alongside recognition, so the mic visibly reacts.
@@ -205,7 +344,12 @@ export function browserRecognize(lang: string, opts: { onPartial?: (text: string
       interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
-        if (r.isFinal) finalText += `${r[0]?.transcript ?? ""} `;
+        if (r.isFinal) {
+          finalText += `${r[0]?.transcript ?? ""} `;
+          // Some browsers say 0 when they don't know: only a real score counts.
+          const c = r[0]?.confidence;
+          if (typeof c === "number" && c > 0) confidence = confidence === undefined ? c : Math.min(confidence, c);
+        }
         else interim += r[0]?.transcript ?? "";
       }
       opts.onPartial?.(`${finalText}${interim}`.trim());
@@ -217,7 +361,7 @@ export function browserRecognize(lang: string, opts: { onPartial?: (text: string
       cleanup();
       if (denied) return reject(new MicDeniedError("mic denied"));
       const text = `${finalText}${interim}`.trim();
-      resolve({ text, heardSpeech: Boolean(text), durationMs: performance.now() - started });
+      resolve({ text, heardSpeech: Boolean(text), durationMs: performance.now() - started, ...(confidence !== undefined ? { confidence } : {}) });
     };
   });
   rec.start();
