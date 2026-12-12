@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 function useCall() {
   const router = useRouter();
@@ -147,20 +148,25 @@ export function LawyerLogin() {
 export function JoinForm() {
   const router = useRouter();
   const { busy, error, call } = useCall();
-  const [code, setCode] = useState("");
+  // A link from the console carries the code after "#" (never sent to a server): fill it in.
+  const [code, setCode] = useState(() => {
+    if (typeof window === "undefined") return "";
+    return /(?:^#|&)code=([A-Za-z0-9-]{4,12})/.exec(window.location.hash)?.[1]?.toUpperCase() ?? "";
+  });
   const [password, setPassword] = useState("");
+  const plain = code.replace(/[^A-Z0-9]/g, "");
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (await call("/api/v1/lawyer/join", { code, password }, "Password set")) router.push("/lawyer");
+    if (await call("/api/v1/lawyer/join", { code: plain, password }, "Password set")) router.push("/lawyer");
   };
   return (
     <form onSubmit={submit} className="enter w-full max-w-[25rem]">
       <p className="label text-[0.625rem] text-ink2">For lawyers · first time</p>
       <h1 className="display mt-3 text-[2.75rem] leading-none text-ink">Set your password</h1>
       <p className="mt-3 text-[0.9375rem] text-ink2">Use the one-time code the Tareekh team gave you. It works once.</p>
-      <AuthField id="code" label="One-time code" icon={KeyRound} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoFocus autoComplete="one-time-code" className={cn(authInput(false), "tnum tracking-widest")} />
+      <AuthField id="code" label="One-time code" icon={KeyRound} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoFocus={!code} autoComplete="one-time-code" className={cn(authInput(false), "tnum tracking-widest")} />
       <AuthField id="pw" label="New password (at least 10 characters)" icon={LockKeyhole} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" bad={Boolean(error)} aria-describedby={error ? "join-error" : undefined} />
-      <button type="submit" disabled={busy || code.length < 4 || password.length < 10} className={authButton}>
+      <button type="submit" disabled={busy || plain.length < 4 || password.length < 10} className={authButton}>
         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ArrowRight className="size-4" aria-hidden />}
         Set password
       </button>
@@ -584,73 +590,166 @@ export function NewLawyerForm() {
 
 const INVITE_MS = 48 * 3600_000;
 
-/** The one-time code on a dark card: tiles, time left, and copy buttons. Shown only once. */
-export function InviteCode({ code, expiresAt, who }: { code: string; expiresAt: string; who?: string }) {
+/** "K7MP3QXA" → "K7MP-3QXA": two halves are easier to read out or type. */
+export const groupCode = (code: string) => (code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code);
+
+/** Copies `text`; true when it worked. Clipboard needs a secure page and permission, so it can fail. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A copy button that says "Copied" with a tick for two seconds, right where it was pressed. */
+function CopyButton({ text, label, done, icon: Icon, primary, onFail }: { text: string; label: string; done: string; icon: typeof Copy; primary?: boolean; onFail: () => void }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        if (await copyText(text)) {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        } else onFail();
+      }}
+      className={cn(
+        "press inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-[0.8125rem] font-semibold whitespace-nowrap transition-colors",
+        primary ? "bg-paper text-ink hover:bg-paper/90" : "border border-paper/25 text-paper hover:bg-paper/10",
+        copied && (primary ? "bg-marigold text-on-marigold hover:bg-marigold" : "border-marigold text-marigold"),
+      )}
+    >
+      {copied ? <Check className="size-4" aria-hidden /> : <Icon className="size-4" aria-hidden />}
+      <span aria-live="polite">{copied ? done : label}</span>
+    </button>
+  );
+}
+
+/**
+ * The one-time code on a dark card: the code in two halves (press it to
+ * copy), when it stops working, and ready-made things to send: the code, the
+ * link with the code already filled in, or a whole message. Shown only once.
+ */
+export function InviteCode({ code, expiresAt, who, onDone }: { code: string; expiresAt: string; who?: string; onDone?: () => void }) {
   const [now] = useState(() => Date.now());
+  const [manual, setManual] = useState(false);
+  const [copied, setCopied] = useState(false);
   const left = Math.max(0, Date.parse(expiresAt) - now);
   const h = Math.floor(left / 3600_000);
   const m = Math.floor((left % 3600_000) / 60_000);
-  const copy = async (text: string, done: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(done);
-    } catch {
-      toast.error("Could not copy");
-    }
+  const until = Number.isNaN(Date.parse(expiresAt))
+    ? ""
+    : new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(expiresAt));
+  const shown = groupCode(code);
+  // The code rides after "#", so it reaches the lawyer's browser but never a server log.
+  const link = typeof window === "undefined" ? "/lawyer-join" : `${window.location.origin}/lawyer-join#code=${shown}`;
+  const message = `${who ? `${who}, your` : "Your"} Tareekh sign-in code is ${shown}. Open ${link} and set your password. The code works once, until ${until || `${h} h from now`}.`;
+  const failed = () => {
+    setManual(true);
+    toast.error("Couldn't copy here. Select the text below and copy it.");
   };
   return (
-    <div className="enter rounded-2xl bg-ink p-5 text-paper" aria-live="polite">
+    <div className="enter rounded-2xl bg-ink p-5 text-left text-paper" aria-live="polite">
       <div className="flex items-center justify-between gap-2">
         <p className="font-mono text-[0.6875rem] tracking-[0.08em] text-paper/70 uppercase">One-time code{who ? ` · ${who}` : ""}</p>
-        <span className="rounded-md bg-marigold px-1.5 py-0.5 font-mono text-[0.625rem] tracking-[0.06em] text-on-marigold uppercase">Once only</span>
+        <span className="rounded-md bg-marigold px-1.5 py-0.5 font-mono text-[0.625rem] tracking-[0.06em] text-on-marigold uppercase">Shown once</span>
       </div>
-      <p className="sr-only">{code}</p>
-      <p className="mt-3 flex flex-wrap gap-1.5 tracking-[0.2em]" aria-hidden>
-        {code.split("").map((c, i) => (
-          <span key={i} className="grid h-11 w-9 place-items-center rounded-lg bg-paper/10 font-mono text-xl text-paper ring-1 ring-paper/15">
-            {c}
+      <button
+        type="button"
+        onClick={async () => {
+          if (await copyText(shown)) {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          } else failed();
+        }}
+        className="group mt-4 flex w-full items-center justify-center gap-3 rounded-xl bg-paper/[0.07] px-3 py-4 ring-1 ring-paper/15 transition-colors hover:bg-paper/[0.12] focus-visible:ring-2 focus-visible:ring-marigold focus-visible:outline-none"
+        aria-label={`Code ${code.split("").join(" ")}. Press to copy.`}
+      >
+        {[code.slice(0, 4), code.slice(4)].filter(Boolean).map((half, i) => (
+          <span key={i} className="flex gap-1.5" aria-hidden>
+            {i > 0 && <span className="self-center px-0.5 font-mono text-xl text-paper/40">–</span>}
+            {half.split("").map((c, j) => (
+              <span key={j} className="grid h-12 w-10 place-items-center rounded-lg bg-paper/10 font-mono text-2xl font-semibold text-paper ring-1 ring-paper/15">
+                {c}
+              </span>
+            ))}
           </span>
         ))}
+      </button>
+      <p className="mt-2 text-center text-[0.75rem] text-paper/60" aria-live="polite">
+        {copied ? <span className="font-semibold text-marigold">Copied {shown}</span> : "Press the code to copy it"}
       </p>
-      <p className="tnum mt-3 text-[0.8125rem] text-paper/75">
-        Works for {h} h {m} min. We show this once. If it&apos;s lost, make a new one.
-      </p>
+      <div className="mt-4 flex items-baseline justify-between gap-3 text-[0.8125rem]">
+        <span className="text-paper/75">{until ? `Works until ${until}` : "Works for 48 hours"}</span>
+        <span className="tnum font-mono text-paper/60">
+          {h} h {m} min left
+        </span>
+      </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-paper/15" role="meter" aria-label="Time left on the code" aria-valuemin={0} aria-valuemax={48} aria-valuenow={h}>
         <span className="bar-grow-x block h-full rounded-full bg-marigold" style={{ width: `${(left / INVITE_MS) * 100}%` }} />
       </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" onClick={() => copy(code, "Code copied")} className="press inline-flex h-9 items-center gap-1.5 rounded-lg bg-paper px-3.5 text-[0.8125rem] font-semibold text-ink hover:bg-paper/90">
-          <Copy className="size-4" aria-hidden /> Copy code
-        </button>
-        <button
-          type="button"
-          onClick={() => copy(`${window.location.origin}/lawyer-join`, "Sign-up link copied")}
-          className="press inline-flex h-9 items-center gap-1.5 rounded-lg border border-paper/25 px-3.5 text-[0.8125rem] font-semibold text-paper hover:bg-paper/10"
-        >
-          <Link2 className="size-4" aria-hidden /> Copy sign-up link
-        </button>
+      <div className="mt-5 grid gap-2 sm:grid-cols-3">
+        <CopyButton text={shown} label="Copy code" done="Copied" icon={Copy} primary onFail={failed} />
+        <CopyButton text={link} label="Copy link" done="Link copied" icon={Link2} onFail={failed} />
+        <CopyButton text={message} label="Copy message" done="Message copied" icon={Send} onFail={failed} />
       </div>
+      <p className="mt-3 text-[0.75rem] text-paper/60">The link opens the sign-up page with the code already filled in. If the code is lost, make a new one; the old one stops working.</p>
+      {manual && (
+        <label className="mt-3 block">
+          <span className="sr-only">Message to send</span>
+          <textarea readOnly rows={3} value={message} onFocus={(e) => e.currentTarget.select()} className="w-full resize-none rounded-lg bg-paper/10 p-2.5 font-mono text-[0.75rem] text-paper ring-1 ring-paper/20 outline-none" />
+        </label>
+      )}
+      {onDone && (
+        <button type="button" onClick={onDone} className="press mt-4 h-10 w-full rounded-lg text-[0.8125rem] font-semibold text-paper/80 ring-1 ring-paper/20 hover:bg-paper/10 hover:text-paper">
+          Done
+        </button>
+      )}
     </div>
   );
 }
 
+/**
+ * "New sign-in code" in a lawyer's row: the code opens in a dialog, not
+ * squeezed into the table cell. Closed by mistake? "Show code" opens it again
+ * while the page is open.
+ */
 export function InviteButton({ id, name }: { id: string; name?: string }) {
   const { busy, call } = useCall();
   const [invite, setInvite] = useState<{ code: string; expiresAt: string } | null>(null);
-  if (invite) return <InviteCode code={invite.code} expiresAt={invite.expiresAt} who={name} />;
+  const [open, setOpen] = useState(false);
+  const make = async () => {
+    const b = (await call(`/api/v1/console/lawyers/${id}`, {})) as { invite?: { code: string; expiresAt: string } } | null;
+    if (b?.invite) {
+      setInvite(b.invite);
+      setOpen(true);
+    }
+  };
+  const small = "press inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[0.8125rem] font-semibold text-forest hover:bg-forest-soft disabled:opacity-60";
   return (
-    <button
-      type="button"
-      disabled={busy}
-      onClick={async () => {
-        const b = (await call(`/api/v1/console/lawyers/${id}`, {})) as { invite?: { code: string; expiresAt: string } } | null;
-        if (b?.invite) setInvite(b.invite);
-      }}
-      className="press inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[0.8125rem] font-semibold text-forest hover:bg-forest-soft disabled:opacity-60"
-    >
-      {busy && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
-      New sign-in code
-    </button>
+    <>
+      <span className="-ml-2.5 inline-flex flex-wrap gap-1">
+        {invite && (
+          <button type="button" onClick={() => setOpen(true)} className={small}>
+            <KeyRound className="size-3.5" aria-hidden /> Show code
+          </button>
+        )}
+        <button type="button" disabled={busy} onClick={make} className={small}>
+          {busy && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
+          {invite ? "New code" : "New sign-in code"}
+          {name && <span className="sr-only"> for {name}</span>}
+        </button>
+      </span>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent showCloseButton={false} className="border-0 bg-transparent p-0 shadow-none sm:max-w-lg">
+          <DialogTitle className="sr-only">Sign-in code{name ? ` for ${name}` : ""}</DialogTitle>
+          <DialogDescription className="sr-only">A one-time code the lawyer uses to set their password. It is shown once.</DialogDescription>
+          {invite && <InviteCode code={invite.code} expiresAt={invite.expiresAt} who={name} onDone={() => setOpen(false)} />}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
