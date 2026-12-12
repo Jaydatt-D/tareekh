@@ -81,7 +81,7 @@ function secrets(): string[] {
     config.twilio.authToken,
     config.telegram.botToken,
     config.telegram.webhookSecret,
-    config.courts.firecrawlApiKey,
+    ...config.courts.firecrawlApiKeys,
     config.courts.ecourtsIndiaKey,
     config.courts.ecourtsApiKey,
     config.cron.secret,

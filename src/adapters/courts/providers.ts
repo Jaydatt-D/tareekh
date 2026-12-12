@@ -11,6 +11,7 @@
 //
 // Tareekh never scrapes CAPTCHA-protected eCourts searches.
 
+import { firecrawlFetch } from "@/adapters/firecrawl-keys";
 import { config } from "@/platform/config";
 import type { CaseRecord } from "@/core/domain/types";
 import type { CourtDataProvider } from "@/ports";
@@ -55,16 +56,17 @@ function notFound(value: unknown): boolean {
 export const firecrawlEcourts: CourtDataProvider = {
   id: "firecrawl",
   async fetchByCnr(cnr): Promise<CaseRecord | null> {
-    const key = config.courts.firecrawlApiKey;
-    if (!key) return null;
-    const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
+    if (!config.courts.firecrawlApiKey) return null;
+    // One deadline for the lookup, however many keys it takes.
+    const signal = AbortSignal.timeout(25_000);
+    const res = await firecrawlFetch("https://api.firecrawl.dev/v2/scrape", (key) => ({
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "x-request-id": crypto.randomUUID() },
       body: JSON.stringify({
         alexandria: { provider: "services-ecourts-gov-in", capability: "court-cases/get_case_by_cnr", options: { cnr } },
       }),
-      signal: AbortSignal.timeout(25_000),
-    });
+      signal,
+    }));
     const json = (await res.json().catch(() => null)) as unknown;
     if (!res.ok) {
       if (notFound(json)) return null;

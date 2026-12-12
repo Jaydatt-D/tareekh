@@ -118,7 +118,7 @@ describe("live checks", () => {
 
   it("Firecrawl: credits left", async () => {
     setKeys({ FIRECRAWL_API_KEY: KEYS.FIRECRAWL_API_KEY });
-    answer({ "api.firecrawl.dev/v1/team/credit-usage": () => json({ success: true, data: { remaining_credits: 412 } }) });
+    answer({ "api.firecrawl.dev/v2/team/credit-usage": () => json({ success: true, data: { remainingCredits: 412 } }) });
     const c = await firecrawlCheck();
     expect(c.status).toBe("ok");
     expect(c.headline).toMatch(/412/);

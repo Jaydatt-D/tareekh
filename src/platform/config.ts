@@ -29,6 +29,7 @@ const optional = z.string().optional();
 
 /** SARVAM_API_KEY, then SARVAM_API_KEY_2 … _20: every Sarvam key, tried in this order. */
 const SARVAM_KEY_VARS = ["SARVAM_API_KEY", ...Array.from({ length: 19 }, (_, i) => `SARVAM_API_KEY_${i + 2}`)];
+const FIRECRAWL_KEY_VARS = ["FIRECRAWL_API_KEY", ...Array.from({ length: 19 }, (_, i) => `FIRECRAWL_API_KEY_${i + 2}`)];
 
 /** GROQ_API_KEY, then GROQ_API_KEY_2 … _20 (and the same for Gemini and OpenRouter). */
 const keyVars = (base: string) => [base, ...Array.from({ length: 19 }, (_, i) => `${base}_${i + 2}`)];
@@ -163,6 +164,7 @@ const Schema = z.object({
   /** The bot's @username, for t.me links; asked from Telegram when not set. */
   TELEGRAM_BOT_USERNAME: optional,
   ...Object.fromEntries(SARVAM_KEY_VARS.slice(1).map((k) => [k, optional])),
+  ...Object.fromEntries(FIRECRAWL_KEY_VARS.slice(1).map((k) => [k, optional])),
   ...Object.fromEntries([...GROQ_KEY_VARS, ...GEMINI_KEY_VARS, ...OPENROUTER_KEY_VARS].map((k) => [k, optional])),
   ...Object.fromEntries(CLOUDFLARE_EXTRA.flatMap((n) => [[`CLOUDFLARE_ACCOUNT_ID_${n}`, optional], [`CLOUDFLARE_API_TOKEN_${n}`, optional]])),
 });
@@ -387,8 +389,15 @@ export const config = {
     get ecourtsApiKey() {
       return load().ECOURTS_API_KEY;
     },
-    get firecrawlApiKey() {
-      return load().FIRECRAWL_API_KEY;
+    /** Every Firecrawl key, in order, without repeats: tried one after another (adapters/firecrawl-keys.ts). */
+    get firecrawlApiKeys(): string[] {
+      const c = load() as unknown as Record<string, string | undefined>;
+      const all = FIRECRAWL_KEY_VARS.map((k) => c[k]).flatMap((v) => (v ?? "").split(/[\s,]+/));
+      return [...new Set(all.map((k) => k.trim()).filter(Boolean))];
+    },
+    /** The first key: set means Firecrawl is configured. */
+    get firecrawlApiKey(): string | undefined {
+      return this.firecrawlApiKeys[0];
     },
     get ecourtsIndiaKey() {
       return load().ECOURTSINDIA_API_KEY;
