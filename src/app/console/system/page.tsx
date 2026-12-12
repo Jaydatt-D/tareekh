@@ -168,7 +168,7 @@ export default async function ConsoleSystem() {
             (ladder[cap] ?? [])
               .filter((p) => p.switchable && p.configured)
               .map((p) => (
-                <li key={`${cap}:${p.id}`} className="flex flex-wrap items-center gap-3 px-5 py-2.5">
+                <li key={`${cap}:${p.id}`} className="flex flex-wrap items-center gap-3 px-5 py-2.5 transition-colors hover:bg-ledger/40">
                   <span className="label w-20 shrink-0 text-ink2">{label}</span>
                   <span className="min-w-0 flex-1 text-[0.875rem]">{p.label}</span>
                   {p.state === "switched_off" ? <Tag tone="marigold">Switched off</Tag> : <Tag tone="soft">On</Tag>}
@@ -194,7 +194,7 @@ export default async function ConsoleSystem() {
           {recent.length ? (
             <ul className="-mx-5 divide-y divide-rule border-t border-rule text-[0.8125rem]">
               {recent.map((r, i) => (
-                <li key={`${r.at}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2">
+                <li key={`${r.at}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2 transition-colors hover:bg-ledger/40">
                   <span className="tnum font-mono">{r.cnr}</span>
                   {r.provider ? <Tag tone={r.provider === "sample" ? "outline" : "soft"}>{r.provider}</Tag> : <Tag tone="marigold">{r.unreachable ? "unreachable" : "not found"}</Tag>}
                   <span className="tnum text-ink2">{ms(r.ms)}</span>

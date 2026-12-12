@@ -111,7 +111,7 @@ export const th = "border-b border-rule bg-ledger/50 px-5 py-3 text-left font-mo
 /** Table body cell: 15px, room to breathe, top-aligned so two-line cells line up. */
 export const td = "px-5 py-3.5 align-top text-[0.9375rem]";
 /** A table row: hover tint, divider. */
-export const tr = "border-b border-rule last:border-0 transition-colors duration-200 hover:bg-ledger/40";
+export const tr = "border-b border-rule last:border-0 transition-colors duration-220 hover:bg-ledger/40";
 
 /**
  * A date from whatever the store holds: an ISO timestamp, a bare day

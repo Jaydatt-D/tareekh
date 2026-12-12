@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BellRing, CalendarDays, ChevronRight, Check, Clock, FolderOpen, HeartHandshake, KeyRound, Send, Users } from "lucide-react";
+import { ArrowUpRight, ArrowRight, BellRing, CalendarDays, ChevronRight, Check, Clock, FolderOpen, HeartHandshake, KeyRound, Send, Users } from "lucide-react";
 import { stageText } from "@/core/lexicon/stages";
 import type { StageCode } from "@/core/domain/types";
 import { todayIst } from "@/core/speech/format";
@@ -93,7 +93,7 @@ export default async function LawyerHome() {
                 key={d.day}
                 className={cn(
                   "enter min-h-36 w-32 shrink-0 snap-start rounded-xl p-3 lg:w-auto",
-                  isToday ? "bg-ink text-paper" : on.length ? "border border-rule bg-sheet" : "border border-dashed border-rule bg-paper",
+                  isToday ? "bg-ink text-paper" : on.length ? "lift border border-rule bg-sheet hover:border-forest/40" : "border border-dashed border-rule bg-paper transition-colors duration-220 hover:bg-sheet/60",
                 )}
                 style={{ animationDelay: `${i * 40}ms` }}
               >
@@ -105,7 +105,7 @@ export default async function LawyerHome() {
                 <ul className="mt-3 space-y-1.5">
                   {on.map((c) => (
                     <li key={c.id}>
-                      <Link href={`/lawyer/cases/${c.id}`} className="press block rounded-lg bg-marigold px-2 py-1.5 text-on-marigold hover:bg-marigold/90">
+                      <Link href={`/lawyer/cases/${c.id}`} className="press block rounded-lg bg-marigold px-2 py-1.5 text-on-marigold hover:bg-marigold/85 hover:shadow-soft">
                         <span className="block text-[0.8125rem] leading-tight font-semibold">{shortTitle(c.title) || c.clientName}</span>
                         {c.stage && <span className="mt-0.5 block font-mono text-[0.5625rem] uppercase opacity-80">{stageText(c.stage, "en").name}</span>}
                       </Link>
@@ -120,12 +120,17 @@ export default async function LawyerHome() {
 
       <section aria-label="This week in numbers" className="mt-6 grid grid-cols-2 overflow-hidden rounded-2xl border border-rule bg-sheet lg:grid-cols-4">
         {[
-          { icon: Users, label: "Clients", value: o.clients, hint: o.disposed ? `${o.disposed} case${o.disposed === 1 ? "" : "s"} decided` : "All cases running" },
-          { icon: CalendarDays, label: "Hearings this week", value: weekCount, hint: "Next 7 days" },
-          { icon: Clock, label: "Waiting for clients", value: o.pending, hint: "Updates not yet accepted", tone: o.pending ? "text-verm" : undefined },
-          { icon: HeartHandshake, label: "Volunteer requests", value: o.queueOpen, hint: o.queueOldestHours !== undefined ? `Oldest waiting ${o.queueOldestHours < 48 ? `${o.queueOldestHours} h` : `${Math.round(o.queueOldestHours / 24)} days`}` : "Nobody waiting" },
+          { href: "/lawyer/cases", icon: Users, label: "Clients", value: o.clients, hint: o.disposed ? `${o.disposed} case${o.disposed === 1 ? "" : "s"} decided` : "All cases running" },
+          { href: "/lawyer/reminders", icon: CalendarDays, label: "Hearings this week", value: weekCount, hint: "Next 7 days" },
+          { href: "/lawyer/requests", icon: Clock, label: "Waiting for clients", value: o.pending, hint: "Updates not yet accepted", tone: o.pending ? "text-verm" : undefined },
+          { href: "/lawyer/volunteer", icon: HeartHandshake, label: "Volunteer requests", value: o.queueOpen, hint: o.queueOldestHours !== undefined ? `Oldest waiting ${o.queueOldestHours < 48 ? `${o.queueOldestHours} h` : `${Math.round(o.queueOldestHours / 24)} days`}` : "Nobody waiting" },
         ].map((s, i) => (
-          <div key={s.label} className={cn("p-5", i % 2 === 1 && "border-l border-rule", i >= 2 && "border-t border-rule lg:border-t-0", i === 2 && "lg:border-l")}>
+          <Link
+            key={s.label}
+            href={s.href}
+            className={cn("group relative p-5 transition-colors duration-220 hover:bg-ledger/45", i % 2 === 1 && "border-l border-rule", i >= 2 && "border-t border-rule lg:border-t-0", i === 2 && "lg:border-l")}
+          >
+            <ArrowUpRight className="absolute top-4 right-4 size-4 -translate-x-1 translate-y-1 text-ink2 opacity-0 transition-[opacity,translate] duration-220 ease-(--ease-out) group-hover:translate-0 group-hover:opacity-100" aria-hidden />
             <p className="label flex items-center gap-2 text-ink2">
               <s.icon className="size-3.5" aria-hidden /> {s.label}
             </p>
@@ -133,7 +138,7 @@ export default async function LawyerHome() {
               <AnimatedNumber value={s.value} />
             </p>
             <p className="mt-2 text-[0.8125rem] text-ink2">{s.hint}</p>
-          </div>
+          </Link>
         ))}
       </section>
 
@@ -231,8 +236,8 @@ export default async function LawyerHome() {
               const answer = lastAnswer.get(c.id);
               return (
                 <li key={c.id}>
-                  <Link href={`/lawyer/cases/${c.id}`} className="group flex items-center gap-4 px-5 py-3.5 transition-colors duration-200 hover:bg-ledger/40">
-                    <DateTile date={c.nextDate!} tone={d <= 3 ? "marigold" : "ledger"} />
+                  <Link href={`/lawyer/cases/${c.id}`} className="group flex items-center gap-4 px-5 py-3.5 transition-colors duration-220 hover:bg-ledger/40">
+                    <DateTile date={c.nextDate!} tone={d <= 3 ? "marigold" : "ledger"} className="transition-transform duration-220 ease-(--ease-out) group-hover:-rotate-3 group-hover:scale-105" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{shortTitle(c.title) || c.clientName}</span>
                       <span className="block truncate text-[0.8125rem] text-ink2">
@@ -248,7 +253,7 @@ export default async function LawyerHome() {
                     ) : answer === "declined" ? (
                       <Tag tone="verm">Client declined your update</Tag>
                     ) : null}
-                    <ChevronRight className="size-4 shrink-0 text-ink2 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
+                    <ChevronRight className="size-4 shrink-0 text-ink2 transition-transform duration-220 group-hover:translate-x-0.5" aria-hidden />
                   </Link>
                 </li>
               );

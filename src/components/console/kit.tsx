@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { dayParts } from "@/components/console/ui";
+import { SlideMarker } from "@/components/ui/slide-marker";
 
 export type Tone = "forest" | "marigold" | "verm" | "ledger" | "ink" | "outline" | "soft";
 
@@ -28,18 +29,41 @@ export function Tag({ tone = "ledger", dot, children, className, title }: { tone
   );
 }
 
-/** Mini bar sparkline; the last bar (today) in forest. Decorative: give the numbers in words beside it. */
-export function Bars({ values, className, height = 28, tone = "forest" }: { values: number[]; className?: string; height?: number; tone?: "forest" | "marigold" | "verm" }) {
+/**
+ * Mini bar sparkline, one bar a day ending today; the last bar (today) in
+ * forest. Pointing at a bar shows its day and number, the others step back.
+ * Decorative for screen readers: give the numbers in words beside it.
+ */
+export function Bars({
+  values,
+  labels,
+  format = (v) => v.toLocaleString("en-IN"),
+  className,
+  height = 28,
+  tone = "forest",
+}: {
+  values: number[];
+  labels?: string[];
+  format?: (v: number) => string;
+  className?: string;
+  height?: number;
+  tone?: "forest" | "marigold" | "verm";
+}) {
   const max = Math.max(1, ...values);
   const last = tone === "forest" ? "bg-forest" : tone === "marigold" ? "bg-marigold" : "bg-verm";
+  const names = labels ?? lastDays(values.length).map((d) => d.label);
   return (
-    <div className={cn("flex items-end gap-[3px]", className)} style={{ height }} aria-hidden>
+    <div className={cn("chart flex items-end gap-[3px]", className)} style={{ height }} aria-hidden>
       {values.map((v, i) => (
-        <span
-          key={i}
-          className={cn("bar-grow min-h-[2px] flex-1 rounded-[2px]", i === values.length - 1 ? last : "bg-ink/15")}
-          style={{ height: `${Math.max(7, (v / max) * 100)}%`, animationDelay: `${i * 30}ms` }}
-        />
+        <span key={i} className="has-tip relative flex h-full flex-1 items-end">
+          <span
+            className={cn("bar-grow min-h-[2px] w-full rounded-[2px] transition-colors duration-220", i === values.length - 1 ? last : "bg-ink/15 hover:bg-ink/35")}
+            style={{ height: `${Math.max(7, (v / max) * 100)}%`, animationDelay: `${i * 30}ms` }}
+          />
+          <span className={cn("tip tnum", i < 2 && "tip-start", i > values.length - 3 && "tip-end")}>
+            {names[i]} · {format(v)}
+          </span>
+        </span>
       ))}
     </div>
   );
@@ -61,9 +85,23 @@ export function StackedBars({ days, series, height = 160, unit = "" }: { days: {
           </li>
         ))}
       </ul>
-      <ol className="flex items-end gap-2 sm:gap-3" style={{ height }}>
+      <ol className="chart flex items-end gap-2 sm:gap-3" style={{ height }}>
         {days.map((d, i) => (
-          <li key={d.label + i} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
+          <li key={d.label + i} className="has-tip relative flex h-full min-w-0 flex-1 cursor-default flex-col items-center justify-end gap-2">
+            {/* Point at a day: its parts, by name. */}
+            <span className={cn("tip tnum text-left", i < 2 && "tip-start", i > days.length - 3 && "tip-end")} aria-hidden>
+              <span className="block font-semibold">{d.label}</span>
+              {series
+                .filter((s) => d.values[s.key])
+                .map((s) => (
+                  <span key={s.key} className="flex items-center gap-1.5">
+                    <span className={cn("size-2 rounded-[2px]", s.cls)} />
+                    {s.label} {d.values[s.key]}
+                    {unit ? ` ${unit}` : ""}
+                  </span>
+                ))}
+              {!totals[i] && <span className="block opacity-75">0</span>}
+            </span>
             <span className="tnum font-mono text-[0.625rem] text-ink2">{totals[i] || ""}</span>
             <span className="bar-grow flex w-full max-w-10 flex-col-reverse overflow-hidden rounded-md" style={{ height: `${Math.max(2, (totals[i] / max) * 100)}%`, animationDelay: `${i * 40}ms` }}>
               {series.map((s) =>
@@ -89,10 +127,10 @@ export function HBars({ rows, cls = "bg-forest" }: { rows: { label: React.ReactN
   return (
     <ul className="space-y-3">
       {rows.map((r, i) => (
-        <li key={r.key} className="grid grid-cols-[7.5rem_1fr_2.5rem] items-center gap-3 text-sm">
+        <li key={r.key} className="group -mx-2 grid grid-cols-[7.5rem_1fr_2.5rem] items-center gap-3 rounded-lg px-2 py-1 text-sm transition-colors duration-220 hover:bg-ledger/70">
           <span className="truncate">{r.label}</span>
-          <span className="h-2 overflow-hidden rounded-full bg-ledger">
-            <span className={cn("bar-grow-x block h-full rounded-full", i === 0 ? cls : "bg-ink/30")} style={{ width: `${Math.max(2, (r.value / max) * 100)}%`, animationDelay: `${i * 40}ms` }} />
+          <span className="h-2 overflow-hidden rounded-full bg-ledger group-hover:bg-rule/60">
+            <span className={cn("bar-grow-x block h-full rounded-full transition-colors duration-220", i === 0 ? cls : "bg-ink/30 group-hover:bg-ink/50")} style={{ width: `${Math.max(2, (r.value / max) * 100)}%`, animationDelay: `${i * 40}ms` }} />
           </span>
           <span className="tnum text-right font-mono text-[0.75rem] text-ink2">{r.value.toLocaleString("en-IN")}</span>
         </li>
@@ -132,7 +170,9 @@ export function DateTile({ date, tone = "ledger", className }: { date: string; t
 /** A segmented control made of links (keeps state in the URL, works without script). */
 export function Seg({ items, label, className }: { items: { href: string; label: string; active: boolean; count?: number }[]; label: string; className?: string }) {
   return (
-    <nav aria-label={label} className={cn("inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-ledger p-0.5", className)}>
+    <nav aria-label={label} className={cn("relative inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-ledger p-0.5", className)}>
+      {/* The thumb glides to the chosen segment. */}
+      <SlideMarker match='[aria-current="true"]' className="rounded-md bg-sheet shadow-[0_1px_2px_rgb(0_0_0/0.08)]" />
       {items.map((i) => (
         <Link
           key={i.href}
@@ -140,8 +180,8 @@ export function Seg({ items, label, className }: { items: { href: string; label:
           scroll={false}
           aria-current={i.active ? "true" : undefined}
           className={cn(
-            "press inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[0.8125rem] font-medium whitespace-nowrap transition-colors duration-200",
-            i.active ? "bg-sheet text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-ink2 hover:text-ink",
+            "press relative z-[1] inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[0.8125rem] font-medium whitespace-nowrap transition-colors duration-220",
+            i.active ? "text-ink" : "text-ink2 hover:bg-ink/5 hover:text-ink",
           )}
         >
           {i.label}
@@ -200,13 +240,13 @@ export function perDay<T>(items: T[], dayOf: (t: T) => string | undefined, days:
 }
 
 /** A donut that draws itself in; each part a stroke class like "stroke-forest". Decorative: give the numbers beside it. */
-export function Donut({ parts, size = 104, width = 14, className }: { parts: { value: number; cls: string }[]; size?: number; width?: number; className?: string }) {
+export function Donut({ parts, size = 104, width = 14, className }: { parts: { value: number; cls: string; label?: string }[]; size?: number; width?: number; className?: string }) {
   const r = (size - width) / 2;
   const len = 2 * Math.PI * r;
   const total = parts.reduce((n, p) => n + p.value, 0);
   let offset = 0;
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} className={cn("-rotate-90 shrink-0", className)} aria-hidden>
+    <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} className={cn("chart -rotate-90 shrink-0 overflow-visible", className)} aria-hidden>
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={width} className="stroke-ledger" />
       {total > 0 &&
         parts.map((p, i) => {
@@ -221,9 +261,15 @@ export function Donut({ parts, size = 104, width = 14, className }: { parts: { v
               strokeWidth={width}
               strokeDasharray={`${dash} ${len - dash}`}
               strokeDashoffset={-offset}
-              className={cn("ring-draw", p.cls)}
+              className={cn("ring-draw cursor-default transition-[stroke-width,opacity] duration-220 hover:[stroke-width:18]", p.cls)}
               style={{ "--len": `${len}`, animationDelay: `${i * 120}ms` } as React.CSSProperties}
-            />
+            >
+              {p.label && (
+                <title>
+                  {p.label}: {p.value}
+                </title>
+              )}
+            </circle>
           );
           offset += dash;
           return el;

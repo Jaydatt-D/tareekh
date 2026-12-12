@@ -57,7 +57,7 @@ export function ConsoleLogin({ today, waiting }: { today?: number; waiting?: num
               aria-invalid={Boolean(error)}
               aria-describedby={error ? "pw-error" : undefined}
               className={cn(
-                "h-11 w-full rounded-xl border bg-sheet pr-3 pl-10 text-[0.9375rem] text-ink transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-forest/20 focus-visible:outline-none",
+                "h-11 w-full rounded-xl border bg-sheet pr-3 pl-10 text-[0.9375rem] text-ink transition-colors duration-220 focus-visible:ring-2 focus-visible:ring-forest/20 focus-visible:outline-none",
                 error ? "border-verm" : "border-rule focus-visible:border-forest",
               )}
             />
@@ -72,9 +72,14 @@ export function ConsoleLogin({ today, waiting }: { today?: number; waiting?: num
               {error}
             </p>
           )}
-          <Link href="/" className="mt-5 inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-forest hover:underline">
-            Open the voice app instead <ArrowRight className="size-3.5" aria-hidden />
-          </Link>
+          <div className="mt-5 flex flex-col items-start gap-2.5">
+            <Link href="/lawyer" className="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-forest hover:underline">
+              A lawyer? Sign in here <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+            <Link href="/" className="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-ink2 hover:text-ink hover:underline">
+              Open the voice app instead <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+          </div>
         </form>
       </main>
     </div>

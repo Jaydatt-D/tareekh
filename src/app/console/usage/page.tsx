@@ -163,7 +163,7 @@ export default async function ConsoleUsage({ searchParams }: { searchParams: Pro
       {unused.length > 0 && (
         <details className="group mt-4">
           <summary className="press inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg py-1.5 text-sm text-ink2 hover:text-ink [&::-webkit-details-marker]:hidden">
-            <ChevronRight className="size-4 transition-transform duration-200 group-open:rotate-90" aria-hidden />
+            <ChevronRight className="size-4 transition-transform duration-220 group-open:rotate-90" aria-hidden />
             {unused.length} not in use: {names(unused)}
           </summary>
           <div className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{unused.map(card)}</div>

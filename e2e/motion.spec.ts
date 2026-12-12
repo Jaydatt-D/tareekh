@@ -31,6 +31,8 @@ test("a removed case folds away from My cases", async ({ page }) => {
   });
   await page.reload();
   const remove = page.getByRole("button", { name: /^(हटाएँ|Remove): / }).first();
+  // Count only once the list is on the page.
+  await expect(remove).toBeVisible();
   const count = await page.getByRole("button", { name: /^(हटाएँ|Remove): / }).count();
   await remove.click();
   await expect(page.getByRole("button", { name: /^(हटाएँ|Remove): / })).toHaveCount(count - 1);

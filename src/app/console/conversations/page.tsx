@@ -172,7 +172,7 @@ export default async function ConsoleConversations({ searchParams }: { searchPar
                         href={href({ ch, q: one("q"), s: s.id })}
                         scroll={false}
                         aria-current={active ? "true" : undefined}
-                        className={cn("block border-l-[3px] px-4 py-3 transition-colors duration-200", active ? "border-l-forest bg-forest-soft/60" : "border-l-transparent hover:bg-ledger/40")}
+                        className={cn("block border-l-[3px] px-4 py-3 transition-colors duration-220", active ? "border-l-forest bg-forest-soft/60" : "border-l-transparent hover:bg-ledger/40")}
                       >
                         <span className="flex items-center gap-2 text-[0.8125rem] text-ink2">
                           <Icon className="size-3.5" aria-hidden />

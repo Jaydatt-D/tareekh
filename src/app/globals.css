@@ -147,8 +147,11 @@
   --amber-soft: var(--marigold);
   --shadow-tint: #3b2f17;
 
-  /* Motion: paper settles (strong ease-out), sheets slide (drawer curve). */
+  /* Motion: paper settles (strong ease-out), sheets slide (drawer curve), and a
+     marker that moves between choices (a tab, a theme) glides with ease-in-out.
+     Timings sit a touch slower than snappy UI so each change can be seen. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-slide: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
@@ -252,7 +255,7 @@
   [role^="menuitem"],
   [role="option"] {
     transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow, opacity;
-    transition-duration: 200ms;
+    transition-duration: 220ms;
     transition-timing-function: ease;
   }
   :focus-visible {
@@ -335,7 +338,7 @@
   white-space: nowrap;
 }
 .stamp-land {
-  animation: stamp-land 380ms var(--ease-out) 200ms both;
+  animation: stamp-land 420ms var(--ease-out) 220ms both;
 }
 @keyframes stamp-land {
   from {
@@ -365,7 +368,7 @@ textarea {
 
 /* Anything pressable answers the press at once (Emil Kowalski, Apple HIG). */
 .press {
-  transition: transform 220ms var(--ease-out), background-color 220ms ease, color 220ms ease, border-color 220ms ease, opacity 220ms ease;
+  transition: transform 240ms var(--ease-out), background-color 240ms ease, color 240ms ease, border-color 240ms ease, opacity 240ms ease, box-shadow 240ms ease;
 }
 .press:active:not(:disabled) {
   transform: scale(0.97);
@@ -373,16 +376,26 @@ textarea {
 
 /* New lines of the conversation settle in; interruptible, no keyframes. */
 .enter {
-  transition: opacity 420ms var(--ease-out), transform 480ms var(--ease-out);
+  transition: opacity 460ms var(--ease-out), transform 530ms var(--ease-out);
   @starting-style {
     opacity: 0;
     transform: translateY(12px);
   }
 }
 
+/* A panel opening from its button (the page mic): grows from that corner. */
+.pop {
+  transform-origin: bottom right;
+  transition: opacity 200ms var(--ease-out), transform 240ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+
 /* The one orchestrated moment: the date is revealed top to bottom. */
 .reveal {
-  animation: reveal 700ms var(--ease-out) both;
+  animation: reveal 770ms var(--ease-out) both;
 }
 @keyframes reveal {
   from {
@@ -402,27 +415,27 @@ textarea {
 .expand {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 300ms var(--ease-out), visibility 0s 300ms;
+  transition: grid-template-rows 330ms var(--ease-out), visibility 0s 330ms;
   visibility: hidden;
 }
 .expand > * {
   min-height: 0;
   overflow: hidden;
   opacity: 0;
-  transition: opacity 140ms ease;
+  transition: opacity 150ms ease;
 }
 .expand[data-open="true"] {
   grid-template-rows: 1fr;
-  transition: grid-template-rows 360ms var(--ease-out), visibility 0s;
+  transition: grid-template-rows 400ms var(--ease-out), visibility 0s;
   visibility: visible;
 }
 .expand[data-open="true"] > * {
   opacity: 1;
-  transition: opacity 260ms ease 90ms;
+  transition: opacity 290ms ease 100ms;
 }
 /* An icon that changes (sun ↔ moon, mic ↔ stop) swaps with a small turn and blur. */
 .swap-in {
-  transition: opacity 280ms var(--ease-out), transform 340ms var(--ease-out), filter 280ms var(--ease-out);
+  transition: opacity 310ms var(--ease-out), transform 370ms var(--ease-out), filter 310ms var(--ease-out);
   @starting-style {
     opacity: 0;
     transform: scale(0.7) rotate(-30deg);
@@ -434,9 +447,10 @@ textarea {
 @layer base {
   .animate-in {
     --tw-ease: var(--ease-out);
+    --tw-duration: 165ms;
   }
   .animate-out {
-    --tw-duration: 180ms;
+    --tw-duration: 200ms;
   }
 }
 /* While the theme flips, nothing transitions: every colour changes in the same frame. */
@@ -454,10 +468,111 @@ textarea {
   animation: none;
 }
 ::view-transition-old(.page-out) {
-  animation: 160ms ease-out both page-fade reverse;
+  animation: 175ms ease-out both page-fade reverse;
 }
 ::view-transition-new(.page-in) {
-  animation: 300ms var(--ease-out) 80ms both page-fade, 420ms var(--ease-out) 80ms both page-rise;
+  animation: 330ms var(--ease-out) 90ms both page-fade, 460ms var(--ease-out) 90ms both page-rise;
+}
+
+/*
+  Light and dark: the new theme spreads out in a circle from where the person
+  tapped (the theme switch), over the old one. Only while switching (the
+  theme-vt class), so page changes keep their own hand-off.
+*/
+html.theme-vt::view-transition-old(root) {
+  display: block;
+  animation: none;
+}
+html.theme-vt::view-transition-new(root) {
+  animation: theme-reveal 520ms var(--ease-slide) both;
+}
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+  to {
+    clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+}
+
+/* The marker under the chosen tab or behind the chosen segment glides to the next one. */
+.slide-marker {
+  opacity: 0;
+}
+.slide-marker[data-ready="true"] {
+  transition: transform 320ms var(--ease-slide), width 320ms var(--ease-slide), height 320ms var(--ease-slide), opacity 180ms ease;
+}
+
+/* A card that opens something rises a little under the pointer. */
+.lift {
+  transition: transform 240ms var(--ease-out), box-shadow 240ms ease, border-color 220ms ease, background-color 220ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-soft);
+  }
+}
+
+/* Charts: point at a bar or a day to read its number; the others step back. */
+.tip {
+  position: absolute;
+  bottom: calc(100% + 0.4rem);
+  left: 50%;
+  z-index: 20;
+  translate: -50% 4px;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  border-radius: 0.5rem;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0.3rem 0.55rem;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  box-shadow: var(--shadow-float);
+  transition: opacity 160ms ease, translate 220ms var(--ease-out);
+}
+.has-tip:hover > .tip,
+.has-tip:focus-visible > .tip {
+  opacity: 1;
+  translate: -50% 0;
+}
+.tip.tip-start {
+  left: 0;
+  translate: 0 4px;
+}
+.tip.tip-end {
+  left: auto;
+  right: 0;
+  translate: 0 4px;
+}
+.has-tip:hover > .tip.tip-start,
+.has-tip:hover > .tip.tip-end,
+.has-tip:focus-visible > .tip.tip-start,
+.has-tip:focus-visible > .tip.tip-end {
+  translate: 0 0;
+}
+/* A calendar month (and its list) slides in from the side it was turned to. */
+@keyframes month-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--dir, 1) * 18px));
+  }
+}
+.swap-month {
+  animation: month-in 340ms var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .swap-month {
+    animation: fade 180ms ease both;
+  }
+}
+.chart > * {
+  transition: opacity 220ms ease;
+}
+.chart:has(> :hover) > :not(:hover) {
+  opacity: 0.45;
 }
 @keyframes page-fade {
   from {
@@ -472,7 +587,27 @@ textarea {
 
 /* Mic level ring: scaled from the live input level by the recorder. */
 .mic-level {
-  transition: transform 90ms linear, opacity 160ms ease;
+  transition: transform 200ms var(--ease-out), opacity 180ms ease;
+}
+
+/* The composer's mic introduces itself once: it stretches left into "Tap and
+   speak" (clip-path, so nothing reflows), holds, and folds back into the circle. */
+.mic-intro {
+  clip-path: inset(0 0 0 calc(100% - 3.5rem) round 999px);
+  pointer-events: none;
+  transition: clip-path 460ms var(--ease-in-out);
+}
+.mic-intro[data-open="true"] {
+  clip-path: inset(0 0 0 0 round 999px);
+  transition-duration: 620ms;
+}
+.mic-intro-label {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.mic-intro[data-open="true"] .mic-intro-label {
+  opacity: 1;
+  transition: opacity 300ms ease 200ms;
 }
 @keyframes think {
   0%, 100% { opacity: 0.25; }
@@ -495,6 +630,7 @@ textarea {
     animation: fade 200ms ease both;
   }
   .enter,
+  .pop,
   .press {
     transition: opacity 200ms ease;
   }
@@ -503,6 +639,15 @@ textarea {
   }
   .mic-level {
     transition: none;
+  }
+  .mic-intro,
+  .mic-intro[data-open="true"] {
+    clip-path: none;
+    opacity: 0;
+    transition: opacity 200ms ease;
+  }
+  .mic-intro[data-open="true"] {
+    opacity: 1;
   }
   .expand,
   .expand[data-open="true"],
@@ -516,6 +661,12 @@ textarea {
   ::view-transition-new(.page-in) {
     animation: 150ms ease both page-fade;
   }
+  .slide-marker[data-ready="true"] {
+    transition: opacity 150ms ease;
+  }
+  .lift:hover {
+    transform: none;
+  }
   ::view-transition-old(.page-out) {
     animation: 100ms ease both page-fade reverse;
   }
@@ -526,7 +677,7 @@ textarea {
 
 /* Shown only if the wait lasts: a quick page change never flashes it. */
 .late-in {
-  animation: fade 200ms ease-out 150ms both;
+  animation: fade 220ms ease-out 150ms both;
 }
 
 /* Journey segments fill in from the left, one after another. */
@@ -535,7 +686,7 @@ textarea {
 }
 .seg {
   transform-origin: left;
-  animation: seg-fill 420ms var(--ease-out) both;
+  animation: seg-fill 460ms var(--ease-out) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .seg { animation: fade 150ms ease both; }
@@ -550,18 +701,18 @@ textarea {
 }
 .bar-grow {
   transform-origin: bottom;
-  animation: bar-grow 520ms var(--ease-out) both;
+  animation: bar-grow 570ms var(--ease-out) both;
 }
 .bar-grow-x {
   transform-origin: left;
-  animation: bar-grow-x 520ms var(--ease-out) both;
+  animation: bar-grow-x 570ms var(--ease-out) both;
 }
 /* A donut ring draws itself in. */
 @keyframes ring-draw {
   from { stroke-dashoffset: var(--len, 300); }
 }
 .ring-draw {
-  animation: ring-draw 700ms var(--ease-out) both;
+  animation: ring-draw 770ms var(--ease-out) both;
 }
 /* Live: a soft pulse on a status dot. */
 @keyframes live-pulse {
@@ -592,10 +743,10 @@ textarea {
   }
 }
 .pill-swap {
-  animation: pill-swap 400ms var(--ease-out) both;
+  animation: pill-swap 440ms var(--ease-out) both;
 }
 .row-warm {
-  animation: row-warm 1200ms var(--ease-out) both;
+  animation: row-warm 1320ms var(--ease-out) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .pill-swap,

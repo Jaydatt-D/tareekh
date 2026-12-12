@@ -230,7 +230,7 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
   return (
     <div lang={lang} className="pointer-events-none fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] z-40 flex flex-col items-end gap-3 lg:right-6 lg:bottom-6">
       {open && (
-        <section aria-label={w.speak} className="pointer-events-auto w-[min(24rem,calc(100vw-2rem))] rounded-2xl border bg-sheet p-4 shadow-float">
+        <section aria-label={w.speak} className="pop pointer-events-auto w-[min(24rem,calc(100vw-2rem))] rounded-2xl border bg-sheet p-4 shadow-float">
           <div className="flex items-start justify-between gap-3">
             <p className="label pt-1" aria-live="polite">
               {phase === "listening" ? w.listening : phase === "thinking" ? w.thinking : w.speak}
@@ -247,10 +247,10 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
           )}
           {pending && (
             <div className="mt-3 flex gap-2">
-              <button type="button" onClick={() => void confirmTap()} className="press h-11 flex-1 rounded-xl bg-ink px-4 font-semibold text-paper">
+              <button type="button" onClick={() => void confirmTap()} className="press h-11 flex-1 rounded-xl bg-ink px-4 font-semibold text-paper hover:bg-ink/90">
                 {COMMAND_WORDS[shownLang].yes}
               </button>
-              <button type="button" onClick={() => void cancelTap()} className="press h-11 flex-1 rounded-xl border px-4 font-semibold">
+              <button type="button" onClick={() => void cancelTap()} className="press h-11 flex-1 rounded-xl border px-4 font-semibold hover:bg-ink/5">
                 {COMMAND_WORDS[shownLang].no}
               </button>
             </div>
@@ -302,7 +302,7 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
         aria-label={busy ? w.close : w.speak}
         aria-pressed={phase === "listening"}
         className={cn(
-          "press pointer-events-auto relative grid size-14 place-items-center rounded-full bg-ink text-paper shadow-float transition-transform",
+          "press pointer-events-auto relative grid size-14 place-items-center rounded-full bg-ink text-paper shadow-float transition-transform hover:bg-ink/90",
           phase === "listening" && "scale-105",
         )}
       >
