@@ -18,7 +18,8 @@
     "telegram:webhook": "node --env-file-if-exists=.env.local scripts/telegram-webhook.mjs",
     "supabase:cron": "tsx scripts/supabase-cron.ts",
     "smoke:live": "tsx scripts/smoke-live.ts",
-    "demo:check": "node --env-file-if-exists=.env.local node_modules/tsx/dist/cli.mjs scripts/demo-check.ts"
+    "demo:check": "node --env-file-if-exists=.env.local node_modules/tsx/dist/cli.mjs scripts/demo-check.ts",
+    "demo:warm": "node --env-file-if-exists=.env.local node_modules/tsx/dist/cli.mjs scripts/warm.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
