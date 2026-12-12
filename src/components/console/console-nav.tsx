@@ -240,7 +240,7 @@ export function ConsoleShell({ children, banner }: { children: React.ReactNode; 
           )}
         >
           <div className="flex h-16 shrink-0 items-center px-4">
-            <Brand href="/console" sub="Console" className={cn("px-1", RAIL_HIDE)} />
+            <Brand href="/console" sub="Operator console" className={cn("px-1", RAIL_HIDE)} />
             <Link href="/console" aria-label="Tareekh console, overview" className={cn("min-h-11 items-center rounded-lg px-1.5", RAIL_SHOW)}>
               <BrandMark />
             </Link>
@@ -291,7 +291,7 @@ export function ConsoleShell({ children, banner }: { children: React.ReactNode; 
             <button type="button" onClick={() => setMenu(true)} aria-label="Open menu" className="grid size-11 place-items-center rounded-lg hover:bg-ink/5">
               <Menu className="size-5" aria-hidden />
             </button>
-            <Brand href="/console" sub="Console" />
+            <Brand href="/console" sub="Operator console" />
             <button type="button" onClick={() => setPalette(true)} aria-label="Search" className="ml-auto grid size-11 place-items-center rounded-lg hover:bg-ink/5">
               <Search className="size-5" aria-hidden />
             </button>
@@ -305,7 +305,7 @@ export function ConsoleShell({ children, banner }: { children: React.ReactNode; 
             <SheetTitle className="sr-only">Console menu</SheetTitle>
             <SheetDescription className="sr-only">Pages of the operator console</SheetDescription>
             <div className="flex h-16 items-center px-5">
-              <Brand href="/console" sub="Console" />
+              <Brand href="/console" sub="Operator console" />
             </div>
             <NavList onNavigate={() => setMenu(false)} />
             <div className="mt-auto space-y-2 border-t p-3">

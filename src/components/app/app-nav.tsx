@@ -7,12 +7,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FolderOpen, LifeBuoy, Menu, Info, LayoutDashboard, Moon, Sun } from "lucide-react";
+import { BookOpen, BriefcaseBusiness, FolderOpen, LifeBuoy, Lock, Menu, ShieldCheck, Info, LayoutDashboard, Mic, Moon, Sun } from "lucide-react";
 import type { Lang } from "@/core/domain/types";
 import { isLang } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
 import { cn } from "@/lib/utils";
-import { Brand } from "@/components/app/brand";
+import { Brand, Wordmark } from "@/components/app/brand";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { setTheme, THEME_ICONS, useTheme, type Theme } from "@/components/theme";
@@ -49,9 +49,13 @@ export function SiteHeader() {
   }, []);
   const l = ui(lang);
   return (
-    <header className={cn("sticky top-0 z-30 border-b bg-paper transition-colors", scrolled ? "border-border" : "border-transparent")}>
-      <div className="mx-auto flex h-16 max-w-[90rem] items-center justify-between gap-1 px-3 sm:px-6">
-        <Brand />
+    // Phones and tablets: the wordmark, the two places people go and a menu.
+    // Laptops get the diary's sidebar instead (SiteSidebar).
+    <header className={cn("sticky top-0 z-30 border-b bg-paper transition-colors lg:hidden", scrolled ? "border-border" : "border-transparent")}>
+      <div className="mx-auto flex h-16 max-w-[90rem] items-center justify-between gap-1 px-4 sm:px-6">
+        <Link href="/" aria-label="Tareekh, home" className="flex min-h-11 items-center rounded-lg outline-offset-4">
+          <Wordmark />
+        </Link>
         <nav className="flex items-center gap-0.5 sm:gap-1" aria-label={l.mainNav} lang={lang}>
           <NavLink href="/cases" active={path === "/cases"} icon={<FolderOpen aria-hidden />}>
             {l.myCases}
@@ -89,6 +93,120 @@ export function SiteHeader() {
   );
 }
 
+const SIDE_LINKS = [
+  { href: "/", icon: Mic, key: "newQuestion" },
+  { href: "/cases", icon: FolderOpen, key: "myCases" },
+  { href: "/help", icon: BookOpen, key: "legalHelp" },
+  { href: "/how-it-works", icon: Info, key: "howItWorks" },
+] as const;
+
+function sideActive(path: string, href: string) {
+  if (href === "/") return path === "/";
+  if (href === "/cases") return path === "/cases" || path.startsWith("/cases/") || path.startsWith("/case/");
+  return path === href || path.startsWith(`${href}/`);
+}
+
+/**
+ * Laptops: the diary's left page. The wordmark, the four places to go, and at
+ * the foot the theme (named, not iconic) and the way to the operator console.
+ */
+export function SiteSidebar() {
+  const lang = useAppLang();
+  const path = usePathname();
+  const l = ui(lang);
+  return (
+    <aside className="sticky top-0 hidden h-dvh w-[16.5rem] shrink-0 flex-col border-r bg-sheet lg:flex" lang={lang}>
+      <div className="px-5 pt-6 pb-7">
+        <Brand />
+      </div>
+      <nav aria-label={l.mainNav} className="px-3">
+        <ul className="space-y-1">
+          {SIDE_LINKS.map((item) => {
+            const active = sideActive(path, item.href);
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "press flex h-11 items-center gap-3 rounded-lg px-3 text-[0.9375rem] text-ink/80 hover:bg-ledger/70 hover:text-ink",
+                    active && "bg-forest-soft font-medium text-forest hover:bg-forest-soft hover:text-forest",
+                  )}
+                >
+                  <item.icon className="size-[1.15rem] shrink-0" aria-hidden />
+                  {l[item.key]}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      <div className="mt-auto space-y-3 px-4 pb-5">
+        <ThemeWords labels={{ theme: l.theme, light: l.themeLight, dark: l.themeDark, system: l.themeSystem }} />
+        <Link href="/console" className="flex h-10 items-center gap-2.5 rounded-lg px-2 text-[0.9375rem] text-ink/80 hover:bg-ledger/70 hover:text-ink">
+          <Lock className="size-4 shrink-0" aria-hidden /> {l.console}
+        </Link>
+      </div>
+    </aside>
+  );
+}
+
+/** Light, dark or the device's choice, named in words: the sidebar's three segments. */
+function ThemeWords({ labels }: { labels: { theme: string } & Record<Theme, string> }) {
+  const { theme } = useTheme();
+  return (
+    <div role="radiogroup" aria-label={labels.theme} className="grid grid-cols-3 gap-1 rounded-lg bg-ledger p-1">
+      {(["light", "dark", "system"] as const).map((t) => (
+        <button
+          key={t}
+          type="button"
+          role="radio"
+          aria-checked={theme === t}
+          aria-label={labels[t]}
+          onClick={() => setTheme(t)}
+          className={cn("press h-8 truncate rounded-md px-1 text-[0.8125rem] text-ink2 hover:text-ink", theme === t && "bg-sheet font-medium text-ink shadow-soft")}
+        >
+          {t === "system" ? "Auto" : labels[t]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Phones, away from the home screen: a floating dock in the thumb zone with
+ * the diary, the mic (back to asking) and your cases. The home screen has its
+ * own mic in the input bar, so the dock stays off there.
+ */
+export function MobileDock() {
+  const lang = useAppLang();
+  const path = usePathname();
+  const l = ui(lang);
+  if (path === "/") return null;
+  const casesActive = sideActive(path, "/cases");
+  return (
+    <nav aria-label={l.mainNav} lang={lang} className="pointer-events-none sticky bottom-0 z-30 flex justify-center px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.9rem)] lg:hidden">
+      <div className="pointer-events-auto flex items-center gap-2 rounded-full border bg-sheet/95 p-1.5 shadow-float backdrop-blur">
+        <Link href="/" className="press flex h-14 w-20 flex-col items-center justify-center gap-0.5 rounded-full text-[0.75rem] text-ink2 hover:text-ink">
+          <BookOpen className="size-5" aria-hidden />
+          {l.newQuestion}
+        </Link>
+        <Link href="/" aria-label={l.tapToSpeak} className="press grid size-[3.75rem] place-items-center rounded-full bg-forest text-on-forest shadow-soft">
+          <Mic className="size-6" aria-hidden />
+        </Link>
+        <Link
+          href="/cases"
+          aria-current={casesActive ? "page" : undefined}
+          className={cn("press flex h-14 w-20 flex-col items-center justify-center gap-0.5 rounded-full text-[0.75rem] text-ink2 hover:text-ink", casesActive && "font-medium text-ink")}
+        >
+          <BriefcaseBusiness className="size-5" aria-hidden />
+          {l.myCases}
+        </Link>
+      </div>
+    </nav>
+  );
+}
+
 // On narrow phones the two links show as icons; the label stays as their name.
 function NavLink({ href, children, icon, active }: { href: string; children: React.ReactNode; icon: React.ReactNode; active?: boolean }) {
   return (
@@ -96,8 +214,8 @@ function NavLink({ href, children, icon, active }: { href: string; children: Rea
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "press inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 min-[420px]:px-3.5 text-[0.95rem] font-medium whitespace-nowrap text-ink/80 hover:bg-ink/5 hover:text-ink [&_svg]:size-[1.15rem]",
-        active && "bg-ink/[0.06] text-ink",
+        "press inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 min-[420px]:px-3.5 text-[0.95rem] font-medium whitespace-nowrap text-ink/80 hover:bg-ledger/70 hover:text-ink [&_svg]:size-[1.15rem]",
+        active && "bg-forest-soft text-forest",
       )}
     >
       <span className="text-muted-foreground min-[420px]:hidden">{icon}</span>
@@ -147,9 +265,11 @@ export function SiteFooter() {
   const l = ui(lang);
   if (path === "/") return null;
   return (
-    <footer className="border-t py-6 text-sm text-muted-foreground" lang={lang}>
-      <div className="mx-auto flex max-w-[90rem] flex-wrap justify-between gap-3 px-4 sm:px-6">
-        <p>{l.disclaimer}</p>
+    <footer className="border-t border-rule py-6 text-sm text-ink2" lang={lang}>
+      <div className="mx-auto flex max-w-[90rem] flex-wrap justify-between gap-3 px-4 sm:px-6 lg:px-10">
+        <p className="flex items-start gap-2">
+          <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden /> {l.disclaimer}
+        </p>
         <p>
           {l.legalHelp}:{" "}
           <a href="tel:15100" className="tnum font-semibold text-seal hover:underline">

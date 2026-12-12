@@ -656,7 +656,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       <section aria-label={l.conversation} className={cn("relative mx-auto flex w-full max-w-[46rem] min-w-0 flex-1 flex-col", !started && "lg:justify-center")}>
         {(started || chats.length > 0) && (
           // Older chats, and a new one: always one tap away, just under the header.
-          <div className={cn("z-10 -mx-1 flex items-center justify-between gap-2 px-1 py-2", started ? "sticky top-16 bg-paper" : "lg:absolute lg:inset-x-0 lg:top-2")}>
+          <div className={cn("z-10 -mx-1 flex items-center justify-between gap-2 px-1 py-2", started ? "sticky top-[var(--header-h)] bg-paper" : "lg:absolute lg:inset-x-0 lg:top-2")}>
             <button
               type="button"
               onClick={() => {
@@ -832,7 +832,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
 
       {/* Wide screens: the full case file stays open beside the conversation. */}
       {shownCard && (
-        <aside aria-label={l.caseFile} className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-[30rem] shrink-0 overflow-y-auto py-6 [scrollbar-width:thin] 2xl:block">
+        <aside aria-label={l.caseFile} className="sticky top-[var(--header-h)] hidden h-[calc(100dvh-var(--header-h))] w-[30rem] shrink-0 overflow-y-auto py-6 [scrollbar-width:thin] 2xl:block">
           <CaseFile key={shownCard.cnr + shownCard.next?.date} card={shownCard} lang={caseTurn.lang} onSay={sayChip} />
         </aside>
       )}

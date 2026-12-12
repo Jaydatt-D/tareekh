@@ -28,7 +28,7 @@ export function ConsoleLogin() {
     <div className="grid min-h-dvh place-items-center bg-paper px-4" lang="en">
       <div className="w-full max-w-sm">
         <div className="flex justify-center">
-          <Brand href="/" sub="Console" />
+          <Brand href="/" sub="Operator console" />
         </div>
         <form onSubmit={submit} className="mt-6 rounded-xl border bg-card p-6 shadow-float">
           <span className="grid size-10 place-items-center rounded-xl bg-stamp-soft text-stamp">
