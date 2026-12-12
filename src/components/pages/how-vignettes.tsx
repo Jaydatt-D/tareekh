@@ -90,7 +90,7 @@ export function DateVignette() {
           <BellRing className="size-3.5" />
         </span>
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-ink">Reminder · WhatsApp</p>
+          <p className="text-xs font-semibold text-ink">Reminder · Telegram</p>
           <p className="text-xs text-ink2">Your hearing is on Wed 14 Jan, Civil Court, Patna.</p>
         </div>
       </div>

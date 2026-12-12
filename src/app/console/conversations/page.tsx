@@ -25,8 +25,6 @@ const STEPS = [
 const CHANNELS = [
   { key: "", label: "All" },
   { key: "web", label: "Web" },
-  { key: "whatsapp", label: "WhatsApp" },
-  { key: "voice", label: "Phone" },
   { key: "telegram", label: "Telegram" },
 ] as const;
 const CHANNEL_NAME: Record<string, string> = { web: "Web", whatsapp: "WhatsApp", voice: "Phone call", telegram: "Telegram" };

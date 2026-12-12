@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "How it works" };
 const STEPS = [
   { title: "Speak", caption: "Names, the court or the CNR, or a photo of a court paper. Any of ten languages.", Vignette: SpeakVignette },
   { title: "Say yes", caption: "Tareekh reads back the case it found. Only after your yes does it answer.", Vignette: CheckVignette },
-  { title: "Hear the date", caption: "Your next date, spoken. A reminder two days before, on WhatsApp, a call or Telegram.", Vignette: DateVignette },
+  { title: "Hear the date", caption: "Your next date, spoken. A reminder on Telegram two days before.", Vignette: DateVignette },
 ];
 
 const TRUST = [

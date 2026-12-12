@@ -38,6 +38,10 @@ export type Phrases = {
   remindOffer: string;
   /** On the web, linked to Telegram: reminders would go to the chat. */
   remindOfferTelegram: string;
+  /** Reminders come on Telegram, and this phone isn't linked yet: the link is shown under this. */
+  connectTelegram: string;
+  /** On Telegram, for a family member: reminders come to this chat (no phone numbers). */
+  familyOnTelegram: string;
   /** Linking the app and the Telegram chat. */
   linkConfirm: string;
   linked: string;
@@ -132,6 +136,8 @@ const BASE: Record<BaseLang, Phrases> = {
     historyList: (n) => `आपने ये केस पूछे थे (${n}). केस: एक चुनिए।`,
     historyEmpty: "अभी तक आपने कोई केस नहीं पूछा। पक्षों के नाम, CNR या कोर्ट के कागज़ की फ़ोटो भेजिए।",
     remindOfferTelegram: "क्या तारीख़ से दो दिन पहले आपके Telegram पर याद दिला दूँ? हाँ बोलिए, या कुछ और पूछिए।",
+    connectTelegram: "रिमाइंडर Telegram पर आते हैं। नीचे Telegram से जोड़िए, फिर मुझसे दोबारा याद दिलाने को कहिए।",
+    familyOnTelegram: "रिमाइंडर इसी Telegram चैट पर आते हैं। आप इन्हें परिवार को आगे भेज सकते हैं, या वे अपने Telegram पर Tareekh खोलकर यही केस जोड़ लें।",
     linked: "Tareekh ऐप से जुड़ गया ✓ अब ऐप और यहाँ एक ही बातचीत चलेगी।",
     linkFinishInApp: "बस एक क़दम: अब Tareekh ऐप में हाँ दबाइए, तभी जुड़ाव पूरा होगा।",
     linkDeclined: "ऐप में मना किया गया, इसलिए यह चैट नहीं जुड़ी।",
@@ -205,6 +211,8 @@ const BASE: Record<BaseLang, Phrases> = {
     historyList: (n) => `Cases you asked about (${n}). Pick one.`,
     historyEmpty: "You haven't asked about a case yet. Send the party names, the CNR, or a photo of a court paper.",
     remindOfferTelegram: "Shall I remind you on Telegram two days before the date? Say yes, or ask something else.",
+    connectTelegram: "Reminders come on Telegram. Connect Telegram below, then ask me again to remind you.",
+    familyOnTelegram: "Reminders come to this Telegram chat. You can forward them to your family, or they can open Tareekh on their own Telegram and add this case.",
     linked: "Linked to the Tareekh app ✓ The app and this chat are now one conversation.",
     linkFinishInApp: "Almost done: now tap Yes in the Tareekh app to finish linking.",
     linkDeclined: "The app said no, so this chat was not linked.",
@@ -278,6 +286,8 @@ const BASE: Record<BaseLang, Phrases> = {
     historyList: (n) => `तुम्ही विचारलेले केस (${n}). एक निवडा.`,
     historyEmpty: "तुम्ही अजून कोणताही केस विचारलेला नाही. पक्षांची नावे, CNR किंवा कोर्टाच्या कागदाचा फोटो पाठवा.",
     remindOfferTelegram: "तारखेच्या दोन दिवस आधी तुमच्या Telegram वर आठवण करून देऊ का? हो म्हणा, किंवा दुसरे काही विचारा.",
+    connectTelegram: "आठवणी Telegram वर येतात. खाली Telegram जोडा, मग मला पुन्हा आठवण करून द्यायला सांगा.",
+    familyOnTelegram: "आठवणी याच Telegram चॅटवर येतात. तुम्ही त्या कुटुंबाला पुढे पाठवू शकता, किंवा ते त्यांच्या Telegram वर Tareekh उघडून हा केस जोडू शकतात.",
     linked: "Tareekh ॲपशी जोडले ✓ आता ॲप आणि हे चॅट एकच संवाद आहे.",
     linkFinishInApp: "जवळजवळ झाले: आता Tareekh ॲपमध्ये हो दाबा, मगच जोडणी पूर्ण होईल.",
     linkDeclined: "ॲपमध्ये नकार दिला, म्हणून हे चॅट जोडले नाही.",
@@ -351,6 +361,8 @@ const BASE: Record<BaseLang, Phrases> = {
     historyList: (n) => `আপনি যে মামলাগুলি জিজ্ঞেস করেছিলেন (${n}). একটি বেছে নিন।`,
     historyEmpty: "আপনি এখনও কোনো মামলা জিজ্ঞেস করেননি। পক্ষদের নাম, CNR বা আদালতের কাগজের ছবি পাঠান।",
     remindOfferTelegram: "তারিখের দুদিন আগে আপনার Telegram-এ মনে করিয়ে দেব? হ্যাঁ বলুন, অথবা অন্য কিছু জিজ্ঞেস করুন।",
+    connectTelegram: "রিমাইন্ডার Telegram-এ আসে। নিচে Telegram যুক্ত করুন, তারপর আবার মনে করিয়ে দিতে বলুন।",
+    familyOnTelegram: "রিমাইন্ডার এই Telegram চ্যাটেই আসে। আপনি পরিবারকে ফরওয়ার্ড করতে পারেন, বা তাঁরা নিজের Telegram-এ Tareekh খুলে এই মামলা যোগ করতে পারেন।",
     linked: "Tareekh অ্যাপের সঙ্গে যুক্ত হল ✓ এখন অ্যাপ আর এই চ্যাট একই কথোপকথন।",
     linkFinishInApp: "প্রায় হয়ে গেছে: এবার Tareekh অ্যাপে হ্যাঁ চাপুন, তবেই যুক্ত হবে।",
     linkDeclined: "অ্যাপে না বলা হয়েছে, তাই এই চ্যাট যুক্ত হয়নি।",
@@ -424,6 +436,8 @@ const BASE: Record<BaseLang, Phrases> = {
     historyList: (n) => `நீங்கள் கேட்ட வழக்குகள் (${n}). ஒன்றைத் தேர்ந்தெடுங்கள்.`,
     historyEmpty: "நீங்கள் இன்னும் எந்த வழக்கையும் கேட்கவில்லை. தரப்பினர் பெயர்கள், CNR அல்லது நீதிமன்றக் காகிதத்தின் புகைப்படத்தை அனுப்புங்கள்.",
     remindOfferTelegram: "தேதிக்கு இரண்டு நாள் முன்பு உங்கள் Telegram-இல் நினைவூட்டட்டுமா? ஆம் என்று சொல்லுங்கள், அல்லது வேறு ஏதாவது கேளுங்கள்.",
+    connectTelegram: "நினைவூட்டல்கள் Telegram-இல் வரும். கீழே Telegram-ஐ இணைத்து, பிறகு மீண்டும் நினைவூட்டச் சொல்லுங்கள்.",
+    familyOnTelegram: "நினைவூட்டல்கள் இந்த Telegram உரையாடலுக்கே வரும். அவற்றை குடும்பத்தினருக்கு அனுப்பலாம், அல்லது அவர்கள் தங்கள் Telegram-இல் Tareekh-ஐத் திறந்து இந்த வழக்கைச் சேர்க்கலாம்.",
     linked: "Tareekh செயலியுடன் இணைந்தது ✓ இனி செயலியும் இந்த அரட்டையும் ஒரே உரையாடல்.",
     linkFinishInApp: "கிட்டத்தட்ட முடிந்தது: இணைப்பை முடிக்க இப்போது Tareekh செயலியில் ஆம் அழுத்துங்கள்.",
     linkDeclined: "செயலியில் வேண்டாம் என்று சொல்லப்பட்டது, அதனால் இந்த அரட்டை இணைக்கப்படவில்லை.",

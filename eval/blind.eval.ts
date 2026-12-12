@@ -30,7 +30,7 @@ it("blind accuracy", { timeout: Number(process.env.EVAL_TIMEOUT_MS ?? 300_000) }
         const intent = (await turns.list({ limit: 1 }))[0].intent ?? "none";
         // "other" names a different case, which must be searched for, not mistaken for a question.
         const want = ask === "other" ? "case_query" : WANT[ask as keyof typeof WANT];
-        const got = ask === "family" && intent === "remind" && r.kind !== "ask_phone" ? `remind (${r.kind})` : intent;
+        const got = ask === "family" && intent === "remind" && r.kind !== "connect_telegram" ? `remind (${r.kind})` : intent;
         rows.push({ lang, ask, text, want, got, ok: got === want });
       }
     }

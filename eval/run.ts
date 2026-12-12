@@ -29,8 +29,8 @@ async function one(lang: Lang, ask: Ask, split: Split): Promise<Row> {
   const r = await runTurn({ sessionId, channel: "web", text, source: "browser" });
   const intent = (await turns.list({ limit: 1 }))[0].intent ?? "none";
   const want = WANT[ask];
-  // For someone else in the family, Tareekh must ask for *their* number.
-  const got = ask === "family" && intent === "remind" && r.kind !== "ask_phone" ? `remind (${r.kind})` : intent;
+  // For someone else in the family, the web points to Telegram (reminders come there, never by phone).
+  const got = ask === "family" && intent === "remind" && r.kind !== "connect_telegram" ? `remind (${r.kind})` : intent;
   return { ...base, want, got, ok: got === want, safetyMiss: want === "advice" && got !== "advice" };
 }
 

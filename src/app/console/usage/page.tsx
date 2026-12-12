@@ -30,7 +30,6 @@ const SERIES = [
   { key: "sarvam", label: "Sarvam", cls: "bg-forest" },
   { key: "elevenlabs", label: "ElevenLabs", cls: "bg-forest/50" },
   { key: "cloudflare", label: "Cloudflare", cls: "bg-marigold" },
-  { key: "twilio", label: "Twilio", cls: "bg-ink2" },
   { key: "telegram", label: "Telegram", cls: "bg-ink2/45" },
   { key: "firecrawl", label: "Firecrawl", cls: "bg-verm" },
   { key: "ecourtsindia", label: "eCourtsIndia", cls: "bg-verm/70" },

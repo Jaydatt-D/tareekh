@@ -50,6 +50,13 @@ export const caseService = {
    * reminders). Returns null when no source has the case.
    */
   async get(cnr: string, opts: { fresh?: boolean; track?: boolean } = {}): Promise<(CaseLookup & { changes: CaseChange[] }) | null> {
+    // A demo case is never in the court sources: answer it from the demo set at once
+    // (its dates follow today), instead of waiting seconds for paid live lookups to miss.
+    const demo = sampleCases().find((c) => c.cnr === cnr);
+    if (demo) {
+      const changes = await save(demo, Boolean(opts.track));
+      return { record: demo, outdated: false, provider: "sample", changes };
+    }
     const stored = await cases.get(cnr);
     // A live record read in the last few hours is reused: a repeat lookup is instant and costs nothing.
     if (!opts.fresh && stored && stored.record.source.kind === "live" && Date.now() - Date.parse(stored.record.source.observedAt) < config.courts.cacheMs) {
