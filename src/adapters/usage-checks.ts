@@ -24,6 +24,9 @@ export const DASHBOARDS = {
   firecrawl: "https://www.firecrawl.dev/app/usage",
   cloudflare: "https://dash.cloudflare.com/?to=/:account/ai/workers-ai",
   anthropic: "https://console.anthropic.com/settings/usage",
+  groq: "https://console.groq.com/dashboard/usage",
+  gemini: "https://aistudio.google.com/usage",
+  openrouter: "https://openrouter.ai/activity",
   wispr: "https://wisprflow.ai",
   bhashini: "https://bhashini.gov.in/ulca",
 } as const;

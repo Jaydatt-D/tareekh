@@ -404,6 +404,20 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       ALTER TABLE assist_requests ADD COLUMN claimed_by TEXT;
     `,
   },
+  {
+    version: 13,
+    name: "providers the operator switched off",
+    // A paid rung switched off in the console (System page), so a fallback
+    // can be shown live. Every server reads it, so it is in the database.
+    sql: `
+      CREATE TABLE IF NOT EXISTS provider_switches (
+        capability TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        off_at TEXT NOT NULL,
+        PRIMARY KEY (capability, provider)
+      );
+    `,
+  },
 ];
 
 /** SQLite DDL → Postgres DDL. The rest of the schema is portable as written. */
@@ -705,7 +719,7 @@ export function store(): Promise<Store> {
   return g.__tareekhStore;
 }
 
-export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings", "people", "session_links", "link_codes", "case_file", "usage_daily", "case_diary", "my_cases", "lawyers", "lawyer_sessions", "lawyer_invites", "lawyer_share_codes", "lawyer_clients", "case_update_requests", "lawyer_messages"];
+export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings", "people", "session_links", "link_codes", "case_file", "usage_daily", "case_diary", "my_cases", "lawyers", "lawyer_sessions", "lawyer_invites", "lawyer_share_codes", "lawyer_clients", "case_update_requests", "lawyer_messages", "provider_switches"];
 const gt = globalThis as unknown as { __tareekhTestPg?: Promise<Store> };
 
 /**

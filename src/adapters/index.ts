@@ -14,10 +14,12 @@ import { STT_PROVIDERS } from "@/adapters/stt/providers";
 import { TTS_PROVIDERS } from "@/adapters/tts/providers";
 import { anthropicLlm } from "@/adapters/llm/anthropic";
 import { cloudflareLlm } from "@/adapters/llm/cloudflare";
+import { HOSTED_LLMS } from "@/adapters/llm/hosted";
 import { COURT_PROVIDERS } from "@/adapters/courts/providers";
 import { twilioMessaging } from "@/adapters/messaging/twilio";
 import { chatIdOf, telegram, type TelegramButton } from "@/adapters/messaging/telegram";
 import { audioStore } from "@/platform/repositories/audio";
+import { syncSwitches } from "@/platform/repositories/provider-switches";
 import { usage } from "@/platform/repositories/usage";
 import { bhashiniConfigured } from "@/adapters/speech/bhashini";
 import { clipExpiry } from "@/core/speech/fixed-phrases";
@@ -40,6 +42,7 @@ registerProvider({ id: "elevenlabs", label: "ElevenLabs voices", capability: "tt
 registerProvider({ id: "browser", label: "Browser voice", capability: "tts", keys: [], free: true, configured: () => true });
 
 registerProvider({ id: "cloudflare", label: "Free models (Cloudflare Workers AI)", capability: "llm", keys: ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"], configured: () => config.cloudflare.configured, docs: "https://developers.cloudflare.com/workers-ai/" });
+for (const h of HOSTED_LLMS) registerProvider({ id: h.provider.id, label: h.label, capability: "llm", keys: [h.keys], configured: () => h.settings().configured, docs: h.docs });
 registerProvider({ id: "anthropic", label: `Claude (${config.anthropic.model})`, capability: "llm", keys: ["ANTHROPIC_API_KEY"], configured: () => Boolean(config.anthropic.apiKey), docs: "https://docs.claude.com" });
 registerProvider({ id: "rules", label: "Rules + templates (Legal Lexicon)", capability: "llm", keys: [], free: true, configured: () => true });
 
@@ -60,7 +63,7 @@ export const LADDER_ORDER = {
   get tts() {
     return [...config.ladders.tts.filter((id) => TTS_PROVIDERS.some((p) => p.id === id)), "browser"];
   },
-  llm: ["cloudflare", "anthropic", "rules"],
+  llm: ["cloudflare", ...HOSTED_LLMS.map((h) => h.provider.id), "anthropic", "rules"],
   courts: ["ecourts-http", "firecrawl", "cache", "sample"],
   messaging: ["telegram", "twilio-whatsapp", "twilio-voice", "outbox"],
 };
@@ -86,6 +89,7 @@ export const speech = {
     const wav16k = (await toWav16k(audio.data)) ?? (/wav/.test(audio.mimeType) ? audio.data : undefined);
     if (wav16k && !wavHasAudio(wav16k)) return null;
     const input: AudioInput = { ...audio, wav16k };
+    await syncSwitches();
     const order = LADDER_ORDER.stt.filter((id) => id !== "browser");
     return runHedged("stt", order, (id, signal) => STT_PROVIDERS.find((p) => p.id === id)!.transcribe(input, { ...opts, signal }), config.patience.stt);
   },
@@ -108,6 +112,7 @@ export const speech = {
     if (started) return started;
     const make = async (): Promise<Spoken | null> => {
       const order = LADDER_ORDER.tts.filter((p) => p !== "browser");
+      await syncSwitches();
       const res = await runHedged("tts", order, (pid, signal) => TTS_PROVIDERS.find((p) => p.id === pid)!.synthesize(clean, lang, signal), config.patience.tts);
       if (!res) return null;
       // In the database, not on local disk: any web server can then serve it.
@@ -147,15 +152,17 @@ function registryConfigured(cap: "stt" | "tts", id: string): boolean {
 /** photo = read a court paper. Explaining what it says is "explain". */
 export type LlmJob = "photo" | "understand" | "explain";
 
-/** The providers that may do a job, in order: free models on Cloudflare, then Claude. */
+/** The providers that may do a job, in order: free models on Cloudflare, Groq, Gemini and OpenRouter, then Claude. */
 function llmFor(job: LlmJob): LlmProvider[] {
   const out: LlmProvider[] = [];
   if (config.cloudflare.configured && config.cloudflare.use.includes(job)) out.push(cloudflareLlm);
+  for (const h of HOSTED_LLMS) if (h.settings().configured && h.settings().use.includes(job)) out.push(h.provider);
   if (config.anthropic.apiKey) out.push(anthropicLlm);
   return out;
 }
 
 async function runLlm<T extends object>(job: LlmJob, call: (p: LlmProvider) => Promise<T | null>): Promise<(T & { provider?: string }) | null> {
+  await syncSwitches();
   const providers = llmFor(job);
   const r = await runLadder("llm", providers.map((p) => p.id), (id) => call(providers.find((p) => p.id === id)!));
   return r ? { ...r.value, provider: r.provider } : null;
@@ -198,6 +205,7 @@ export const courtData = {
    * found".
    */
   async fetch(cnr: string): Promise<{ record: CaseRecord | null; provider?: string; unreachable: boolean }> {
+    await syncSwitches();
     const live = COURT_PROVIDERS.filter((p) => p.id !== "sample");
     let unreachable = live.some((p) => isConfigured("courts", p.id) && isOpen("courts", p.id));
     const res = await runLadder("courts", live.map((p) => p.id), async (id) => {

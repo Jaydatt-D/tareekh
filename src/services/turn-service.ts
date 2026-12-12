@@ -10,7 +10,7 @@ import crypto from "node:crypto";
 import { llm, speech } from "@/adapters";
 import { AppError } from "@/platform/errors";
 import { config } from "@/platform/config";
-import { log, setSessionInContext } from "@/platform/logger";
+import { currentContext, log, setSessionInContext, type Fallback } from "@/platform/logger";
 import { assist } from "@/platform/repositories/assist";
 import { deliveryChannelFor, subscriptions } from "@/platform/repositories/outbox";
 import { sessions } from "@/platform/repositories/sessions";
@@ -150,7 +150,7 @@ export type TurnResult = {
   /** The general-advice note: shown small under the reply, not in it (a call speaks it). */
   footnote?: string;
   expectsReply: boolean;
-  meta: { requestId?: string; understoodBy: string; groundedBy?: string; guardReasons?: string[]; providers: TurnProviders; timings: TurnTimings };
+  meta: { requestId?: string; understoodBy: string; groundedBy?: string; guardReasons?: string[]; providers: TurnProviders; timings: TurnTimings; /** Backups used on this turn: a later rung answered (registry.ts). */ fallbacks?: Fallback[] };
 };
 
 type Draft = Omit<TurnResult, "speech" | "meta" | "lang" | "transcript"> & { groundedBy?: string; guardReasons?: string[]; /** "Say that again": the same words, not reworded. */ verbatim?: boolean };
@@ -857,6 +857,8 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   const timings: TurnTimings = {};
   const providers: TurnProviders = {};
   setSessionInContext(hashSession(input.sessionId));
+  const ctx = currentContext();
+  if (ctx) ctx.fallbacks = [];
   enforce(`turn:${input.sessionId}`, LIMITS.turnPerSession);
   // A browser never reaches a Telegram, WhatsApp or call conversation by
   // naming it; only a link made with a one-time code joins them.
@@ -1126,6 +1128,7 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
       guardReasons: final.guardReasons,
       providers,
       timings,
+      ...(ctx?.fallbacks?.length ? { fallbacks: ctx.fallbacks } : {}),
     },
   };
   delete (result as Partial<Draft>).groundedBy;

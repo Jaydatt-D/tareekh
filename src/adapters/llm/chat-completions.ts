@@ -45,8 +45,8 @@ export type ChatEndpoint = {
   headers(): Record<string, string>;
   /** Tried in order. */
   models(): string[];
-  /** Options the service understands beyond the standard ones. */
-  extra?: Record<string, unknown>;
+  /** Options the service understands beyond the standard ones; a function when they depend on the model. */
+  extra?: Record<string, unknown> | ((model: string) => Record<string, unknown> | undefined);
   /** Sends the request itself, e.g. trying several accounts in turn; plain fetch to url() otherwise. */
   send?(body: string, signal: AbortSignal): Promise<Response>;
 };
@@ -86,7 +86,7 @@ async function askModel<S extends z.ZodObject>(ep: ChatEndpoint, model: string, 
     ],
     temperature: sampling.temperature,
     max_tokens: sampling.maxTokens,
-    ...ep.extra,
+    ...(typeof ep.extra === "function" ? ep.extra(model) : ep.extra),
   });
   const res = ep.send
     ? await ep.send(payload, signal)
