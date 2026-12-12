@@ -160,7 +160,8 @@ export function CaseFileTab({
         )}
       </div>
 
-      <aside className="min-w-0 space-y-5 lg:sticky lg:top-6">
+      {/* Long words in some languages wrap rather than push a small phone sideways. */}
+      <aside className="min-w-0 space-y-5 [overflow-wrap:anywhere] lg:sticky lg:top-6">
         <Card>
           <Journey
             steps={card.journey.steps}

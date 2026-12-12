@@ -119,7 +119,7 @@ export function Journey({
                   aria-expanded={shown}
                   className="press -ml-1.5 flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-1.5 text-left hover:bg-ledger/60"
                 >
-                  <span className={cn("leading-snug", state === "current" ? "font-semibold text-ink" : state === "done" ? "text-ink/80" : "text-ink2")}>
+                  <span className={cn("min-w-0 leading-snug [overflow-wrap:anywhere]", state === "current" ? "font-semibold text-ink" : state === "done" ? "text-ink/80" : "text-ink2")}>
                     {s.name}
                     {state === "current" && words && (
                       <span className="ml-2 inline-block rounded-full bg-marigold px-2 py-0.5 align-middle font-mono text-[0.6875rem] text-on-marigold uppercase">{byYou ? words.movedByYou : words.here}</span>
