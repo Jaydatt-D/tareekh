@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils";
 
 const TABS = ["hearings", "update", "lawyer", "rules", "sources"] as const;
 type Tab = (typeof TABS)[number];
-const trigger = "h-auto min-h-9 rounded-md px-4 py-1.5 whitespace-normal sm:whitespace-nowrap text-muted-foreground data-[state=active]:text-ink";
+const trigger = "h-auto min-h-11 flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 py-2 whitespace-normal text-ink2 shadow-none hover:text-ink data-[state=active]:border-forest data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-ink data-[state=active]:shadow-none dark:data-[state=active]:border-forest dark:data-[state=active]:bg-transparent sm:whitespace-nowrap";
 
 export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang: Lang; tab?: string }) {
   const [card, setCardOnly] = useState(initial);
@@ -104,7 +104,7 @@ export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang:
       <CaseFile card={card} lang={lang} showOpenLink={false} showTimeline={false} onSetStage={setStage} />
 
       <Tabs value={active} onValueChange={(v) => setActive(v as Tab)} className="min-w-0 gap-4">
-        <TabsList className="min-h-11 w-full flex-wrap justify-start rounded-lg p-1 group-data-[orientation=horizontal]/tabs:h-auto sm:w-fit">
+        <TabsList className="min-h-11 w-full flex-wrap justify-start gap-x-6 rounded-none border-b border-rule bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto">
           <TabsTrigger value="hearings" className={trigger}>
             <ListOrdered aria-hidden /> {w.timeline} <span className="tnum text-muted-foreground">{card.timeline.length}</span>
           </TabsTrigger>
@@ -124,18 +124,18 @@ export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang:
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="hearings" className="enter rounded-xl border bg-card p-5 shadow-soft">
+        <TabsContent value="hearings" className="enter rounded-2xl border bg-sheet p-5">
           <CaseTimeline items={card.timeline} words={w} onRemove={remove} />
         </TabsContent>
 
-        <TabsContent value="update" id="update" className="enter rounded-xl border bg-card p-5 shadow-soft">
+        <TabsContent value="update" id="update" className="enter rounded-2xl border bg-sheet p-5">
           <UpdateCase key={editing?.id ?? "new"} card={card} lang={lang} onCard={setCard} editing={editing} onDoneEditing={() => setEditing(undefined)} />
           {card.diary.length > 0 && (
             <div className="mt-6 border-t pt-4">
-              <h3 className="text-sm font-medium text-muted-foreground">{m.updates}</h3>
+              <h3 className="label">{m.updates}</h3>
               <ul className="mt-2 divide-y">
                 {card.diary.map((e) => (
-                  <li key={e.id} className={cn("flex items-start justify-between gap-3 py-2.5 text-[0.95rem]", editing?.id === e.id && "-mx-2 rounded-lg bg-stamp-soft/60 px-2")}>
+                  <li key={e.id} className={cn("flex items-start justify-between gap-3 py-2.5 text-[0.95rem]", editing?.id === e.id && "-mx-2 rounded-lg bg-forest-soft/60 px-2")}>
                     <span className="min-w-0 [overflow-wrap:anywhere]">
                       <span className="tnum font-semibold">{e.label}</span>
                       {e.stageName && <span> · {e.stageName}</span>}
@@ -158,7 +158,7 @@ export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang:
                       <button type="button" onClick={() => {
                           setEditing(e);
                           document.getElementById("update")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                        }} className="press h-9 rounded-lg px-2.5 text-sm font-medium text-stamp hover:bg-stamp-soft">
+                        }} className="press h-9 rounded-lg px-2.5 text-sm font-medium text-forest hover:bg-forest-soft">
                         {m.edit}
                       </button>
                       <button type="button" onClick={() => remove(e.id)} className="press h-9 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink">
@@ -172,23 +172,23 @@ export function CaseWorkspace({ initial, lang, tab }: { initial: CaseCard; lang:
           )}
         </TabsContent>
 
-        <TabsContent value="lawyer" className="enter rounded-xl border bg-card p-5 shadow-soft">
+        <TabsContent value="lawyer" className="enter rounded-2xl border bg-sheet p-5">
           <LawyerPanel lang={lang} view={lawyer.view} post={lawyer.post} onAccepted={() => {
               setReload((n) => n + 1);
               router.refresh();
             }} />
         </TabsContent>
 
-        <TabsContent value="rules" className="enter rounded-xl border bg-card p-5 shadow-soft">
+        <TabsContent value="rules" className="enter rounded-2xl border bg-sheet p-5">
           <GeneralRules lang={lang} />
         </TabsContent>
 
-        <TabsContent value="sources" className="enter rounded-xl border bg-card p-5 shadow-soft">
+        <TabsContent value="sources" className="enter rounded-2xl border bg-sheet p-5">
           <p className="text-sm text-muted-foreground">{fl.note}</p>
           <dl className="mt-4 divide-y text-sm [overflow-wrap:anywhere]">
             {facts.map((f) => (
               <div key={f.id} className="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[11rem_minmax(0,1fr)]">
-                <dt className="text-muted-foreground">{fl.label(f.key)}</dt>
+                <dt className="label self-center">{fl.label(f.key)}</dt>
                 <dd className="text-ink">{f.spoken}</dd>
               </div>
             ))}

@@ -1,7 +1,8 @@
 "use client";
 
-// My cases: each case as a row led by the same date tile the conversation
-// uses, newest first. The ones looked up on this phone, plus the
+// My cases, as the diary's index: each case as a card (its CNR in the mono
+// hand, its name in the serif, the next date at the foot), newest first, and
+// beside them a month of the calendar with the hearing dates marked. The ones looked up on this phone, plus the
 // person's case file on the server: cases found from Telegram once linked,
 // and cases kept from a paper or a description (not checked with the court).
 
@@ -11,7 +12,8 @@ import { ChevronRight, FilePlus2, FolderOpen, LoaderCircle, Mic, Plus, Trash2, U
 import { toast } from "sonner";
 import { BrandMark } from "@/components/app/brand";
 import { DocLang } from "@/components/app/doc-lang";
-import { DateTile } from "@/components/app/date-tile";
+import { MonthCalendar } from "@/components/app/month-calendar";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Lang } from "@/core/domain/types";
@@ -116,10 +118,11 @@ export function MyCases() {
   return (
     <div lang={lang}>
       {list && <DocLang lang={lang} />}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[1.75rem] leading-tight font-semibold text-ink sm:text-[2rem]">{l.myCases}</h1>
-          <p role="status" className="mt-1 flex h-5 items-center gap-1.5 text-sm text-muted-foreground">
+          <p className="label tnum h-4">{list && list.length > 0 ? `${list.length} · ${l.myCases}` : ""}</p>
+          <h1 className="display mt-2 text-[2.75rem] leading-none text-ink sm:text-[3.5rem]">{l.myCases}</h1>
+          <p role="status" className="mt-2 flex h-5 items-center gap-1.5 text-sm text-ink2">
             {list && syncing && (
               <span className="enter inline-flex items-center gap-1.5">
                 <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> {l.syncing}
@@ -128,12 +131,12 @@ export function MyCases() {
           </p>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button asChild variant="outline" className="h-10 rounded-lg px-4">
+          <Button asChild className="h-10 rounded-lg bg-forest px-4 text-on-forest hover:bg-forest/90">
             <Link href={`/cases/add?lang=${lang}`}>
               <FilePlus2 aria-hidden /> {MORE[lang].addCta}
             </Link>
           </Button>
-          <Button asChild variant="outline" className="h-10 rounded-lg px-4">
+          <Button asChild variant="outline" className="h-10 rounded-lg bg-sheet px-4">
             <Link href="/">
               <Plus aria-hidden /> {l.newQuestion}
             </Link>
@@ -142,24 +145,24 @@ export function MyCases() {
       </div>
 
       {!list ? (
-        <div className="mt-6 grid gap-3" aria-hidden>
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-[5.5rem] rounded-xl" />
+        <div className="mt-6 grid gap-4 sm:grid-cols-2" aria-hidden>
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-44 rounded-2xl" />
           ))}
         </div>
       ) : list.length === 0 ? (
-        <div className="mt-6 flex flex-col items-center rounded-xl border border-dashed px-6 py-12 text-center">
-          <span className="grid size-14 place-items-center rounded-lg bg-stamp-soft text-stamp">
+        <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed px-6 py-12 text-center">
+          <span className="grid size-14 place-items-center rounded-full bg-forest-soft text-forest">
             <FolderOpen className="size-7" aria-hidden />
           </span>
-          <p className="mt-4 max-w-sm text-[1.05rem] text-ink">{l.emptyCases}</p>
+          <p className="display mt-4 max-w-sm text-[1.6rem] leading-tight text-ink">{l.emptyCases}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <Button asChild className="h-11 rounded-lg px-5">
+            <Button asChild className="h-11 rounded-lg bg-forest px-5 text-on-forest hover:bg-forest/90">
               <Link href="/">
                 <Mic aria-hidden /> {l.tapToSpeak}
               </Link>
             </Button>
-            <Button asChild variant="outline" className="h-11 rounded-lg px-5">
+            <Button asChild variant="outline" className="h-11 rounded-lg bg-sheet px-5">
               <Link href={`/cases/add?lang=${lang}`}>
                 <FilePlus2 aria-hidden /> {MORE[lang].addCta}
               </Link>
@@ -167,61 +170,88 @@ export function MyCases() {
           </div>
         </div>
       ) : (
-        <ul className="mt-6 grid">
-          {list.map((c) => {
-            const cl = l;
-            const days = c.nextDate && today ? Math.round((Date.parse(c.nextDate) - Date.parse(today)) / 86_400_000) : undefined;
-            // A saved date that is already over is not the next date: shown greyed, to check again.
-            const passed = datePassed(c.nextDate, today);
-            return (
-              // A removed case folds away and the rest close the gap smoothly.
-              <li key={c.cnr} className="expand" data-open={!leaving.includes(c.cnr)}>
-                <div className="pb-2.5">
-                <div className="group flex min-w-0 items-center gap-1 rounded-xl border bg-card p-2.5 shadow-soft transition-colors duration-300 hover:border-stamp/40">
-                <Link
-                  // A case kept before it could be opened as a page opens the conversation instead.
-                  href={c.kept && !c.opens ? "/" : `/case/${c.cnr}?lang=${chosen ?? c.lang}`}
-                  className="press flex min-w-0 flex-1 items-center gap-3.5 rounded-lg pr-1"
-                >
-                  <DateTile date={c.nextDate} bcp47={LANGS[lang].bcp47} soon={!passed && days !== undefined && days >= 0 && days <= 1} className={passed ? "bg-muted text-muted-foreground" : undefined} />
-                  <span className="min-w-0 flex-1">
-                    <span lang={c.lang} className="block truncate text-[1.05rem] font-semibold text-ink">{c.title}</span>
-                    <span lang={c.lang} className="block truncate text-sm text-muted-foreground">{c.court}</span>
-                    <span className="mt-1 flex flex-wrap gap-1.5">
+        <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {list.map((c, i) => {
+              const cl = l;
+              const days = c.nextDate && today ? Math.round((Date.parse(c.nextDate) - Date.parse(today)) / 86_400_000) : undefined;
+              // A saved date that is already over is not the next date: shown greyed, to check again.
+              const passed = datePassed(c.nextDate, today);
+              const soon = !passed && days !== undefined && days >= 0 && days <= 7;
+              const when = c.nextDate ? new Intl.DateTimeFormat(LANGS[lang].bcp47, { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(`${c.nextDate}T00:00:00+05:30`)) : undefined;
+              return (
+                // A removed case folds away and the rest close the gap smoothly.
+                <li key={c.cnr} className="expand enter" data-open={!leaving.includes(c.cnr)} style={{ transitionDelay: `${Math.min(i, 6) * 40}ms` }}>
+                  <div className="group relative flex h-full min-w-0 flex-col rounded-2xl border bg-sheet p-5 transition-[border-color,box-shadow] duration-300 hover:border-forest/40 hover:shadow-soft">
+                    <div className="flex items-start justify-between gap-3 pr-9">
                       {c.kept ? (
-                        <Pill tone="amber">{c.kept === "paper" ? cl.fromPaper : cl.asTold}</Pill>
+                        <span className="label truncate">{c.kept === "paper" ? cl.fromPaper : cl.asTold}</span>
                       ) : (
-                        <span className="tnum truncate text-xs text-muted-foreground">CNR {displayCnr(c.cnr)}</span>
+                        <span className="label tnum truncate">CNR {displayCnr(c.cnr)}</span>
                       )}
-                      {passed && <Pill tone="amber">{cl.datePassed}</Pill>}
-                    </span>
-                  </span>
-                  <ChevronRight className="size-5 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5" aria-hidden />
-                </Link>
-                <button
-                  type="button"
-                  aria-label={`${cl.remove}: ${c.title}`}
-                  disabled={removing.includes(c.cnr) || leaving.includes(c.cnr)}
-                  onClick={() => void remove(c)}
-                  className="press grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-tareekh/10 hover:text-tareekh disabled:opacity-50"
-                >
-                  <Trash2 className="size-[1.1rem]" aria-hidden />
-                </button>
-                </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                    </div>
+                    <Link
+                      // A case kept before it could be opened as a page opens the conversation instead.
+                      href={c.kept && !c.opens ? "/" : `/case/${c.cnr}?lang=${chosen ?? c.lang}`}
+                      className="press mt-2 block min-w-0 rounded-lg after:absolute after:inset-0 after:rounded-2xl"
+                    >
+                      <span lang={c.lang} className="display block truncate text-[1.85rem] leading-tight text-ink">
+                        {c.title}
+                      </span>
+                      <span lang={c.lang} className="mt-1 block truncate text-[0.95rem] text-ink2">
+                        {c.court}
+                      </span>
+                    </Link>
+                    <div className="mt-auto flex items-center justify-between gap-3 border-t border-rule pt-3.5 [margin-top:max(1rem,auto)]">
+                      <span className="flex min-w-0 items-center gap-2 text-[0.95rem] font-medium text-ink">
+                        {when ? (
+                          <span className={cn("tnum truncate", passed && "text-ink2 line-through decoration-ink2/40")}>
+                            {cl.nextDate}: {when}
+                          </span>
+                        ) : (
+                          <span className="text-ink2">—</span>
+                        )}
+                        {soon && <span className="stamp-mark stamp-land shrink-0 text-[0.625rem]">{days === 0 ? "•" : `${days}d`}</span>}
+                        {passed && <Pill tone="amber">{cl.datePassed}</Pill>}
+                      </span>
+                      <ChevronRight className="size-5 shrink-0 text-ink2 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`${cl.remove}: ${c.title}`}
+                      disabled={removing.includes(c.cnr) || leaving.includes(c.cnr)}
+                      onClick={() => void remove(c)}
+                      className="press absolute top-3 right-3 z-[1] grid size-9 place-items-center rounded-lg text-ink2 opacity-70 hover:bg-verm-soft hover:text-verm hover:opacity-100 disabled:opacity-40"
+                    >
+                      <Trash2 className="size-4" aria-hidden />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+            <li>
+              <Link
+                href={`/cases/add?lang=${lang}`}
+                className="press flex h-full min-h-44 flex-col items-center justify-center rounded-2xl border border-dashed border-rule p-5 text-center hover:border-forest/50 hover:bg-sheet/60"
+              >
+                <span className="grid size-11 place-items-center rounded-full bg-forest-soft text-forest">
+                  <Plus className="size-5" aria-hidden />
+                </span>
+                <span className="display mt-3 text-[1.5rem] leading-tight text-ink">{MORE[lang].addCta}</span>
+              </Link>
+            </li>
+          </ul>
+          <MonthCalendar dates={list.filter((c) => c.nextDate && !datePassed(c.nextDate, today)).map((c) => ({ date: c.nextDate!, title: c.title }))} today={today} bcp47={LANGS[lang].bcp47} />
+        </div>
       )}
       {list && (
         // A family phone passed to someone else: their own, empty list (asked once, here, before it happens).
-        <div className="mt-8 border-t pt-5">
+        <div className="mt-8 border-t border-rule pt-5">
           <Button ref={newPersonButton} variant="ghost" aria-expanded={asking} onClick={() => setAsking((a) => !a)} className="h-11 rounded-lg px-4 text-ink/80">
             <UserPlus aria-hidden /> {l.newPerson}
           </Button>
           {asking && (
-            <div role="group" aria-label={l.newPerson} className="enter mt-2 rounded-xl border bg-card p-4 shadow-soft">
+            <div role="group" aria-label={l.newPerson} className="enter mt-2 rounded-2xl border bg-sheet p-4">
               <p className="text-[1rem] text-ink">{l.newPersonAsk}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button onClick={startFresh} className="h-11 rounded-lg px-5">
@@ -242,7 +272,7 @@ export function MyCases() {
           )}
         </div>
       )}
-      <p className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+      <p className="label mt-8 flex items-center justify-center gap-2">
         <BrandMark className="size-4" /> {l.tagline}
       </p>
     </div>
@@ -250,5 +280,5 @@ export function MyCases() {
 }
 
 function Pill({ tone, children }: { tone: "amber"; children: React.ReactNode }) {
-  return <span className={tone === "amber" ? "inline-flex rounded-md bg-amber-soft px-2 py-0.5 text-xs font-semibold text-amber-ink" : ""}>{children}</span>;
+  return <span className={tone === "amber" ? "inline-flex shrink-0 rounded-full bg-marigold px-2 py-0.5 font-mono text-[0.625rem] text-on-marigold uppercase" : ""}>{children}</span>;
 }
