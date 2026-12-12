@@ -55,34 +55,22 @@ describe("family reminder by voice (no keys)", () => {
     return s;
   }
 
-  it("asks for the family member's number, then signs them up as family", async () => {
+  it("on the web, a family reminder points to Telegram and sends nothing to a number", async () => {
     const s = await onPatnaCase();
-    const ask = await runTurn({ sessionId: s, channel: "web", text: "meri beti ko bhi yaad dilao", source: "browser" });
-    expect(ask.kind).toBe("ask_phone");
-    expect(ask.text).toBe(phrases("hi").askFamilyPhone);
-
-    // The number is read back before anything is sent to it.
-    const check = await runTurn({ sessionId: s, channel: "web", text: "98765 43210", source: "browser" });
-    expect(check.kind).toBe("confirm_phone");
-    expect(check.text).toBe(phrases("hi").phoneReadBack("98765 43210"));
+    const ask = await runTurn({ sessionId: s, channel: "web", text: "meri beti ko bhi yaad dilao 98765 43210", source: "browser" });
+    expect(ask.kind).toBe("connect_telegram");
+    expect(ask.text).toBe(phrases("hi").connectTelegram);
     expect(await subscriptions.find("BRPT010012342023", "+919876543210")).toBeFalsy();
-    const done = await runTurn({ sessionId: s, channel: "web", text: "haan", source: "browser" });
-    expect(done.kind).toBe("reminder_set");
-    expect(done.text).toContain("परिवार");
-    const sub = await subscriptions.find("BRPT010012342023", "+919876543210");
-    expect(sub?.relation).toBe("family");
-    // Both the reminder and the morning-of message name the case.
-    const queued = (await outbox.list({ limit: 10 })).filter((o) => o.contact === "+919876543210");
-    expect(queued.length).toBe(2);
-    for (const q of queued) expect(q.text).toContain("राम प्रसाद");
+    expect((await outbox.list({ limit: 10 })).filter((o) => o.contact === "+919876543210")).toHaveLength(0);
   });
 
-  it("a family member's number is not kept as the person's own", async () => {
-    const s = await onPatnaCase();
-    await runTurn({ sessionId: s, channel: "web", text: "mere bete ko bhi yaad dilao 9876543210", source: "browser" });
-    // Asking for their own reminder now must ask for their number, not reuse the son's.
-    const own = await runTurn({ sessionId: s, channel: "web", text: "mujhe bhi yaad dilao", source: "browser" });
-    expect(own.kind).toBe("ask_phone");
-    expect(own.text).toBe(phrases("hi").askPhone);
+  it("on Telegram, a family reminder says reminders come to this chat", async () => {
+    const tg = { sessionId: `tg-fam-${Math.random().toString(36).slice(2)}`, channel: "telegram" as const, phone: "tg:5550001" };
+    await runTurn({ ...tg, text: "राम प्रसाद बनाम श्याम लाल पटना", lang: "hi" });
+    await runTurn({ ...tg, action: "yes" });
+    const r = await runTurn({ ...tg, text: "meri beti ko bhi yaad dilao", lang: "hi" });
+    expect(r.kind).toBe("connect_telegram");
+    expect(r.text).toBe(phrases("hi").familyOnTelegram);
+    expect((await subscriptions.all()).filter((x) => x.relation === "family")).toHaveLength(0);
   });
 });

@@ -70,7 +70,8 @@ export const LADDER_ORDER = {
   },
   llm: ["cloudflare", ...HOSTED_LLMS.map((h) => h.provider.id), "anthropic", "meaning", "rules"],
   courts: ["ecourtsindia", "ecourts-http", "firecrawl", "cache", "sample"],
-  messaging: ["telegram", "twilio-whatsapp", "twilio-voice", "outbox"],
+  // Reminders go on Telegram; WhatsApp and calls (Twilio) are not offered.
+  messaging: ["telegram", "outbox"],
 };
 
 // ---------------------------------------------------------------------------

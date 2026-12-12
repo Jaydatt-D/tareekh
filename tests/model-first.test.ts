@@ -74,7 +74,8 @@ describe("the model decides", () => {
     await sessions.save(s);
     model(said({ intent: "other" }));
     const r = await runTurn({ sessionId: "tg-1004", channel: "telegram", text: "9876543210", source: "telegram" });
-    expect(["confirm_phone", "reminder_set"]).toContain(r.kind);
+    // Read as a number (not "other"); on Telegram reminders come to the chat, never to a number.
+    expect(r.kind).toBe("connect_telegram");
   });
 
   it("with the model down, today's rules answer", async () => {

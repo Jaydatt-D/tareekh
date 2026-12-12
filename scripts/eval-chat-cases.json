@@ -19,7 +19,7 @@
   { "say": "tareekh pe tareekh kyun milti hai?", "expect": { "kinds": ["rule", "meaning", "help"], "script": "Latn" } },
   { "say": "agar main date pe nahi gaya to kya hoga?", "expect": { "kinds": ["rule", "advice"], "script": "Latn" } },
   { "say": "reminder band karo", "case": true, "expect": { "kinds": ["reminders_stopped", "confirm_stop"], "script": "Latn" } },
-  { "say": "mujhe hearing se pehle yaad dila dena", "case": true, "expect": { "kinds": ["ask_phone", "reminder_set", "confirm_phone"], "script": "Latn" } },
+  { "say": "mujhe hearing se pehle yaad dila dena", "case": true, "expect": { "kinds": ["connect_telegram", "reminder_set"], "script": "Latn" } },
   { "say": "hello", "expect": { "script": "Latn" } },
   { "say": "namaste", "expect": { "script": "Latn" } },
   { "say": "नमस्ते", "expect": { "script": "Deva" } },

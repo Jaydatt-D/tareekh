@@ -30,8 +30,6 @@ const KEYS: { key: keyof ReturnType<typeof keyStatus>; env: string; what: string
   { key: "firecrawl", env: "FIRECRAWL_API_KEY", what: "Live eCourts case records by CNR" },
   { key: "ecourts", env: "ECOURTS_API_URL", what: "eCourts partner API" },
   { key: "telegram", env: "TELEGRAM_BOT_TOKEN", what: "Telegram bot and reminders" },
-  { key: "twilioWhatsapp", env: "TWILIO_* + TWILIO_WHATSAPP_FROM", what: "WhatsApp bot and reminders" },
-  { key: "twilioVoice", env: "TWILIO_* + TWILIO_VOICE_FROM", what: "Phone line and reminder calls" },
   { key: "consolePassword", env: "CONSOLE_PASSWORD", what: "Protects this console" },
 ];
 

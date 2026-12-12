@@ -43,22 +43,22 @@ test("Telugu: pick the language and finish a conversation in it", async ({ page 
   await expect(page.getByRole("article").last()).toContainText("హైదరాబాద్");
 });
 
-test("case page: plain-words order, hearing-day help, family reminder", async ({ page }) => {
+test("case page: plain-words order, hearing-day help, reminders on Telegram", async ({ page }) => {
   await page.goto("/case/BRPT010012342023?lang=en");
   await expect(page.getByText("On the hearing day").first()).toBeVisible();
   await expect(page.getByText(/court room 4/)).toBeVisible();
   await expect(page.getByText(/cost of ₹500, to be paid to the side that filed the case/)).toBeVisible();
-  await page.getByLabel(/For a family member/).check();
-  await page.locator("#phone").fill("9876543210");
-  await page.getByRole("button", { name: "Remind me" }).last().click();
-  await expect(page.getByRole("status")).toContainText(/family member/);
+  // Reminders come on Telegram: no phone number, WhatsApp or call to choose.
+  await expect(page.getByRole("button", { name: "Continue on Telegram" })).toBeVisible();
+  await expect(page.locator("#phone")).toHaveCount(0);
+  await expect(page.getByText("WhatsApp")).toHaveCount(0);
 });
 
 test("console overview and reminders load", async ({ page }) => {
   await page.goto("/console");
   await expect(page.getByRole("heading").first()).toBeVisible();
   await page.goto("/console/outbox");
-  await expect(page.locator("body")).toContainText(/WhatsApp|simulated|pending/i);
+  await expect(page.locator("body")).toContainText(/Telegram|simulated|pending/i);
 });
 
 test("sample court order: explained with no keys, then its case", async ({ page }) => {

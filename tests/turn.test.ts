@@ -101,31 +101,24 @@ describe("turn service (no keys)", () => {
     expect((await outbox.list({ cnr: "BRPT010012342023" })).length).toBe(2);
   });
 
-  it("asks for a phone number on the web before setting a reminder", async () => {
+  it("on the web, a reminder asks to link Telegram (no phone numbers)", async () => {
     const s = sid();
     await runTurn({ sessionId: s, channel: "web", text: "Sita Devi vs Mohan Yadav, Purnia", source: "browser" });
     await runTurn({ sessionId: s, channel: "web", action: "yes" });
-    expect((await runTurn({ sessionId: s, channel: "web", action: "remind" })).kind).toBe("ask_phone");
-    const check = await runTurn({ sessionId: s, channel: "web", text: "nau aath saat chhah paanch chaar teen do ek zero", source: "browser" });
-    expect(check.kind).toBe("confirm_phone");
-    expect(check.text).toContain("98765 43210");
-    const done = await runTurn({ sessionId: s, channel: "web", action: "yes" });
-    expect(done.kind).toBe("reminder_set");
-    expect(done.reminder).toBeDefined();
+    const r = await runTurn({ sessionId: s, channel: "web", action: "remind" });
+    expect(r.kind).toBe("connect_telegram");
+    expect(r.connectTelegram).toBe(true);
+    expect(r.text).toContain("Telegram");
+    expect(await subscriptions.all()).toHaveLength(0);
   });
 
-  it("a misheard number can be said again, or turned down, before any reminder is set", async () => {
+  it("a phone number typed on the web sets nothing and points to Telegram", async () => {
     const s = sid();
     await runTurn({ sessionId: s, channel: "web", text: "Sita Devi vs Mohan Yadav, Purnia", source: "browser" });
     await runTurn({ sessionId: s, channel: "web", action: "yes" });
-    await runTurn({ sessionId: s, channel: "web", action: "remind" });
-    await runTurn({ sessionId: s, channel: "web", text: "9876543211", source: "typed" });
-    // A different number instead of yes: read that one back.
-    const again = await runTurn({ sessionId: s, channel: "web", text: "9876543210", source: "typed" });
-    expect(again.kind).toBe("confirm_phone");
-    expect(again.text).toContain("98765 43210");
-    // No: ask for the number again; nothing was set.
-    expect((await runTurn({ sessionId: s, channel: "web", action: "no" })).kind).toBe("ask_phone");
+    const r = await runTurn({ sessionId: s, channel: "web", text: "remind me on 9876543210", source: "typed" });
+    expect(r.kind).toBe("connect_telegram");
+    expect(r.connectTelegram).toBe(true);
     expect(await subscriptions.all()).toHaveLength(0);
   });
 

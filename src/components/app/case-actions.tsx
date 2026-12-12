@@ -1,7 +1,6 @@
 "use client";
 
-// Case page actions: hear the summary, and set up reminders on WhatsApp or a
-// phone call.
+// Case page actions: hear the summary, and set up reminders on Telegram.
 
 import { useEffect, useRef, useState } from "react";
 import { Bell, Loader2, Send, Volume2 } from "lucide-react";
@@ -10,8 +9,6 @@ import { LANGS } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
 import { phrases } from "@/core/i18n/phrases";
 import { speak, stopSpeaking, unlockAudio } from "@/components/app/voice-io";
-import { cn } from "@/lib/utils";
-import { SlideMarker } from "@/components/ui/slide-marker";
 import {
   LINK_EVENT,
   sessionId,
@@ -131,6 +128,10 @@ export function ListenButton({
   );
 }
 
+/**
+ * Reminders come on Telegram. Linked: one tap sets them for this case.
+ * Not linked yet: nothing here; the Telegram card below links this phone first.
+ */
 export function RemindForm({
   cnr,
   lang,
@@ -141,49 +142,33 @@ export function RemindForm({
   disabled?: boolean;
 }) {
   const l = ui(lang);
-  const [phone, setPhone] = useState("");
-  const [channel, setChannel] = useState<"whatsapp" | "call">("whatsapp");
-  const [family, setFamily] = useState(false);
   const [state, setState] = useState<{
     kind: "idle" | "busy" | "ok" | "error";
     message?: string;
   }>({ kind: "idle" });
   const linked = useTelegramLinked();
 
-  const submit = async (e: React.FormEvent, onTelegram = false) => {
-    e.preventDefault();
+  const submit = async () => {
     setState({ kind: "busy" });
     try {
       const res = await fetch(`/api/v1/cases/${cnr}/subscribe`, {
         method: "POST",
         // Whose reminder it is: it follows their own updates to the case.
         headers: { "Content-Type": "application/json", "X-Session-Id": sessionId() },
-        body: JSON.stringify(
-          onTelegram
-            ? { sessionId: sessionId(), channel: "telegram", lang }
-            : { phone, channel, lang, relation: family ? "family" : "self" },
-        ),
+        body: JSON.stringify({ sessionId: sessionId(), channel: "telegram", lang }),
       });
       const body = await res.json();
       if (!res.ok) {
         // The server's message is English; the person sees their own language.
-        const code = body?.error?.code;
         const p = phrases(lang);
-        setState({
-          kind: "error",
-          message:
-            code === "RATE_LIMITED"
-              ? p.rateLimited
-              : code === "INVALID_INPUT" && !onTelegram
-                ? p.badPhone
-                : p.error,
-        });
+        setState({ kind: "error", message: body?.error?.code === "RATE_LIMITED" ? p.rateLimited : p.error });
       } else setState({ kind: "ok", message: body.message });
     } catch {
       setState({ kind: "error", message: l.offline });
     }
   };
 
+  if (!linked) return null;
   if (state.kind === "ok") {
     return (
       <p
@@ -196,108 +181,15 @@ export function RemindForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
-      {linked && (
-        <>
-          <button
-            type="button"
-            disabled={disabled || state.kind === "busy"}
-            onClick={(e) => void submit(e, true)}
-            className="press inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-          >
-            <Send className="size-4" aria-hidden /> {l.remindTelegram}
-          </button>
-          <div
-            className="flex items-center gap-3 text-xs text-muted-foreground"
-            aria-hidden
-          >
-            <span className="h-px flex-1 bg-border" />
-            {l.phonePrompt}
-            <span className="h-px flex-1 bg-border" />
-          </div>
-        </>
-      )}
-      <div
-        className="relative grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-sm"
-        role="radiogroup"
-        aria-label={l.remindBy}
+    <div className="space-y-3">
+      <button
+        type="button"
+        disabled={disabled || state.kind === "busy"}
+        onClick={() => void submit()}
+        className="press inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
       >
-        <SlideMarker match='[aria-checked="true"]' className="rounded-md bg-card shadow-soft" />
-        {(["whatsapp", "call"] as const).map((c) => (
-          <button
-            key={c}
-            type="button"
-            role="radio"
-            aria-checked={channel === c}
-            onClick={() => setChannel(c)}
-            className={cn(
-              "press relative z-[1] h-9 rounded-md px-3 font-medium",
-              channel === c
-                ? "text-ink"
-                : "text-muted-foreground hover:bg-ink/5 hover:text-ink",
-            )}
-          >
-            {c === "whatsapp" ? "WhatsApp" : l.phoneCall}
-          </button>
-        ))}
-      </div>
-      <div>
-        <label
-          className={cn(
-            "mb-1.5 block text-sm font-medium text-ink/80",
-            linked && "sr-only",
-          )}
-          htmlFor="phone"
-        >
-          {l.phonePrompt}
-        </label>
-        <div className="flex h-12 items-center rounded-lg border border-input bg-card pr-3 pl-4 focus-within:border-stamp focus-within:ring-3 focus-within:ring-stamp/15">
-          <span className="tnum text-muted-foreground">+91</span>
-          <input
-            id="phone"
-            name="phone"
-            type="tel"
-            inputMode="numeric"
-            autoComplete="tel-national"
-            value={phone}
-            onChange={(e) =>
-              setPhone(e.target.value.replace(/[^\d ]/g, "").slice(0, 12))
-            }
-            placeholder={l.phonePlaceholder}
-            className="tnum h-full min-w-0 flex-1 bg-transparent px-2 text-base outline-none focus-visible:outline-none"
-            required
-            disabled={disabled}
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={
-            disabled ||
-            state.kind === "busy" ||
-            phone.replace(/\D/g, "").length < 10
-          }
-          className="press mt-2 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-stamp px-4 text-sm font-semibold text-stamp-foreground hover:bg-stamp/90 disabled:opacity-40"
-        >
-          {state.kind === "busy" ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden />
-          ) : (
-            <Bell className="size-4" aria-hidden />
-          )}
-          {l.remind}
-        </button>
-      </div>
-      <label
-        className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-1 text-[0.95rem] text-ink"
-        lang={lang}
-      >
-        <input
-          type="checkbox"
-          checked={family}
-          onChange={(e) => setFamily(e.target.checked)}
-          className="size-5 rounded accent-stamp"
-        />
-        {l.forFamily}
-      </label>
+        {state.kind === "busy" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />} {l.remindTelegram}
+      </button>
       {state.kind === "error" && (
         <p
           className="rounded-xl bg-tareekh/10 px-3 py-2 text-sm text-tareekh"
@@ -306,6 +198,6 @@ export function RemindForm({
           {state.message}
         </p>
       )}
-    </form>
+    </div>
   );
 }

@@ -128,6 +128,8 @@ export type TurnKind =
   | "advice"
   | "legal_help"
   | "ask_phone"
+  /** Reminders come on Telegram: link this phone first (the app shows the link). */
+  | "connect_telegram"
   | "reminder_set"
   | "reminders_stopped"
   | "ask_language"
@@ -170,6 +172,8 @@ export type TurnResult = {
   options?: { cnr: string; label: string }[];
   followUps?: { key: string; label: string; say: string }[];
   reminder?: { hearingDate: string; label: string; sendAt: string; channel: string };
+  /** Show the Telegram link under this reply (reminders on the web need it). */
+  connectTelegram?: boolean;
   /** The words read off a photographed order, shown so the person can check them. */
   orderText?: string;
   /** The general-advice note: shown small under the reply, not in it (a call speaks it). */
@@ -663,7 +667,8 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       // On the web the number is not known: offer the reminder out loud.
       const offer = askTelegram || (!proven && remindable);
       if (offer) session.stage = "remind_offer";
-      return say("answer", offer ? `${text} ${askTelegram ? p.remindOfferTelegram : p.remindOffer}` : text, offer, {
+      // Reminders come on Telegram: the offer names it, linked or not.
+      return say("answer", offer ? `${text} ${p.remindOfferTelegram}` : text, offer, {
         card: await cardFor(res),
         followUps: followUps(session.lang),
         reminder,
@@ -771,6 +776,16 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       return say("legal_help", p.legalHelp, false);
 
     case "ask_phone":
+      // The web has no phone line or WhatsApp: reminders come on Telegram, once this phone is linked.
+      if (channel === "web") {
+        session.stage = "idle";
+        return say("connect_telegram", p.connectTelegram, false, { connectTelegram: true });
+      }
+      // On Telegram, reminders go to this chat; a family member's phone number can't get them.
+      if (channel === "telegram") {
+        session.stage = "idle";
+        return say("connect_telegram", p.familyOnTelegram, false);
+      }
       session.stage = "await_phone";
       session.phoneFor = decision.family ? "family" : "self";
       return say("ask_phone", decision.family ? p.askFamilyPhone : p.askPhone, true);
@@ -780,6 +795,13 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       return say("ask_phone", p.badPhone, true);
 
     case "subscribe": {
+      // A number typed on the web can't get reminders (no WhatsApp or calls): Telegram instead.
+      if ((channel === "web" || channel === "telegram") && !decision.phone.startsWith("tg:")) {
+        session.stage = "idle";
+        session.pendingPhone = undefined;
+        if (channel === "telegram") return say("connect_telegram", p.familyOnTelegram, false);
+        return say("connect_telegram", p.connectTelegram, false, { connectTelegram: true });
+      }
       // A number heard or typed is read back first: one misheard digit would
       // send someone's court dates to a stranger. Not their own WhatsApp or
       // call number, nor one they already confirmed.

@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Collapsible } from "@/components/app/chat/collapsible";
 import { Dots } from "@/components/app/chat/typing";
 import { SourceStamp } from "@/components/app/source-stamp";
+import { TelegramLink } from "@/components/app/telegram-link";
 
 /** 10:42, in India's time and the person's own way of writing it. */
 function timeOf(iso: string, lang: Lang): string {
@@ -172,6 +173,12 @@ export function Message({
                   </button>
                 </span>
               ))}
+            </div>
+          )}
+          {/* Reminders come on Telegram: the link (QR on a computer, one tap on a phone), only on the newest reply. */}
+          {t?.connectTelegram && isLatest && (
+            <div className="enter mt-4 rounded-xl border bg-sheet p-4">
+              <TelegramLink lang={msg.lang} cnr={t.card?.cnr} />
             </div>
           )}
           {t?.kind === "legal_help" && (

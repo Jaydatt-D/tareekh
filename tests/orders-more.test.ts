@@ -67,13 +67,14 @@ describe("the end of the conversation", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("offers the reminder out loud, and yes asks for the number", async () => {
+  it("offers the reminder on Telegram, and yes shows the Telegram link", async () => {
     await runTurn({ sessionId: "remind-offer-1", channel: "web", text: "Ram Prasad vs Shyam Lal Patna", lang: "en" });
     const answer = await runTurn({ sessionId: "remind-offer-1", channel: "web", action: "yes" });
-    expect(answer.text.endsWith(phrases("en").remindOffer)).toBe(true);
+    expect(answer.text.endsWith(phrases("en").remindOfferTelegram)).toBe(true);
     expect(answer.expectsReply).toBe(true);
     const yes = await runTurn({ sessionId: "remind-offer-1", channel: "web", text: "yes", lang: "en" });
-    expect(yes.kind).toBe("ask_phone");
+    expect(yes.kind).toBe("connect_telegram");
+    expect(yes.connectTelegram).toBe(true);
   });
 
   it("takes no for an answer, and a later yes is not a reminder", async () => {

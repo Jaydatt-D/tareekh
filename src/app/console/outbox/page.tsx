@@ -1,5 +1,4 @@
-import { ArrowRight, MessageCircle, Phone, Send, TriangleAlert } from "lucide-react";
-import { messaging } from "@/adapters";
+import { MessageCircle, Phone, Send, TriangleAlert } from "lucide-react";
 import { LANGS, isLang } from "@/core/i18n/languages";
 import { todayIst } from "@/core/speech/format";
 import { config } from "@/platform/config";
@@ -123,8 +122,6 @@ function Column({ title, tone, items, at, today, empty, titles }: { title: strin
 export default async function ConsoleOutbox() {
   if (!(await consoleAllowed())) return null;
   const items = await outbox.list({ limit: 500 });
-  const whatsapp = messaging.whatsappConfigured();
-  const voice = messaging.voiceConfigured();
   const telegramLive = Boolean(config.telegram.botToken);
   const today = todayIst();
   const now = new Date().toISOString();
@@ -150,8 +147,6 @@ export default async function ConsoleOutbox() {
       label: d.label,
       values: {
         telegram: on.filter((m) => m.channel === "telegram" && (m.status === "sent" || m.status === "simulated")).length,
-        whatsapp: on.filter((m) => m.channel === "whatsapp" && (m.status === "sent" || m.status === "simulated")).length,
-        call: on.filter((m) => m.channel === "call" && (m.status === "sent" || m.status === "simulated")).length,
         failed: on.filter((m) => m.status === "failed").length,
       },
     };
@@ -165,20 +160,13 @@ export default async function ConsoleOutbox() {
       <header className="enter mb-5">
         <p className="label text-ink2">Outbox</p>
         <h1 className="display mt-1 text-[2.5rem] leading-none">Reminders</h1>
-        <p className="mt-2 max-w-2xl text-[0.9375rem] text-ink2">Two days before each hearing, in the person&apos;s own language, on the channel they chose. Updates go out when Case Watch sees a change.</p>
+        <p className="mt-2 max-w-2xl text-[0.9375rem] text-ink2">Two days before each hearing, in the person&apos;s own language, on Telegram. Updates go out when Case Watch sees a change.</p>
       </header>
 
-      {(!whatsapp || !voice) && (
+      {!telegramLive && (
         <p className="enter mb-5 flex flex-wrap items-start gap-2.5 rounded-xl border border-marigold/40 bg-marigold-soft px-4 py-3 text-sm text-ink">
           <TriangleAlert className="mt-0.5 size-4 shrink-0 text-ink dark:text-marigold" aria-hidden />
-          <span className="min-w-0 flex-1">
-            {!whatsapp && !voice ? "WhatsApp and calls are simulated" : !whatsapp ? "WhatsApp is simulated" : "Calls are simulated"}
-            {telegramLive ? ", Telegram is live. " : ". "}
-            Simulated messages are marked and kept here instead of being sent. Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_WHATSAPP_FROM to deliver them.
-          </span>
-          <a href="https://www.twilio.com/docs/whatsapp/quickstart" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-forest hover:underline">
-            Set up Twilio <ArrowRight className="size-3.5" aria-hidden />
-          </a>
+          <span className="min-w-0 flex-1">Telegram is not set up, so reminders are simulated: marked and kept here instead of being sent. Set TELEGRAM_BOT_TOKEN to deliver them.</span>
         </p>
       )}
 
@@ -203,8 +191,6 @@ export default async function ConsoleOutbox() {
           days={chart}
           series={[
             { key: "telegram", label: "Telegram", cls: "bg-forest" },
-            { key: "whatsapp", label: "WhatsApp", cls: "bg-marigold" },
-            { key: "call", label: "Phone call", cls: "bg-ink2/60" },
             { key: "failed", label: "Failed", cls: "bg-verm" },
           ]}
           unit="messages"

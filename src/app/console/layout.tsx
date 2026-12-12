@@ -24,7 +24,7 @@ async function consoleStatus(): Promise<ConsoleStatus> {
   const stepsDown = Object.entries(ladder)
     .filter(([, list]) => !list.some((p) => p.state === "ready" || p.state === "degraded"))
     .map(([cap]) => STEP[cap] ?? cap);
-  const simulated = [!messaging.whatsappConfigured() && "Reminders on WhatsApp", !messaging.voiceConfigured() && "Reminder calls"].filter((s): s is string => Boolean(s));
+  const simulated = [!messaging.telegramConfigured() && "Reminders on Telegram"].filter((s): s is string => Boolean(s));
   const [stats, waiting] = await Promise.all([outbox.stats().catch(() => null), assist.openCount().catch(() => 0)]);
   return {
     failed: stats?.failed ?? 0,
