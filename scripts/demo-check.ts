@@ -21,7 +21,7 @@ const args = process.argv.slice(2);
 const photoAt = args.indexOf("--photo");
 const photo = photoAt >= 0 ? args[photoAt + 1] : undefined;
 const round1 = args.includes("--round1");
-const site = (args.find((a, i) => /^https?:\/\//.test(a) && i !== photoAt + 1) ?? process.env.PUBLIC_BASE_URL ?? "").replace(/\/+$/, "");
+const site = (args.find((a, i) => /^https?:\/\//.test(a) && (photoAt < 0 || i !== photoAt + 1)) ?? process.env.PUBLIC_BASE_URL ?? "").replace(/\/+$/, "");
 const env = process.env;
 
 let failed = 0;

@@ -27,7 +27,7 @@ test("a case's chat, an update from the chat, a new chat, and back to the old on
   await page.getByRole("button", { name: /new chat/i }).first().click();
   await box.fill("when is my next date?");
   await box.press("Enter");
-  await expect(latest).toContainText(/First tell me about your case/i);
+  await expect(latest).toContainText(/I need your case first/i);
 
   // Both chats are kept; the case's chat comes back as it was.
   await page.getByRole("button", { name: /^chats$/i }).click();
