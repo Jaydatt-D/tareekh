@@ -260,7 +260,7 @@ export function MyCases() {
               return (
                 // A removed case folds away and the rest close the gap smoothly.
                 <li key={c.cnr} className="expand enter" data-open={!leaving.includes(c.cnr)} style={{ transitionDelay: `${Math.min(i, 6) * 40}ms` }}>
-                  <div className="group relative flex h-full min-w-0 flex-col rounded-2xl border bg-sheet p-5 transition-[border-color,box-shadow] duration-300 hover:border-forest/40 hover:shadow-soft">
+                  <div className="group relative flex h-full min-w-0 flex-col rounded-2xl border bg-sheet p-5 transition-[border-color,box-shadow,scale] duration-300 hover:border-forest/40 hover:shadow-soft has-[a:active]:scale-[0.985] motion-reduce:has-[a:active]:scale-100">
                     <div className="flex items-start justify-between gap-3 pr-9">
                       {c.kept ? (
                         <span className="label truncate">{c.kept === "paper" ? cl.fromPaper : cl.asTold}</span>
@@ -268,10 +268,12 @@ export function MyCases() {
                         <span className="label tnum truncate">CNR {displayCnr(c.cnr)}</span>
                       )}
                     </div>
+                    {/* The whole card opens the case. The press shrinks the card, never the link:
+                        a transform on the link would shrink its card-wide click area to the name. */}
                     <Link
                       // A case kept before it could be opened as a page opens the conversation instead.
                       href={c.kept && !c.opens ? "/" : `/case/${c.cnr}?lang=${chosen ?? c.lang}`}
-                      className="press mt-2 block min-w-0 rounded-lg after:absolute after:inset-0 after:rounded-2xl"
+                      className="mt-2 block min-w-0 rounded-lg outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-forest"
                     >
                       <span lang={c.lang} className="display block truncate text-[1.85rem] leading-tight text-ink">
                         {c.title}

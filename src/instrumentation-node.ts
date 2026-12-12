@@ -2,8 +2,9 @@
 // is TAREEKH_ROLE=web) start the two background loops:
 //   - outbox dispatcher: sends due reminders and updates. Safe to run on
 //     several workers: due rows are claimed atomically.
-//   - Case Watch: refreshes tracked cases and detects changes. Runs on one
-//     worker at a time, whichever holds the "case-watch" lease.
+//   - Case Watch, only with CASE_WATCH_AUTO=true: refreshes tracked cases and
+//     detects changes. Runs on one worker at a time, whichever holds the
+//     "case-watch" lease. Off by default: it runs from the console's button.
 //   - cleanup: every five minutes (CLEANUP_AFTER_MINUTES, CONVERSATION_KEEP_HOURS).
 
 import { store } from "@/platform/db";
@@ -57,7 +58,7 @@ export async function boot(): Promise<void> {
   setTimeout(sweep, 10_000);
   setInterval(sweep, 5 * 60_000).unref();
   const holder = `${os.hostname()}:${process.pid}`;
-  setInterval(async () => {
+  if (config.schedule.watchAuto) setInterval(async () => {
     try {
       // The lease outlives one interval, so a dead worker's lease frees up after two.
       if (!(await leases.acquire("case-watch", holder, watchMs * 2))) return;
@@ -67,5 +68,5 @@ export async function boot(): Promise<void> {
     }
   }, watchMs).unref();
 
-  log.info("Tareekh started", { component: "boot", role: config.role, outboxEverySec: outboxMs / 1000, watchEveryMin: watchMs / 60_000, env: config.env });
+  log.info("Tareekh started", { component: "boot", role: config.role, outboxEverySec: outboxMs / 1000, watchEveryMin: config.schedule.watchAuto ? watchMs / 60_000 : "button only", env: config.env });
 }

@@ -94,7 +94,7 @@ export default async function ConsoleCases({ searchParams }: { searchParams: Pro
       <PageTitle
         eyebrow={`${all.length.toLocaleString("en-IN")} cases · ${tracked.toLocaleString("en-IN")} tracked`}
         title="Cases"
-        description="Every case Tareekh has looked up. Tracked cases are checked by Case Watch every night, and the people who asked get reminders."
+        description="Every case Tareekh has looked up. Tracked cases are checked when you run Case Watch, and the people who asked get reminders."
       />
 
       <ul className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Summary">

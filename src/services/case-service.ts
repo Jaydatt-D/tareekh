@@ -76,6 +76,14 @@ export const caseService = {
    */
   async peek(cnr: string): Promise<CaseRecord | null> {
     const stored = await cases.get(cnr);
+    // A demo case's dates follow today: its saved copy goes stale overnight, so it is made again (free).
+    if (stored?.record.source.kind === "sample") {
+      const today = sampleCases().find((c) => c.cnr === cnr);
+      if (today) {
+        await save(today, false).catch(() => undefined);
+        return today;
+      }
+    }
     if (stored) return stored.record;
     return (await this.get(cnr))?.record ?? null;
   },

@@ -47,8 +47,11 @@ describe("Cloudflare accounts", () => {
     used.length = 0;
     expect((await call()).status).toBe(200);
     expect(used).toEqual(["acct2"]);
-    // Still skipped an hour later (a plain rate limit would be back after a minute).
-    expect(cloudflareAccounts.order(Date.now() + 3600_000).map((a) => a.accountId)).toEqual(["acct2", "acct1"]);
+    // Still skipped later on (a plain rate limit would be back after a minute):
+    // an hour on, or just before midnight UTC when that comes sooner.
+    const midnight = new Date().setUTCHours(24, 0, 0, 0);
+    const later = Math.min(Date.now() + 3600_000, midnight - 1000);
+    expect(cloudflareAccounts.order(later).map((a) => a.accountId)).toEqual(["acct2", "acct1"]);
     // Back after midnight UTC.
     expect(cloudflareAccounts.order(Date.now() + 25 * 3600_000).map((a) => a.accountId)).toEqual(["acct1", "acct2"]);
   });

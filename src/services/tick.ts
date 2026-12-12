@@ -1,6 +1,7 @@
 // One beat of the background work, for hosts where nothing runs between
-// requests (Vercel): send due reminders and updates, clean up, and refresh
-// tracked cases at most once per WATCH_INTERVAL_MINUTES. Supabase pg_cron
+// requests (Vercel): send due reminders and updates, clean up, and (only with
+// CASE_WATCH_AUTO=true) refresh tracked cases at most once per
+// WATCH_INTERVAL_MINUTES. By default Case Watch runs only from the console. Supabase pg_cron
 // calls it every minute through /api/cron/tick; Vercel Cron once a day as a
 // safety net. A long-running server (npm start, Docker) has its own loops.
 
@@ -37,6 +38,7 @@ export async function tick(now: Date = new Date()): Promise<TickReport> {
     report.cleaned = await cleanup(now);
   });
   await step("watch", async () => {
+    if (!config.schedule.watchAuto) return;
     const left = started + TICK_BUDGET_MS - Date.now();
     if (left < WATCH_MIN_MS) return;
     // A fresh holder each time: the lease is only granted once it has expired,

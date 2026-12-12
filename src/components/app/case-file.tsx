@@ -99,6 +99,7 @@ export function CaseFile({
             {card.next.by !== "you" && card.next.purposeRaw && <p className="mt-0.5 text-sm text-muted-foreground">“{card.next.purposeRaw}”</p>}
             {/* The court record shows another date: one plain line, to check. */}
             {card.conflict && <p className="tnum mt-1 text-sm text-muted-foreground">{m.courtShowsNote(card.conflict.court)}</p>}
+            {card.next?.movedFrom && <p className="tnum mt-1 text-sm font-medium text-ink2">{m.movedFrom(card.next.movedFrom.label)}</p>}
           </Row>
         )}
         {card.last && (
