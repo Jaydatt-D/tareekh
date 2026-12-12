@@ -19,7 +19,7 @@ const saved = { ...process.env };
 const call = (auth?: string) => tickRoute(new Request("http://x/api/cron/tick", { headers: auth ? { Authorization: auth } : {} }));
 
 beforeEach(async () => {
-  for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^TELEGRAM_|^CRON_/.test(k)) delete process.env[k];
+  for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^TELEGRAM_|^CRON_|^CASE_WATCH_/.test(k)) delete process.env[k];
   reloadConfig();
   await useMemoryDbForTests();
   watched.runs = 0;
@@ -59,7 +59,18 @@ describe("cron tick route", () => {
 });
 
 describe("tick", () => {
-  it("refreshes tracked cases at most once per interval", async () => {
+  it("leaves Case Watch to the console button unless CASE_WATCH_AUTO is on", async () => {
+    delete process.env.CASE_WATCH_AUTO;
+    reloadConfig();
+    const r = await tick();
+    expect(r.watched).toBe(false);
+    expect(watched.runs).toBe(0);
+    expect(r.errors).toEqual([]);
+  });
+
+  it("with CASE_WATCH_AUTO=true, refreshes tracked cases at most once per interval", async () => {
+    process.env.CASE_WATCH_AUTO = "true";
+    reloadConfig();
     const t0 = new Date();
     expect((await tick(t0)).watched).toBe(true);
     expect((await tick(new Date(t0.getTime() + 60_000))).watched).toBe(false);

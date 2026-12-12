@@ -59,7 +59,7 @@ export function CaseFileTab({
   const current = card.journey.steps[card.journey.index];
   // When the case first reached each step, from its hearings (oldest first).
   const reached = new Map<string, string>();
-  for (const t of [...card.timeline].reverse()) if (!t.future && !reached.has(t.stage)) reached.set(t.stage, t.label);
+  for (const t of [...card.timeline].reverse()) if (!t.future && !t.moved && !reached.has(t.stage)) reached.set(t.stage, t.label);
   const dates = card.journey.steps.map((s, i) => (card.journey.done || i <= card.journey.index ? reached.get(s.stage) : undefined));
 
   return (
@@ -88,6 +88,7 @@ export function CaseFileTab({
             </p>
             {card.next && card.next.by !== "you" && card.next.purposeRaw && <p className="mt-1 text-sm text-muted-foreground">“{card.next.purposeRaw}”</p>}
             {card.conflict && <p className="tnum mt-1 text-sm text-muted-foreground">{m.courtShowsNote(card.conflict.court)}</p>}
+            {card.next?.movedFrom && <p className="tnum mt-1 text-sm font-medium text-ink2">{m.movedFrom(card.next.movedFrom.label)}</p>}
             <p className="mt-4 text-[1.15rem] leading-relaxed text-ink sm:text-[1.25rem]">{summary}</p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {listen}

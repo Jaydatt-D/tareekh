@@ -149,6 +149,8 @@ const Schema = z.object({
   REMINDER_DAY_OF: z.string().optional().default("true"),
   STATS_MIN_CASES: intFrom(5, 2, 1000),
   REMINDER_DAY_OF_HOUR_IST: intFrom(7, 0, 23),
+  /** Case Watch on a timer. Off: it runs only from the console's "Run Case Watch now". */
+  CASE_WATCH_AUTO: z.string().optional().default("false"),
   WATCH_INTERVAL_MINUTES: intFrom(360, 1, 10_080),
   OUTBOX_INTERVAL_SECONDS: intFrom(60, 5, 3_600),
 
@@ -471,6 +473,10 @@ export const config = {
     },
     get dayOfHourIst() {
       return load().REMINDER_DAY_OF_HOUR_IST;
+    },
+    /** Off by default: a refresh can change a case's dates, so a person starts it. */
+    get watchAuto() {
+      return load().CASE_WATCH_AUTO === "true";
     },
     get watchIntervalMinutes() {
       return load().WATCH_INTERVAL_MINUTES;

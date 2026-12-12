@@ -63,7 +63,15 @@ export const GET = route("cases-mine", async (req) => {
   const langParam = new URL(req.url).searchParams.get("lang");
   const lang: Lang = isLang(langParam) ? langParam : "hi";
   const details = await Promise.all(cases.map((c, i) => (opens[i] ? detailOf(owner, c.cnr, lang).catch(() => undefined) : undefined)));
-  return Response.json({ cases: cases.map((c, i) => ({ ...c, opens: opens[i], ...(details[i] ? { detail: details[i] } : {}) })) });
+  // The next date as the case stands now (the court's, or the person's own update), not the one saved when it was first looked up.
+  return Response.json({
+    cases: cases.map((c, i) => {
+      const d = details[i];
+      if (!d) return { ...c, opens: opens[i] };
+      const { next, ...detail } = d;
+      return { ...c, nextDate: next ?? undefined, opens: opens[i], detail };
+    }),
+  });
 });
 
 export const POST = route("cases-mine", async (req) => {
@@ -106,6 +114,7 @@ async function detailOf(owner: string, cnr: string, lang: Lang) {
     hearings: mc.record.hearings.filter((h) => h.date <= today).length,
     ...(mc.record.status.disposed ? { disposed: { ...(mc.record.status.decisionDate ? { label: shortDate(mc.record.status.decisionDate, pl) } : {}), ...(mc.record.status.nature ? { nature: mc.record.status.nature } : {}) } } : {}),
     waiting: waiting.length,
+    next: !mc.record.status.disposed && mc.record.nextHearing ? mc.record.nextHearing.date : null,
     ...(first ? { update: { lawyer: first.lawyerName ?? "", note: first.draft.note ?? "", ...(first.draft.nextDate ? { nextLabel: shortDate(first.draft.nextDate, pl) } : {}) } } : {}),
   };
 }

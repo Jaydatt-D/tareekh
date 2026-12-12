@@ -57,6 +57,8 @@ import { cn } from "@/lib/utils";
 const restUrls = new WeakMap<object, Promise<string | null>>();
 
 type HistoryLine = { at: string; channel: string; who: "you" | "tareekh"; text: string };
+/** The chat that holds what was said on Telegram (a linked browser). */
+const TELEGRAM_CHAT = "telegram";
 type Capabilities = { serverStt: boolean; serverTts: boolean; liveCourts?: boolean };
 type TurnInput = { text?: string; audio?: Blob; image?: File; action?: string; choice?: string; source?: string; cnr?: string; auto?: boolean; confidence?: number };
 /** A case the server accepts as a chat's case: a court CNR, or one the person added (PAPER-…). */
@@ -94,10 +96,8 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const [langOpen, setLangOpen] = useState(false);
   // Linked to Telegram: the conversation so far (both channels), shown above.
   const [linked, setLinked] = useState(false);
-  const [earlier, setEarlier] = useState<HistoryLine[]>([]);
   // A link the bot sent (?link=…): claimed only after the person says yes.
   const [claim, setClaim] = useState<string | null>(null);
-  const lastSeen = useRef("");
   // This chat: its id on the device, the case it is about, and whether
   // anything was asked in it yet (the first question starts afresh).
   const chatId = useRef("");
@@ -176,24 +176,36 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       .catch(() => show({ text: phrases(to).greet, lang: to }));
   }, []);
 
-  /** The shared conversation, for a linked browser. First call fills "earlier"; later ones add what Telegram said since. */
+  /**
+   * A linked browser: what was said on Telegram is kept as one chat of its own
+   * in the Chats list ("Telegram"), opened only when chosen. It is never laid
+   * over the chat on screen. (What was asked here is in this device's own chats.)
+   */
   const loadHistory = useCallback(
-    async (first: boolean) => {
+    async () => {
       const res = await fetch("/api/v1/history", { headers: { "X-Session-Id": sid.current } }).catch(() => null);
       if (!res?.ok) return;
       const { messages: lines } = (await res.json()) as { messages: HistoryLine[] };
-      if (first) setEarlier(lines);
-      else for (const m of lines) if (m.at > lastSeen.current && m.channel === "telegram") push({ who: m.who, text: m.text, lang });
-      if (lines.length) lastSeen.current = lines[lines.length - 1].at;
+      const said = lines.filter((m) => m.channel === "telegram" && m.text.trim());
+      if (!said.length) return;
+      const kept: Msg[] = said.map((m, i) => ({ id: i + 1, who: m.who, text: m.text, lang }));
+      saveChat({ id: TELEGRAM_CHAT, title: "Telegram", lang, updatedAt: said[said.length - 1].at, messages: kept });
+      setChats(listChats());
+      // Open right now: it follows what Telegram said since.
+      if (chatId.current === TELEGRAM_CHAT) {
+        skipSave.current = true;
+        nextId.current = kept.length + 1;
+        setMessages(kept);
+      }
     },
-    [lang, push],
+    [lang],
   );
 
   const checkLinked = useCallback(async () => {
     const res = await fetch("/api/v1/link", { headers: { "X-Session-Id": sid.current } }).catch(() => null);
     const s = res?.ok ? ((await res.json()) as { linked: boolean }) : { linked: false };
     setLinked(s.linked);
-    if (s.linked) await loadHistory(true);
+    if (s.linked) await loadHistory();
   }, [loadHistory]);
 
   // First load: session, language preference, capabilities, greeting.
@@ -272,7 +284,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   // Back to this tab: show what was said in Telegram meanwhile.
   useEffect(() => {
     if (!linked) return;
-    const onVisible = () => document.visibilityState === "visible" && void loadHistory(false);
+    const onVisible = () => document.visibilityState === "visible" && void loadHistory();
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [linked, loadHistory]);
@@ -286,7 +298,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       if (!res?.ok) return setNotice(phrases(lang).codeBad);
       setLinked(true);
       announceLink(true);
-      await loadHistory(true);
+      await loadHistory();
     },
     [claim, lang, loadHistory],
   );
@@ -556,7 +568,6 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     stopSpeaking();
     setPhase("idle");
     setBlocked(null);
-    setEarlier([]);
     confirming.current = undefined;
   }, []);
 
@@ -712,7 +723,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   };
 
   const busy = shownPhase === "thinking";
-  const started = messages.length > 1 || messages.some((m) => m.who === "you") || earlier.length > 0;
+  const started = messages.length > 1 || messages.some((m) => m.who === "you");
   const greeting = messages.find((m) => m.who === "tareekh");
   const sayChip = (text: string, label?: string) => {
     usedVoice.current = false;
@@ -843,22 +854,6 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
             />
           ) : (
             <div className="pt-6 pb-8">
-              {earlier.length > 0 && (
-                // What was said before (both channels): the same bubbles, smaller and quieter.
-                <ol className="mb-8 space-y-2 border-b border-rule pb-6" aria-label={l.tgLinked}>
-                  {earlier.map((m, i) => (
-                    <li
-                      key={`${m.at}-${i}`}
-                      className={cn(
-                        "w-fit max-w-[min(85%,34rem)] rounded-2xl px-3.5 py-2 text-sm [overflow-wrap:anywhere]",
-                        m.who === "you" ? "ml-auto rounded-br-md bg-ledger text-ink" : "rounded-tl-md border bg-sheet text-ink/80",
-                      )}
-                    >
-                      {m.text}
-                    </li>
-                  ))}
-                </ol>
-              )}
               {messages.map((m, i) => (
                 // A new speaker starts a new group; the same speaker again stays close.
                 <div key={m.id} data-message className={cn("scroll-mt-32 scroll-mb-56", i > 0 && (messages[i - 1].who === m.who ? "mt-3" : "mt-7"))}>
@@ -962,7 +957,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
             }}
             languageButton={
               <span ref={langButtonWrap}>
-                {/* Phones: just the icon here, to leave room for the mic's switches; its name is read out. */}
+                {/* Phones: just the icon here, to leave room for the tools; its name is read out. */}
                 <LanguageButton lang={lang} pinned={pinned} onOpen={() => setLangOpen(true)} className="max-sm:px-2.5 max-sm:[&>span]:hidden" />
               </span>
             }

@@ -250,7 +250,7 @@ export default async function ConsoleSystem() {
               <div className="flex items-center justify-between gap-3 px-5 py-2.5">
                 <dt className="text-ink2">Case Watch</dt>
                 <dd className="tnum text-right">
-                  every {config.schedule.watchIntervalMinutes} min
+                  {config.schedule.watchAuto ? `every ${config.schedule.watchIntervalMinutes} min` : "When you run it"}
                   <span className="block text-[0.75rem] text-ink2">{watch ? `last run ${fmtTime(watch.at)} · ${watch.report.checked} checked, ${watch.report.changed} changed` : "not run since this server started"}</span>
                 </dd>
               </div>

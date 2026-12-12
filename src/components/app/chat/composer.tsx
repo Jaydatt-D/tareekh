@@ -57,7 +57,7 @@ export function Composer({
   focusKey?: number;
   /** Before the first question: the mic stretches into these words once, then settles back. */
   intro?: { label: string; short: string };
-  /** The mic's switches (hands-free, headset), after the tools. */
+  /** The mic's switches (hands-free, headset), under the box. */
   switches?: React.ReactNode;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
@@ -104,6 +104,7 @@ export function Composer({
   const introShown = introOpen && hasIntro && phase === "idle" && !typed;
 
   return (
+    <>
     <form
       onSubmit={(e) => {
         e.preventDefault();
@@ -144,7 +145,6 @@ export function Composer({
         <ToolButton label={muted ? l.soundOn : l.soundOff} onClick={onToggleMute} active={muted}>
           {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
         </ToolButton>
-        {switches && <span className="ml-1 flex shrink-0 items-center">{switches}</span>}
         </span>
         {/* Mic and Send share one spot and crossfade: the one leaving shrinks and fades
             a little faster than the one arriving grows in. */}
@@ -176,6 +176,9 @@ export function Composer({
         </div>
       </div>
     </form>
+    {/* The mic's switches sit under the box, small, clear of the mic and its first-time stretch. */}
+    {switches && <div className="mt-2 flex justify-center">{switches}</div>}
+    </>
   );
 }
 

@@ -31,6 +31,11 @@ export type MoreWords = {
   cancel: string;
   setHere: string;
   courtShowsNote: (date: string) => string;
+  /** The court moved the next date: the one it used to be. */
+  movedFrom: (date: string) => string;
+  /** The timeline's row for a date that was moved: its name, and where it went. */
+  dateMoved: string;
+  movedTo: (date: string) => string;
   addTitle: string;
   addHint: string;
   addCta: string;
@@ -78,6 +83,9 @@ export const MORE: Record<Lang, MoreWords> = {
     cancel: "Cancel",
     setHere: "My case is at this step now",
     courtShowsNote: (d) => `Court record shows ${d}`,
+    movedFrom: (d) => `Moved from ${d}`,
+    dateMoved: "Date moved",
+    movedTo: (d) => `The court moved this hearing to ${d}.`,
     addTitle: "Add my case",
     addHint: "Not in the court records? Add it from your court paper, or type it in. Only you can see it.",
     addCta: "Add a case",
@@ -123,6 +131,9 @@ export const MORE: Record<Lang, MoreWords> = {
     cancel: "रद्द करें",
     setHere: "मेरा केस अभी इसी चरण पर है",
     courtShowsNote: (d) => `कोर्ट रिकॉर्ड में ${d}`,
+    movedFrom: (d) => `पहले ${d} थी`,
+    dateMoved: "तारीख़ बदली",
+    movedTo: (d) => `कोर्ट ने यह सुनवाई ${d} पर कर दी।`,
     addTitle: "मेरा केस जोड़ें",
     addHint: "कोर्ट रिकॉर्ड में नहीं मिला? अपने कोर्ट के काग़ज़ से जोड़िए, या ख़ुद लिखिए। इसे सिर्फ़ आप देख सकते हैं।",
     addCta: "केस जोड़ें",
@@ -168,6 +179,9 @@ export const MORE: Record<Lang, MoreWords> = {
     cancel: "रद्द करा",
     setHere: "माझी केस आता या टप्प्यावर आहे",
     courtShowsNote: (d) => `कोर्ट रेकॉर्डमध्ये ${d}`,
+    movedFrom: (d) => `आधी ${d} होती`,
+    dateMoved: "तारीख बदलली",
+    movedTo: (d) => `कोर्टाने ही सुनावणी ${d} ला ठेवली.`,
     addTitle: "माझी केस जोडा",
     addHint: "कोर्ट रेकॉर्डमध्ये सापडली नाही? तुमच्या कोर्टाच्या कागदावरून जोडा, किंवा स्वतः लिहा. ती फक्त तुम्हाला दिसेल.",
     addCta: "केस जोडा",
@@ -213,6 +227,9 @@ export const MORE: Record<Lang, MoreWords> = {
     cancel: "বাতিল",
     setHere: "আমার মামলা এখন এই ধাপে",
     courtShowsNote: (d) => `আদালতের রেকর্ডে ${d}`,
+    movedFrom: (d) => `আগে ছিল ${d}`,
+    dateMoved: "তারিখ বদলেছে",
+    movedTo: (d) => `আদালত এই শুনানি ${d}-এ সরিয়ে দিয়েছে।`,
     addTitle: "আমার মামলা যোগ করুন",
     addHint: "আদালতের রেকর্ডে পাওয়া যায়নি? আপনার আদালতের কাগজ থেকে যোগ করুন, বা নিজে লিখুন। শুধু আপনি দেখতে পাবেন।",
     addCta: "মামলা যোগ করুন",
@@ -258,6 +275,9 @@ export const MORE: Record<Lang, MoreWords> = {
     cancel: "ரத்து",
     setHere: "என் வழக்கு இப்போது இந்தக் கட்டத்தில் உள்ளது",
     courtShowsNote: (d) => `நீதிமன்றப் பதிவில் ${d}`,
+    movedFrom: (d) => `முன்பு ${d}`,
+    dateMoved: "தேதி மாற்றம்",
+    movedTo: (d) => `நீதிமன்றம் இந்த விசாரணையை ${d}க்கு மாற்றியது.`,
     addTitle: "என் வழக்கைச் சேர்",
     addHint: "நீதிமன்றப் பதிவுகளில் இல்லையா? உங்கள் நீதிமன்றக் காகிதத்திலிருந்து சேர்க்கவும், அல்லது தட்டச்சு செய்யவும். நீங்கள் மட்டுமே பார்க்க முடியும்.",
     addCta: "வழக்கைச் சேர்",
@@ -303,6 +323,9 @@ export const MORE: Record<Lang, MoreWords> = {
     cancel: "రద్దు",
     setHere: "నా కేసు ఇప్పుడు ఈ దశలో ఉంది",
     courtShowsNote: (d) => `కోర్టు రికార్డులో ${d}`,
+    movedFrom: (d) => `ముందు ${d}`,
+    dateMoved: "తేదీ మారింది",
+    movedTo: (d) => `కోర్టు ఈ విచారణను ${d}కి మార్చింది.`,
     addTitle: "నా కేసు చేర్చు",
     addHint: "కోర్టు రికార్డుల్లో దొరకలేదా? మీ కోర్టు కాగితం నుండి చేర్చండి, లేదా టైప్ చేయండి. ఇది మీకు మాత్రమే కనిపిస్తుంది.",
     addCta: "కేసు చేర్చు",
@@ -348,6 +371,9 @@ export const MORE: Record<Lang, MoreWords> = {
     cancel: "રદ કરો",
     setHere: "મારો કેસ હવે આ તબક્કે છે",
     courtShowsNote: (d) => `કોર્ટ રેકોર્ડમાં ${d}`,
+    movedFrom: (d) => `પહેલાં ${d} હતી`,
+    dateMoved: "તારીખ બદલાઈ",
+    movedTo: (d) => `કોર્ટે આ સુનાવણી ${d} પર ખસેડી.`,
     addTitle: "મારો કેસ ઉમેરો",
     addHint: "કોર્ટ રેકોર્ડમાં ન મળ્યો? તમારા કોર્ટના કાગળ પરથી ઉમેરો, અથવા જાતે લખો. ફક્ત તમે જ જોઈ શકશો.",
     addCta: "કેસ ઉમેરો",
@@ -393,6 +419,9 @@ export const MORE: Record<Lang, MoreWords> = {
     cancel: "ರದ್ದು",
     setHere: "ನನ್ನ ಪ್ರಕರಣ ಈಗ ಈ ಹಂತದಲ್ಲಿದೆ",
     courtShowsNote: (d) => `ನ್ಯಾಯಾಲಯದ ದಾಖಲೆಯಲ್ಲಿ ${d}`,
+    movedFrom: (d) => `ಮೊದಲು ${d}`,
+    dateMoved: "ದಿನಾಂಕ ಬದಲಾಗಿದೆ",
+    movedTo: (d) => `ನ್ಯಾಯಾಲಯ ಈ ವಿಚಾರಣೆಯನ್ನು ${d}ಕ್ಕೆ ಮುಂದೂಡಿದೆ.`,
     addTitle: "ನನ್ನ ಪ್ರಕರಣ ಸೇರಿಸಿ",
     addHint: "ನ್ಯಾಯಾಲಯದ ದಾಖಲೆಗಳಲ್ಲಿ ಸಿಗಲಿಲ್ಲವೇ? ನಿಮ್ಮ ನ್ಯಾಯಾಲಯದ ಕಾಗದದಿಂದ ಸೇರಿಸಿ, ಅಥವಾ ಟೈಪ್ ಮಾಡಿ. ನಿಮಗೆ ಮಾತ್ರ ಕಾಣುತ್ತದೆ.",
     addCta: "ಪ್ರಕರಣ ಸೇರಿಸಿ",
@@ -438,6 +467,9 @@ export const MORE: Record<Lang, MoreWords> = {
     cancel: "റദ്ദാക്കുക",
     setHere: "എന്റെ കേസ് ഇപ്പോൾ ഈ ഘട്ടത്തിലാണ്",
     courtShowsNote: (d) => `കോടതി രേഖയിൽ ${d}`,
+    movedFrom: (d) => `മുമ്പ് ${d}`,
+    dateMoved: "തീയതി മാറി",
+    movedTo: (d) => `കോടതി ഈ വാദം ${d}-ലേക്ക് മാറ്റി.`,
     addTitle: "എന്റെ കേസ് ചേർക്കുക",
     addHint: "കോടതി രേഖകളിൽ കണ്ടില്ലേ? നിങ്ങളുടെ കോടതി കടലാസിൽ നിന്ന് ചേർക്കുക, അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യുക. നിങ്ങൾക്ക് മാത്രമേ കാണാനാകൂ.",
     addCta: "കേസ് ചേർക്കുക",
@@ -483,6 +515,9 @@ export const MORE: Record<Lang, MoreWords> = {
     cancel: "ਰੱਦ ਕਰੋ",
     setHere: "ਮੇਰਾ ਕੇਸ ਹੁਣ ਇਸ ਪੜਾਅ 'ਤੇ ਹੈ",
     courtShowsNote: (d) => `ਕੋਰਟ ਰਿਕਾਰਡ ਵਿੱਚ ${d}`,
+    movedFrom: (d) => `ਪਹਿਲਾਂ ${d} ਸੀ`,
+    dateMoved: "ਤਾਰੀਖ਼ ਬਦਲੀ",
+    movedTo: (d) => `ਕੋਰਟ ਨੇ ਇਹ ਸੁਣਵਾਈ ${d} ਕਰ ਦਿੱਤੀ।`,
     addTitle: "ਮੇਰਾ ਕੇਸ ਜੋੜੋ",
     addHint: "ਕੋਰਟ ਰਿਕਾਰਡ ਵਿੱਚ ਨਹੀਂ ਮਿਲਿਆ? ਆਪਣੇ ਕੋਰਟ ਦੇ ਕਾਗ਼ਜ਼ ਤੋਂ ਜੋੜੋ, ਜਾਂ ਖ਼ੁਦ ਲਿਖੋ। ਸਿਰਫ਼ ਤੁਸੀਂ ਦੇਖ ਸਕਦੇ ਹੋ।",
     addCta: "ਕੇਸ ਜੋੜੋ",

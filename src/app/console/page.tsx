@@ -17,6 +17,7 @@ import { TopActions } from "@/components/console/topbar";
 import { daysBetween, Empty, fmtClock, fmtDate, fmtTime, istDay, PageTitle } from "@/components/console/ui";
 import { cn } from "@/lib/utils";
 import { consoleAllowed } from "@/app/console/guard";
+import { config } from "@/platform/config";
 
 export const dynamic = "force-dynamic";
 
@@ -231,7 +232,7 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
     attention.push({
       tone: "forest",
       text: `${noDate} tracked ${noDate === 1 ? "case has" : "cases have"} no next date yet`,
-      detail: "Case Watch checks them again every night.",
+      detail: config.schedule.watchAuto ? "Case Watch checks them again on its schedule." : "Run Case Watch to check them again.",
       action: (
         <Link href="/console/cases?view=nodate" className={btn.outline}>
           See cases

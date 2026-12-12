@@ -36,7 +36,7 @@ export function CaseTimeline({
     <div>
       <ol className="relative">
         {visible.map((h, i) => {
-          const key = `${h.date}-${h.by ?? "court"}-${h.entryId ?? i}`;
+          const key = `${h.date}-${h.moved ? "moved" : (h.by ?? "court")}-${h.entryId ?? i}`;
           const isOpen = open === key;
           const yours = h.by === "you";
           return (
@@ -47,10 +47,10 @@ export function CaseTimeline({
                   aria-hidden
                   className={cn(
                     "relative mt-1.5 size-2.5 rounded-full ring-4 ring-card",
-                    h.future ? "bg-stamp" : "bg-route-todo",
+                    h.moved ? "border-2 border-route-todo bg-card" : h.future ? "bg-stamp" : "bg-route-todo",
                   )}
                 />
-                <span className={cn("tnum text-sm font-semibold", h.future ? "text-stamp" : "text-ink")}>{h.label}</span>
+                <span className={cn("tnum text-sm font-semibold", h.moved ? "text-ink2 line-through decoration-ink2/50" : h.future ? "text-stamp" : "text-ink")}>{h.label}</span>
                 <span className="min-w-0 [overflow-wrap:anywhere]">
                   <span className="font-medium">{h.stageName}</span>
                   {h.gapDays !== undefined && h.gapDays > 0 && <span className="tnum block text-xs text-muted-foreground">{words.later(h.gapDays)}</span>}
