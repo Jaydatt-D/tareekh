@@ -22,7 +22,7 @@ export const CHATS_CHANGED = "tareekh:chats";
 export const OPEN_CHAT = "tareekh:open-chat";
 
 function changed() {
-  window.dispatchEvent(new Event(CHATS_CHANGED));
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(CHATS_CHANGED));
 }
 
 /** The kept list, unparsed: a stable value for useSyncExternalStore. */
@@ -90,21 +90,21 @@ export function saveChat(chat: SavedChat): void {
   while (all.length) {
     try {
       localStorage.setItem(KEY, JSON.stringify(all));
-      changed();
-      return;
+      break;
     } catch {
       all = all.slice(0, -1);
     }
   }
+  changed();
 }
 
 export function removeChat(id: string): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(listChats().filter((c) => c.id !== id)));
-    changed();
   } catch {
     // Nothing to do: the list stays as it was.
   }
+  changed();
 }
 
 /** A chat is named after its case, else after the first thing asked. */
