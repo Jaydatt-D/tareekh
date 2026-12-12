@@ -1,5 +1,7 @@
 // Court-data adapters.
 //
+//   ecourtsindia – eCourtsIndia's partner API (ecourtsindia.ts): case by CNR,
+//                  party-name search and order text, when its key is set.
 //   ecourts-http – a partner service that answers GET {ECOURTS_API_URL}/cases/{CNR}
 //                  with an eCourts-shaped JSON record (the path to an official
 //                  data partnership with eCourts / NJDG).
@@ -14,6 +16,7 @@ import type { CaseRecord } from "@/core/domain/types";
 import type { CourtDataProvider } from "@/ports";
 import { fromEcourts } from "@/adapters/courts/normalize";
 import { sampleCases } from "@/adapters/courts/sample-data";
+import { ecourtsIndia } from "@/adapters/courts/ecourtsindia";
 
 export const ecourtsHttp: CourtDataProvider = {
   id: "ecourts-http",
@@ -83,4 +86,5 @@ export const sampleCourt: CourtDataProvider = {
   },
 };
 
-export const COURT_PROVIDERS: CourtDataProvider[] = [ecourtsHttp, firecrawlEcourts, sampleCourt];
+/** In the order asked: the richest live source first, the built-in cases last. */
+export const COURT_PROVIDERS: CourtDataProvider[] = [ecourtsIndia, ecourtsHttp, firecrawlEcourts, sampleCourt];

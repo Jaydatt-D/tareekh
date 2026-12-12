@@ -14,3 +14,22 @@ Record in Chrome at 1366×768, sound on. Use Wispr Flow on screen for 5 seconds 
 | 2:40–3:00 | /how-it-works | "Every service — Wispr Flow, Sarvam, Bhashini, ElevenLabs, Claude, eCourts, Twilio — has a fallback and a free floor. With no keys at all, it still works end to end. One command: docker compose up." |
 
 Tip: if the room is noisy, tap the sample sentences instead of speaking; the flow is identical.
+
+## Live court data on judging day
+
+Three real public cases from different states, for a live lookup in front of mentors (from ecourtsindia.com's public case pages; not yet looked up from the app, to save credits):
+
+| CNR | Court | State |
+|---|---|---|
+| `MHPU020050242021` | Pune district court | Maharashtra |
+| `TSKA000000032014` | Karimnagar (original suit) | Telangana |
+| `UPHR010001062022` | Hardoi (civil appeal) | Uttar Pradesh |
+
+The morning of judging (each check uses one paid lookup):
+
+1. Open `/console/system`. Under **Configuration**, `ECOURTSINDIA_API_KEY` or `FIRECRAWL_API_KEY` must say **Set** (production had neither on 12 Dec).
+2. In **Live court check**, look up each CNR above. It should say **Answered by ecourtsindia** (or **firecrawl**), with the time taken and the hearings and orders found. Drop any CNR that comes back "not found".
+3. Each case is now saved: for the next 6 hours, saying its CNR in the app answers at once from the saved copy, and **Recent court lookups** shows which rung answered each time.
+4. To show the ladder: with eCourtsIndia set, a CNR it doesn't have falls through to Firecrawl; **Tried** shows `ecourtsindia → firecrawl`.
+5. To show search by name (eCourtsIndia only): say a case's two party names, e.g. **"<petitioner> versus <respondent>, <district>"**, using names from step 2. Tareekh reads back the best matches; say "pehla" (or tap one) and confirm.
+

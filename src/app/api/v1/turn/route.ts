@@ -18,6 +18,9 @@ import { inlineAudio } from "@/services/inline-audio";
 import { outboxService } from "@/services/outbox-service";
 import { runTurn } from "@/services/turn-service";
 
+// A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
+export const maxDuration = 60;
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 

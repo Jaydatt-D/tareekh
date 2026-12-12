@@ -15,6 +15,7 @@ import { TTS_PROVIDERS } from "@/adapters/tts/providers";
 import { anthropicLlm } from "@/adapters/llm/anthropic";
 import { cloudflareLlm } from "@/adapters/llm/cloudflare";
 import { COURT_PROVIDERS } from "@/adapters/courts/providers";
+import { ecourtsIndia, type SearchHit } from "@/adapters/courts/ecourtsindia";
 import { twilioMessaging } from "@/adapters/messaging/twilio";
 import { chatIdOf, telegram, type TelegramButton } from "@/adapters/messaging/telegram";
 import { audioStore } from "@/platform/repositories/audio";
@@ -43,6 +44,7 @@ registerProvider({ id: "cloudflare", label: "Free models (Cloudflare Workers AI)
 registerProvider({ id: "anthropic", label: `Claude (${config.anthropic.model})`, capability: "llm", keys: ["ANTHROPIC_API_KEY"], configured: () => Boolean(config.anthropic.apiKey), docs: "https://docs.claude.com" });
 registerProvider({ id: "rules", label: "Rules + templates (Legal Lexicon)", capability: "llm", keys: [], free: true, configured: () => true });
 
+registerProvider({ id: "ecourtsindia", label: "eCourtsIndia API (CNR, names, orders)", capability: "courts", keys: ["ECOURTSINDIA_API_KEY"], configured: () => ecourtsIndia.configured(), docs: "https://ecourtsindia.gitbook.io/ecourtsindia-docs/" });
 registerProvider({ id: "ecourts-http", label: "eCourts partner API", capability: "courts", keys: ["ECOURTS_API_URL"], configured: () => Boolean(config.courts.ecourtsApiUrl) });
 registerProvider({ id: "firecrawl", label: "eCourts via Firecrawl (CNR)", capability: "courts", keys: ["FIRECRAWL_API_KEY"], configured: () => Boolean(config.courts.firecrawlApiKey), docs: "https://docs.firecrawl.dev" });
 registerProvider({ id: "cache", label: "Last saved copy (SQLite)", capability: "courts", keys: [], free: true, configured: () => true });
@@ -61,7 +63,7 @@ export const LADDER_ORDER = {
     return [...config.ladders.tts.filter((id) => TTS_PROVIDERS.some((p) => p.id === id)), "browser"];
   },
   llm: ["cloudflare", "anthropic", "rules"],
-  courts: ["ecourts-http", "firecrawl", "cache", "sample"],
+  courts: ["ecourtsindia", "ecourts-http", "firecrawl", "cache", "sample"],
   messaging: ["telegram", "twilio-whatsapp", "twilio-voice", "outbox"],
 };
 
@@ -187,9 +189,57 @@ export const llm = {
 // ---------------------------------------------------------------------------
 // Court data
 
+/** One court lookup: which rung answered, and how long it took. */
+export type CourtLookupLog = { at: string; cnr: string; provider?: string; ms: number; found: boolean; unreachable: boolean; tried: string[] };
+
+const courtLogger = log.child("courts");
+const RECENT_LOOKUPS: CourtLookupLog[] = [];
+
+function noteLookup(entry: CourtLookupLog): void {
+  RECENT_LOOKUPS.unshift(entry);
+  RECENT_LOOKUPS.length = Math.min(RECENT_LOOKUPS.length, 20);
+  courtLogger.info("court lookup", { ...entry, cnr: entry.cnr.slice(0, 6) + "…" });
+}
+
 export const courtData = {
   liveConfigured(): boolean {
-    return Boolean(config.courts.ecourtsApiUrl || config.courts.firecrawlApiKey);
+    return Boolean(ecourtsIndia.configured() || config.courts.ecourtsApiUrl || config.courts.firecrawlApiKey);
+  },
+  /** The last lookups this server made, newest first (for the console). */
+  recent(): CourtLookupLog[] {
+    return [...RECENT_LOOKUPS];
+  },
+  /** Party-name search is possible only through eCourtsIndia. */
+  nameSearchConfigured(): boolean {
+    return ecourtsIndia.configured() && !isOpen("courts", "ecourtsindia");
+  },
+  /** Cases where these names are a party. [] when not configured or the source fails. */
+  async searchByName(names: string): Promise<SearchHit[]> {
+    if (!courtData.nameSearchConfigured() || !names.trim()) return [];
+    const started = Date.now();
+    const res = await runLadder("courts", ["ecourtsindia"], () => ecourtsIndia.searchParties(names));
+    courtLogger.info("court name search", { ms: Date.now() - started, hits: res?.value.length ?? 0, ok: Boolean(res) });
+    return res?.value ?? [];
+  },
+  /** Order words can be fetched: eCourtsIndia is set and answering. */
+  orderTextConfigured(): boolean {
+    return ecourtsIndia.configured() && !isOpen("courts", "ecourtsindia");
+  },
+  /**
+   * The words of a case's order dated `date`: by its file when the record has
+   * one, otherwise from eCourtsIndia's own copy of the case (which embeds them).
+   */
+  async latestOrderText(cnr: string, order: { date: string; file?: string }): Promise<string | undefined> {
+    if (!courtData.orderTextConfigured()) return undefined;
+    if (order.file) return courtData.orderText(cnr, order.file);
+    const res = await runLadder("courts", ["ecourtsindia"], () => ecourtsIndia.fetchByCnr(cnr));
+    return res?.value.orders.filter((o) => o.date === order.date && o.text).at(-1)?.text;
+  },
+  /** An order's words from eCourtsIndia, when its record didn't carry them. */
+  async orderText(cnr: string, file: string): Promise<string | undefined> {
+    if (!ecourtsIndia.configured() || isOpen("courts", "ecourtsindia")) return undefined;
+    const res = await runLadder("courts", ["ecourtsindia"], () => ecourtsIndia.orderText(cnr, file));
+    return res?.value;
   },
   /**
    * Fetch a case from the first source that has it. `unreachable` is true when
@@ -197,10 +247,13 @@ export const courtData = {
    * open (the caller may then use its saved copy): "not asked" is not "not
    * found".
    */
-  async fetch(cnr: string): Promise<{ record: CaseRecord | null; provider?: string; unreachable: boolean }> {
+  async fetch(cnr: string): Promise<{ record: CaseRecord | null; provider?: string; unreachable: boolean; tried: string[] }> {
+    const started = Date.now();
     const live = COURT_PROVIDERS.filter((p) => p.id !== "sample");
     let unreachable = live.some((p) => isConfigured("courts", p.id) && isOpen("courts", p.id));
+    const tried: string[] = [];
     const res = await runLadder("courts", live.map((p) => p.id), async (id) => {
+      tried.push(id);
       try {
         return await live.find((p) => p.id === id)!.fetchByCnr(cnr);
       } catch (err) {
@@ -208,9 +261,13 @@ export const courtData = {
         throw err;
       }
     });
-    if (res) return { record: res.value, provider: res.provider, unreachable: false };
+    if (res) {
+      noteLookup({ at: new Date().toISOString(), cnr, provider: res.provider, ms: Date.now() - started, found: Boolean(res.value), unreachable: false, tried });
+      return { record: res.value, provider: res.provider, unreachable: false, tried };
+    }
     const sample = await COURT_PROVIDERS.find((p) => p.id === "sample")!.fetchByCnr(cnr);
-    return { record: sample, provider: sample ? "sample" : undefined, unreachable };
+    noteLookup({ at: new Date().toISOString(), cnr, provider: sample ? "sample" : undefined, ms: Date.now() - started, found: Boolean(sample), unreachable, tried });
+    return { record: sample, provider: sample ? "sample" : undefined, unreachable, tried };
   },
 };
 

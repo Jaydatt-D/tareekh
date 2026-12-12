@@ -105,6 +105,11 @@ const Schema = z.object({
   ECOURTS_API_URL: optional,
   ECOURTS_API_KEY: optional,
   FIRECRAWL_API_KEY: optional,
+  /** eCourtsIndia partner API (eci_live_…): case by CNR, search by party name, order text. */
+  ECOURTSINDIA_API_KEY: optional,
+  ECOURTSINDIA_API_URL: z.string().optional().default("https://webapi.ecourtsindia.com"),
+  /** How long a live court record is reused before asking the source again. */
+  COURT_CACHE_HOURS: intFrom(6, 0, 168),
 
   STT_ORDER: z.string().optional().default("wispr,sarvam,bhashini,elevenlabs"),
   TTS_ORDER: z.string().optional().default("sarvam,bhashini,elevenlabs"),
@@ -341,6 +346,15 @@ export const config = {
     get firecrawlApiKey() {
       return load().FIRECRAWL_API_KEY;
     },
+    get ecourtsIndiaKey() {
+      return load().ECOURTSINDIA_API_KEY;
+    },
+    get ecourtsIndiaUrl() {
+      return load().ECOURTSINDIA_API_URL.replace(/\/+$/, "");
+    },
+    get cacheMs() {
+      return load().COURT_CACHE_HOURS * 60 * 60 * 1000;
+    },
   },
   ladders: {
     get stt() {
@@ -421,6 +435,7 @@ export function keyStatus() {
     telegram: Boolean(config.telegram.botToken),
     ecourts: Boolean(config.courts.ecourtsApiUrl),
     firecrawl: Boolean(config.courts.firecrawlApiKey),
+    ecourtsIndia: Boolean(config.courts.ecourtsIndiaKey),
     consolePassword: Boolean(config.consolePassword),
   };
 }

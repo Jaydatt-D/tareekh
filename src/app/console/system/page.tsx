@@ -1,5 +1,6 @@
 import { Check, Minus } from "lucide-react";
-import { LADDER_ORDER } from "@/adapters";
+import { courtData, LADDER_ORDER } from "@/adapters";
+import { CourtCheck } from "@/components/console/court-check";
 import { hasFfmpeg } from "@/adapters/audio/ffmpeg";
 import { config, keyStatus } from "@/platform/config";
 import { ladderStatus, type Capability, type ProviderStatus } from "@/platform/registry";
@@ -21,6 +22,7 @@ const KEYS: { key: keyof ReturnType<typeof keyStatus>; env: string; what: string
   { key: "elevenlabs", env: "ELEVENLABS_API_KEY", what: "Voices; backup speech to text" },
   { key: "cloudflare", env: "CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN", what: "Photos of court papers (free models on Workers AI)" },
   { key: "anthropic", env: "ANTHROPIC_API_KEY", what: "Understanding, notice photos, explanations" },
+  { key: "ecourtsIndia", env: "ECOURTSINDIA_API_KEY", what: "Live case records, search by party name, order text" },
   { key: "firecrawl", env: "FIRECRAWL_API_KEY", what: "Live eCourts case records by CNR" },
   { key: "ecourts", env: "ECOURTS_API_URL", what: "eCourts partner API" },
   { key: "telegram", env: "TELEGRAM_BOT_TOKEN", what: "Telegram bot and reminders" },
@@ -28,6 +30,9 @@ const KEYS: { key: keyof ReturnType<typeof keyStatus>; env: string; what: string
   { key: "twilioVoice", env: "TWILIO_* + TWILIO_VOICE_FROM", what: "Phone line and reminder calls" },
   { key: "consolePassword", env: "CONSOLE_PASSWORD", what: "Protects this console" },
 ];
+
+/** A real public case (Pune), for the live court check. docs/DEMO-SCRIPT.md lists more. */
+const DEMO_CNR = "MHPU020050242021";
 
 /** The five steps, left to right, as the ladder diagram draws them. */
 const COLUMNS: { cap: Capability; label: string }[] = [
@@ -91,6 +96,7 @@ export default async function ConsoleSystem() {
   const build = (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GIT_SHA ?? process.env.npm_package_version ?? "local").slice(0, 7);
   const sandbox = (config.twilio.whatsappFrom ?? "").includes("14155238886");
   const set = KEYS.filter((k) => keys[k.key]).length;
+  const recent = courtData.recent().slice(0, 8);
 
   return (
     <>
@@ -145,6 +151,28 @@ export default async function ConsoleSystem() {
           </ol>
         </div>
       </Card>
+
+      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Card title="Live court check" className="enter" id="court-check-h" aside={<span className="label text-ink2">{courtData.liveConfigured() ? "Live sources set" : "No live source set"}</span>}>
+          <CourtCheck defaultCnr={DEMO_CNR} />
+        </Card>
+        <Card title="Recent court lookups" className="enter" id="court-recent-h" aside={<span className="label text-ink2">This server</span>}>
+          {recent.length ? (
+            <ul className="-mx-5 divide-y divide-rule border-t border-rule text-[0.8125rem]">
+              {recent.map((r, i) => (
+                <li key={`${r.at}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2">
+                  <span className="tnum font-mono">{r.cnr}</span>
+                  {r.provider ? <Tag tone={r.provider === "sample" ? "outline" : "soft"}>{r.provider}</Tag> : <Tag tone="marigold">{r.unreachable ? "unreachable" : "not found"}</Tag>}
+                  <span className="tnum text-ink2">{ms(r.ms)}</span>
+                  <span className="ml-auto text-ink2">{fmtTime(r.at)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-[0.875rem] text-ink2">No lookups since this server started. Saved copies (less than {Math.round(config.courts.cacheMs / 3_600_000)} h old) are not counted.</p>
+          )}
+        </Card>
+      </div>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card title="Configuration" aside={<span className="label tnum text-ink2">{set} of {KEYS.length} set</span>} className="enter" id="config-h">

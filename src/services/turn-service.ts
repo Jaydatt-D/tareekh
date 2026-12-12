@@ -56,6 +56,7 @@ import { caseCard, type CaseCard } from "@/services/case-card";
 import { addUpdate, registerCase } from "@/services/case-updates";
 import { courtLine, myCase, type MyCase } from "@/services/my-case";
 import { caseService } from "@/services/case-service";
+import { findByName, FOUND_IN_RECORDS, recordFromHit } from "@/services/name-search";
 import { outboxService } from "@/services/outbox-service";
 import { insights } from "@/services/insights-service";
 import { readPhoto } from "@/services/photo-service";
@@ -394,6 +395,7 @@ function confirmDraft(session: Session, record: CaseRecord): Draft {
   session.pendingCnr = record.cnr;
   session.confirmFromPhoto = undefined;
   session.candidates = undefined;
+  session.nameHits = undefined;
   session.failures = 0;
   session.misses = 0;
   return say("confirm", p.confirm(petitioner, respondent, court), true, {
@@ -453,7 +455,9 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
     case "resolve": {
       session.lastQuery = text;
       const known = await caseService.known();
-      const pool = decision.within ? known.filter((c) => decision.within!.includes(c.cnr)) : known;
+      // Picking from cases found by name in the court records: those are not in `known`.
+      const fromSearch = decision.within ? (session.nameHits ?? []).filter((h) => decision.within!.includes(h.cnr)).map(recordFromHit) : [];
+      const pool = decision.within ? [...known.filter((c) => decision.within!.includes(c.cnr)), ...fromSearch] : known;
       const query = [text, u.slots.petitioner, u.slots.respondent, u.slots.district, u.slots.court].filter(Boolean).join(" ");
       let r = resolve(matchCases(query, pool), query);
       // Nothing in the open list: they may mean another case altogether.
@@ -468,6 +472,17 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
         session.stage = "choose";
         session.candidates = r.records.map((c) => c.cnr);
         return say("choose", p.choice(options.map((o) => o.label)), true, { options });
+      }
+      // Not among the cases Tareekh knows: ask the court records by name (when that source is set).
+      const hits = decision.within ? [] : await findByName(u.slots, text).catch(() => []);
+      if (hits.length === 1) return execute({ do: "confirm_known", cnr: hits[0].cnr }, session, u, text, timings, providers, channel);
+      if (hits.length > 1) {
+        const pl = phraseLang(session.lang);
+        const options = hits.map((h) => ({ cnr: h.cnr, label: `${partyName({ name: h.petitioner }, pl)} – ${partyName({ name: h.respondent }, pl)}${h.district ? `, ${h.district}` : ""}` }));
+        session.stage = "choose";
+        session.candidates = hits.map((h) => h.cnr);
+        session.nameHits = hits;
+        return say("choose", `${FOUND_IN_RECORDS[session.lang]} ${p.choice(options.map((o) => o.label))}`, true, { options });
       }
       return notFound(session, p.notFound);
     }
@@ -555,10 +570,12 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
     case "explain_order": {
       const res = await lookup(decision.cnr);
       if (!res) return say("no_case", p.noCaseYet, true);
-      const template = composeOrder(res.record, session.lang);
+      // A live record lists orders without their words; fetch the latest one's text when a source has it.
+      const record = await caseService.withLatestOrderText(res.record);
+      const template = composeOrder(record, session.lang);
       // Only an order with its words in the record goes to the model: with
       // no text there is nothing to explain, and nothing to check it against.
-      const out = res.record.orders.at(-1)?.text ? await explain(res.record, session.lang, "order", template, timings, providers) : { text: template.text, by: "template" };
+      const out = record.orders.at(-1)?.text ? await explain(record, session.lang, "order", template, timings, providers) : { text: template.text, by: "template" };
       return say("order_explained", out.text, false, {
         card: await cardFor(res),
         followUps: followUps(session.lang),

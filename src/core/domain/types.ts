@@ -78,6 +78,8 @@ export type Order = {
   number?: string;
   kind: "interim" | "final";
   text?: string;
+  /** The order's file at its source ("order-3.pdf"), to fetch its words later. */
+  file?: string;
 };
 
 /** mine: a case the person added themselves (from a paper or typed), private to them. */
@@ -120,6 +122,9 @@ export type CaseRecord = {
   source: CaseSource;
 };
 
+/** One case a party-name search found: as much as a read-back needs. */
+export type NameHit = { cnr: string; petitioner: string; respondent: string; court: string; district?: string; state?: string; nextDate?: string; disposed: boolean };
+
 export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer" | "stop_offer" | "confirm_phone" | "diary_offer" | "diary_ask";
 
 export type Session = {
@@ -133,6 +138,8 @@ export type Session = {
   /** The case being confirmed was found on a photographed paper. */
   confirmFromPhoto?: boolean;
   candidates?: string[];
+  /** Cases found in the court records by party name, read back for the person to pick. */
+  nameHits?: NameHit[];
   partialCnr?: string;
   lastCnr?: string;
   failures: number;

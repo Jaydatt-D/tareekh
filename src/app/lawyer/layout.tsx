@@ -6,6 +6,9 @@ import { currentLawyer } from "@/services/lawyer-auth";
 import { ensureLawyerDemo } from "@/services/lawyer-demo";
 import { lawyerSide, lawyerTotals } from "@/services/lawyer-service";
 
+// A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
+export const maxDuration = 60;
+
 export const metadata: Metadata = { title: { default: "Lawyer console", template: "%s · Tareekh for lawyers" }, robots: { index: false } };
 export const dynamic = "force-dynamic";
 

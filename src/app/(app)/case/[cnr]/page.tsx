@@ -17,6 +17,9 @@ import { DocLang } from "@/components/app/doc-lang";
 import { CaseTopActions } from "@/components/app/case-top-actions";
 import { CASE_PAGE } from "@/core/i18n/case-page";
 
+// A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
+export const maxDuration = 60;
+
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ cnr: string }>; searchParams: Promise<{ lang?: string; tab?: string }> };

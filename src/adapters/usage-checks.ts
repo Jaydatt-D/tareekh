@@ -22,6 +22,7 @@ export const DASHBOARDS = {
   telegram: "https://t.me/BotFather",
   database: "https://supabase.com/dashboard/project/_/settings/billing/usage",
   firecrawl: "https://www.firecrawl.dev/app/usage",
+  ecourtsindia: "https://ecourtsindia.com/dashboard/settings",
   cloudflare: "https://dash.cloudflare.com/?to=/:account/ai/workers-ai",
   anthropic: "https://console.anthropic.com/settings/usage",
   wispr: "https://wisprflow.ai",
