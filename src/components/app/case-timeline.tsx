@@ -55,7 +55,7 @@ export function CaseTimeline({
                   <span className="font-medium">{h.stageName}</span>
                   {h.gapDays !== undefined && h.gapDays > 0 && <span className="tnum block text-xs text-muted-foreground">{words.later(h.gapDays)}</span>}
                 </span>
-                <ChevronDown className={cn("mt-1 size-4 text-muted-foreground transition-transform duration-200", isOpen && "rotate-180")} aria-hidden />
+                <ChevronDown className={cn("mt-1 size-4 text-muted-foreground transition-transform duration-220", isOpen && "rotate-180")} aria-hidden />
               </button>
               <div className="expand" data-open={isOpen} inert={!isOpen}>
                 <div>

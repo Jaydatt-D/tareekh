@@ -129,7 +129,7 @@ function useSidebar() {
    "collapsed", "expanded", or "auto" (before hydration: folded below xl). */
 const RAIL_HIDE = "group-data-[state=collapsed]/side:hidden max-xl:group-data-[state=auto]/side:hidden";
 const RAIL_SHOW = "hidden group-data-[state=collapsed]/side:flex max-xl:group-data-[state=auto]/side:flex";
-const RAIL_FADE = "whitespace-nowrap transition-opacity duration-200 ease-(--ease-out) group-data-[state=collapsed]/side:opacity-0 max-xl:group-data-[state=auto]/side:opacity-0";
+const RAIL_FADE = "whitespace-nowrap transition-opacity duration-220 ease-(--ease-out) group-data-[state=collapsed]/side:opacity-0 max-xl:group-data-[state=auto]/side:opacity-0";
 
 function RailTip({ rail, label, children }: { rail: boolean; label: string; children: React.ReactNode }) {
   // The tooltip stays mounted so its trigger never remounts (keeps focus);
@@ -173,7 +173,7 @@ function NavList({ onNavigate, rail = false, status }: { onNavigate?: () => void
                       onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "relative flex h-10 items-center gap-3 overflow-hidden rounded-lg px-3.5 text-[0.875rem] transition-colors duration-200",
+                        "relative flex h-10 items-center gap-3 overflow-hidden rounded-lg px-3.5 text-[0.875rem] transition-colors duration-220",
                         active ? "bg-forest-soft font-semibold text-forest" : "font-medium text-ink2 hover:bg-ink/5 hover:text-ink",
                       )}
                     >
@@ -225,7 +225,7 @@ function Health({ status, className }: { status?: ConsoleStatus; className?: str
   return (
     <Link
       href="/console/system"
-      className={cn("block rounded-xl px-3.5 py-3 transition-colors duration-200", ok ? "bg-forest-soft hover:bg-forest-soft/80" : "bg-verm-soft hover:bg-verm-soft/80", className)}
+      className={cn("block rounded-xl px-3.5 py-3 transition-colors duration-220", ok ? "bg-forest-soft hover:bg-forest-soft/80" : "bg-verm-soft hover:bg-verm-soft/80", className)}
     >
       <span className="flex items-center gap-2 text-[0.8125rem] font-semibold text-ink">
         <span className={cn("live-dot size-2 shrink-0 rounded-full", ok ? "bg-forest text-forest" : "bg-verm text-verm")} aria-hidden />
@@ -363,7 +363,7 @@ export function ConsoleShell({ children, banner, status }: { children: React.Rea
           className={cn(
             "group/side sticky top-0 hidden h-dvh w-62 shrink-0 flex-col overflow-hidden border-r border-rule bg-sheet lg:flex",
             "data-[state=collapsed]:w-[4.5rem] max-xl:data-[state=auto]:w-[4.5rem]",
-            settled && "transition-[width] duration-300 ease-(--ease-out) motion-reduce:transition-none",
+            settled && "transition-[width] duration-330 ease-(--ease-out) motion-reduce:transition-none",
           )}
         >
           <div className="flex h-16 shrink-0 items-center px-4">
@@ -378,7 +378,7 @@ export function ConsoleShell({ children, banner, status }: { children: React.Rea
                 type="button"
                 onClick={() => setPalette(true)}
                 aria-label={`Jump to a page or a case (${shortcut})`}
-                className="flex h-10 w-full items-center gap-3 overflow-hidden rounded-lg border border-rule bg-paper px-3.5 text-[0.875rem] text-ink2 transition-colors duration-200 hover:border-forest/40 hover:text-ink"
+                className="flex h-10 w-full items-center gap-3 overflow-hidden rounded-lg border border-rule bg-paper px-3.5 text-[0.875rem] text-ink2 transition-colors duration-220 hover:border-forest/40 hover:text-ink"
               >
                 <Search className="size-[1.0625rem] shrink-0" aria-hidden />
                 <span className={cn("min-w-0 flex-1 truncate text-left", RAIL_FADE)}>Jump to…</span>
@@ -445,7 +445,8 @@ export function ConsoleShell({ children, banner, status }: { children: React.Rea
           {/* Laptop top bar: where you are in the diary's mono hand, and the page's own buttons. */}
           <Crumbs />
           {banner}
-          <div className="mx-auto max-w-[90rem] px-4 py-6 sm:px-6 sm:py-8 xl:px-10">{children}</div>
+          {/* @container/main: pages lay out by the room beside the sidebar (open or folded), not by the window. */}
+          <div className="@container/main mx-auto max-w-[90rem] px-4 py-6 sm:px-6 sm:py-8 xl:px-10">{children}</div>
         </div>
 
         <Sheet open={menu} onOpenChange={setMenu}>

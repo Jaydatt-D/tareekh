@@ -47,14 +47,14 @@ function useCall() {
   return { busy, error, call };
 }
 
-const field = "mt-2 h-10 w-full rounded-lg border border-rule bg-paper px-3 text-[0.9375rem] text-ink transition-colors duration-200 focus-visible:border-forest focus-visible:ring-2 focus-visible:ring-forest/20 focus-visible:outline-none";
+const field = "mt-2 h-10 w-full rounded-lg border border-rule bg-paper px-3 text-[0.9375rem] text-ink transition-colors duration-220 focus-visible:border-forest focus-visible:ring-2 focus-visible:ring-forest/20 focus-visible:outline-none";
 const select = field;
 const lbl = "block text-[0.8125rem] font-semibold text-ink";
 const STAGES = STAGE_CODES.map((s) => ({ value: s, label: stageText(s, "en").name }));
 
 const authInput = (bad: boolean) =>
   cn(
-    "h-11 w-full rounded-xl border bg-sheet pr-3 pl-10 text-[0.9375rem] text-ink transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-forest/20 focus-visible:outline-none",
+    "h-11 w-full rounded-xl border bg-sheet pr-3 pl-10 text-[0.9375rem] text-ink transition-colors duration-220 focus-visible:ring-2 focus-visible:ring-forest/20 focus-visible:outline-none",
     bad ? "border-verm" : "border-rule focus-visible:border-forest",
   );
 
@@ -132,9 +132,14 @@ export function LawyerLogin() {
         {busy ? "Signing in…" : "Sign in"}
       </button>
       {error && <AuthError id="login-error">{error}</AuthError>}
-      <a href="/lawyer-join" className="mt-5 inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-forest hover:underline">
-        First time? Set your password with a code <ArrowRight className="size-3.5" aria-hidden />
-      </a>
+      <div className="mt-5 flex flex-col items-start gap-2.5">
+        <a href="/lawyer-join" className="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-forest hover:underline">
+          First time? Set your password with a code <ArrowRight className="size-3.5" aria-hidden />
+        </a>
+        <a href="/console" className="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-ink2 hover:text-ink hover:underline">
+          Run Tareekh at a legal-aid office? Operator sign in <ArrowRight className="size-3.5" aria-hidden />
+        </a>
+      </div>
     </form>
   );
 }
@@ -315,7 +320,7 @@ export function ProposeForm({ linkId, today, current }: { linkId: number; today:
                 role="radio"
                 aria-checked={stage === v}
                 onClick={() => setStage(stage === v ? "" : v)}
-                className={cn("press h-8 rounded-md px-2.5 text-[0.8125rem] font-medium transition-colors duration-200", stage === v ? "bg-sheet text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-ink2 hover:text-ink")}
+                className={cn("press h-8 rounded-md px-2.5 text-[0.8125rem] font-medium transition-colors duration-220", stage === v ? "bg-sheet text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-ink2 hover:text-ink")}
               >
                 {stageText(v, "en").name}
                 {current === v && <span className="sr-only"> (now)</span>}
@@ -396,7 +401,7 @@ export function MessageForm({ clients, linkId, today, nextDate, lang: linkLang, 
             role="radio"
             aria-checked={kind === k}
             onClick={() => setKind(k)}
-            className={cn("press h-8 rounded-md px-3 text-[0.8125rem] font-medium capitalize transition-colors duration-200", kind === k ? "bg-sheet text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-ink2 hover:text-ink")}
+            className={cn("press h-8 rounded-md px-3 text-[0.8125rem] font-medium capitalize transition-colors duration-220", kind === k ? "bg-sheet text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-ink2 hover:text-ink")}
           >
             {k}
           </button>
@@ -432,7 +437,7 @@ export function MessageForm({ clients, linkId, today, nextDate, lang: linkLang, 
               type="button"
               onClick={() => setSendOn(q.day)}
               aria-pressed={sendOn === q.day}
-              className={cn("press rounded-md px-2 py-1 font-mono text-[0.625rem] tracking-[0.05em] uppercase transition-colors duration-200", sendOn === q.day ? "bg-forest text-on-forest" : "bg-ledger text-ink2 hover:text-ink")}
+              className={cn("press rounded-md px-2 py-1 font-mono text-[0.625rem] tracking-[0.05em] uppercase transition-colors duration-220", sendOn === q.day ? "bg-forest text-on-forest" : "bg-ledger text-ink2 hover:text-ink")}
             >
               {q.label}
             </button>

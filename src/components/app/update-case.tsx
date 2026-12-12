@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { SlideMarker } from "@/components/ui/slide-marker";
 
 type Draft = { happenedOn: string; stage?: string; nextDate?: string; nextStage?: string; note?: string; outcome?: Outcome; noNext?: boolean };
 type Mode = "next" | "none" | "decided";
@@ -154,7 +155,8 @@ export function UpdateCase({
       </div>
 
       {/* What comes next: a date, none yet, or the case is over. */}
-      <div role="radiogroup" aria-label={w.nextDate} className="grid grid-cols-3 gap-1 rounded-lg bg-paper p-1">
+      <div role="radiogroup" aria-label={w.nextDate} className="relative grid grid-cols-3 gap-1 rounded-lg bg-paper p-1">
+        <SlideMarker match='[aria-checked="true"]' className="rounded-md bg-card shadow-soft" />
         {modes.map((o) => (
           <button
             key={o.key}
@@ -163,8 +165,8 @@ export function UpdateCase({
             aria-checked={mode === o.key}
             onClick={() => setMode(o.key)}
             className={cn(
-              "press min-h-10 rounded-md px-2 py-1.5 text-sm leading-tight font-medium",
-              mode === o.key ? "bg-card text-ink shadow-soft" : "text-muted-foreground hover:text-ink",
+              "press relative z-[1] min-h-10 rounded-md px-2 py-1.5 text-sm leading-tight font-medium",
+              mode === o.key ? "text-ink" : "text-muted-foreground hover:bg-ink/5 hover:text-ink",
             )}
           >
             {o.label}

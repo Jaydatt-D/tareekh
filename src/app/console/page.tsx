@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, BellRing, CircleCheck, FolderOpen, MessagesSquare, Radar, ShieldCheck, Sparkles, Timer, TriangleAlert } from "lucide-react";
+import { ArrowUpRight, Bell, BellRing, CircleCheck, FolderOpen, MessagesSquare, Radar, ShieldCheck, Sparkles, Timer, TriangleAlert } from "lucide-react";
 import { todayIst } from "@/core/speech/format";
 import { isLang, LANGS } from "@/core/i18n/languages";
 import { LADDER_ORDER } from "@/adapters";
@@ -77,9 +77,11 @@ function median(values: number[]): number | undefined {
   return s[Math.floor(s.length / 2)];
 }
 
-function StatTile({ icon, label, value, hint, bars, warn }: { icon: React.ReactNode; label: string; value: React.ReactNode; hint: React.ReactNode; bars: number[]; warn?: boolean }) {
+/** A number with its week; the whole tile opens the page behind it. */
+function StatTile({ icon, label, value, hint, bars, warn, href, format }: { icon: React.ReactNode; label: string; value: React.ReactNode; hint: React.ReactNode; bars: number[]; warn?: boolean; href: string; format?: (v: number) => string }) {
   return (
-    <div className="flex min-w-0 flex-col justify-between gap-4 p-5">
+    <Link href={href} className="group relative flex min-w-0 flex-col justify-between gap-4 p-5 transition-colors duration-220 hover:bg-ledger/45 focus-visible:bg-ledger/45">
+      <ArrowUpRight className="absolute top-4 right-4 size-4 -translate-x-1 translate-y-1 text-ink2 opacity-0 transition-[opacity,translate] duration-220 ease-(--ease-out) group-hover:translate-0 group-hover:opacity-100" aria-hidden />
       <div>
         <p className="label flex items-center gap-2 [&_svg]:size-3.5">
           {icon}
@@ -88,8 +90,8 @@ function StatTile({ icon, label, value, hint, bars, warn }: { icon: React.ReactN
         <p className="display tnum mt-3 text-[2.75rem] leading-none text-ink">{value}</p>
         <p className={cn("mt-2 text-[0.8125rem] text-ink2", warn && "font-medium text-verm")}>{hint}</p>
       </div>
-      <Bars values={bars} />
-    </div>
+      <Bars values={bars} format={format} />
+    </Link>
   );
 }
 
@@ -259,9 +261,10 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
             value={<AnimatedNumber value={sessions} />}
             hint={range === "today" ? onYesterday(spark.sessions[6] ?? 0, spark.sessions[5] ?? 0) : `${inRange.length.toLocaleString("en-IN")} turns ${rangeWord}`}
             bars={spark.sessions}
+            href="/console/conversations"
           />
-          <StatTile icon={<Sparkles aria-hidden />} label="Answers given" value={<AnimatedNumber value={answered} />} hint={`${sessions ? Math.round((answeredSessions / sessions) * 100) : 0}% of conversations`} bars={spark.answers} />
-          <StatTile icon={<FolderOpen aria-hidden />} label="Cases tracked" value={<AnimatedNumber value={o.cases.tracked} />} hint={`+${spark.tracked.reduce((a, b) => a + b, 0)} this week`} bars={spark.tracked} />
+          <StatTile icon={<Sparkles aria-hidden />} label="Answers given" value={<AnimatedNumber value={answered} />} hint={`${sessions ? Math.round((answeredSessions / sessions) * 100) : 0}% of conversations`} bars={spark.answers} href="/console/conversations" />
+          <StatTile icon={<FolderOpen aria-hidden />} label="Cases tracked" value={<AnimatedNumber value={o.cases.tracked} />} hint={`+${spark.tracked.reduce((a, b) => a + b, 0)} this week`} bars={spark.tracked} href="/console/cases?view=tracked" />
           <StatTile
             icon={<BellRing aria-hidden />}
             label="Reminders sent"
@@ -269,9 +272,10 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
             hint={failed.length ? `${failed.length} failed, see below` : `${o.outbox.pending} due next`}
             warn={failed.length > 0}
             bars={spark.reminders}
+            href="/console/outbox"
           />
-          <StatTile icon={<ShieldCheck aria-hidden />} label="Advice redirected" value={<AnimatedNumber value={advice} />} hint="Sent to 15100 or a volunteer" bars={spark.advice} />
-          <StatTile icon={<Timer aria-hidden />} label="Median reply" value={ms(median(timings))} hint="Listening to speaking" bars={spark.median} />
+          <StatTile icon={<ShieldCheck aria-hidden />} label="Advice redirected" value={<AnimatedNumber value={advice} />} hint="Sent to 15100 or a volunteer" bars={spark.advice} href="/console/assist" />
+          <StatTile icon={<Timer aria-hidden />} label="Median reply" value={ms(median(timings))} hint="Listening to speaking" bars={spark.median} href="/console/system" format={(v) => (v ? ms(v) : "—")} />
         </div>
       </section>
 
@@ -289,7 +293,7 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
           ) : (
             <ul className="divide-y divide-rule">
               {attention.map((a) => (
-                <li key={a.text} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+                <li key={a.text} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 transition-colors duration-220 hover:bg-ledger/40">
                   <span className={cn("w-1 self-stretch rounded-full", a.tone === "verm" ? "bg-verm" : a.tone === "marigold" ? "bg-marigold" : "bg-forest")} aria-hidden />
                   <div className="min-w-0 flex-1 basis-56">
                     <p className="text-[0.9375rem] font-semibold">{a.text}</p>
@@ -320,10 +324,10 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
                 const left = daysBetween(today, date);
                 const note = left <= 1 ? "Reminder goes out today" : "Reminder set";
                 return (
-                  <li key={r.cnr} className="flex items-center gap-3.5 px-5 py-3">
-                    <DateTile date={date} tone={left <= 2 ? "marigold" : "ledger"} />
+                  <li key={r.cnr} className="group relative flex items-center gap-3.5 px-5 py-3 transition-colors duration-220 hover:bg-ledger/40">
+                    <DateTile date={date} tone={left <= 2 ? "marigold" : "ledger"} className="transition-transform duration-220 ease-(--ease-out) group-hover:-rotate-3 group-hover:scale-105" />
                     <div className="min-w-0 flex-1">
-                      <Link href={`/case/${r.cnr}?lang=en`} className="block truncate text-[0.9375rem] font-semibold hover:text-forest hover:underline">
+                      <Link href={`/case/${r.cnr}?lang=en`} className="block truncate text-[0.9375rem] font-semibold group-hover:text-forest after:absolute after:inset-0">
                         {r.petitioners[0]?.name} v. {r.respondents[0]?.name}
                       </Link>
                       <p className="truncate text-[0.8125rem] text-ink2">{r.court.name}</p>
@@ -393,11 +397,11 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
               const ev = EVENT[e.type] ?? { label: e.type, tone: "ledger" as const };
               const p = e.payload as { to?: unknown; from?: unknown };
               return (
-                <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+                <li key={e.id} className="group relative -mx-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2.5 transition-colors duration-220 hover:bg-ledger/40">
                   <Tag tone={ev.tone} className="min-w-24 justify-center">
                     {ev.label}
                   </Tag>
-                  <Link href={`/case/${e.cnr}?lang=en`} className="text-[0.875rem] font-medium hover:text-forest hover:underline" title={e.cnr}>
+                  <Link href={`/case/${e.cnr}?lang=en`} className="text-[0.875rem] font-medium group-hover:text-forest after:absolute after:inset-0" title={e.cnr}>
                     {titleOf.get(e.cnr) ?? <span className="tnum font-mono text-[0.8125rem]">{e.cnr}</span>}
                   </Link>
                   {typeof p.to === "string" && (

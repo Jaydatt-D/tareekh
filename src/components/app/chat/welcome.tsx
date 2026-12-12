@@ -98,7 +98,7 @@ export function Welcome({
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 <span className="line-clamp-3 text-[1.0625rem] leading-snug text-ink">“{d.text}”</span>
-                <ArrowRight className="mt-auto ml-auto hidden size-4 text-ink2 transition-transform duration-200 group-hover:translate-x-0.5 sm:block" aria-hidden />
+                <ArrowRight className="mt-auto ml-auto hidden size-4 text-ink2 transition-transform duration-220 group-hover:translate-x-0.5 sm:block" aria-hidden />
               </button>
             </li>
           ))}

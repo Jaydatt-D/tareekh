@@ -37,7 +37,8 @@ import { Typing } from "@/components/app/chat/typing";
 import { Welcome } from "@/components/app/chat/welcome";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { Button } from "@/components/ui/button";
-import { LanguageButton, LanguageSheet } from "@/components/app/language-sheet";
+import { LANG_CHOICES, LanguageButton, LanguageSheet } from "@/components/app/language-sheet";
+import { onLangChange, setChosenLang, setPageLang } from "@/components/app/app-lang";
 import { browserRecognize, browserSpeechSupported, MicDeniedError, micSupported, readTurn, recordUtterance, speak, stopSpeaking, unlockAudio, type ListenHandle, type Spoken } from "@/components/app/voice-io";
 import { recentCases, rememberCase } from "@/components/app/recent-cases";
 import { chatForCase, listChats, OPEN_CHAT, removeChat, saveChat, titleFor, type SavedChat } from "@/components/app/chats";
@@ -57,7 +58,7 @@ const isCourtCnr = (cnr: string | undefined): cnr is string => Boolean(cnr && /^
 /** Anything that can be spoken: a reply, or the greeting. */
 type Sayable = Pick<TurnResult, "speech" | "text" | "lang"> & { meta?: TurnResult["meta"] };
 
-const CHIP_LANGS: PhraseLang[] = ["hi", "en", "bn", "mr", "ta", "te", "kn", "ml", "gu", "pa"];
+const CHIP_LANGS: PhraseLang[] = LANG_CHOICES;
 
 /** Whether keyboard focus is among the messages (on the button just pressed, say). */
 const focusIn = (list: HTMLElement | null) => Boolean(list?.contains(document.activeElement));
@@ -309,7 +310,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   }, [notice]);
 
   useEffect(() => {
-    document.documentElement.lang = lang;
+    setPageLang(lang);
   }, [lang]);
 
   useEffect(() => {
@@ -687,16 +688,23 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     };
   }, []);
 
-  const pickLang = (next: PhraseLang | null) => {
-    setPinned(next);
-    if (next) {
-      setLang(next);
-      localStorage.setItem("tareekh.lang", next);
-      if (next !== lang) greet(next);
-    } else {
-      localStorage.removeItem("tareekh.lang");
-    }
-  };
+  // One language for the whole app: this picker, the sidebar and the header
+  // all save it the same way, and the screen follows whichever was used.
+  const pickLang = (next: PhraseLang | null) => setChosenLang(next);
+  const langNow = useRef(lang);
+  useEffect(() => {
+    langNow.current = lang;
+  }, [lang]);
+  useEffect(
+    () =>
+      onLangChange((next) => {
+        setPinned(next);
+        if (!next) return;
+        if (next !== langNow.current) greet(next);
+        setLang(next);
+      }),
+    [greet],
+  );
 
   const submitTyped = async () => {
     const text = draft.trim();

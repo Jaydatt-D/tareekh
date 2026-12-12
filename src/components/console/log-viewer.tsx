@@ -53,7 +53,7 @@ export function LogViewer() {
               role="radio"
               aria-checked={level === l}
               onClick={() => setLevel(l)}
-              className={cn("press h-7 rounded-md px-2.5 font-mono text-[0.6875rem] tracking-[0.06em] uppercase transition-colors duration-200", level === l ? "bg-[#f3efe6] text-[#17201b]" : "text-[#f3efe6]/70 hover:text-[#f3efe6]")}
+              className={cn("press h-7 rounded-md px-2.5 font-mono text-[0.6875rem] tracking-[0.06em] uppercase transition-colors duration-220", level === l ? "bg-[#f3efe6] text-[#17201b]" : "text-[#f3efe6]/70 hover:text-[#f3efe6]")}
             >
               {l === "debug" ? "All" : l}
             </button>

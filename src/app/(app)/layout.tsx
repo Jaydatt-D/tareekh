@@ -13,7 +13,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           Skip to content
         </a>
           <SiteHeader />
-          <main id="main" className="flex min-w-0 flex-1 flex-col *:w-full">
+          {/* @container/main: pages lay out by the room beside the sidebar, not by the window. */}
+          <main id="main" className="@container/main flex min-w-0 flex-1 flex-col *:w-full">
             {children}
           </main>
           <SiteFooter />

@@ -89,6 +89,8 @@ export type UiLabels = {
   offline: string;
   howItWorks: string;
   console: string;
+  /** The way in for lawyers (/lawyer). */
+  lawyerLogin: string;
   openCase: string;
   share: string;
   emptyCases: string;
@@ -204,6 +206,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     offline: "इंटरनेट नहीं है। जुड़ते ही दोबारा कोशिश करें।",
     howItWorks: "कैसे काम करता है",
     console: "कंसोल",
+    lawyerLogin: "वकील लॉगिन",
     openCase: "पूरा केस देखें",
     share: "परिवार को भेजें",
     emptyCases: "अभी कोई केस नहीं। ऊपर माइक दबाकर अपने केस के बारे में बोलिए।",
@@ -312,6 +315,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     offline: "You're offline. Try again once you're connected.",
     howItWorks: "How it works",
     console: "Console",
+    lawyerLogin: "Lawyer sign in",
     openCase: "Open full case",
     share: "Send to family",
     emptyCases: "No cases yet. Tap the mic above and tell Tareekh about your case.",
@@ -420,6 +424,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     offline: "इंटरनेट नाही. जोडल्यावर पुन्हा प्रयत्न करा.",
     howItWorks: "कसे काम करते",
     console: "कन्सोल",
+    lawyerLogin: "वकील लॉगिन",
     openCase: "पूर्ण केस पाहा",
     share: "कुटुंबाला पाठवा",
     emptyCases: "अजून केस नाही. वर माइक दाबून तुमच्या केसबद्दल बोला.",
@@ -528,6 +533,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     offline: "ইন্টারনেট নেই। সংযোগ হলে আবার চেষ্টা করুন।",
     howItWorks: "কীভাবে কাজ করে",
     console: "কনসোল",
+    lawyerLogin: "আইনজীবী লগইন",
     openCase: "পুরো মামলা দেখুন",
     share: "পরিবারকে পাঠান",
     emptyCases: "এখনও কোনো মামলা নেই। উপরে মাইক চেপে আপনার মামলার কথা বলুন।",
@@ -636,6 +642,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     offline: "இணையம் இல்லை. இணைந்ததும் மீண்டும் முயற்சிக்கவும்.",
     howItWorks: "எப்படி வேலை செய்கிறது",
     console: "கன்சோல்",
+    lawyerLogin: "வழக்கறிஞர் உள்நுழைவு",
     openCase: "முழு வழக்கைப் பார்",
     share: "குடும்பத்துக்கு அனுப்பு",
     emptyCases: "இன்னும் வழக்கு இல்லை. மேலே மைக்கை அழுத்தி உங்கள் வழக்கைப் பற்றிச் சொல்லுங்கள்.",

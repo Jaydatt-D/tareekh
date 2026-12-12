@@ -127,7 +127,7 @@ export function Journey({
                     {isCourt && words && <span className="ml-2 inline-block rounded-full bg-ledger px-2 py-0.5 align-middle font-mono text-[0.6875rem] text-ink2 uppercase">{words.courtRecord}</span>}
                   </span>
                   {dates?.[i] && <span className="label tnum ml-auto shrink-0 font-normal">{dates[i]}</span>}
-                  <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200", shown && "rotate-180")} aria-hidden />
+                  <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-220", shown && "rotate-180")} aria-hidden />
                 </button>
                 <div className="expand" data-open={shown} inert={!shown}>
                   <div>
