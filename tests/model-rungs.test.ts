@@ -7,7 +7,8 @@ import { reloadConfig } from "@/platform/config";
 import { useMemoryDbForTests } from "@/platform/db";
 import { runWithContext, currentContext } from "@/platform/logger";
 import { resetRegistryStats, isSwitchedOff, ladderStatus } from "@/platform/registry";
-import { LADDER_ORDER, llm } from "@/adapters";
+import { LADDER_ORDER, llm, meaning, resetMeaning } from "@/adapters";
+import { closestIntent, MEANING_SENTENCES } from "@/core/nlu/meaning";
 import { resetHostedKeys } from "@/adapters/llm/hosted";
 import { cloudflareAccounts } from "@/adapters/llm/cloudflare";
 import { providerSwitches, resetSwitchSync } from "@/platform/repositories/provider-switches";
@@ -59,7 +60,7 @@ const understand = () => runWithContext({ requestId: "t" }, async () => ({ out: 
 
 describe("model rungs", () => {
   it("lists Groq, Gemini and OpenRouter after Cloudflare and before Claude and the rules", () => {
-    expect(LADDER_ORDER.llm).toEqual(["cloudflare", "groq", "gemini", "openrouter", "anthropic", "rules"]);
+    expect(LADDER_ORDER.llm).toEqual(["cloudflare", "groq", "gemini", "openrouter", "anthropic", "meaning", "rules"]);
   });
 
   it("Cloudflare answers first when it can, and no backup is noted", async () => {
@@ -156,5 +157,57 @@ describe("the note under a reply", () => {
   });
   it("names a saved copy of the court record in the person's language", () => {
     expect(fallbackNote([{ capability: "courts", provider: "cache", passed: ["firecrawl"] }], "hi")).toEqual({ text: "बैकअप से जवाब: सहेजी हुई कॉपी", detail: "eCourts (Firecrawl) ने जवाब नहीं दिया" });
+  });
+});
+
+describe("the meaning match (embeddings backup)", () => {
+  const intents = [...new Set(MEANING_SENTENCES.map((e) => e.intent))];
+  const oneHot = (i: number) => intents.map((_, j) => (j === i ? 1 : 0));
+  /** What the test's embedding model "hears": examples by their intent, the rest from this list. */
+  const HEARD: Record<string, number[]> = {
+    "aap kya kya karte ho bhai": oneHot(intents.indexOf("help")).map((x, j) => x * 0.9 + (j === intents.indexOf("greet") ? 0.2 : 0)),
+    "blah blah": intents.map(() => 0.2),
+  };
+  function serveEmbeddings() {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        if (!url.includes("bge-m3")) return new Response("{}", { status: 500 });
+        const texts = JSON.parse(String(init.body)).text as string[];
+        const data = texts.map((t) => HEARD[t] ?? oneHot(intents.indexOf(MEANING_SENTENCES.find((e) => e.text === t)!.intent)));
+        return new Response(JSON.stringify({ result: { shape: [texts.length, intents.length], data }, success: true }), { status: 200 });
+      }),
+    );
+  }
+  beforeEach(() => resetMeaning());
+
+  it("finds a help question the rules took for a case search", async () => {
+    serveEmbeddings();
+    const m = await meaning.match("aap kya kya karte ho bhai");
+    expect(m?.intent).toBe("help");
+  });
+
+  it("says nothing when nothing is clearly close", async () => {
+    serveEmbeddings();
+    expect(await meaning.match("blah blah")).toBeNull();
+  });
+
+  it("is bounded: a model that never answers doesn't hold the turn", async () => {
+    vi.stubGlobal("fetch", vi.fn((_url: string, init: RequestInit) => new Promise((_res, rej) => (init.signal as AbortSignal)?.addEventListener("abort", () => rej(new Error("aborted"))))));
+    const started = Date.now();
+    expect(await meaning.match("aap kya kya karte ho bhai", 300)).toBeNull();
+    expect(Date.now() - started).toBeLessThan(1500);
+  });
+
+  it("only counts a match that is close and clearly ahead", () => {
+    const ex = [
+      { intent: "help" as const, vector: [1, 0, 0] },
+      { intent: "greet" as const, vector: [0, 1, 0] },
+      { intent: "case_query" as const, vector: [0, 0, 1] },
+    ];
+    expect(closestIntent([1, 0.1, 0], ex)?.intent).toBe("help");
+    expect(closestIntent([1, 1, 0], ex)).toBeNull(); // a tie
+    expect(closestIntent([0, 0, 1], ex)).toBeNull(); // the rules already search
+    expect(closestIntent([0.3, 0, 1], ex)).toBeNull(); // closest is a case search
   });
 });

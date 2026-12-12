@@ -15,6 +15,8 @@ import { TTS_PROVIDERS } from "@/adapters/tts/providers";
 import { anthropicLlm } from "@/adapters/llm/anthropic";
 import { cloudflareLlm } from "@/adapters/llm/cloudflare";
 import { HOSTED_LLMS } from "@/adapters/llm/hosted";
+import { embed, embeddingsConfigured } from "@/adapters/llm/embeddings";
+import { closestIntent, MEANING_SENTENCES } from "@/core/nlu/meaning";
 import { COURT_PROVIDERS } from "@/adapters/courts/providers";
 import { twilioMessaging } from "@/adapters/messaging/twilio";
 import { chatIdOf, telegram, type TelegramButton } from "@/adapters/messaging/telegram";
@@ -44,6 +46,7 @@ registerProvider({ id: "browser", label: "Browser voice", capability: "tts", key
 registerProvider({ id: "cloudflare", label: "Free models (Cloudflare Workers AI)", capability: "llm", keys: ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"], configured: () => config.cloudflare.configured, docs: "https://developers.cloudflare.com/workers-ai/" });
 for (const h of HOSTED_LLMS) registerProvider({ id: h.provider.id, label: h.label, capability: "llm", keys: [h.keys], configured: () => h.settings().configured, docs: h.docs });
 registerProvider({ id: "anthropic", label: `Claude (${config.anthropic.model})`, capability: "llm", keys: ["ANTHROPIC_API_KEY"], configured: () => Boolean(config.anthropic.apiKey), docs: "https://docs.claude.com" });
+registerProvider({ id: "meaning", label: "Meaning match (multilingual embeddings)", capability: "llm", keys: ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"], configured: embeddingsConfigured, docs: "https://developers.cloudflare.com/workers-ai/models/bge-m3/" });
 registerProvider({ id: "rules", label: "Rules + templates (Legal Lexicon)", capability: "llm", keys: [], free: true, configured: () => true });
 
 registerProvider({ id: "ecourts-http", label: "eCourts partner API", capability: "courts", keys: ["ECOURTS_API_URL"], configured: () => Boolean(config.courts.ecourtsApiUrl) });
@@ -63,7 +66,7 @@ export const LADDER_ORDER = {
   get tts() {
     return [...config.ladders.tts.filter((id) => TTS_PROVIDERS.some((p) => p.id === id)), "browser"];
   },
-  llm: ["cloudflare", ...HOSTED_LLMS.map((h) => h.provider.id), "anthropic", "rules"],
+  llm: ["cloudflare", ...HOSTED_LLMS.map((h) => h.provider.id), "anthropic", "meaning", "rules"],
   courts: ["ecourts-http", "firecrawl", "cache", "sample"],
   messaging: ["telegram", "twilio-whatsapp", "twilio-voice", "outbox"],
 };
@@ -190,6 +193,50 @@ export const llm = {
     return runLlm("understand", (p) => p.speak(input));
   },
 };
+
+/** The example sentences' vectors, made once per server (in the background if slow). */
+let exampleVectors: Promise<{ intent: Understanding["intent"]; vector: number[] }[]> | undefined;
+const examples = () =>
+  (exampleVectors ??= embed(
+    MEANING_SENTENCES.map((e) => e.text),
+    15_000,
+  ).then(
+    (vs) => vs.map((vector, i) => ({ intent: MEANING_SENTENCES[i].intent, vector })),
+    (err) => {
+      exampleVectors = undefined;
+      throw err;
+    },
+  ));
+
+/**
+ * The meaning match: when the rules fell back to a case search and no chat
+ * model answered, the closest intent by meaning, if it is clearly close.
+ * Bounded: a turn never waits more than `ms` for it.
+ */
+export const meaning = {
+  available(): boolean {
+    return embeddingsConfigured();
+  },
+  async match(text: string, ms = 2_500): Promise<{ intent: Understanding["intent"]; score: number } | null> {
+    if (!embeddingsConfigured() || !text.trim()) return null;
+    await syncSwitches();
+    const started = Date.now();
+    const r = await runLadder("llm", ["meaning"], async () => {
+      const left = () => ms - (Date.now() - started);
+      // The examples are made once; a first turn that can't wait leaves them to finish later.
+      const ex = await Promise.race([examples(), new Promise<null>((res) => setTimeout(() => res(null), Math.max(0, left())))]);
+      if (!ex || left() < 200) return null;
+      const [v] = await embed([text], left());
+      return closestIntent(v, ex);
+    });
+    return r?.value ?? null;
+  },
+};
+
+/** Tests: make the example vectors again. */
+export function resetMeaning(): void {
+  exampleVectors = undefined;
+}
 
 // ---------------------------------------------------------------------------
 // Court data

@@ -5,19 +5,19 @@
 
 import type { Lang } from "@/core/domain/types";
 
-export type FallbackWords = { used: string; savedCopy: string; rules: string; notAnswered: (names: string) => string };
+export type FallbackWords = { used: string; savedCopy: string; rules: string; meaning: string; notAnswered: (names: string) => string };
 
 export const FALLBACK_WORDS: Record<Lang, FallbackWords> = {
-  hi: { used: "बैकअप से जवाब", savedCopy: "सहेजी हुई कॉपी", rules: "तारीख़ के अपने नियम", notAnswered: (n) => `${n} ने जवाब नहीं दिया` },
-  en: { used: "Answered by a backup", savedCopy: "saved copy", rules: "Tareekh's own rules", notAnswered: (n) => `${n} didn't answer` },
-  bn: { used: "ব্যাকআপ থেকে উত্তর", savedCopy: "সংরক্ষিত কপি", rules: "তারিখের নিজস্ব নিয়ম", notAnswered: (n) => `${n} উত্তর দেয়নি` },
-  ta: { used: "மாற்று வழியில் பதில்", savedCopy: "சேமித்த நகல்", rules: "தாரீக்கின் சொந்த விதிகள்", notAnswered: (n) => `${n} பதில் தரவில்லை` },
-  mr: { used: "बॅकअपकडून उत्तर", savedCopy: "जतन केलेली प्रत", rules: "तारीखचे स्वतःचे नियम", notAnswered: (n) => `${n} ने उत्तर दिले नाही` },
-  te: { used: "బ్యాకప్ నుండి సమాధానం", savedCopy: "భద్రపరచిన ప్రతి", rules: "తారీఖ్ సొంత నియమాలు", notAnswered: (n) => `${n} సమాధానం ఇవ్వలేదు` },
-  gu: { used: "બેકઅપમાંથી જવાબ", savedCopy: "સાચવેલી નકલ", rules: "તારીખના પોતાના નિયમો", notAnswered: (n) => `${n} એ જવાબ ન આપ્યો` },
-  kn: { used: "ಬ್ಯಾಕಪ್‌ನಿಂದ ಉತ್ತರ", savedCopy: "ಉಳಿಸಿದ ಪ್ರತಿ", rules: "ತಾರೀಖ್‌ನ ಸ್ವಂತ ನಿಯಮಗಳು", notAnswered: (n) => `${n} ಉತ್ತರಿಸಲಿಲ್ಲ` },
-  ml: { used: "ബാക്കപ്പിൽ നിന്ന് മറുപടി", savedCopy: "സൂക്ഷിച്ച പകർപ്പ്", rules: "താരീഖിന്റെ സ്വന്തം നിയമങ്ങൾ", notAnswered: (n) => `${n} മറുപടി നൽകിയില്ല` },
-  pa: { used: "ਬੈਕਅੱਪ ਤੋਂ ਜਵਾਬ", savedCopy: "ਸੰਭਾਲੀ ਕਾਪੀ", rules: "ਤਾਰੀਖ਼ ਦੇ ਆਪਣੇ ਨਿਯਮ", notAnswered: (n) => `${n} ਨੇ ਜਵਾਬ ਨਹੀਂ ਦਿੱਤਾ` },
+  hi: { used: "बैकअप से जवाब", savedCopy: "सहेजी हुई कॉपी", rules: "तारीख़ के अपने नियम", meaning: "अर्थ से मिलान", notAnswered: (n) => `${n} ने जवाब नहीं दिया` },
+  en: { used: "Answered by a backup", savedCopy: "saved copy", rules: "Tareekh's own rules", meaning: "meaning match", notAnswered: (n) => `${n} didn't answer` },
+  bn: { used: "ব্যাকআপ থেকে উত্তর", savedCopy: "সংরক্ষিত কপি", rules: "তারিখের নিজস্ব নিয়ম", meaning: "অর্থ মিলিয়ে", notAnswered: (n) => `${n} উত্তর দেয়নি` },
+  ta: { used: "மாற்று வழியில் பதில்", savedCopy: "சேமித்த நகல்", rules: "தாரீக்கின் சொந்த விதிகள்", meaning: "பொருள் பொருத்தம்", notAnswered: (n) => `${n} பதில் தரவில்லை` },
+  mr: { used: "बॅकअपकडून उत्तर", savedCopy: "जतन केलेली प्रत", rules: "तारीखचे स्वतःचे नियम", meaning: "अर्थानुसार जुळवणी", notAnswered: (n) => `${n} ने उत्तर दिले नाही` },
+  te: { used: "బ్యాకప్ నుండి సమాధానం", savedCopy: "భద్రపరచిన ప్రతి", rules: "తారీఖ్ సొంత నియమాలు", meaning: "అర్థం సరిపోల్చడం", notAnswered: (n) => `${n} సమాధానం ఇవ్వలేదు` },
+  gu: { used: "બેકઅપમાંથી જવાબ", savedCopy: "સાચવેલી નકલ", rules: "તારીખના પોતાના નિયમો", meaning: "અર્થ મુજબ મેળ", notAnswered: (n) => `${n} એ જવાબ ન આપ્યો` },
+  kn: { used: "ಬ್ಯಾಕಪ್‌ನಿಂದ ಉತ್ತರ", savedCopy: "ಉಳಿಸಿದ ಪ್ರತಿ", rules: "ತಾರೀಖ್‌ನ ಸ್ವಂತ ನಿಯಮಗಳು", meaning: "ಅರ್ಥ ಹೊಂದಾಣಿಕೆ", notAnswered: (n) => `${n} ಉತ್ತರಿಸಲಿಲ್ಲ` },
+  ml: { used: "ബാക്കപ്പിൽ നിന്ന് മറുപടി", savedCopy: "സൂക്ഷിച്ച പകർപ്പ്", rules: "താരീഖിന്റെ സ്വന്തം നിയമങ്ങൾ", meaning: "അർഥം ഒത്തുനോക്കൽ", notAnswered: (n) => `${n} മറുപടി നൽകിയില്ല` },
+  pa: { used: "ਬੈਕਅੱਪ ਤੋਂ ਜਵਾਬ", savedCopy: "ਸੰਭਾਲੀ ਕਾਪੀ", rules: "ਤਾਰੀਖ਼ ਦੇ ਆਪਣੇ ਨਿਯਮ", meaning: "ਅਰਥ ਮਿਲਾਨ", notAnswered: (n) => `${n} ਨੇ ਜਵਾਬ ਨਹੀਂ ਦਿੱਤਾ` },
 };
 
 /** Service names as people know them. */
@@ -46,7 +46,7 @@ export type FallbackNote = { text: string; detail: string };
  */
 export function fallbackNote(fallbacks: { capability: string; provider: string | null; passed: string[] }[] | undefined, lang: Lang): FallbackNote | null {
   const w = FALLBACK_WORDS[lang];
-  const name = (id: string | null, cap: string) => (id === null ? (cap === "llm" ? w.rules : null) : id === "cache" ? w.savedCopy : (NAMES[id] ?? id));
+  const name = (id: string | null, cap: string) => (id === null ? (cap === "llm" ? w.rules : null) : id === "cache" ? w.savedCopy : id === "meaning" ? w.meaning : (NAMES[id] ?? id));
   const used: string[] = [];
   const passed: string[] = [];
   for (const f of fallbacks ?? []) {
