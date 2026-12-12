@@ -587,7 +587,27 @@ html.theme-vt::view-transition-new(root) {
 
 /* Mic level ring: scaled from the live input level by the recorder. */
 .mic-level {
-  transition: transform 90ms linear, opacity 160ms ease;
+  transition: transform 200ms var(--ease-out), opacity 180ms ease;
+}
+
+/* The composer's mic introduces itself once: it stretches left into "Tap and
+   speak" (clip-path, so nothing reflows), holds, and folds back into the circle. */
+.mic-intro {
+  clip-path: inset(0 0 0 calc(100% - 3.5rem) round 999px);
+  pointer-events: none;
+  transition: clip-path 460ms var(--ease-in-out);
+}
+.mic-intro[data-open="true"] {
+  clip-path: inset(0 0 0 0 round 999px);
+  transition-duration: 620ms;
+}
+.mic-intro-label {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.mic-intro[data-open="true"] .mic-intro-label {
+  opacity: 1;
+  transition: opacity 300ms ease 200ms;
 }
 @keyframes think {
   0%, 100% { opacity: 0.25; }
@@ -619,6 +639,15 @@ html.theme-vt::view-transition-new(root) {
   }
   .mic-level {
     transition: none;
+  }
+  .mic-intro,
+  .mic-intro[data-open="true"] {
+    clip-path: none;
+    opacity: 0;
+    transition: opacity 200ms ease;
+  }
+  .mic-intro[data-open="true"] {
+    opacity: 1;
   }
   .expand,
   .expand[data-open="true"],

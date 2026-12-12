@@ -89,6 +89,9 @@ function subscribe(onChange: () => void) {
   device.addEventListener("change", follow);
   window.addEventListener("storage", follow);
   window.addEventListener(CHANGED, onChange);
+  // The device may have switched between the first paint and now (before this
+  // listener existed): catch up once. A no-op when nothing changed.
+  apply();
   return () => {
     device.removeEventListener("change", follow);
     window.removeEventListener("storage", follow);
