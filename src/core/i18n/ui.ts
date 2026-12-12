@@ -48,6 +48,8 @@ export type UiLabels = {
   checked: string;
   myCases: string;
   newQuestion: string;
+  /** The sidebar's and dock's way back to asking. */
+  ask: string;
   /** Older chats on this device, and starting a new one. */
   chats: string;
   newChat: string;
@@ -159,6 +161,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     checked: "जाँचा गया",
     myCases: "मेरे केस",
     newQuestion: "नया सवाल",
+    ask: "पूछें",
     chats: "पुरानी बातचीत",
     newChat: "नई बातचीत",
     deleteChat: "बातचीत हटाएँ",
@@ -266,6 +269,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     checked: "Checked",
     myCases: "My cases",
     newQuestion: "New question",
+    ask: "Ask",
     chats: "Chats",
     newChat: "New chat",
     deleteChat: "Delete chat",
@@ -373,6 +377,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     checked: "तपासले",
     myCases: "माझ्या केसेस",
     newQuestion: "नवीन प्रश्न",
+    ask: "विचारा",
     chats: "जुनी संभाषणे",
     newChat: "नवीन संभाषण",
     deleteChat: "संभाषण काढा",
@@ -480,6 +485,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     checked: "যাচাই",
     myCases: "আমার মামলা",
     newQuestion: "নতুন প্রশ্ন",
+    ask: "জিজ্ঞাসা করুন",
     chats: "আগের কথোপকথন",
     newChat: "নতুন কথোপকথন",
     deleteChat: "কথোপকথন মুছুন",
@@ -587,6 +593,7 @@ const BASE: Record<BaseLang, UiLabels> = {
     checked: "சரிபார்த்தது",
     myCases: "என் வழக்குகள்",
     newQuestion: "புதிய கேள்வி",
+    ask: "கேளுங்கள்",
     chats: "பழைய உரையாடல்கள்",
     newChat: "புதிய உரையாடல்",
     deleteChat: "உரையாடலை நீக்கு",

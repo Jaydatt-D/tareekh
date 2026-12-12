@@ -4,12 +4,13 @@
 // legal help) and a menu for the rest. Labels follow the language the person
 // chose: the voice app sets <html lang>, and this watches it.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, BriefcaseBusiness, FolderOpen, LifeBuoy, Lock, Menu, ShieldCheck, Info, LayoutDashboard, Mic, Moon, Sun } from "lucide-react";
+import { BookOpen, BriefcaseBusiness, FolderOpen, LifeBuoy, Lock, Menu, Plus, ShieldCheck, Info, LayoutDashboard, Mic, Moon, Sun } from "lucide-react";
 import type { Lang } from "@/core/domain/types";
-import { isLang } from "@/core/i18n/languages";
+import { isLang, LANGS } from "@/core/i18n/languages";
+import { chatsSnapshot, OPEN_CHAT, subscribeChats, type SavedChat } from "@/components/app/chats";
 import { ui } from "@/core/i18n/ui";
 import { cn } from "@/lib/utils";
 import { Brand, Wordmark } from "@/components/app/brand";
@@ -94,7 +95,7 @@ export function SiteHeader() {
 }
 
 const SIDE_LINKS = [
-  { href: "/", icon: Mic, key: "newQuestion" },
+  { href: "/", icon: Mic, key: "ask" },
   { href: "/cases", icon: FolderOpen, key: "myCases" },
   { href: "/help", icon: BookOpen, key: "legalHelp" },
   { href: "/how-it-works", icon: Info, key: "howItWorks" },
@@ -141,13 +142,84 @@ export function SiteSidebar() {
           })}
         </ul>
       </nav>
-      <div className="mt-auto space-y-3 px-4 pb-5">
+      <SideChats lang={lang} label={l.chats} newLabel={l.newChat} onHome={path === "/"} />
+      <div className="mt-auto space-y-3 px-4 pt-4 pb-5">
         <ThemeWords labels={{ theme: l.theme, light: l.themeLight, dark: l.themeDark, system: l.themeSystem }} />
         <Link href="/console" className="flex h-10 items-center gap-2.5 rounded-lg px-2 text-[0.9375rem] text-ink/80 hover:bg-ledger/70 hover:text-ink">
           <Lock className="size-4 shrink-0" aria-hidden /> {l.console}
         </Link>
       </div>
     </aside>
+  );
+}
+
+/**
+ * The conversations kept on this device, newest first, under the nav: one tap
+ * reopens one (on the home screen in place; elsewhere by going home with it).
+ */
+function SideChats({ lang, label, newLabel, onHome }: { lang: Lang; label: string; newLabel: string; onHome: boolean }) {
+  const raw = useSyncExternalStore(subscribeChats, chatsSnapshot, () => "[]");
+  const chats = useMemo(() => {
+    try {
+      const all = JSON.parse(raw) as SavedChat[];
+      return Array.isArray(all) ? all.filter((c) => c && typeof c.id === "string").slice(0, 8) : [];
+    } catch {
+      return [];
+    }
+  }, [raw]);
+  const [now] = useState(() => Date.now());
+  const when = (iso: string) => {
+    const d = new Date(iso);
+    const days = Math.floor((now - d.getTime()) / 86_400_000);
+    const fmt = new Intl.DateTimeFormat(LANGS[lang].bcp47, days < 1 ? { hour: "numeric", minute: "2-digit" } : days < 7 ? { weekday: "short" } : { day: "numeric", month: "short" });
+    return fmt.format(d);
+  };
+  const open = (id?: string) => window.dispatchEvent(new CustomEvent(OPEN_CHAT, { detail: id }));
+  return (
+    <section aria-label={label} className="mt-7 flex min-h-0 flex-1 flex-col px-3">
+      <div className="flex items-center justify-between px-3 pb-1.5">
+        <h2 className="label">{label}</h2>
+        {onHome ? (
+          <button type="button" onClick={() => open()} aria-label={newLabel} className="press grid size-8 place-items-center rounded-md text-ink2 hover:bg-ledger hover:text-ink">
+            <Plus className="size-4" aria-hidden />
+          </button>
+        ) : (
+          <Link href="/" aria-label={newLabel} className="press grid size-8 place-items-center rounded-md text-ink2 hover:bg-ledger hover:text-ink">
+            <Plus className="size-4" aria-hidden />
+          </Link>
+        )}
+      </div>
+      {chats.length > 0 && (
+        <ul className="-mx-0.5 min-h-0 space-y-0.5 overflow-y-auto px-0.5 [scrollbar-width:thin]">
+          {chats.map((c) => {
+            const body = (
+              <>
+                <span lang={c.lang} className="block truncate text-[0.9375rem] text-ink">
+                  {c.title || "…"}
+                </span>
+                <span className="label mt-0.5 block text-[0.625rem]" suppressHydrationWarning>
+                  {when(c.updatedAt)}
+                </span>
+              </>
+            );
+            const cls = "press block w-full rounded-lg px-3 py-2 text-left hover:bg-ledger/70";
+            return (
+              <li key={c.id}>
+                {onHome ? (
+                  <button type="button" onClick={() => open(c.id)} className={cls}>
+                    {body}
+                  </button>
+                ) : (
+                  <Link href={`/?chat=${encodeURIComponent(c.id)}`} className={cls}>
+                    {body}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -189,7 +261,7 @@ export function MobileDock() {
       <div className="pointer-events-auto flex items-center gap-2 rounded-full border bg-sheet/95 p-1.5 shadow-float backdrop-blur">
         <Link href="/" className="press flex h-14 w-20 flex-col items-center justify-center gap-0.5 rounded-full text-[0.75rem] text-ink2 hover:text-ink">
           <BookOpen className="size-5" aria-hidden />
-          {l.newQuestion}
+          {l.ask}
         </Link>
         <Link href="/" aria-label={l.tapToSpeak} className="press grid size-[3.75rem] place-items-center rounded-full bg-forest text-on-forest shadow-soft">
           <Mic className="size-6" aria-hidden />

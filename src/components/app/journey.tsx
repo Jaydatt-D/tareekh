@@ -1,6 +1,7 @@
 "use client";
 
-// The case journey, as a vertical route: stops passed are filled in, the
+// The case journey: a row of segments, one per stop, then the same stops as a
+// vertical route: stops passed are filled in, the
 // current stop is ringed and explained, stops ahead are pale. Every kind of
 // case follows a known route, so the person sees where they are and what
 // comes next. Any stop can be tapped to read what it means.
@@ -47,24 +48,34 @@ export function Journey({
   const courtProgress = byYou && courtIndex !== undefined && steps.length > 1 ? courtIndex / (steps.length - 1) : undefined;
   // Moved ahead of the court record: the extra part is striped. Moved back: the bar simply ends sooner.
   const ahead = courtProgress !== undefined && progress > courtProgress;
-  const solid = ahead ? courtProgress : progress;
   return (
     <section aria-label={label}>
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-sm font-medium text-muted-foreground">{label}</h3>
-        <span className="tnum text-sm font-semibold text-stamp">{stepOf}</span>
+        <h3 className="label">{label}</h3>
+        <span className="label tnum text-forest">{stepOf}</span>
       </div>
-      <div className="relative mt-2 h-1.5 rounded-full bg-route-todo" aria-hidden>
-        {ahead && (
-          // The part only the person's update covers: striped, not solid.
-          <div
-            className="absolute inset-y-0 left-0 rounded-full bg-[repeating-linear-gradient(135deg,var(--stamp)_0_4px,transparent_4px_8px)] opacity-60 transition-[width] duration-700"
-            style={{ width: `${Math.max(progress * 100, 4)}%` }}
-          />
-        )}
-        <div className="absolute inset-y-0 left-0 rounded-full bg-stamp transition-[width] duration-700" style={{ width: `${Math.max(solid * 100, 4)}%` }} />
+      {/* One segment per stop: forest for the stops passed, marigold for where the
+          case is now, ledger for the stops ahead. Stops only the person's own
+          update covers are striped. They fill in one after another. */}
+      <div className="mt-2.5 flex gap-1" aria-hidden>
+        {steps.map((s, i) => {
+          const passed = done || i < index;
+          const here = !done && i === index;
+          const mine = byYou && courtIndex !== undefined && ahead && i > courtIndex && i <= index;
+          return (
+            <span
+              key={`${s.stage}-seg-${i}`}
+              className={cn(
+                "seg h-1.5 flex-1 rounded-full",
+                passed ? "bg-forest" : here ? "bg-marigold" : "bg-ledger",
+                mine && "bg-[repeating-linear-gradient(135deg,var(--forest)_0_4px,transparent_4px_8px)] opacity-70",
+              )}
+              style={{ animationDelay: `${i * 60}ms` }}
+            />
+          );
+        })}
       </div>
-      {words && <p className="mt-2 text-xs text-muted-foreground">{words.tapStep}</p>}
+      {words && <p className="mt-2 text-xs text-ink2">{words.tapStep}</p>}
       <ol className="mt-3">
         {steps.map((s, i) => {
           const state = done || i < index ? "done" : i === index ? "current" : "todo";
@@ -79,7 +90,7 @@ export function Journey({
                   aria-hidden
                   className={cn(
                     "absolute top-5 bottom-0 left-[0.5625rem] w-0.5 -translate-x-1/2",
-                    travelled ? (byYou && courtIndex !== undefined && i >= courtIndex ? "bg-stamp/50" : "bg-stamp") : "bg-route-todo",
+                    travelled ? (byYou && courtIndex !== undefined && i >= courtIndex ? "bg-forest/50" : "bg-forest") : "bg-ledger",
                   )}
                 />
               )}
@@ -87,27 +98,27 @@ export function Journey({
                 aria-hidden
                 className={cn(
                   "relative z-[1] mt-2.5 size-[1.125rem] shrink-0 rounded-full border-2",
-                  state === "done" && "border-stamp bg-stamp",
-                  state === "current" && "border-2 border-stamp bg-card",
+                  state === "done" && "border-forest bg-forest",
+                  state === "current" && "border-2 border-marigold bg-sheet",
                   state === "current" && byYou && "border-dashed",
-                  state === "todo" && "border-route-todo bg-card",
+                  state === "todo" && "border-rule bg-sheet",
                 )}
               >
-                {state === "current" && <span className="absolute inset-[3px] rounded-full bg-stamp" />}
+                {state === "current" && <span className="absolute inset-[3px] rounded-full bg-marigold" />}
               </span>
               <div className="min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => setOpen(shown && open !== null ? null : i)}
                   aria-expanded={shown}
-                  className="press -ml-1.5 flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-1.5 text-left hover:bg-ink/5"
+                  className="press -ml-1.5 flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-1.5 text-left hover:bg-ledger/60"
                 >
-                  <span className={cn("leading-snug", state === "current" ? "font-semibold text-ink" : state === "done" ? "text-ink/80" : "text-muted-foreground")}>
+                  <span className={cn("leading-snug", state === "current" ? "font-semibold text-ink" : state === "done" ? "text-ink/80" : "text-ink2")}>
                     {s.name}
                     {state === "current" && words && (
-                      <span className="ml-2 inline-block rounded-md bg-stamp-soft px-1.5 py-0.5 align-middle text-xs font-medium text-stamp">{byYou ? words.movedByYou : words.here}</span>
+                      <span className="ml-2 inline-block rounded-full bg-marigold px-2 py-0.5 align-middle font-mono text-[0.6875rem] text-on-marigold uppercase">{byYou ? words.movedByYou : words.here}</span>
                     )}
-                    {isCourt && words && <span className="ml-2 inline-block rounded-md bg-paper px-1.5 py-0.5 align-middle text-xs font-medium text-muted-foreground">{words.courtRecord}</span>}
+                    {isCourt && words && <span className="ml-2 inline-block rounded-full bg-ledger px-2 py-0.5 align-middle font-mono text-[0.6875rem] text-ink2 uppercase">{words.courtRecord}</span>}
                   </span>
                   <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200", shown && "rotate-180")} aria-hidden />
                 </button>
@@ -119,7 +130,7 @@ export function Journey({
                       <button
                         type="button"
                         onClick={() => onSetStage(s.stage)}
-                        className="press mb-2 inline-flex h-9 items-center rounded-lg border border-stamp/30 bg-card px-3 text-sm font-medium text-stamp hover:bg-stamp-soft"
+                        className="press mb-2 inline-flex h-9 items-center rounded-lg border border-forest/30 bg-sheet px-3 text-sm font-medium text-forest hover:bg-forest-soft"
                       >
                         {setHereLabel}
                       </button>

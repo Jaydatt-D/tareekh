@@ -63,6 +63,7 @@
   --color-forest-soft: var(--forest-soft);
   --color-on-forest: var(--on-forest);
   --color-marigold: var(--marigold);
+  --color-on-marigold: #17201b;
   --color-verm: var(--verm);
   --color-verm-soft: var(--verm-soft);
 
@@ -520,4 +521,16 @@ textarea {
 /* Shown only if the wait lasts: a quick page change never flashes it. */
 .late-in {
   animation: fade 200ms ease-out 150ms both;
+}
+
+/* Journey segments fill in from the left, one after another. */
+@keyframes seg-fill {
+  from { transform: scaleX(0); }
+}
+.seg {
+  transform-origin: left;
+  animation: seg-fill 420ms var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seg { animation: fade 150ms ease both; }
 }

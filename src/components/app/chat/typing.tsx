@@ -18,7 +18,7 @@ export function Typing({ label }: { label: string }) {
   return (
     <div className="enter flex items-start gap-3" role="status" aria-label={label}>
       <BrandMark className="size-8 shrink-0" />
-      <div className="flex items-center gap-3 rounded-2xl rounded-tl-md border bg-card px-4 py-3.5 shadow-soft">
+      <div className="flex items-center gap-3 rounded-2xl rounded-tl-md border bg-sheet px-4 py-3.5">
         <Dots className="text-stamp" />
         <span className="text-sm text-muted-foreground">{label}</span>
       </div>

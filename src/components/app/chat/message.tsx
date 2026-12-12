@@ -1,10 +1,11 @@
 "use client";
 
-// One line of the conversation. Tareekh's replies are a white card beside its
-// mark: the answer, then anything to choose (Yes/No, a list, the case) inside
-// the same card, so a reply reads as one thing. Listen and the follow-up
-// questions sit just under it. The person's words are a navy bubble on the
-// right. Only the newest reply keeps its buttons.
+// One line of the conversation, as a page of the diary. The newest answer is
+// set large in the serif beside Tareekh's seal, with anything to choose
+// (Yes/No, a list, the case) right under it, so a reply reads as one thing.
+// Older answers drop to the body size. Listen and the follow-up questions sit
+// just under it. The person's words are a ledger slip on the right. Only the
+// newest reply keeps its buttons.
 
 import { useEffect, useRef } from "react";
 import { FileText, Phone, Volume2 } from "lucide-react";
@@ -70,15 +71,18 @@ export function Message({
     return (
       <p
         lang={msg.lang}
-        className="enter ml-auto w-fit max-w-[min(85%,34rem)] rounded-2xl rounded-br-md bg-board px-4 py-3 text-base leading-relaxed text-board-ink shadow-soft [overflow-wrap:anywhere]"
+        className="enter ml-auto w-fit max-w-[min(85%,34rem)] rounded-2xl rounded-br-md bg-ledger px-4 py-3 text-base leading-relaxed text-ink [overflow-wrap:anywhere] sm:text-[1.0625rem]"
       >
         {pending ? (
           <>
-            <Dots className="h-[1.6em] text-board-ink/80" />
+            <Dots className="h-[1.6em] text-ink2" />
             <span className="sr-only">…</span>
           </>
         ) : (
-          msg.text
+          <>
+            <span className="label mb-1 block">{ui(msg.lang).youSaid}</span>
+            {msg.text}
+          </>
         )}
       </p>
     );
@@ -95,16 +99,26 @@ export function Message({
 
   return (
     <div ref={self} tabIndex={focus ? -1 : undefined} lang={msg.lang} className="enter flex items-start gap-3 rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-      <BrandMark className="size-8 shrink-0" />
+      <BrandMark className={cn("shrink-0", isLatest ? "mt-1 size-9" : "size-8")} />
       <div className="min-w-0 flex-1">
         <div
           className={cn(
-            "max-w-full rounded-2xl rounded-tl-md border bg-card px-5 py-4 shadow-soft sm:px-6 sm:py-5",
+            "max-w-full pt-0.5",
             rich ? "w-full" : "w-fit",
-            msg.error && "border-tareekh/30",
+            msg.error && "rounded-xl border border-verm/30 bg-verm-soft/50 px-4 py-3",
           )}
         >
-          <p className={cn("max-w-[60ch] text-base leading-relaxed [overflow-wrap:anywhere]", isLatest ? "text-ink" : "text-ink/80", msg.error && "text-tareekh")}>{msg.text}</p>
+          <p
+            className={cn(
+              "[overflow-wrap:anywhere]",
+              isLatest && !msg.error
+                ? "display max-w-[26ch] text-[1.75rem] leading-[1.12] text-ink text-pretty sm:text-[2.125rem]"
+                : "max-w-[60ch] text-base leading-relaxed text-ink/80",
+              msg.error && "text-verm",
+            )}
+          >
+            {msg.text}
+          </p>
           {msg.error?.requestId && <p className="tnum mt-1.5 text-xs text-muted-foreground">Ref {msg.error.requestId.slice(0, 8)}</p>}
           {/* The general-advice note: under the reply, small, as a footnote. */}
           {t?.footnote && (
@@ -114,11 +128,11 @@ export function Message({
             </p>
           )}
           {t?.orderText && (
-            <Collapsible label={l.photoWords} icon={<FileText aria-hidden />} className="mt-4 bg-background">
+            <Collapsible label={l.photoWords} icon={<FileText aria-hidden />} className="mt-4 bg-sheet">
               <p className="whitespace-pre-line">{t.orderText}</p>
             </Collapsible>
           )}
-          {t?.confirm && <p className="tnum mt-2 text-sm text-muted-foreground">CNR {displayCnr(t.confirm.cnr)}</p>}
+          {t?.confirm && <p className="label tnum mt-3">CNR {displayCnr(t.confirm.cnr)}</p>}
           {askYesNo && (
             <div className="mt-4 flex gap-2">
               <Button size="lg" onClick={() => onConfirm(true)} className="press h-12 flex-1 rounded-xl text-base sm:flex-none sm:px-8">
@@ -136,9 +150,9 @@ export function Message({
                   <button
                     type="button"
                     onClick={() => onChoice(o)}
-                    className="press flex min-h-14 w-full items-center gap-3 rounded-xl border bg-background px-4 py-2 text-left text-base font-medium text-ink hover:border-stamp/45 hover:bg-card"
+                    className="press flex min-h-14 w-full items-center gap-3 rounded-xl border bg-sheet px-4 py-2 text-left text-base font-medium text-ink hover:border-forest/45"
                   >
-                    <span className="tnum grid size-8 shrink-0 place-items-center rounded-full bg-stamp-soft text-sm font-semibold text-stamp">{i + 1}</span>
+                    <span className="tnum grid size-8 shrink-0 place-items-center rounded-full bg-forest-soft font-mono text-sm text-forest">{i + 1}</span>
                     {o.label}
                   </button>
                 </span>
@@ -162,7 +176,7 @@ export function Message({
                 <button
                   type="button"
                   onClick={onReplay}
-                  className="press inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink"
+                  className="press inline-flex h-10 items-center gap-1.5 rounded-lg border bg-sheet px-3.5 text-sm font-medium text-ink hover:border-forest/40"
                 >
                   <Volume2 className="size-4" aria-hidden /> {replayLabel}
                 </button>
@@ -173,7 +187,7 @@ export function Message({
                 <button
                   type="button"
                   onClick={() => onSay(f.say, f.label)}
-                  className="press min-h-10 rounded-full border bg-card px-4 py-1.5 text-sm font-medium text-ink/85 shadow-soft hover:border-stamp/40 hover:text-ink"
+                  className="press min-h-10 rounded-full border border-rule bg-transparent px-4 py-1.5 text-sm text-ink/90 hover:border-forest/45 hover:bg-sheet hover:text-ink"
                 >
                   {f.label}
                 </button>

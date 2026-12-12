@@ -59,7 +59,7 @@ export function ChatList({
       {chats.length > 0 && (
         <ul className="grid gap-1">
           {chats.map((c) => (
-            <li key={c.id} className={cn("group flex items-center gap-1 rounded-xl pr-1 transition-colors hover:bg-ink/5", c.id === current && "bg-ink/[0.06]")}>
+            <li key={c.id} className={cn("group flex items-center gap-1 rounded-xl pr-1 transition-colors hover:bg-ink/5", c.id === current && "bg-ledger")}>
               <button
                 type="button"
                 onClick={() => onOpen(c)}
@@ -71,7 +71,7 @@ export function ChatList({
                   <span lang={c.lang} className="block truncate font-medium text-ink">
                     {c.title || "…"}
                   </span>
-                  <span className="block text-xs text-muted-foreground">{when(c.updatedAt, bcp47)}</span>
+                  <span className="label mt-0.5 block text-[0.625rem]">{when(c.updatedAt, bcp47)}</span>
                 </span>
               </button>
               {asking === c.id ? (

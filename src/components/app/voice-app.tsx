@@ -35,7 +35,7 @@ import { Button } from "@/components/ui/button";
 import { LanguageButton, LanguageSheet } from "@/components/app/language-sheet";
 import { browserRecognize, browserSpeechSupported, MicDeniedError, micSupported, readTurn, recordUtterance, speak, stopSpeaking, unlockAudio, type ListenHandle, type Spoken } from "@/components/app/voice-io";
 import { recentCases, rememberCase } from "@/components/app/recent-cases";
-import { chatForCase, listChats, removeChat, saveChat, titleFor, type SavedChat } from "@/components/app/chats";
+import { chatForCase, listChats, OPEN_CHAT, removeChat, saveChat, titleFor, type SavedChat } from "@/components/app/chats";
 import { ChatList } from "@/components/app/chat/chat-list";
 import { shrinkPhoto } from "@/components/app/shrink-photo";
 import { announceLink, sessionId } from "@/components/app/session";
@@ -100,6 +100,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const [listedFrom, setListedFrom] = useState("");
   // A case page's "new question": the case to open once the screen is ready.
   const [askCase, setAskCase] = useState<string | null>(null);
+  const [askChat, setAskChat] = useState<string | null>(null);
   const langButtonWrap = useRef<HTMLSpanElement>(null);
   const closeLang = useCallback(() => {
     setLangOpen(false);
@@ -202,6 +203,13 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       url.searchParams.delete("case");
       window.history.replaceState(null, "", url.pathname + url.search + url.hash);
       if (isCourtCnr(caseParam)) setAskCase(caseParam);
+    }
+    // ?chat= (the sidebar's list, from another page): that chat, reopened.
+    const chatParam = url.searchParams.get("chat");
+    if (chatParam !== null) {
+      url.searchParams.delete("chat");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      setAskChat(chatParam);
     }
     setChats(listChats());
     void checkLinked();
@@ -577,6 +585,27 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     [leaveChat, pinned],
   );
 
+  // The sidebar's conversations: open one, or start afresh, from beside the page.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const id = (e as CustomEvent<string | undefined>).detail;
+      const kept = id ? listChats().find((c) => c.id === id) : undefined;
+      if (kept) openChat(kept);
+      else newChat();
+    };
+    window.addEventListener(OPEN_CHAT, on);
+    return () => window.removeEventListener(OPEN_CHAT, on);
+  }, [newChat, openChat]);
+
+  // A chat asked for in the address (?chat=), once the first load is done.
+  useEffect(() => {
+    if (!askChat) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAskChat(null);
+    const kept = listChats().find((c) => c.id === askChat);
+    if (kept) openChat(kept);
+  }, [askChat, openChat]);
+
   const deleteChat = (id: string) => {
     removeChat(id);
     setChats(listChats());
@@ -649,14 +678,14 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const reopenCase = Boolean(shownCard) && !messages.find((m) => m.id === latestTareekhId)?.turn?.card;
 
   return (
-    <div className="mx-auto flex w-full max-w-[90rem] flex-1 gap-8 px-4 sm:px-6">
+    <div className="mx-auto flex w-full max-w-[90rem] flex-1 gap-8 px-4 sm:px-6 lg:px-10 min-[1400px]:pr-0">
       <h1 className="sr-only">Tareekh: {l.tagline}</h1>
 
       {/* The conversation */}
       <section aria-label={l.conversation} className={cn("relative mx-auto flex w-full max-w-[46rem] min-w-0 flex-1 flex-col", !started && "lg:justify-center")}>
         {(started || chats.length > 0) && (
           // Older chats, and a new one: always one tap away, just under the header.
-          <div className={cn("z-10 -mx-1 flex items-center justify-between gap-2 px-1 py-2", started ? "sticky top-[var(--header-h)] bg-paper" : "lg:absolute lg:inset-x-0 lg:top-2")}>
+          <div className={cn("z-10 -mx-1 flex items-center justify-between gap-2 px-1 py-2", started ? "sticky top-[var(--header-h)] border-b border-rule bg-paper" : "lg:absolute lg:inset-x-0 lg:top-2")}>
             <button
               type="button"
               onClick={() => {
@@ -665,7 +694,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
                 setChatsOpen(true);
               }}
               aria-haspopup="dialog"
-              className="press inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-ink/80 hover:bg-ink/5 hover:text-ink"
+              className="press inline-flex h-10 items-center gap-2 rounded-lg px-3 font-mono text-[0.75rem] tracking-[0.04em] text-ink2 uppercase hover:bg-ledger/70 hover:text-ink"
             >
               <History className="size-4" aria-hidden /> {l.chats}
             </button>
@@ -673,7 +702,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
               <button
                 type="button"
                 onClick={newChat}
-                className="press inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-ink/80 hover:bg-ink/5 hover:text-ink"
+                className="press inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-forest hover:bg-forest-soft"
               >
                 <SquarePen className="size-4" aria-hidden /> {l.newChat}
               </button>
@@ -682,7 +711,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         )}
         <div ref={thread} className={cn("flex-1", !started && "lg:flex-none")} aria-live="polite">
           {claim && (
-            <div className="enter mt-6 rounded-xl border bg-card p-5 shadow-soft" role="alertdialog" aria-label={l.tgContinue}>
+            <div className="enter mt-6 rounded-2xl border bg-sheet p-5 shadow-soft" role="alertdialog" aria-label={l.tgContinue}>
               <p className="text-[1.05rem] text-ink">{l.tgClaimAsk}</p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button onClick={() => void answerClaim(true)} className="h-11 rounded-lg px-6">
@@ -711,13 +740,13 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
             <div className="pt-6 pb-8">
               {earlier.length > 0 && (
                 // What was said before (both channels): the same bubbles, smaller and quieter.
-                <ol className="mb-8 space-y-2 border-b pb-6" aria-label={l.tgLinked}>
+                <ol className="mb-8 space-y-2 border-b border-rule pb-6" aria-label={l.tgLinked}>
                   {earlier.map((m, i) => (
                     <li
                       key={`${m.at}-${i}`}
                       className={cn(
                         "w-fit max-w-[min(85%,34rem)] rounded-2xl px-3.5 py-2 text-sm [overflow-wrap:anywhere]",
-                        m.who === "you" ? "ml-auto rounded-br-md bg-board/85 text-board-ink" : "rounded-tl-md border bg-card text-ink/80",
+                        m.who === "you" ? "ml-auto rounded-br-md bg-ledger text-ink" : "rounded-tl-md border bg-sheet text-ink/80",
                       )}
                     >
                       {m.text}
@@ -740,7 +769,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
                   >
                     {m.turn?.card && m.id === latestTareekhId && (
                       // On wide screens the full case file is already open beside the conversation.
-                      <div className="2xl:hidden">
+                      <div className="min-[1400px]:hidden">
                         <CasePreview card={m.turn.card} lang={m.turn.lang} onOpen={() => setCaseOpen(true)} onRemind={() => sayChip(ui(m.turn!.lang).remind)} />
                       </div>
                     )}
@@ -749,7 +778,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
               ))}
               {phase === "listening" && partial && (
                 // Words heard so far: the person's own bubble, still being written.
-                <p className="enter mt-7 ml-auto w-fit max-w-[min(85%,34rem)] rounded-2xl rounded-br-md border border-dashed border-board/40 bg-board/5 px-4 py-3 text-base leading-relaxed text-ink/70 [overflow-wrap:anywhere]">
+                <p className="enter mt-7 ml-auto w-fit max-w-[min(85%,34rem)] rounded-2xl rounded-br-md border border-dashed border-verm/40 bg-verm-soft/40 px-4 py-3 text-base leading-relaxed text-ink/70 [overflow-wrap:anywhere]">
                   {partial}
                 </p>
               )}
@@ -765,14 +794,14 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
         {/* The input bar stays at the bottom edge while the conversation scrolls. */}
         <div className="sticky bottom-0 z-20 -mx-1 bg-gradient-to-t from-paper from-70% to-transparent px-1 pt-6 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
           {!online && (
-            <p className="mb-2 flex items-center gap-2 rounded-lg bg-tareekh/10 px-4 py-2.5 text-[0.95rem] text-tareekh" role="alert">
+            <p className="mb-2 flex items-center gap-2 rounded-lg bg-verm-soft px-4 py-2.5 text-[0.95rem] text-verm" role="alert">
               <WifiOff className="size-4" aria-hidden /> {l.offline}
             </p>
           )}
           {((blocked && !muted) || (reopenCase && shownCard)) && (
             <div className="mb-2 flex flex-wrap items-center gap-2">
               {blocked && !muted && (
-                <button type="button" onClick={playBlocked} lang={blocked.lang} className="press enter inline-flex h-11 items-center gap-2 rounded-lg bg-stamp px-5 font-semibold text-stamp-foreground hover:bg-stamp/90">
+                <button type="button" onClick={playBlocked} lang={blocked.lang} className="press enter inline-flex h-11 items-center gap-2 rounded-lg bg-forest px-5 font-semibold text-on-forest hover:bg-forest/90">
                   <Volume2 className="size-5" aria-hidden /> {ui(blocked.lang).tapToListen}
                 </button>
               )}
@@ -782,9 +811,9 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
                   type="button"
                   onClick={() => setCaseOpen(true)}
                   aria-haspopup="dialog"
-                  className="press inline-flex h-10 max-w-full min-w-0 items-center gap-2 rounded-lg border bg-card px-3.5 text-sm font-medium text-ink/85 shadow-soft hover:border-stamp/40 hover:text-ink 2xl:hidden"
+                  className="press inline-flex h-10 max-w-full min-w-0 items-center gap-2 rounded-lg border bg-sheet px-3.5 text-sm font-medium text-ink/85 shadow-soft hover:border-forest/40 hover:text-ink min-[1400px]:hidden"
                 >
-                  <PanelRightOpen className="size-4 shrink-0 text-stamp" aria-hidden />
+                  <PanelRightOpen className="size-4 shrink-0 text-forest" aria-hidden />
                   <span className="truncate">
                     {l.openCase} · <span lang={caseTurn?.lang}>{shownCard.title}</span>
                   </span>
@@ -822,9 +851,9 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
             labels={l}
             focusKey={focusKey}
           />
-          <p className={cn("mt-2 text-center text-xs font-medium", phase === "listening" ? "text-tareekh" : "text-muted-foreground")} aria-live="polite">
+          <p className={cn("mt-2 text-center text-xs font-medium", phase === "listening" ? "text-verm" : "text-ink2")} aria-live="polite">
             {phase === "listening" ? l.listening : phase === "speaking" ? l.speaking : phase === "thinking" ? l.thinking : l.tapToSpeak}
-            <span className="hidden text-muted-foreground/80 sm:inline"> · {l.disclaimer}</span>
+            <span className="hidden text-ink2/80 sm:inline"> · {l.disclaimer}</span>
           </p>
           <input ref={fileInput} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPhoto} />
         </div>
@@ -832,7 +861,10 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
 
       {/* Wide screens: the full case file stays open beside the conversation. */}
       {shownCard && (
-        <aside aria-label={l.caseFile} className="sticky top-[var(--header-h)] hidden h-[calc(100dvh-var(--header-h))] w-[30rem] shrink-0 overflow-y-auto py-6 [scrollbar-width:thin] 2xl:block">
+        <aside aria-label={l.caseFile} className="sticky top-[var(--header-h)] hidden h-[calc(100dvh-var(--header-h))] w-[25rem] shrink-0 overflow-y-auto border-l border-rule bg-sheet/60 px-6 py-6 [scrollbar-width:thin] min-[1400px]:block 2xl:w-[28rem]">
+          <div className="mb-4 flex items-center justify-between">
+            <p className="label">{l.caseFile}</p>
+          </div>
           <CaseFile key={shownCard.cnr + shownCard.next?.date} card={shownCard} lang={caseTurn.lang} onSay={sayChip} />
         </aside>
       )}

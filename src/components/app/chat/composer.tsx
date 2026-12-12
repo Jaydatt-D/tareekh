@@ -1,10 +1,10 @@
 "use client";
 
 // The input bar: type, or tap the mic (the one bold mark on the screen,
-// marigold in both themes). Photo, language and sound sit quietly on the left.
+// forest ink; vermillion while it listens, with the voice drawn as a wave). Photo, language and sound sit quietly on the left.
 // While someone types, the mic crossfades into Send, and back when the box empties.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Camera, Mic, Square, Volume2, VolumeX } from "lucide-react";
 import type { ui } from "@/core/i18n/ui";
 import { cn } from "@/lib/utils";
@@ -71,8 +71,8 @@ export function Composer({
         if (typed && !busy) onSubmit();
       }}
       className={cn(
-        "rounded-2xl border bg-card shadow-float transition-[border-color,box-shadow] duration-200 focus-within:border-stamp/45",
-        listening && "border-tareekh/50 shadow-[0_0_0_4px_color-mix(in_srgb,var(--tareekh)_12%,transparent)]",
+        "rounded-[1.75rem] border bg-sheet shadow-float transition-[border-color,box-shadow] duration-200 focus-within:border-forest/45",
+        listening && "border-verm/50 shadow-[0_0_0_4px_color-mix(in_srgb,var(--verm)_12%,transparent)]",
       )}
     >
       <textarea
@@ -91,9 +91,11 @@ export function Composer({
         autoComplete="off"
         aria-label={l.typeInstead}
         placeholder={listening ? l.listening : `${l.typePlaceholder}…`}
-        className="block max-h-[168px] w-full resize-none bg-transparent px-5 pt-4 pb-1 text-base leading-relaxed text-ink outline-none placeholder:text-muted-foreground/80"
+        className="block max-h-[168px] w-full resize-none bg-transparent px-5 pt-4 pb-1 text-base leading-relaxed text-ink outline-none placeholder:text-ink2/80"
       />
       <div className="flex items-center gap-0.5 px-2.5 pt-1 pb-2.5">
+        {listening && <Wave level={level} />}
+        <span className={cn("contents", listening && "hidden")}>
         <ToolButton label={l.photo} onClick={onPhoto} disabled={busy}>
           <Camera aria-hidden />
         </ToolButton>
@@ -102,6 +104,7 @@ export function Composer({
         <ToolButton label={muted ? l.soundOn : l.soundOff} onClick={onToggleMute} active={muted}>
           {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
         </ToolButton>
+        </span>
         {/* Mic and Send share one spot and crossfade: the one leaving shrinks and fades
             a little faster than the one arriving grows in. */}
         <div className="relative ml-auto grid size-14 place-items-center *:[grid-area:1/1]">
@@ -112,7 +115,7 @@ export function Composer({
             aria-label={l.send}
             inert={!typed}
             className={cn(
-              "grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-soft hover:bg-primary/90",
+              "grid size-12 place-items-center rounded-full bg-forest text-on-forest shadow-soft hover:bg-forest/90",
               swap,
               typed ? shown : gone,
               typed && busy && "opacity-40",
@@ -136,7 +139,7 @@ function ToolButton({ label, onClick, children, active, disabled }: { label: str
           onClick={onClick}
           disabled={disabled}
           aria-label={label}
-          className={cn("press grid size-10 place-items-center rounded-lg text-ink/70 hover:bg-ink/5 hover:text-ink disabled:opacity-40 [&_svg]:size-[1.2rem]", active && "bg-ink/[0.07] text-ink")}
+          className={cn("press grid size-10 place-items-center rounded-lg text-ink2 hover:bg-ledger hover:text-ink disabled:opacity-40 [&_svg]:size-[1.2rem]", active && "bg-ledger text-ink")}
         >
           {children}
         </button>
@@ -151,10 +154,10 @@ function MicButton({ listening, level, disabled, onClick, label, hidden }: { lis
     <span inert={hidden} className={cn("relative grid size-14 place-items-center", swap, hidden ? gone : shown)}>
       <span
         aria-hidden
-        className="mic-level absolute inset-0 rounded-full bg-tareekh/20"
+        className="mic-level absolute inset-0 rounded-full bg-verm/20"
         style={{ transform: `scale(${listening ? 1.1 + level * 0.6 : 0.7})`, opacity: listening ? 1 : 0 }}
       />
-      {/* Marigold in both themes: the one place on the screen that says "act here". Red while it listens. */}
+      {/* Forest ink: the one place on the screen that says "act here". Vermillion while it listens. */}
       <button
         type="button"
         onClick={onClick}
@@ -162,11 +165,33 @@ function MicButton({ listening, level, disabled, onClick, label, hidden }: { lis
         aria-label={label}
         className={cn(
           "press relative grid size-14 place-items-center rounded-full shadow-soft disabled:opacity-50",
-          listening ? "bg-tareekh text-tareekh-foreground" : "bg-signal text-signal-ink hover:bg-signal/90",
+          listening ? "bg-verm text-paper" : "bg-forest text-on-forest hover:bg-forest/90",
         )}
       >
         {listening ? <Square key="stop" className="swap-in size-5 fill-current" aria-hidden /> : <Mic key="mic" className="swap-in size-6" aria-hidden />}
       </button>
+    </span>
+  );
+}
+
+/**
+ * The voice as it arrives: a row of bars, the newest on the right, each as tall
+ * as the level was when it came in. Reduced motion: the bars hold still.
+ */
+function Wave({ level }: { level: number }) {
+  const bar = (v: number) => Math.max(0.12, Math.min(1, v * 1.6));
+  const [wave, setWave] = useState({ level, bars: Array.from({ length: 28 }, () => 0.12) });
+  // A new level pushes a bar in on the right (React's "adjust state while rendering").
+  if (wave.level !== level) setWave({ level, bars: [...wave.bars.slice(1), bar(level)] });
+  return (
+    <span aria-hidden className="flex h-10 flex-1 items-center gap-[3px] px-3">
+      {wave.bars.map((h, i) => (
+        <span
+          key={i}
+          className="w-[3px] rounded-full bg-verm transition-[height] duration-100 ease-out motion-reduce:transition-none"
+          style={{ height: `${Math.round(h * 100)}%`, opacity: 0.35 + (i / wave.bars.length) * 0.65 }}
+        />
+      ))}
     </span>
   );
 }
