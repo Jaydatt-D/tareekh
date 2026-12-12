@@ -270,6 +270,8 @@
   }
 }
 
+/* In the components layer, so a utility (a colour, a size) can still change them. */
+@layer components {
 /* The serif display face: big dates, case names, page titles, the answer. */
 .display {
   font-family: var(--font-serif);
@@ -298,6 +300,7 @@
   font-family: var(--font-sans);
   font-size: 0.8125rem;
   letter-spacing: 0;
+}
 }
 /*
   The date, marked like a diary entry: a marigold band behind the lower half

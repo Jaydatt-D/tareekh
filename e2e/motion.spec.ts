@@ -38,7 +38,8 @@ test("a removed case folds away from My cases", async ({ page }) => {
 test("a theme flip changes every colour in one frame and then lets transitions back", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/help");
-  await page.getByRole("button", { name: /^Theme:/ }).click();
+  // Laptops flip the theme in the sidebar.
+  await page.getByRole("radiogroup", { name: "Theme" }).first().getByRole("radio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   await expect(page.locator("html")).not.toHaveClass(/theme-switching/);
 });

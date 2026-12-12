@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, CheckCheck, FileSearch, Mic, Scale, Stamp } from "lucide-react";
+import { ArrowRight, CheckCheck, FileSearch, Mic, Scale, Stamp } from "lucide-react";
 import { DocLang } from "@/components/app/doc-lang";
 import { CheckVignette, DateVignette, SpeakVignette } from "@/components/pages/how-vignettes";
 import { Reveal } from "@/components/pages/reveal";
@@ -63,146 +63,162 @@ const STATS = [
 
 export default function HowItWorks() {
   return (
-    <div className="w-full pb-20" lang="en">
+    <div className="w-full px-4 pb-20 sm:px-6 lg:px-10" lang="en">
       <DocLang lang="en" />
-
-      {/* Headline */}
-      <section className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 sm:pt-16" aria-labelledby="top">
-        <p className="text-sm font-semibold text-stamp">How it works</p>
-        <h1 id="top" className="mt-3 max-w-4xl text-[2.5rem] leading-[1.03] font-semibold text-ink sm:text-6xl lg:text-[4.5rem]">
-          Ask by voice. <span className="text-stamp">Hear your next date.</span>
-        </h1>
-        <p className="mt-5 max-w-xl text-base leading-relaxed text-ink/75 sm:text-lg">
-          The people in India’s court cases often cannot read the English page that holds their next date. Tareekh reads it for them, in their language.
-        </p>
-        <ul className="mt-10 grid grid-cols-1 divide-y border-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          {STATS.map((s) => (
-            <li key={s.big} className="flex items-baseline gap-3 py-4 sm:block sm:px-6 sm:py-6 sm:first:pl-0">
-              <span className="tnum block shrink-0 text-3xl font-semibold text-ink sm:text-[2.5rem] sm:leading-none">{s.big}</span>{" "}
-              <span className="block text-sm text-muted-foreground sm:mt-2">{s.small}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* The flow, as three pictures joined by arrows */}
-      <section className="mx-auto mt-16 max-w-6xl px-4 sm:mt-24 sm:px-6" aria-labelledby="flow">
-        <h2 id="flow" className="text-[1.75rem] leading-tight font-semibold text-ink sm:text-4xl">
-          Three steps, all by voice
-        </h2>
-        <ol className="mt-8 grid gap-14 lg:grid-cols-3 lg:gap-12">
-          {STEPS.map(({ title, caption, Vignette }, i) => (
-            <Reveal as="li" key={title} delay={i * 90} className="relative min-w-0">
-              {i < STEPS.length - 1 && (
-                <span aria-hidden className="absolute -bottom-[2.875rem] left-1/2 grid size-9 -translate-x-1/2 place-items-center rounded-full border bg-paper text-stamp lg:top-[9.5rem] lg:-right-[2.625rem] lg:bottom-auto lg:left-auto lg:translate-x-0 lg:-translate-y-1/2">
-                  <ArrowDown className="size-4 lg:hidden" />
-                  <ArrowRight className="hidden size-4 lg:block" />
-                </span>
-              )}
-              <div className="mb-3 flex items-center gap-3">
-                <span className="tnum grid size-8 place-items-center rounded-full bg-board text-sm font-semibold text-board-ink">{i + 1}</span>
-                <h3 className="text-xl font-semibold text-ink">{title}</h3>
-              </div>
-              <Vignette />
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{caption}</p>
-            </Reveal>
-          ))}
-        </ol>
-      </section>
-
-      {/* Ten languages, shown in their own scripts */}
-      <Reveal as="section" className="mx-auto mt-20 max-w-6xl px-4 sm:mt-28 sm:px-6" aria-labelledby="langs">
-        <div className="grid items-center gap-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-14">
-          <div>
-            <p aria-hidden className="tnum text-[5.5rem] leading-[0.9] font-semibold text-ink sm:text-[7.5rem]">
-              10
-            </p>
-            <h2 id="langs" className="mt-2 text-xl font-semibold text-ink sm:text-2xl">
-              <span className="sr-only">10 </span>languages
-            </h2>
-          </div>
-          <ul className="flex flex-wrap gap-2 sm:gap-2.5">
-            {LANG_CODES.map((code) => (
-              <li key={code} lang={code} className="rounded-xl border bg-card px-3.5 py-2 text-lg font-semibold text-ink shadow-soft sm:px-4 sm:py-2.5 sm:text-2xl">
-                {LANGS[code].native}
+      <div className="mx-auto max-w-6xl">
+        {/* Headline */}
+        <section className="pt-8 sm:pt-14" aria-labelledby="top">
+          <p className="label">How it works</p>
+          <h1 id="top" className="display mt-4 max-w-4xl text-[3rem] leading-[0.98] text-ink sm:text-[4.5rem] lg:text-[5.5rem]">
+            Ask by voice.{" "}
+            <span className="block italic text-forest">
+              <span className="date-mark">Hear your next date.</span>
+            </span>
+          </h1>
+          <p className="mt-6 max-w-xl text-base leading-relaxed text-ink2 sm:text-lg">
+            The people in India’s court cases often cannot read the English page that holds their next date. Tareekh reads it for them, in their language.
+          </p>
+          <ul className="mt-10 grid grid-cols-1 divide-y divide-rule border-y border-rule sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            {STATS.map((s) => (
+              <li key={s.big} className="flex items-baseline gap-3 py-4 sm:block sm:px-6 sm:py-6 sm:first:pl-0">
+                <span className="display tnum block shrink-0 text-[2.25rem] text-ink sm:text-[3rem] sm:leading-none">{s.big}</span>{" "}
+                <span className="block text-sm text-ink2 sm:mt-2">{s.small}</span>
               </li>
             ))}
           </ul>
-        </div>
-      </Reveal>
+        </section>
 
-      {/* Why you can trust it: a navy band, edge to edge */}
-      <section className="mt-20 bg-board text-board-ink sm:mt-28" aria-labelledby="trust">
-        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
-          <h2 id="trust" className="text-base font-semibold text-board-ink/85">
-            Why you can trust it
-          </h2>
-          <p className="mt-3 max-w-3xl text-[2rem] leading-[1.08] font-semibold tracking-[-0.018em] sm:text-5xl">Real advice, never a guess</p>
-          <ul className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-white/15 bg-white/15 sm:grid-cols-2 lg:grid-cols-4">
-            {TRUST.map((t) => (
-              <li key={t.title} className="bg-board p-5 sm:p-6">
-                <span className="grid size-11 place-items-center rounded-full bg-white/10">
-                  <t.icon className="size-5" aria-hidden />
-                </span>
-                <p className="mt-4 text-lg font-semibold">{t.title}</p>
-                <p className="mt-1 text-sm leading-relaxed text-board-ink/80">
-                  {t.line}
-                  {t.help && (
-                    <>
-                      {" "}
-                      <Link href="/help" className="font-semibold text-board-ink underline underline-offset-4 hover:no-underline">
-                        Free legal help
-                      </Link>
-                    </>
-                  )}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      {/* For the curious */}
-      <Reveal as="section" className="mx-auto mt-20 max-w-6xl px-4 sm:mt-24 sm:px-6" aria-labelledby="hood">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-14">
-          <div>
-            <h2 id="hood" className="text-2xl font-semibold text-ink sm:text-3xl">
-              Under the hood
+        {/* The flow, as three cards with a picture each */}
+        <section className="mt-16 sm:mt-20" aria-labelledby="flow">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h2 id="flow" className="display text-[2.25rem] leading-tight text-ink sm:text-[2.75rem]">
+              Three steps, all by voice
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">Seven parts, one tap each.</p>
+            <p className="label">About a minute, start to finish</p>
           </div>
-          <Accordion type="single" collapsible className="rounded-2xl border bg-card px-5 shadow-soft">
-            {UNDER_THE_HOOD.map((m) => (
-              <AccordionItem key={m.name} value={m.name}>
-                <AccordionTrigger className="py-4 text-base font-semibold hover:no-underline">{m.name}</AccordionTrigger>
-                <AccordionContent className="text-[0.97rem] leading-relaxed text-ink/75">{m.body}</AccordionContent>
-              </AccordionItem>
+          <ol className="mt-6 grid gap-5 lg:grid-cols-3">
+            {STEPS.map(({ title, caption, Vignette }, i) => (
+              <Reveal as="li" key={title} delay={i * 90} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-sheet">
+                <div className="bg-ledger/70 p-4 sm:p-5">
+                  <Vignette />
+                </div>
+                <div className="border-t border-rule p-5">
+                  <div className="flex items-center gap-3">
+                    <span className="tnum grid size-7 place-items-center rounded-full bg-ink text-sm font-semibold text-paper">{i + 1}</span>
+                    <h3 className="display text-[1.6rem] text-ink">{title}</h3>
+                  </div>
+                  <p className="mt-2 text-[0.95rem] leading-relaxed text-ink2">{caption}</p>
+                </div>
+              </Reveal>
             ))}
-          </Accordion>
-        </div>
-      </Reveal>
+          </ol>
+        </section>
 
-      {/* The one thing to do next */}
-      <Reveal as="section" className="mx-auto mt-20 max-w-6xl px-4 sm:mt-24 sm:px-6" aria-labelledby="ask">
-        <div className="relative overflow-hidden rounded-3xl border bg-card px-6 py-10 text-center shadow-soft sm:py-14">
-          <h2 id="ask" className="relative text-[1.75rem] font-semibold text-ink sm:text-4xl">
-            Ask about a case
-          </h2>
-          <p className="relative mx-auto mt-2 max-w-md text-muted-foreground">Try the sample cases with no sign-up. Operators can open the console.</p>
-          <div className="relative mt-7 flex flex-wrap justify-center gap-2">
-            <Button asChild size="lg" className="press h-12 rounded-xl bg-signal px-6 text-base font-semibold text-signal-ink hover:bg-signal/90">
-              <Link href="/">
-                <Mic aria-hidden /> Ask by voice
-              </Link>
-            </Button>
-            <Button asChild size="lg" variant="outline" className="press h-12 rounded-xl px-5 text-base">
-              <Link href="/console">
-                Console <ArrowRight aria-hidden />
-              </Link>
-            </Button>
+        {/* Ten languages, shown in their own scripts */}
+        <Reveal as="section" className="mt-16 sm:mt-20" aria-labelledby="langs">
+          <div className="grid items-center gap-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-14">
+            <div>
+              <p aria-hidden className="display tnum text-[6rem] leading-[0.85] text-ink sm:text-[8.5rem]">
+                10
+              </p>
+              <h2 id="langs" className="mt-2 text-lg font-semibold text-ink">
+                <span className="sr-only">10 </span>languages, by voice
+              </h2>
+            </div>
+            <ul className="flex flex-wrap gap-2 sm:gap-2.5">
+              {LANG_CODES.map((code) => (
+                <li key={code} lang={code} className="rounded-xl border bg-sheet px-4 py-2 text-lg text-ink sm:text-xl">
+                  {LANGS[code].native}
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
-      </Reveal>
+        </Reveal>
+
+        {/* Why you can trust it: a forest card */}
+        <section className="mt-16 rounded-3xl bg-forest text-on-forest sm:mt-20" aria-labelledby="trust">
+          <div className="px-5 py-10 sm:px-10 sm:py-14">
+            <h2 id="trust" className="label text-on-forest/75">
+              Why you can trust it
+            </h2>
+            <p className="display mt-4 max-w-3xl text-[2.5rem] leading-[1.02] sm:text-[3.5rem]">Real advice, never a guess</p>
+            <ul className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-on-forest/20">
+              {TRUST.map((t) => (
+                <li key={t.title} className="lg:px-6 lg:first:pl-0 lg:last:pr-0">
+                  <span className="grid size-10 place-items-center rounded-lg bg-on-forest/10">
+                    <t.icon className="size-5" aria-hidden />
+                  </span>
+                  <p className="mt-4 text-lg font-semibold">{t.title}</p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-on-forest/80">
+                    {t.line}
+                    {t.help && (
+                      <>
+                        {" "}
+                        <Link href="/help" className="font-semibold text-marigold underline underline-offset-4 hover:no-underline">
+                          Free legal help
+                        </Link>
+                      </>
+                    )}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* For the curious */}
+        <Reveal as="section" className="mt-16 sm:mt-20" aria-labelledby="hood">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-14">
+            <div>
+              <p className="label">Under the hood</p>
+              <h2 id="hood" className="display mt-3 text-[2.25rem] leading-tight text-ink sm:text-[2.75rem]">
+                Seven parts, one tap each.
+              </h2>
+              <p className="mt-2 text-sm text-ink2">For judges, partners and the curious.</p>
+            </div>
+            <Accordion type="single" collapsible className="border-t border-rule">
+              {UNDER_THE_HOOD.map((m, i) => (
+                <AccordionItem key={m.name} value={m.name} className="border-rule">
+                  <AccordionTrigger className="py-4 text-base font-semibold hover:no-underline">
+                    <span className="flex items-baseline gap-4">
+                      <span className="label tnum">{String(i + 1).padStart(2, "0")}</span>
+                      {m.name}
+                    </span>
+                  </AccordionTrigger>
+                  <AccordionContent className="pl-9 text-[0.97rem] leading-relaxed text-ink2">{m.body}</AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </div>
+        </Reveal>
+
+        {/* The one thing to do next */}
+        <Reveal as="section" className="mt-16 sm:mt-20" aria-labelledby="ask">
+          <div className="flex flex-col gap-6 rounded-2xl border bg-sheet p-6 sm:p-8 md:flex-row md:items-center md:justify-between">
+            <div>
+              <h2 id="ask" className="display text-[2rem] leading-tight text-ink sm:text-[2.5rem]">
+                Try it with your own case
+              </h2>
+              <p className="mt-1 text-ink2">Say the names of both sides, or the CNR. It works in your language.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild size="lg" className="press h-12 rounded-xl bg-forest px-6 text-base font-semibold text-on-forest hover:bg-forest/90">
+                <Link href="/">
+                  <Mic aria-hidden /> Ask by voice
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="press h-12 rounded-xl bg-paper px-5 text-base">
+                <Link href="/help">Free legal help</Link>
+              </Button>
+              <Button asChild size="lg" variant="ghost" className="press h-12 rounded-xl px-4 text-base">
+                <Link href="/console">
+                  Console <ArrowRight aria-hidden />
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </Reveal>
+      </div>
     </div>
   );
 }
