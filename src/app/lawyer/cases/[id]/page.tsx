@@ -8,6 +8,7 @@ import { Seg, Tag, btn, type Tone } from "@/components/console/kit";
 import { TopActions, TopCrumb } from "@/components/console/topbar";
 import { daysBetween, fmtDayWith } from "@/components/console/ui";
 import { MessageForm, ProposeForm } from "@/components/lawyer/forms";
+import { hearingReminder } from "@/services/lawyer-todo";
 import { currentLawyer } from "@/services/lawyer-auth";
 import { lawyerSide } from "@/services/lawyer-service";
 import { cn } from "@/lib/utils";
@@ -56,6 +57,9 @@ export default async function LawyerCase({ params, searchParams }: { params: Pro
   const today = todayIst();
   const record = link.record;
   const title = shortTitle(link.title) || link.clientName;
+  // The home page's "hearing tomorrow" to-do, done: say so here too.
+  const hearingSoon = !link.disposed && link.nextDate && daysBetween(today, link.nextDate) >= 0 && daysBetween(today, link.nextDate) <= 1;
+  const sentForHearing = hearingReminder(link.id, link.nextDate, messages, today);
   const langName = isLang(link.lang) ? LANGS[link.lang].english : undefined;
 
   const items: Item[] = [];
@@ -189,6 +193,14 @@ export default async function LawyerCase({ params, searchParams }: { params: Pro
             <h2 id="reminder-h" className="label mb-3 text-ink2">
               Reminder or note
             </h2>
+            {hearingSoon && sentForHearing && (
+              <p role="status" className="mb-3 flex items-start gap-2 rounded-lg bg-forest-soft px-3 py-2 text-[0.8125rem] text-forest">
+                <Check className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                <span>
+                  <span className="font-semibold">Done:</span> reminder for the hearing on {long(link.nextDate!)} sent. It shows on their page {sentForHearing.sendOn === today ? "today" : `on ${long(sentForHearing.sendOn)}`}.
+                </span>
+              </p>
+            )}
             <MessageForm linkId={link.id} today={today} nextDate={link.disposed ? undefined : link.nextDate} lang={link.lang} />
           </section>
           <section aria-labelledby="client-sees-h" className="rounded-2xl bg-ledger p-5">

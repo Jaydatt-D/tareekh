@@ -7,6 +7,7 @@ import { Bars, Card, DateTile, Donut, Tag, btn, lastDays, perDay } from "@/compo
 import { AnimatedNumber } from "@/components/console/animated-number";
 import { TopActions } from "@/components/console/topbar";
 import { daysBetween, fmtDayWith } from "@/components/console/ui";
+import { hearingReminder, nudgedToday } from "@/services/lawyer-todo";
 import { currentLawyer } from "@/services/lawyer-auth";
 import { lawyerOverview, lawyerSide } from "@/services/lawyer-service";
 import { cn } from "@/lib/utils";
@@ -29,7 +30,7 @@ const STAGE_BAR: Partial<Record<string, string>> = { filing: "bg-forest/25", not
 /** A note or update older than this, still not opened or answered, is worth a nudge. */
 const NUDGE_DAYS = 2;
 
-type ToDo = { key: string; icon: LucideIcon; title: string; detail?: string; href: string; action: string; tone?: "verm" | "marigold" };
+type ToDo = { key: string; icon: LucideIcon; title: string; detail?: string; href: string; action: string; tone?: "verm" | "marigold"; done?: string };
 
 /**
  * What needs the lawyer today, each with the one thing to do about it:
@@ -46,23 +47,29 @@ function toDo({
   today: string;
   running: { id: number; clientName: string; title: string; court: string; nextDate?: string }[];
   requests: { linkId: number; status: string; createdAt: string; clientName: string }[];
-  messages: { linkId: number; kind: string; sendOn: string; seenAt?: string; clientName: string }[];
+  messages: { linkId: number; kind: string; sendOn: string; seenAt?: string; clientName: string; createdAt: string }[];
   queueOpen: number;
-}): ToDo[] {
+}): { todo: ToDo[]; done: ToDo[] } {
   const out: ToDo[] = [];
   const day = (iso: string) => f(iso.slice(0, 10), { day: "numeric", month: "short" });
   for (const c of running.filter((c) => c.nextDate && daysBetween(today, c.nextDate) === 1))
-    out.push({ key: `t${c.id}`, icon: CalendarDays, title: `${c.clientName}: hearing tomorrow`, detail: c.court || undefined, href: `/lawyer/cases/${c.id}#reminder`, action: "Send a reminder", tone: "marigold" });
+  {
+    const sent = hearingReminder(c.id, c.nextDate, messages, today);
+    out.push({ key: `t${c.id}`, icon: CalendarDays, title: `${c.clientName}: hearing tomorrow`, detail: c.court || undefined, href: `/lawyer/cases/${c.id}#reminder`, action: "Send a reminder", tone: "marigold", done: sent && `Reminder sent to ${c.clientName} for tomorrow's hearing` });
+  }
   const waiting = new Map<number, (typeof requests)[number]>();
   for (const r of requests) if (r.status === "pending" && daysBetween(r.createdAt.slice(0, 10), today) >= NUDGE_DAYS && !waiting.has(r.linkId)) waiting.set(r.linkId, r);
   for (const r of waiting.values())
-    out.push({ key: `r${r.linkId}`, icon: Clock, title: `${r.clientName} hasn't answered your update`, detail: `Sent ${day(r.createdAt)}`, href: "/lawyer/requests?status=pending", action: "Remind them", tone: "verm" });
+    out.push({
+      done: nudgedToday(r.linkId, r.createdAt, messages, today) && `Reminded ${r.clientName} to answer your update`, key: `r${r.linkId}`, icon: Clock, title: `${r.clientName} hasn't answered your update`, detail: `Sent ${day(r.createdAt)}`, href: "/lawyer/requests?status=pending", action: "Remind them", tone: "verm" });
   const unseen = new Map<number, (typeof messages)[number]>();
   for (const m of messages) if (!m.seenAt && m.sendOn <= today && daysBetween(m.sendOn, today) >= NUDGE_DAYS && !unseen.has(m.linkId)) unseen.set(m.linkId, m);
   for (const m of unseen.values())
-    out.push({ key: `m${m.linkId}`, icon: EyeOff, title: `${m.clientName} hasn't opened your ${m.kind === "note" ? "note" : "reminder"}`, detail: `Sent ${day(m.sendOn)}`, href: `/lawyer/cases/${m.linkId}`, action: "Open", tone: "verm" });
+    out.push({
+      done: nudgedToday(m.linkId, m.createdAt, messages, today) && `Sent ${m.clientName} another message`, key: `m${m.linkId}`, icon: EyeOff, title: `${m.clientName} hasn't opened your ${m.kind === "note" ? "note" : "reminder"}`, detail: `Sent ${day(m.sendOn)}`, href: `/lawyer/cases/${m.linkId}`, action: "Open", tone: "verm" });
   if (queueOpen > 0) out.push({ key: "queue", icon: HeartHandshake, title: queueOpen === 1 ? "One person is waiting for a volunteer lawyer" : `${queueOpen} people are waiting for a volunteer lawyer`, href: "/lawyer/volunteer", action: "Open the queue" });
-  return out.slice(0, 8);
+  // Done: off the list, and under "Done today" instead.
+  return { todo: out.filter((t) => !t.done).slice(0, 8), done: out.filter((t) => t.done) };
 }
 
 function greeting(now = new Date()) {
@@ -92,7 +99,7 @@ export default async function LawyerHome() {
     { label: "Waiting", value: o.pending, cls: "stroke-marigold", dot: "bg-marigold" },
   ];
   const sendTo = soon[0] ?? running[0];
-  const todo = toDo({ today, running, requests, messages, queueOpen: o.queueOpen });
+  const { todo, done } = toDo({ today, running, requests, messages, queueOpen: o.queueOpen });
 
   return (
     <>
@@ -127,7 +134,7 @@ export default async function LawyerHome() {
         aside={todo.length > 0 && <span className="label text-ink2">{todo.length === 1 ? "1 thing" : `${todo.length} things`}</span>}
       >
         {todo.length === 0 ? (
-          <p className="text-sm text-ink2">Nothing needs you right now.</p>
+          <p className="text-sm text-ink2">{done.length ? "All done. Nothing else needs you right now." : "Nothing needs you right now."}</p>
         ) : (
           <ul className="divide-y divide-rule">
             {todo.map((t) => (
@@ -145,6 +152,21 @@ export default async function LawyerHome() {
               </li>
             ))}
           </ul>
+        )}
+        {done.length > 0 && (
+          <div className="mt-4 border-t border-rule pt-3">
+            <p className="label mb-1.5 text-ink2">Done today</p>
+            <ul className="space-y-1">
+              {done.map((t) => (
+                <li key={t.key} className="enter flex items-center gap-2 text-[0.8125rem] text-ink2">
+                  <Check className="size-3.5 shrink-0 text-forest" aria-hidden />
+                  <Link href={t.href} className="hover:underline">
+                    {t.done}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </Card>
 
