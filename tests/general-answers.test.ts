@@ -59,13 +59,14 @@ describe("whose words", () => {
   });
 });
 
-describe("rules first, the model only for what they don't know", () => {
+describe("the model reads every message; only exact input skips it", () => {
   it("decides by the rules' match", async () => {
     const { rulesMatched } = await import("@/services/turn-service");
     const { understandByRules } = await import("@/core/nlu/rules");
-    const session = { stage: "idle", lang: "en", turnCount: 2 } as never;
-    const known = (t: string) => rulesMatched(understandByRules(t, "idle", "en"), t, session);
-    for (const t of ["reminder band karo", "what is bail?", "hello", "thank you"]) expect(known(t), t).toBe(true);
-    for (const t of ["who is the prime minister", "ab ye reminder wagairah nahi chahiye mujhe", "what does affidavit mean"]) expect(known(t), t).toBe(false);
+    const idle = { stage: "idle", lang: "en", turnCount: 2 } as never;
+    const known = (t: string, session = idle, stage: "idle" | "confirm" = "idle") => rulesMatched(understandByRules(t, stage, "en"), t, session);
+    for (const t of ["DLHC010012342024"]) expect(known(t), t).toBe(true);
+    expect(known("yes", { stage: "confirm", lang: "en", turnCount: 2, pendingCnr: "DLHC010012342024" } as never, "confirm")).toBe(true);
+    for (const t of ["reminder band karo", "what is bail?", "hello", "thank you", "I need a lawyer", "who is the prime minister", "ab ye reminder wagairah nahi chahiye mujhe", "what does affidavit mean"]) expect(known(t), t).toBe(false);
   });
 });

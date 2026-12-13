@@ -30,6 +30,7 @@ import { draftProblem, type DiaryDraft } from "@/core/diary/overlay";
 import { asksSomething, datesIn, draftFromWords, resolveDate, soundsLikeUpdate, wantsToUpdate } from "@/core/diary/parse";
 import { ADD_WORDS } from "@/core/i18n/add-words";
 import { ABOUT_WORDS } from "@/core/i18n/about-words";
+import { VOLUNTEER_WORDS } from "@/core/i18n/volunteer-words";
 import { caseStories } from "@/platform/repositories/case-stories";
 import { asksLawyerNews } from "@/core/voice-commands/global-words";
 import { lawyerNews } from "@/services/lawyer-news";
@@ -153,6 +154,10 @@ export type TurnKind =
   | "confirm_phone"
   | "assist_offer"
   | "assist_queued"
+  /** "Shall a volunteer lawyer contact you?", "which number?", "passed on". */
+  | "lawyer_offer"
+  | "lawyer_phone"
+  | "lawyer_queued"
   | "case_saved"
   | "diary_confirm"
   | "diary_saved"
@@ -976,8 +981,34 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
     }
 
     case "legal_help":
+      // Free legal aid, and a volunteer lawyer from the queue if they want one.
+      session.stage = "lawyer_offer";
+      session.lawyerSaid = text;
+      return say("lawyer_offer", `${p.legalHelp} ${VOLUNTEER_WORDS[session.lang].offer}`, true, { followUps: yesNoChips(session.lang) });
+
+    case "lawyer_bad_phone":
+      session.failures += 1;
+      session.stage = "lawyer_phone";
+      return say("lawyer_phone", VOLUNTEER_WORDS[session.lang].badPhone, true);
+
+    case "lawyer_queue": {
+      // How the lawyer reaches them: this Telegram chat or their account's, else a number they give.
+      const contact = decision.phone ?? ownContact(session.id, session.phone, channel) ?? (channel === "telegram" && session.phone?.startsWith("tg:") ? session.phone : undefined);
+      if (!contact) {
+        session.stage = "lawyer_phone";
+        return say("lawyer_phone", VOLUNTEER_WORDS[session.lang].askPhone, true);
+      }
+      await assist.create({
+        sessionId: session.id,
+        kind: "legal_aid",
+        lang: session.lang,
+        contact,
+        details: { said: session.lawyerSaid ?? session.lastQuery ?? text, channel: session.channel, ...(session.lastCnr ? { cnr: session.lastCnr } : {}) },
+      });
       session.stage = "idle";
-      return say("legal_help", p.legalHelp, false);
+      session.lawyerSaid = undefined;
+      return say("lawyer_queued", VOLUNTEER_WORDS[session.lang].queued, false);
+    }
 
     case "ask_phone":
       // The web has no phone line or WhatsApp: reminders come on Telegram, once this phone is linked.
@@ -1264,8 +1295,15 @@ function paperFacts(session: Session): { key: string; spoken: string }[] {
  * the model.
  */
 export function rulesMatched(rules: Understanding, text: string, session: Session): boolean {
-  const known = rules.confidence >= 0.75 || (rules.intent === "provide_cnr" && Boolean(rules.slots.cnr || rules.slots.partialCnr)) || (rules.intent === "case_query" && Boolean(rules.slots.petitioner && rules.slots.respondent));
-  if (!known) return false;
+  // The model reads every message first, so a canned reply never answers
+  // what was not asked. Only exact input skips it: a CNR, a phone number, a
+  // pick from a list, or a plain yes or no to the question just asked.
+  const exact =
+    (rules.intent === "provide_cnr" && Boolean(rules.slots.cnr || rules.slots.partialCnr)) ||
+    (rules.intent === "phone_number" && Boolean(rules.slots.phone)) ||
+    (rules.intent === "choose" && rules.slots.choiceIndex !== undefined) ||
+    ((rules.intent === "yes" || rules.intent === "no") && session.stage !== "idle" && text.trim().split(/\s+/).length <= 3);
+  if (!exact) return false;
   // "ab ye reminder nahi chahiye": a keyword with a "not" around it may mean
   // the opposite; the model reads it.
   if (NEGATED.test(text) && !["no", "stop_reminders", "provide_cnr", "phone_number", "choose"].includes(rules.intent)) return false;

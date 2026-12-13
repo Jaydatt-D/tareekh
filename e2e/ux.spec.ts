@@ -7,6 +7,8 @@ import crypto from "node:crypto";
 import type { Page } from "@playwright/test";
 import { test, expect, signInAs, addCaseByCnr } from "./fixtures";
 import { COMMAND_WORDS } from "../src/core/voice-commands/words";
+import { VOLUNTEER_WORDS } from "../src/core/i18n/volunteer-words";
+import { ui } from "../src/core/i18n/ui";
 
 const CNR = "BRPT010012342023";
 
@@ -41,7 +43,7 @@ test("the first visit shows three steps once, and larger text stays on", async (
   await intro.getByRole("button", { name: "Got it" }).last().click();
   await expect(intro).toBeHidden();
   await page.reload();
-  await expect(page.getByRole("button", { name: /Ram Prasad versus Shyam Lal/ }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try a sample court order" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Tareekh in three steps" })).toBeHidden();
 
   // Larger text, from the sidebar: kept after a reload.
@@ -120,4 +122,50 @@ test("a lawyer: a to-do list, several clients picked at once, a ready-made note,
   await expect(lawyer.getByTestId("page-mic-reply")).toHaveText("Undone.");
   // Gone from the case timeline (the mic panel still shows what was said).
   await expect(lawyer.getByRole("region", { name: "Case timeline" })).not.toContainText("please bring the sale deed");
+});
+
+test("asking for a lawyer in the chat reaches the volunteer queue, and the volunteer sees how to reach them", async ({ page, request, browser }) => {
+  const phone = `9${String(crypto.randomInt(1e8, 1e9))}`;
+  await page.goto("/?lang=en");
+  const box = page.getByRole("textbox", { name: ui("en").typeInstead });
+  const ask = async (text: string, kind: string) => {
+    const answered = page.waitForResponse((r) => r.url().endsWith("/api/v1/turn") && r.request().method() === "POST");
+    await box.fill(text);
+    await box.press("Enter");
+    expect((await (await answered).json()).kind).toBe(kind);
+  };
+  const said = `I want to file a case against my landlord ${phone.slice(-4)}, I need a lawyer`;
+  await ask(said, "lawyer_offer");
+  await expect(page.getByText(VOLUNTEER_WORDS.en.offer)).toBeVisible();
+  await ask("yes", "lawyer_phone");
+  await ask(phone, "lawyer_queued");
+  await expect(page.getByText(VOLUNTEER_WORDS.en.queued)).toBeVisible();
+
+  const added = await request.post("/api/v1/console/lawyers", { data: { name: "Adv. Volunteer", enrolment: `E2E/${crypto.randomInt(1e6)}/2025` } });
+  const { invite } = await added.json();
+  const lawyer = await browser.newPage();
+  await lawyer.goto("/lawyer-join");
+  await lawyer.getByLabel("Code").fill(invite.code);
+  await lawyer.getByLabel(/new password/i).fill(crypto.randomBytes(9).toString("base64url"));
+  await lawyer.getByRole("button", { name: /set password/i }).click();
+  await expect(lawyer.getByRole("region", { name: "To do" })).toBeVisible();
+  await lawyer.goto("/lawyer/volunteer?kind=legal_aid");
+  const item = lawyer.getByRole("listitem").filter({ hasText: said });
+  await expect(item).toContainText("Free legal help");
+  await expect(item).not.toContainText(phone);
+  await item.getByRole("button", { name: "Take this case" }).click();
+  await expect(item.getByRole("link", { name: new RegExp(phone) })).toBeVisible();
+});
+
+test("a photo sent in the chat shows as the picture itself", async ({ page }) => {
+  await page.goto("/?lang=en");
+  // A 2x2 white PNG.
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP8//8/AxJgYmAAAOz1Av8qYRb9AAAAAElFTkSuQmCC", "base64");
+  const answered = page.waitForResponse((r) => r.url().endsWith("/api/v1/turn") && r.request().method() === "POST");
+  await page.locator('input[type="file"][accept="image/*"]').first().setInputFiles({ name: "order.png", mimeType: "image/png", buffer: png });
+  await answered;
+  const photo = page.getByRole("img", { name: ui("en").photo });
+  await expect(photo).toBeVisible();
+  expect(await photo.getAttribute("src")).toMatch(/^blob:/);
+  await expect(page.getByText(`📷 ${ui("en").photo}`)).toHaveCount(0);
 });

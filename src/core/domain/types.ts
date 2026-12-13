@@ -127,7 +127,7 @@ export type CaseRecord = {
 /** One case a party-name search found: as much as a read-back needs. */
 export type NameHit = { cnr: string; petitioner: string; respondent: string; court: string; district?: string; state?: string; nextDate?: string; disposed: boolean };
 
-export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer" | "stop_offer" | "confirm_phone" | "diary_offer" | "diary_ask" | "keep_offer" | "adding";
+export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer" | "stop_offer" | "confirm_phone" | "diary_offer" | "diary_ask" | "keep_offer" | "adding" | "lawyer_offer" | "lawyer_phone";
 
 export type Session = {
   id: string;
@@ -167,6 +167,8 @@ export type Session = {
    * from it, in chat and voice alike. at: when it was read.
    */
   paper?: { at: string; kind?: string; orderText?: string; cnr?: string; petitioner?: string; respondent?: string; court?: string; district?: string; nextDate?: string };
+  /** What they said when they asked for a lawyer: it goes to the volunteer queue. */
+  lawyerSaid?: string;
   pendingKeep?: { cnr?: string; petitioner?: string; respondent?: string; court?: string; district?: string; nextDate?: string; paper?: boolean; story?: string };
   /** A case being added as told (no eCourts lookup): what is known, and what was asked last. */
   adding?: { cnr?: string; petitioner?: string; respondent?: string; court?: string; nextDate?: string; story?: string; skipped?: ("parties" | "court" | "date" | "story")[] };

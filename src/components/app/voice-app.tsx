@@ -391,7 +391,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
 
   /** Ask something. True when it was answered; false when it was ignored, couldn't be sent, or failed. */
   const send = useCallback(
-    async (input: TurnInput, shown?: string): Promise<boolean> => {
+    async (input: TurnInput, shown?: string, image?: string): Promise<boolean> => {
       // One question at a time: a tap while an answer is on its way is ignored.
       if (inFlight.current) return false;
       // Pressed among the messages (Yes, a choice, a chip): the reply takes focus next.
@@ -418,7 +418,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       const timer = window.setTimeout(() => ctrl.abort(), input.image ? 45_000 : 25_000);
       // What was asked; a recording shows "…" until its words come back.
       const asked = shown ? nextId.current++ : undefined;
-      if (shown) setMessages((prev) => [...prev, { id: asked!, who: "you", text: shown, lang, at: new Date().toISOString() }]);
+      if (shown) setMessages((prev) => [...prev, { id: asked!, who: "you", text: shown, lang, at: new Date().toISOString(), ...(image ? { image } : {}) }]);
       setPhase("thinking");
       const form = new FormData();
       if (pinned) form.set("lang", pinned);
@@ -749,7 +749,9 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     // right after the photo is read, with the paper in mind.
     const question = draft.trim();
     if (question) setDraft("");
-    const read = await send({ image: await shrinkPhoto(file) }, `📷 ${l.photo}`);
+    const photo = await shrinkPhoto(file);
+    // The photo itself in the chat, as they sent it (the words are its alt text).
+    const read = await send({ image: photo }, l.photo, URL.createObjectURL(photo));
     if (question && read) await send({ text: question, source: "typed" }, question);
     else if (question) setDraft((d) => d || question);
   };

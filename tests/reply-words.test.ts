@@ -73,10 +73,10 @@ describe("wordsFor", () => {
 });
 
 describe("capWords", () => {
-  it("cuts a long reply at the last sentence end before 450 characters", () => {
+  it("cuts a long reply at the last sentence end before 320 characters", () => {
     const s = "This sentence is forty characters long. ".repeat(15).trim();
     const out = capWords(s);
-    expect(out.length).toBeLessThanOrEqual(450);
+    expect(out.length).toBeLessThanOrEqual(320);
     expect(out.endsWith(".")).toBe(true);
   });
   it("leaves a short reply alone", () => expect(capWords("Hi there.")).toBe("Hi there."));

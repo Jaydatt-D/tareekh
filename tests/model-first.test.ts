@@ -43,12 +43,12 @@ async function openCase(id: string) {
 }
 
 describe("the model decides", () => {
-  it("'I have won the case' is an update the rules know: answered without a model call", async () => {
+  it("'I have won the case': the model reads it too, and it stays an update", async () => {
     await openCase("tg-1001");
     const bodies = model(said({ intent: "update_case", reply: "Congratulations!" }));
     const r = await runTurn({ sessionId: "tg-1001", channel: "telegram", text: "i want to update this case , judge has favoured in my end and i have won the case", source: "telegram" });
-    expect(bodies.length).toBe(0);
-    expect(r.meta.understoodBy).toBe("rules");
+    expect(bodies.length).toBeGreaterThan(0);
+    expect(r.meta.understoodBy).toBe("merged");
     expect(r.kind).not.toBe("advice");
   });
 

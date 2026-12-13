@@ -94,7 +94,25 @@ function onlyOf(text: string, list: string[]): boolean {
   return n.length > 0 && rest.replace(/\b(ji|please|sir|madam|bahut|very|much)\b|जी/g, " ").trim() === "" && n.split(" ").length <= 4;
 }
 export const isAdvice = (t: string) => has(t, ADVICE);
-export const isLegalHelp = (t: string) => has(t, LEGAL_HELP);
+/**
+ * Wanting a lawyer, or to start a case or a dispute of their own: a
+ * volunteer lawyer can take it up. Not "my lawyer did not come".
+ */
+const NEEDS_LAWYER = [
+  "need a lawyer", "need lawyer", "want a lawyer", "find a lawyer", "find me a lawyer", "get a lawyer", "get me a lawyer", "looking for a lawyer", "need an advocate", "find an advocate", "need legal help",
+  "file a case", "file case", "file a complaint in court", "start a case", "raise a dispute", "raise dispute", "take legal action", "sue my", "sue the", "go to court against",
+  "vakil chahiye", "vakeel chahiye", "vakil chaiye", "vakil dhoond", "vakil dhund", "vakil dila", "lawyer chahiye", "case karna hai", "case karna chahta", "case karna chahti", "case darj karna", "mukadma karna", "mukadma darj karna",
+  "वकील चाहिए", "वकील चहिए", "वकील ढूंढ", "वकील ढूँढ", "वकील दिला", "वकील की ज़रूरत", "वकील की जरूरत", "केस करना है", "केस करना चाहता", "केस करना चाहती", "केस दर्ज करना", "केस दर्ज कराना", "मुकदमा करना", "मुक़दमा करना", "मुकदमा दर्ज करना",
+  "वकील हवा", "वकील पाहिजे", "केस करायची", "दावा दाखल",
+  "উকিল দরকার", "উকিল চাই", "আইনজীবী দরকার", "আইনজীবী চাই", "মামলা করতে চাই", "মামলা করব",
+  "வழக்கறிஞர் வேண்டும்", "வக்கீல் வேண்டும்", "வழக்கு தொடர", "வழக்கு போட",
+  "లాయర్ కావాలి", "న్యాయవాది కావాలి", "కేసు పెట్టాలి", "కేసు వేయాలి",
+  "વકીલ જોઈએ", "વકીલ જોઇએ", "કેસ કરવો છે", "કેસ કરવાનો",
+  "ವಕೀಲ ಬೇಕು", "ವಕೀಲರು ಬೇಕು", "ಕೇಸ್ ಹಾಕಬೇಕು", "ದಾವೆ ಹೂಡ",
+  "വക്കീൽ വേണം", "അഭിഭാഷകൻ വേണം", "കേസ് കൊടുക്കണം", "കേസ് ഫയൽ",
+  "ਵਕੀਲ ਚਾਹੀਦਾ", "ਵਕੀਲ ਚਾਹੀਦੀ", "ਕੇਸ ਕਰਨਾ", "ਮੁਕੱਦਮਾ ਕਰਨਾ",
+];
+export const isLegalHelp = (t: string) => has(t, LEGAL_HELP) || has(t, NEEDS_LAWYER);
 
 /** A bare greeting with nothing else in it. */
 export function isGreeting(text: string): boolean {
@@ -124,7 +142,7 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
 
   const pick = (intent: Intent, confidence: number): Understanding => ({ intent, slots, lang, confidence, by: "rules" });
 
-  if (stage === "await_phone" && phone) return pick("phone_number", 0.95);
+  if ((stage === "await_phone" || stage === "lawyer_phone") && phone) return pick("phone_number", 0.95);
   if (stage === "choose") {
     for (const [re, idx] of ORDINALS) {
       if (re.test(text)) {
@@ -150,7 +168,7 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   // else can claim the turn: missing one is the costliest mistake.
   const cue = intentFromCues(text, Boolean(termAsked(text)));
   if (cue === "advice") return pick("advice", 0.9);
-  const asked = stage === "confirm" || stage === "advice_offer" || stage === "assist_offer" || stage === "remind_offer" || stage === "stop_offer" || stage === "confirm_phone" || stage === "diary_offer" || stage === "await_phone" || stage === "keep_offer";
+  const asked = stage === "confirm" || stage === "advice_offer" || stage === "assist_offer" || stage === "remind_offer" || stage === "stop_offer" || stage === "confirm_phone" || stage === "diary_offer" || stage === "await_phone" || stage === "keep_offer" || stage === "lawyer_offer" || stage === "lawyer_phone";
   if (asked && shortAnswer(text)) {
     if (isYes(text)) return pick("yes", 0.9);
     if (isNo(text)) return pick("no", 0.9);
