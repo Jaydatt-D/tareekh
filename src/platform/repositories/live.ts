@@ -4,6 +4,7 @@
 
 import crypto from "node:crypto";
 import { store } from "@/platform/db";
+import { todayIst } from "@/core/speech/format";
 
 export type LiveScope = "person" | "lawyer" | "console";
 
@@ -13,6 +14,9 @@ const PERSON = [
   "SELECT MAX(decided_at) AS v FROM case_update_requests",
   "SELECT COUNT(*) AS v FROM lawyer_messages",
   "SELECT MAX(id) AS v FROM lawyer_messages",
+  // A client opening a reminder or note: "Seen" on the lawyer's pages.
+  "SELECT MAX(seen_at) AS v FROM lawyer_messages",
+  "SELECT COUNT(seen_at) AS v FROM lawyer_messages",
   "SELECT COUNT(*) AS v FROM case_diary",
   "SELECT MAX(id) AS v FROM case_diary",
   "SELECT COUNT(*) AS v FROM lawyer_clients",
@@ -29,6 +33,11 @@ const CONSOLE = [
   "SELECT MAX(id) AS v FROM outbox",
   "SELECT MAX(sent_at) AS v FROM outbox",
   "SELECT COUNT(*) AS v FROM outbox WHERE status = 'pending'",
+  // A reminder sent, failed or tried again moves between Pending and Sent.
+  "SELECT COUNT(*) AS v FROM outbox WHERE status IN ('sent', 'simulated')",
+  "SELECT COUNT(*) AS v FROM outbox WHERE status = 'failed'",
+  "SELECT COUNT(*) AS v FROM outbox WHERE status = 'sending'",
+  "SELECT SUM(attempts) AS v FROM outbox",
   "SELECT MAX(id) AS v FROM turns",
 ];
 const QUERIES: Record<LiveScope, string[]> = { person: PERSON, lawyer: LAWYER, console: CONSOLE };
@@ -42,7 +51,9 @@ export async function liveVersion(scope: LiveScope): Promise<string> {
   if (hit && Date.now() - hit.at < FRESH_MS) return hit.v;
   const db = await store();
   const parts = await Promise.all(QUERIES[scope].map((q) => db.get<{ v: unknown }>(q).then((r) => String(r?.v ?? ""), () => "?")));
-  const v = crypto.createHash("sha1").update(parts.join("|")).digest("hex").slice(0, 16);
+  // The day too: a reminder set for today goes from "Pending" to "Sent" when
+  // the day comes, with nothing written anywhere.
+  const v = crypto.createHash("sha1").update([todayIst(), ...parts].join("|")).digest("hex").slice(0, 16);
   recent.set(scope, { at: Date.now(), v });
   return v;
 }
