@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download, MessageCircle, Phone, Radar, Send } from "lucide-react";
+import { Download, Phone, Radar, Send } from "lucide-react";
 import { isLang, LANGS } from "@/core/i18n/languages";
 import { caseRows, disposedThisMonth, filterRows, type CaseRow, type CaseView } from "@/services/console-cases";
 import { ActionButton } from "@/components/console/actions";
@@ -20,7 +20,7 @@ const VIEWS: { key: CaseView; label: string }[] = [
   { key: "week", label: "This week" },
   { key: "disposed", label: "Disposed" },
 ];
-const CHANNEL = { telegram: { label: "Telegram", icon: Send }, whatsapp: { label: "WhatsApp", icon: MessageCircle }, call: { label: "Call", icon: Phone } } as const;
+const CHANNEL = { telegram: { label: "Telegram", icon: Send }, whatsapp: { label: "Phone number", icon: Phone }, call: { label: "Call", icon: Phone } } as const;
 
 function StagePill({ row }: { row: CaseRow }) {
   if (row.done) return <Tag tone="ledger">Disposed</Tag>;

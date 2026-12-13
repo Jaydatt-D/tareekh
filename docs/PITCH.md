@@ -21,7 +21,7 @@ The recorded video follows [DEMO-SCRIPT.md](DEMO-SCRIPT.md); this is for the liv
 | 0:35–1:10 | Tap the mic | Say: **"Mera Patna civil court mein zameen ka case hai, Ram Prasad versus Shyam Lal."** It reads back the case, and you say **"haan"**. Let the answer play: the next date, what happened last time, what comes next. |
 | 1:10–1:40 | Photo | "Most people only have a paper." Photograph the printed order. It reads it in your language: who pays whom, and what not to touch. "It reads every photo twice; if the two readings don't match, it asks for a clearer photo instead of guessing." |
 | 1:40–2:00 | Follow-up | Say **"mujhe kya karna chahiye?"** Practical advice for this stage, with 15100 to have a free lawyer check it. "Real advice, never a guess." |
-| 2:00–2:25 | Telegram on the phone | Send a voice note in Hindi to @tareekh_bot and show the answer and the reminder button. "No app to install: Telegram, WhatsApp, or a phone call." |
+| 2:00–2:25 | Telegram on the phone | Send a voice note in Hindi to @tareekh_bot and show the answer and the reminder button. "No app to install: just Telegram." |
 | 2:25–3:00 | Back to the audience | "Every fact comes from the court record. Every action is confirmed: a phone number is read back before we use it. On 240 real-format court orders, it made zero wrong statements. Ten languages, answers in about two seconds, running on free infrastructure. Tareekh: so no one loses their case because they couldn't read the date." |
 
 Only claim "zero wrong statements on 240 orders" once the accuracy work (PR #11) is live. Until then, the figure is 5 wrong on each set of 80.
@@ -36,7 +36,7 @@ Only claim "zero wrong statements on 240 orders" once the accuracy work (PR #11)
 
 **Can it answer general questions about court?** Six that litigants ask most: why dates keep changing, what happens after a missed date, free legal aid, getting an order copy, Lok Adalat, and appeals. The answers are written by hand in all ten languages; the model only recognises which question was asked. Whether *they* should appeal is advice, so that goes to legal aid.
 
-**Why voice?** Many litigants can't read the English on their own court papers, but everyone can ask a question out loud. Voice also works on a basic phone call, with no smartphone.
+**Why voice?** Many litigants can't read the English on their own court papers, but everyone can ask a question out loud. Voice works in the app and on Telegram, with no typing.
 
 **Where does the data come from?** eCourts, the courts' own public system: a CNR is a 16-character number on every court paper. In the demo we use sample cases so the answers are predictable on stage; live lookups go through the same steps.
 
@@ -46,7 +46,7 @@ Only claim "zero wrong statements on 240 orders" once the accuracy work (PR #11)
 
 **Who would pay for it, and how does it reach people?** Legal services authorities (NALSA, State LSAs and the 15100 helpline), court help desks, and NGOs that already help litigants, through a number they can hand out. No app download.
 
-**What's next?** Live eCourts for all districts, WhatsApp at scale, and testing with real litigants and legal-aid volunteers.
+**What's next?** Live eCourts for all districts, Telegram at scale, and testing with real litigants and legal-aid volunteers.
 
 **What if the internet or an API goes down?** Each service has a fallback, down to working with no keys at all. The app runs end to end from `docker compose up`.
 

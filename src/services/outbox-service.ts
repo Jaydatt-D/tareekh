@@ -212,21 +212,16 @@ export const outboxService = {
         return await outbox.get(item.id);
       }
       // Telegram: a voice note only for someone whose last message was one
-      // (or TELEGRAM_VOICE_REPLIES=always). Calls and WhatsApp keep their voice.
-      const speak = item.channel !== "telegram" || (await speaksOnTelegram(item.contact));
+      // (or TELEGRAM_VOICE_REPLIES=always).
+      const speak = item.channel === "telegram" && (await speaksOnTelegram(item.contact));
       const audio = speak ? await speech.synthesize(item.text, item.lang).catch(() => null) : null;
-      const audioUrl = audio ? `${config.publicBaseUrl}${audio.url}` : undefined;
-      const res =
-        item.channel === "call"
-          ? await messaging.call(item.contact, { audioUrl, text: item.text, lang: item.lang })
-          : item.channel === "telegram"
-            ? await messaging.sendTelegram(item.contact, item.text, audio?.url)
-            : await messaging.sendWhatsApp(item.contact, item.text, audioUrl);
+      // Telegram only: an older WhatsApp or call row is kept, never sent.
+      const res = item.channel === "telegram" ? await messaging.sendTelegram(item.contact, item.text, audio?.url) : { provider: "simulated", ids: [] };
       const status = res.provider === "simulated" ? "simulated" : "sent";
       await outbox.finish(item.id, { status, provider: res.provider });
       logger.info(`message ${status}`, { id: item.id, kind: item.kind, channel: item.channel, contact: maskContact(item.contact), provider: res.provider });
     } catch (err) {
-      // Blocked the bot, number not on WhatsApp: another try won't reach them.
+      // Blocked the bot: another try won't reach them.
       const retry = item.attempts < 3 && !isRecipientError(err);
       await outbox.finish(item.id, {
         status: retry ? "pending" : "failed",

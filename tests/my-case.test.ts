@@ -21,7 +21,6 @@ import { myCase } from "@/services/my-case";
 import { outboxService } from "@/services/outbox-service";
 import { telegramBody } from "@/services/telegram-service";
 import { mergeDraft, runTurn, type TurnResult } from "@/services/turn-service";
-import { whatsappBody } from "@/services/twilio-glue";
 import { signedIn } from "./support/sign-in";
 
 const LUCKNOW = "UPLK020034562023";
@@ -262,9 +261,8 @@ describe("the general-advice note", () => {
     expect(splitNote("No note here.")).toEqual({ text: "No note here." });
   });
 
-  it("goes last, set apart, on Telegram and WhatsApp", () => {
+  it("goes last, set apart, on Telegram", () => {
     const r = { kind: "advice", lang: "en", text: "Keep every paper.", footnote: "General advice.", speech: { engine: "browser" }, expectsReply: false, meta: { understoodBy: "rules", providers: {}, timings: {} } } as unknown as TurnResult;
     expect(telegramBody(r).endsWith("* General advice.")).toBe(true);
-    expect(whatsappBody(r).endsWith("_* General advice._")).toBe(true);
   });
 });

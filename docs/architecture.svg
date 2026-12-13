@@ -50,15 +50,15 @@
 <text x="426" y="185" class="t" text-anchor="start" >Linked to the web by a one-time code</text>
 <text x="426" y="202" class="t" text-anchor="start" >One case file across both</text>
 <rect x="780" y="124" width="340" height="92" rx="12" class="chan"/>
-<text x="796" y="148" class="h" text-anchor="start" >WhatsApp</text>
-<text x="796" y="168" class="t" text-anchor="start" >Voice notes via Twilio</text>
-<text x="796" y="185" class="t" text-anchor="start" >Reminders as voice notes</text>
-<text x="796" y="202" class="t" text-anchor="start" >Number = the person&#x27;s contact</text>
+<text x="796" y="148" class="h" text-anchor="start" >Operator console</text>
+<text x="796" y="168" class="t" text-anchor="start" >Conversations, outbox, help queue</text>
+<text x="796" y="185" class="t" text-anchor="start" >Case Watch on a button</text>
+<text x="796" y="202" class="t" text-anchor="start" >Provider ladders and fallbacks</text>
 <rect x="1150" y="124" width="340" height="92" rx="12" class="chan"/>
-<text x="1166" y="148" class="h" text-anchor="start" >Phone call (IVR)</text>
-<text x="1166" y="168" class="t" text-anchor="start" >Any basic phone, via Twilio Voice</text>
-<text x="1166" y="185" class="t" text-anchor="start" >Speak the case, hear the answer</text>
-<text x="1166" y="202" class="t" text-anchor="start" >Reminder calls</text>
+<text x="1166" y="148" class="h" text-anchor="start" >Reminders</text>
+<text x="1166" y="168" class="t" text-anchor="start" >On Telegram, 2 days before</text>
+<text x="1166" y="185" class="t" text-anchor="start" >And on the morning of the hearing</text>
+<text x="1166" y="202" class="t" text-anchor="start" >Lawyer&#x27;s notes and reminders</text>
 <rect x="40" y="246" width="1450" height="54" rx="10" class="band"/>
 <text x="58" y="270" class="hw" text-anchor="start" >Next.js route handlers</text>
 <text x="58" y="289" class="tw" text-anchor="start" >request ids · rate limits · signed webhooks</text>
@@ -66,20 +66,20 @@
 <text x="379.0" y="277.3" class="ct" text-anchor="middle" >/api/v1/turn</text>
 <rect x="436" y="261" width="105" height="24" rx="12.0" class="chip"/>
 <text x="488.5" y="277.3" class="ct" text-anchor="middle" >/api/telegram</text>
-<rect x="549" y="261" width="105" height="24" rx="12.0" class="chip"/>
-<text x="601.5" y="277.3" class="ct" text-anchor="middle" >/api/twilio/*</text>
-<rect x="662" y="261" width="145" height="24" rx="12.0" class="chip"/>
-<text x="734.5" y="277.3" class="ct" text-anchor="middle" >/api/v1/cases/[cnr]</text>
-<rect x="815" y="261" width="105" height="24" rx="12.0" class="chipn"/>
-<text x="867.5" y="277.3" class="ct" text-anchor="middle" >…/diary (new)</text>
-<rect x="928" y="261" width="145" height="24" rx="12.0" class="chip"/>
-<text x="1000.5" y="277.3" class="ct" text-anchor="middle" >/subscribe · /speak</text>
-<rect x="1081" y="261" width="91" height="24" rx="12.0" class="chip"/>
-<text x="1126.5" y="277.3" class="ct" text-anchor="middle" >/cases/mine</text>
-<rect x="1180" y="261" width="111" height="24" rx="12.0" class="chip"/>
-<text x="1235.5" y="277.3" class="ct" text-anchor="middle" >/api/cron/tick</text>
-<rect x="1299" y="261" width="71" height="24" rx="12.0" class="chip"/>
-<text x="1334.5" y="277.3" class="ct" text-anchor="middle" >/console</text>
+<rect x="549" y="261" width="118" height="24" rx="12.0" class="chip"/>
+<text x="608.0" y="277.3" class="ct" text-anchor="middle" >/api/v1/command</text>
+<rect x="675" y="261" width="145" height="24" rx="12.0" class="chip"/>
+<text x="747.5" y="277.3" class="ct" text-anchor="middle" >/api/v1/cases/[cnr]</text>
+<rect x="828" y="261" width="105" height="24" rx="12.0" class="chipn"/>
+<text x="880.5" y="277.3" class="ct" text-anchor="middle" >…/diary (new)</text>
+<rect x="941" y="261" width="145" height="24" rx="12.0" class="chip"/>
+<text x="1013.5" y="277.3" class="ct" text-anchor="middle" >/subscribe · /speak</text>
+<rect x="1094" y="261" width="91" height="24" rx="12.0" class="chip"/>
+<text x="1139.5" y="277.3" class="ct" text-anchor="middle" >/cases/mine</text>
+<rect x="1193" y="261" width="111" height="24" rx="12.0" class="chip"/>
+<text x="1248.5" y="277.3" class="ct" text-anchor="middle" >/api/cron/tick</text>
+<rect x="1312" y="261" width="71" height="24" rx="12.0" class="chip"/>
+<text x="1347.5" y="277.3" class="ct" text-anchor="middle" >/console</text>
 <path d="M210 216 L210 244" class="ln" marker-end="url(#arr)"/>
 <path d="M580 216 L580 244" class="ln" marker-end="url(#arr)"/>
 <path d="M950 216 L950 244" class="ln" marker-end="url(#arr)"/>
@@ -87,7 +87,7 @@
 <text x="40" y="336" class="sec" text-anchor="start" >ONE CONVERSATION TURN</text>
 <rect x="40" y="348" width="960" height="262" rx="12" class="box"/>
 <text x="58" y="374" class="h" text-anchor="start" >Turn service</text>
-<text x="160" y="374" class="s" text-anchor="start" >— the web, Telegram, WhatsApp and calls all call runTurn(); one turn per conversation at a time (lease)</text>
+<text x="160" y="374" class="s" text-anchor="start" >— the web and Telegram both call runTurn(); one turn per conversation at a time (lease)</text>
 <rect x="58" y="392" width="122" height="112" rx="10" class="step"/>
 <circle cx="76" cy="410" r="10" fill="#0f5c63"/>
 <text x="76" y="414" class="n" text-anchor="middle" >1</text>
@@ -236,8 +236,6 @@
 <rect x="1212" y="834" width="278" height="150" rx="12" class="box"/>
 <text x="1226" y="858" class="h" text-anchor="start" >Messaging</text>
 <text x="1226" y="880" class="t" text-anchor="start" >1.  Telegram Bot API</text>
-<text x="1226" y="897" class="t" text-anchor="start" >2.  Twilio WhatsApp</text>
-<text x="1226" y="914" class="t" text-anchor="start" >3.  Twilio Voice</text>
 <rect x="1222" y="944" width="258" height="28" rx="8" class="floor"/>
 <text x="1234" y="963" class="ok" text-anchor="start" >floor:  Simulated outbox</text>
 <path d="M1395 786 L1395 832" class="ln" marker-end="url(#arr)"/>

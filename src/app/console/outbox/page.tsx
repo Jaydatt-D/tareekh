@@ -1,4 +1,4 @@
-import { MessageCircle, Phone, Send, TriangleAlert } from "lucide-react";
+import { Phone, Send, TriangleAlert } from "lucide-react";
 import { LANGS, isLang } from "@/core/i18n/languages";
 import { todayIst } from "@/core/speech/format";
 import { config } from "@/platform/config";
@@ -16,7 +16,7 @@ import { consoleAllowed } from "@/app/console/guard";
 export const dynamic = "force-dynamic";
 
 const CHANNEL: Record<DeliveryChannel, { label: string; icon: typeof Send }> = {
-  whatsapp: { label: "WhatsApp", icon: MessageCircle },
+  whatsapp: { label: "Phone number", icon: Phone },
   telegram: { label: "Telegram", icon: Send },
   call: { label: "Phone call", icon: Phone },
 };

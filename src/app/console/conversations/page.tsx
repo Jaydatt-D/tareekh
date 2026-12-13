@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, Globe, MessageCircle, Phone, Send } from "lucide-react";
+import { ArrowUpRight, Globe, Phone, Send } from "lucide-react";
 import { turns, type TurnLog } from "@/platform/repositories/turns";
 import { cases } from "@/platform/repositories/cases";
 import { LANGS, isLang } from "@/core/i18n/languages";
@@ -27,8 +27,8 @@ const CHANNELS = [
   { key: "web", label: "Web" },
   { key: "telegram", label: "Telegram" },
 ] as const;
-const CHANNEL_NAME: Record<string, string> = { web: "Web", whatsapp: "WhatsApp", voice: "Phone call", telegram: "Telegram" };
-const CHANNEL_ICON: Record<string, typeof Send> = { web: Globe, whatsapp: MessageCircle, voice: Phone, telegram: Send };
+const CHANNEL_NAME: Record<string, string> = { web: "Web", whatsapp: "Phone", voice: "Phone call", telegram: "Telegram" };
+const CHANNEL_ICON: Record<string, typeof Send> = { web: Globe, whatsapp: Phone, voice: Phone, telegram: Send };
 
 const REDIRECTED = new Set(["advice", "legal_help"]);
 const VOLUNTEER = new Set(["assist", "volunteer", "find_case_help"]);

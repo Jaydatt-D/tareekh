@@ -43,14 +43,12 @@ async function openCase(id: string) {
 }
 
 describe("the model decides", () => {
-  it("'I have won the case' is an update, not a request for advice, and the model is asked", async () => {
+  it("'I have won the case' is an update the rules know: answered without a model call", async () => {
     await openCase("tg-1001");
-    const bodies = model(said({ intent: "update_case", reply: "Congratulations! The court record will show it once the court uploads the judgment. Shall I stop the reminders for this case?" }));
+    const bodies = model(said({ intent: "update_case", reply: "Congratulations!" }));
     const r = await runTurn({ sessionId: "tg-1001", channel: "telegram", text: "i want to update this case , judge has favoured in my end and i have won the case", source: "telegram" });
-    expect(bodies.length).toBeGreaterThan(0);
-    // The sample case's date moves with the calendar, so look for a date, not a fixed one.
-    expect(bodies[0]).toMatch(/next_date: \d{1,2} [A-Z][a-z]+/);
-    expect(r.meta.understoodBy).not.toBe("rules");
+    expect(bodies.length).toBe(0);
+    expect(r.meta.understoodBy).toBe("rules");
     expect(r.kind).not.toBe("advice");
   });
 

@@ -1,4 +1,4 @@
-import { CircleCheck, MessageCircle, Phone, Search, Send, UserRound } from "lucide-react";
+import { CircleCheck, Phone, Search, Send, UserRound } from "lucide-react";
 import { maskContact } from "@/platform/logger";
 import { assist, type AssistRequest } from "@/platform/repositories/assist";
 import { LANGS, isLang } from "@/core/i18n/languages";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 const CHANNEL: Record<string, { label: string; icon: typeof Send }> = {
   web: { label: "Web", icon: UserRound },
-  whatsapp: { label: "WhatsApp", icon: MessageCircle },
+  whatsapp: { label: "Phone number", icon: Phone },
   voice: { label: "Phone call", icon: Phone },
   telegram: { label: "Telegram", icon: Send },
 };

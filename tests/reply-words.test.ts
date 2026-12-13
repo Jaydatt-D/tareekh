@@ -30,11 +30,12 @@ describe("wordsFor", () => {
     expect(out).toMatchObject({ text: "Your next date is 13 December, a Sunday.", by: "model" });
   });
 
-  it("words a button tap's reply too (no call 1)", async () => {
+  it("a tap, or a message the rules knew (no call 1): the app's own words, no model call", async () => {
     vi.spyOn(llm, "available").mockReturnValue(true);
-    vi.spyOn(llm, "speak").mockResolvedValue({ text: "Is this your case: Ram Prasad and Shyam Lal, Patna civil court?" });
+    const speak = vi.spyOn(llm, "speak").mockResolvedValue({ text: "Is this your case: Ram Prasad and Shyam Lal, Patna civil court?" });
     const out = await wordsFor(draft("confirm", "Is this your case: Ram Prasad versus Shyam Lal, Patna civil court?"), { ...base, drafted: null });
-    expect(out.by).toBe("model");
+    expect(out.by).toBe("template");
+    expect(speak).not.toHaveBeenCalled();
   });
 
   it("keeps the template when the model is off", async () => {
@@ -55,7 +56,7 @@ describe("wordsFor", () => {
     vi.spyOn(llm, "available").mockReturnValue(true);
     const speak = vi.spyOn(llm, "speak").mockResolvedValue(null);
     const before = Date.now();
-    await wordsFor(draft("answer", "Your next date is 13 December."), { ...base, drafted: null, spentMs: 5_000 });
+    await wordsFor(draft("answer", "Your next date is 13 December."), { ...base, drafted: { guidance: false }, spentMs: 5_000 });
     const deadline = (speak.mock.calls[0][0] as { deadline: number }).deadline;
     // 8 s for the turn, 5 s already spent: about 3 s left, not a fresh 6 s.
     expect(deadline - before).toBeGreaterThan(2_500);

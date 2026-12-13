@@ -1,6 +1,4 @@
-// Route handlers called directly: validation, the error envelope, request
-// ids, and the WhatsApp webhook with signatures off (no Twilio keys → the
-// reply is "simulated", never sent).
+// Route handlers called directly: validation, the error envelope, request ids.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,8 +9,6 @@ import { reloadConfig } from "@/platform/config";
 import { POST as turn } from "@/app/api/v1/turn/route";
 import { GET as status } from "@/app/api/v1/status/route";
 import { GET as caseGet } from "@/app/api/v1/cases/[cnr]/route";
-import { POST as whatsapp } from "@/app/api/twilio/whatsapp/route";
-import { turns } from "@/platform/repositories/turns";
 import { signedIn } from "./support/sign-in";
 
 function form(fields: Record<string, string>) {
@@ -82,30 +78,5 @@ describe("GET routes", () => {
     const missing = await caseGet(new Request("http://x/api/v1/cases/BRPT019999992023"), { params: Promise.resolve({ cnr: "BRPT019999992023" }) });
     expect(missing.status).toBe(404);
     expect((await missing.json()).error.code).toBe("CASE_NOT_FOUND");
-  });
-});
-
-describe("WhatsApp webhook", () => {
-  it("rejects unsigned requests when signatures are required", async () => {
-    const res = await whatsapp(new Request("http://x/api/twilio/whatsapp", { method: "POST", body: form({ From: "whatsapp:+919876543210", Body: "hi" }) }));
-    expect(res.status).toBe(403);
-  });
-
-  it("acknowledges at once and runs the turn afterwards", async () => {
-    process.env.TWILIO_VALIDATE_SIGNATURE = "false";
-    reloadConfig();
-    const res = await whatsapp(
-      new Request("http://x/api/twilio/whatsapp", { method: "POST", body: form({ From: "whatsapp:+919876543210", Body: "Sita Devi vs Mohan Yadav Purnia" }) }),
-    );
-    expect(res.status).toBe(200);
-    expect(await res.text()).toContain("<Response>");
-    // The turn runs after the reply; on a real Postgres it can take a moment.
-    const log = await vi.waitFor(async () => {
-      const [first] = await turns.list({ limit: 1 });
-      if (!first) throw new Error("not logged yet");
-      return first;
-    }, { timeout: 5_000, interval: 50 });
-    expect(log.channel).toBe("whatsapp");
-    expect(log.replyKind).toBe("confirm");
   });
 });

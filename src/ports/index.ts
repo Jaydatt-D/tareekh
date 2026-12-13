@@ -107,8 +107,3 @@ export interface CourtDataProvider {
 
 export type SendResult = { provider: string; ids: string[] };
 
-export interface MessagingProvider {
-  id: string;
-  sendWhatsApp(to: string, text: string, audioUrl?: string): Promise<SendResult>;
-  call(to: string, opts: { audioUrl?: string; text: string; lang: Lang }): Promise<SendResult>;
-}

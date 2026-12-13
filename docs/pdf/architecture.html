@@ -66,7 +66,7 @@
   </div>
   <div>
     <div class="kpi">
-      <div><b>4</b>channels: web, Telegram, WhatsApp, phone</div>
+      <div><b>3</b>channels: web, Telegram, phone</div>
       <div><b>10</b>Indian languages, every reply written by hand</div>
       <div><b>26</b>court stages in the Legal Lexicon</div>
       <div><b>₹0</b>marginal cost on the free floor</div>
@@ -79,10 +79,10 @@
   <h2>1. What the system must do</h2>
   <table>
     <tr><th>Requirement</th><th>How Tareekh meets it</th></tr>
-    <tr><td>Speak, don't type</td><td>Every flow works by voice: web mic, a Telegram or WhatsApp voice note, or a phone call. Text is optional.</td></tr>
+    <tr><td>Speak, don't type</td><td>Every flow works by voice: web mic or a Telegram voice note. Text is optional.</td></tr>
     <tr><td>Find the right case from messy speech</td><td>Case Resolver: spoken CNR, a photo of the notice, or party names and court, then a read-back and a "yes" before any answer.</td></tr>
     <tr><td>Never wrong, never a guess</td><td>Grounded Speech: answers are built from the record's facts; the Fact Guard and Advice Firewall check every reply.</td></tr>
-    <tr><td>Keep people informed</td><td>Case Watch and the outbox: reminders two days before each hearing and on the morning, on Telegram, WhatsApp or a call; spoken updates when the date changes.</td></tr>
+    <tr><td>Keep people informed</td><td>Case Watch and the outbox: reminders two days before each hearing and on the morning, on Telegram; spoken updates when the date changes.</td></tr>
     <tr><td>Let people keep their own case up to date</td><td>Case updates: "aaj gawahi hui, agli tareekh 15 January mili" is read back, saved on "yes" and shown on the same progress bar and timeline, marked as theirs, never mixed into the court record.</td></tr>
     <tr><td>Answer the general questions too</td><td>General rules: adjournments, a missed date, free legal aid, order copies, Lok Adalat, appeals; written by hand in every language. The model only picks the topic.</td></tr>
     <tr><td>Start anywhere, without keys</td><td><code>docker compose up</code> → port 3000; every vendor is optional; free floor for every capability.</td></tr>
@@ -126,11 +126,11 @@
   <h2>5. Resilience Ladder (dependencies and what happens if they fail or get costly)</h2>
   <table>
     <tr><th>Capability</th><th>Ladder (first healthy wins)</th><th>Free floor</th><th>If it gets costly</th></tr>
-    <tr><td>Listening</td><td>Wispr Flow → Sarvam → Bhashini → ElevenLabs</td><td>Browser speech; Twilio Gather; typing, chips</td><td>Reorder with <code>STT_ORDER</code>; Sarvam and Bhashini are the low-cost Indian options</td></tr>
-    <tr><td>Speaking</td><td>Audio cache → Sarvam → Bhashini → ElevenLabs</td><td>Browser voice; Twilio Say; text</td><td>Audio cached by content hash; fixed phrases are synthesized once</td></tr>
+    <tr><td>Listening</td><td>Wispr Flow → Sarvam → Bhashini → ElevenLabs</td><td>Browser speech; typing, chips</td><td>Reorder with <code>STT_ORDER</code>; Sarvam and Bhashini are the low-cost Indian options</td></tr>
+    <tr><td>Speaking</td><td>Audio cache → Sarvam → Bhashini → ElevenLabs</td><td>Browser voice; text</td><td>Audio cached by content hash; fixed phrases are synthesized once</td></tr>
     <tr><td>Understanding, photos</td><td>Gemma 4 on Cloudflare Workers AI → Claude</td><td>Rules + Legal Lexicon templates</td><td>Gemma runs on Cloudflare's free daily allowance; most turns are decided by rules anyway</td></tr>
     <tr><td>Case data</td><td>eCourts partner → Firecrawl eCourts (CNR)</td><td>Saved copy, sample data</td><td>Snapshots cached for 6 hours in conversation; Case Watch re-checks followed cases</td></tr>
-    <tr><td>Messaging</td><td>Telegram Bot API; Twilio WhatsApp / voice</td><td>Outbox marks "simulated"</td><td>Telegram is free; Indian telephony (Exotel, Plivo) fits the same port</td></tr>
+    <tr><td>Messaging</td><td>Telegram Bot API</td><td>Outbox marks "simulated"</td><td>Telegram is free; Indian telephony (Exotel, Plivo) fits the same port</td></tr>
   </table>
   <p>Circuit breakers open after three consecutive failures for 60 seconds, then allow one trial call. The console's System page shows every rung live: ready, key not set, or paused.</p>
 </section>
@@ -157,7 +157,7 @@
 
   <h2 style="margin-top:12pt">8. Security, privacy and observability</h2>
   <div class="grid2">
-    <div class="card"><h3>Security</h3><p>zod validation on every route; payload caps (audio 3 MB, photo 8 MB); token-bucket rate limits per session and IP; Twilio signature and Telegram secret-token checks; console password with HMAC cookie; secrets only in env, status endpoints expose booleans only.</p></div>
+    <div class="card"><h3>Security</h3><p>zod validation on every route; payload caps (audio 3 MB, photo 8 MB); token-bucket rate limits per session and IP; Telegram secret-token checks; console password with HMAC cookie; secrets only in env, status endpoints expose booleans only.</p></div>
     <div class="card"><h3>Privacy</h3><p>Phone numbers masked in logs and the console; session ids hashed in the turn log; consent asked before saving a number; sample data labelled everywhere; no CAPTCHA scraping.</p></div>
     <div class="card"><h3>Logging</h3><p>Structured JSON in production with request id and hashed session id; redaction of phone numbers, keys and tokens; last 500 entries viewable in the console.</p></div>
     <div class="card"><h3>Errors</h3><p>Typed codes (CASE_NOT_FOUND, RATE_LIMITED, STT_FAILED…) map to HTTP status and spoken, localized messages; one JSON envelope with the request id.</p></div>

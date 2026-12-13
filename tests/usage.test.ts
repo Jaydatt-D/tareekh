@@ -7,7 +7,7 @@ import { reloadConfig } from "@/platform/config";
 import { useMemoryDbForTests } from "@/platform/db";
 import { recordFailure, recordSuccess } from "@/platform/registry";
 import { usage } from "@/platform/repositories/usage";
-import { databaseCheck, elevenlabsCheck, firecrawlCheck, telegramCheck, twilioCheck } from "@/adapters/usage-checks";
+import { databaseCheck, elevenlabsCheck, firecrawlCheck, telegramCheck } from "@/adapters/usage-checks";
 import { usageReport } from "@/services/usage-service";
 import { audioStore } from "@/platform/repositories/audio";
 import { speech } from "@/adapters";
@@ -17,8 +17,6 @@ const KEYS = {
   CLOUDFLARE_ACCOUNT_ID: "cf-account-1234567890",
   CLOUDFLARE_API_TOKEN: "cf-test-token-1234567890",
   ELEVENLABS_API_KEY: "el-test-key-1234567890",
-  TWILIO_ACCOUNT_SID: "AC00000000000000000000000000000000",
-  TWILIO_AUTH_TOKEN: "twilio-test-token-1234567890",
   FIRECRAWL_API_KEY: "fc-test-key-1234567890",
   TELEGRAM_BOT_TOKEN: "123456:telegram-test-token-abcdef",
   SARVAM_API_KEY: "sarvam-test-key-1234567890",
@@ -106,16 +104,6 @@ describe("live checks", () => {
     expect(denied.headline).toBe("Turn on the key's User → Read permission to see usage");
   });
 
-  it("Twilio: the balance, low under 1", async () => {
-    setKeys({ TWILIO_ACCOUNT_SID: KEYS.TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN: KEYS.TWILIO_AUTH_TOKEN });
-    const fetcher = answer({ "/Balance.json": () => json({ balance: "0.52", currency: "USD" }) });
-    const c = await twilioCheck();
-    expect(c.status).toBe("low");
-    expect(c.headline).toMatch(/0\.52 USD/);
-    const auth = (fetcher.mock.calls[0][1] as RequestInit).headers as Record<string, string>;
-    expect(auth.Authorization).toMatch(/^Basic /);
-  });
-
   it("Firecrawl: credits left", async () => {
     setKeys({ FIRECRAWL_API_KEY: KEYS.FIRECRAWL_API_KEY });
     answer({ "api.firecrawl.dev/v2/team/credit-usage": () => json({ success: true, data: { remainingCredits: 412 } }) });
@@ -135,7 +123,6 @@ describe("live checks", () => {
   it("a key not set says so without calling anyone", async () => {
     const fetcher = answer({});
     expect((await elevenlabsCheck()).status).toBe("not_set");
-    expect((await twilioCheck()).status).toBe("not_set");
     expect(fetcher).not.toHaveBeenCalled();
   });
 
@@ -157,8 +144,8 @@ describe("the report", () => {
     const pending = usageReport({ fresh: true });
     await vi.advanceTimersByTimeAsync(6_000);
     const report = await pending;
-    const live = report.services.filter((s) => ["elevenlabs", "twilio", "firecrawl", "telegram"].includes(s.id));
-    expect(live).toHaveLength(4);
+    const live = report.services.filter((s) => ["elevenlabs", "firecrawl", "telegram"].includes(s.id));
+    expect(live).toHaveLength(3);
     for (const s of live) expect(s.live.status, s.id).toBe("error");
   });
 
@@ -166,7 +153,6 @@ describe("the report", () => {
     setKeys(KEYS);
     answer({
       "api.elevenlabs.io": () => json({ detail: { message: `key ${KEYS.ELEVENLABS_API_KEY} invalid` } }, 401),
-      "api.twilio.com": () => json({ message: `Authenticate ${KEYS.TWILIO_AUTH_TOKEN}` }, 401),
       "api.firecrawl.dev": () => json({ error: `Unauthorized ${KEYS.FIRECRAWL_API_KEY}` }, 401),
       "api.telegram.org": () => json({ ok: false, description: "Unauthorized" }, 401),
     });
@@ -184,7 +170,7 @@ describe("the report", () => {
     expect(sarvam.quota).toBe(true);
     expect(sarvam.live.status).toBe("no_api");
     expect(sarvam.live.dashboardUrl).toMatch(/^https:\/\//);
-    expect(report.services.map((s) => s.id).slice(0, 6)).toEqual(["sarvam", "elevenlabs", "cloudflare", "twilio", "telegram", "database"]);
+    expect(report.services.map((s) => s.id).slice(0, 5)).toEqual(["sarvam", "elevenlabs", "cloudflare", "telegram", "database"]);
   });
 
   it("an optional backup with no key says it isn't used, not that something is missing", async () => {
@@ -192,7 +178,7 @@ describe("the report", () => {
     const report = await usageReport({ fresh: true });
     const status = Object.fromEntries(report.services.map((s) => [s.id, s.live.status]));
     expect(status).toMatchObject({ firecrawl: "not_used", anthropic: "not_used", wispr: "not_used", bhashini: "not_used" });
-    expect(status).toMatchObject({ sarvam: "not_set", cloudflare: "not_set", elevenlabs: "not_set", twilio: "not_set", telegram: "not_set" });
+    expect(status).toMatchObject({ sarvam: "not_set", cloudflare: "not_set", elevenlabs: "not_set", telegram: "not_set" });
     const wispr = report.services.find((s) => s.id === "wispr")!;
     expect(wispr.live.headline).toBe("Not used: an optional backup");
     expect(wispr.live.lines).toEqual(["Add WISPR_API_KEY to turn it on"]);

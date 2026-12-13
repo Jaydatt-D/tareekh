@@ -10,7 +10,6 @@ import {
   elevenlabsCheck,
   firecrawlCheck,
   telegramCheck,
-  twilioCheck,
   type LiveCheck,
 } from "@/adapters/usage-checks";
 import { bhashiniConfigured } from "@/adapters/speech/bhashini";
@@ -29,7 +28,6 @@ const SERVICES: Service[] = [
   { id: "sarvam", name: "Sarvam", what: "Hears and speaks Indian languages", providers: ["sarvam"], check: () => dashboardOnly("SARVAM_API_KEY", Boolean(config.sarvam.apiKey), DASHBOARDS.sarvam) },
   { id: "elevenlabs", name: "ElevenLabs", what: "Backup voice and hearing", providers: ["elevenlabs"], check: elevenlabsCheck },
   { id: "cloudflare", name: "Cloudflare Workers AI", what: "Reads photos of court papers and understands loose speech (free models, 10,000 Neurons a day)", providers: ["cloudflare"], check: () => dashboardOnly("CLOUDFLARE_API_TOKEN", config.cloudflare.configured, DASHBOARDS.cloudflare) },
-  { id: "twilio", name: "Twilio", what: "WhatsApp messages and phone calls", providers: ["twilio-whatsapp", "twilio-voice"], check: twilioCheck },
   { id: "telegram", name: "Telegram", what: "The Telegram bot", providers: ["telegram"], check: telegramCheck },
   { id: "database", name: "Supabase", what: "Database: cases, reminders, conversations", providers: [], check: databaseCheck },
   { id: "ecourtsindia", name: "eCourtsIndia", what: "Looks up cases by CNR or party name, and reads orders", providers: ["ecourtsindia"], check: () => dashboardOnly("ECOURTSINDIA_API_KEY", Boolean(config.courts.ecourtsIndiaKey), DASHBOARDS.ecourtsindia), optional: "ECOURTSINDIA_API_KEY" },
@@ -77,8 +75,6 @@ function secrets(): string[] {
     config.wispr.apiKey,
     config.bhashini.apiKey,
     config.bhashini.userId,
-    config.twilio.accountSid,
-    config.twilio.authToken,
     config.telegram.botToken,
     config.telegram.webhookSecret,
     ...config.courts.firecrawlApiKeys,
