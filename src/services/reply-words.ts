@@ -105,6 +105,10 @@ export async function wordsFor(draft: Pick<TurnResult, "kind" | "text">, ctx: Wo
     fix = check.reasons;
   }
 
+  // Call 2 only for a message the model already read (call 1 ran): what the
+  // rules answered, and a tap, keep the app's own words (no model call).
+  if (!ctx.drafted) return template;
+
   // Call 2, with one more try that is told what was wrong.
   for (let attempt = 0; attempt < 2; attempt++) {
     if (!llm.available("understand") || deadline - Date.now() < MIN_FOR_SPEAK_MS) break;

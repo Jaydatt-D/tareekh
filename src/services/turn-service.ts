@@ -1128,15 +1128,24 @@ async function openCaseFacts(session: Session): Promise<{ key: string; spoken: s
 }
 
 /**
- * A message that is only an exact input has one meaning, so it skips call 1:
- * a CNR, a phone number or a numbered choice on its own, or a short yes or no
- * to a yes/no question. Its reply is still worded by the model (call 2).
+ * The rules recognised the message, so the app answers it itself and no model
+ * is called (it saves the daily model allowance): a known question or command
+ * (confidence 0.75 and up), a CNR or part of one, or both sides' names. Only a
+ * message the rules don't know (their fallback guess, or a weak cue) goes to
+ * the model.
  */
-function exactInputOnly(rules: Understanding, text: string): boolean {
-  const words = text.trim().split(/\s+/).length;
-  const exactSlot = (rules.intent === "provide_cnr" && Boolean(rules.slots.cnr)) || (rules.intent === "phone_number" && Boolean(rules.slots.phone)) || (rules.intent === "choose" && rules.slots.choiceIndex !== undefined);
-  return (exactSlot && words <= 4) || ((rules.intent === "yes" || rules.intent === "no") && rules.confidence >= 0.9 && words <= 3);
+export function rulesMatched(rules: Understanding, text: string, session: Session): boolean {
+  const known = rules.confidence >= 0.75 || (rules.intent === "provide_cnr" && Boolean(rules.slots.cnr || rules.slots.partialCnr)) || (rules.intent === "case_query" && Boolean(rules.slots.petitioner && rules.slots.respondent));
+  if (!known) return false;
+  // "ab ye reminder nahi chahiye": a keyword with a "not" around it may mean
+  // the opposite; the model reads it.
+  if (NEGATED.test(text) && !["no", "stop_reminders", "provide_cnr", "phone_number", "choose"].includes(rules.intent)) return false;
+  // Recognised, but the app has no answer of its own ("affidavit ka matlab"
+  // with no meaning written for it): the model answers.
+  const d = decide(structuredClone(session), rules, text).do;
+  return d !== "meaning_unknown" && !(d === "anything_else" && rules.intent !== "other");
 }
+const NEGATED = /\b(nahi|nahin|nahii|mat|don'?t|do not|not|never|no longer|na)\b|नहीं|नही|मत|না|இல்லை|வேண்டாம்|नको|వద్దు|ਨਹੀਂ|નથી|ಬೇಡ|വേണ്ട/i;
 
 /** Fixed sentences the model may draw on for tone: never text to repeat. */
 function examplesFor(lang: Lang): string[] {
@@ -1405,13 +1414,14 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
       }
       const t0 = Date.now();
       const rules = understandByRules(text, session.stage, session.lang);
-      // The model reads every message (with the recent chat and the open
-      // case) and drafts a reply; rules keep only exact inputs, and answer
-      // alone when the model is down, slow or out of its daily allowance.
+      // What the rules know, they answer: no model call. A message they don't
+      // know goes to the model (with the recent chat and the open case), which
+      // understands it and drafts the reply. The rules answer alone when the
+      // model is down, slow or out of its daily allowance.
       let fromLlm: (Conversed & { provider?: string }) | null = null;
       // Silent turns (the offline pack replays answers to cache them) keep
       // the app's own words: they would spend the daily model allowance.
-      if (llm.available("understand") && !input.silent && !exactInputOnly(rules, text)) {
+      if (llm.available("understand") && !input.silent && !rulesMatched(rules, text, session)) {
         fromLlm = await llm
           .converse({ text, stage: session.stage, lang: session.lang, langPinned: session.langPinned, history: recent(session), facts: await openCaseFacts(session), examples: examplesFor(session.lang) })
           .catch(() => null);
