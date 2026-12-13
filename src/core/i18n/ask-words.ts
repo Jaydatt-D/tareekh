@@ -27,6 +27,8 @@ export type AskWords = {
   /** While an answer about an open case is on its way (phone D04). */
   lookingUp: string;
   steps: [string, string, string];
+  /** While any other answer is on its way: said in turn, round and round. */
+  working: [string, string, string];
 };
 
 export const ASK: Record<Lang, AskWords> = {
@@ -48,6 +50,7 @@ export const ASK: Record<Lang, AskWords> = {
     checked: (t) => `checked ${t}`,
     lookingUp: "Looking it up",
     steps: ["Opening your case file", "Reading the last order", "Writing it in plain words"],
+    working: ["Understanding your question", "Checking what I know", "Putting it in simple words"],
   },
   hi: {
     live: "ई-कोर्ट्स लाइव",
@@ -67,6 +70,7 @@ export const ASK: Record<Lang, AskWords> = {
     checked: (t) => `${t} पर देखा`,
     lookingUp: "देख रहे हैं",
     steps: ["आपकी केस फ़ाइल खोल रहे हैं", "पिछला आदेश पढ़ रहे हैं", "आसान शब्दों में लिख रहे हैं"],
+    working: ["आपका सवाल समझ रहे हैं", "जानकारी देख रहे हैं", "आसान शब्दों में लिख रहे हैं"],
   },
   bn: {
     live: "ই-কোর্টস লাইভ",
@@ -86,6 +90,7 @@ export const ASK: Record<Lang, AskWords> = {
     checked: (t) => `${t}-এ দেখা`,
     lookingUp: "দেখছি",
     steps: ["আপনার মামলার ফাইল খুলছি", "শেষ আদেশ পড়ছি", "সহজ কথায় লিখছি"],
+    working: ["আপনার প্রশ্ন বুঝছি", "তথ্য দেখছি", "সহজ কথায় লিখছি"],
   },
   ta: {
     live: "இ-கோர்ட்ஸ் நேரலை",
@@ -105,6 +110,7 @@ export const ASK: Record<Lang, AskWords> = {
     checked: (t) => `${t}-க்குச் சரிபார்த்தது`,
     lookingUp: "பார்க்கிறது",
     steps: ["உங்கள் வழக்குக் கோப்பைத் திறக்கிறது", "கடைசி உத்தரவைப் படிக்கிறது", "எளிய சொற்களில் எழுதுகிறது"],
+    working: ["உங்கள் கேள்வியைப் புரிந்துகொள்கிறேன்", "தகவலைப் பார்க்கிறேன்", "எளிய வார்த்தைகளில் எழுதுகிறேன்"],
   },
   mr: {
     live: "ई-कोर्ट्स लाइव्ह",
@@ -124,6 +130,7 @@ export const ASK: Record<Lang, AskWords> = {
     checked: (t) => `${t} ला पाहिले`,
     lookingUp: "पाहत आहे",
     steps: ["तुमची केस फाइल उघडत आहे", "शेवटचा आदेश वाचत आहे", "सोप्या शब्दांत लिहित आहे"],
+    working: ["तुमचा प्रश्न समजून घेत आहे", "माहिती पाहत आहे", "सोप्या शब्दांत लिहित आहे"],
   },
   te: {
     live: "ఇ-కోర్ట్స్ లైవ్",
@@ -143,6 +150,7 @@ export const ASK: Record<Lang, AskWords> = {
     checked: (t) => `${t}కి చూసింది`,
     lookingUp: "చూస్తోంది",
     steps: ["మీ కేసు ఫైల్ తెరుస్తోంది", "చివరి ఆదేశం చదువుతోంది", "సులభమైన మాటల్లో రాస్తోంది"],
+    working: ["మీ ప్రశ్నను అర్థం చేసుకుంటున్నాను", "సమాచారం చూస్తున్నాను", "సులభమైన మాటల్లో రాస్తున్నాను"],
   },
   gu: {
     live: "ઈ-કોર્ટ્સ લાઈવ",
@@ -162,6 +170,7 @@ export const ASK: Record<Lang, AskWords> = {
     checked: (t) => `${t}એ જોયું`,
     lookingUp: "જોઈ રહ્યા છીએ",
     steps: ["તમારી કેસ ફાઈલ ખોલી રહ્યા છીએ", "છેલ્લો હુકમ વાંચી રહ્યા છીએ", "સરળ શબ્દોમાં લખી રહ્યા છીએ"],
+    working: ["તમારો પ્રશ્ન સમજી રહ્યો છું", "માહિતી જોઈ રહ્યો છું", "સરળ શબ્દોમાં લખી રહ્યો છું"],
   },
   kn: {
     live: "ಇ-ಕೋರ್ಟ್ಸ್ ಲೈವ್",
@@ -181,6 +190,7 @@ export const ASK: Record<Lang, AskWords> = {
     checked: (t) => `${t}ಕ್ಕೆ ನೋಡಿದೆ`,
     lookingUp: "ನೋಡುತ್ತಿದೆ",
     steps: ["ನಿಮ್ಮ ಪ್ರಕರಣದ ಫೈಲ್ ತೆರೆಯುತ್ತಿದೆ", "ಕೊನೆಯ ಆದೇಶ ಓದುತ್ತಿದೆ", "ಸರಳ ಪದಗಳಲ್ಲಿ ಬರೆಯುತ್ತಿದೆ"],
+    working: ["ನಿಮ್ಮ ಪ್ರಶ್ನೆ ಅರ್ಥ ಮಾಡಿಕೊಳ್ಳುತ್ತಿದ್ದೇನೆ", "ಮಾಹಿತಿ ನೋಡುತ್ತಿದ್ದೇನೆ", "ಸರಳ ಪದಗಳಲ್ಲಿ ಬರೆಯುತ್ತಿದ್ದೇನೆ"],
   },
   ml: {
     live: "ഇ-കോർട്ട്സ് ലൈവ്",
@@ -200,6 +210,7 @@ export const ASK: Record<Lang, AskWords> = {
     checked: (t) => `${t}ന് നോക്കി`,
     lookingUp: "നോക്കുന്നു",
     steps: ["നിങ്ങളുടെ കേസ് ഫയൽ തുറക്കുന്നു", "അവസാന ഉത്തരവ് വായിക്കുന്നു", "ലളിതമായ വാക്കുകളിൽ എഴുതുന്നു"],
+    working: ["നിങ്ങളുടെ ചോദ്യം മനസ്സിലാക്കുന്നു", "വിവരങ്ങൾ നോക്കുന്നു", "ലളിതമായ വാക്കുകളിൽ എഴുതുന്നു"],
   },
   pa: {
     live: "ਈ-ਕੋਰਟਸ ਲਾਈਵ",
@@ -219,6 +230,7 @@ export const ASK: Record<Lang, AskWords> = {
     checked: (t) => `${t} ਵਜੇ ਵੇਖਿਆ`,
     lookingUp: "ਵੇਖ ਰਹੇ ਹਾਂ",
     steps: ["ਤੁਹਾਡੀ ਕੇਸ ਫ਼ਾਈਲ ਖੋਲ੍ਹ ਰਹੇ ਹਾਂ", "ਪਿਛਲਾ ਹੁਕਮ ਪੜ੍ਹ ਰਹੇ ਹਾਂ", "ਸੌਖੇ ਸ਼ਬਦਾਂ ਵਿੱਚ ਲਿਖ ਰਹੇ ਹਾਂ"],
+    working: ["ਤੁਹਾਡਾ ਸਵਾਲ ਸਮਝ ਰਿਹਾ ਹਾਂ", "ਜਾਣਕਾਰੀ ਦੇਖ ਰਿਹਾ ਹਾਂ", "ਸੌਖੇ ਸ਼ਬਦਾਂ ਵਿੱਚ ਲਿਖ ਰਿਹਾ ਹਾਂ"],
   },
 };
 
