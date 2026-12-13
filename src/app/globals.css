@@ -780,3 +780,104 @@ html.theme-vt::view-transition-new(root) {
     animation: fade 150ms ease both;
   }
 }
+
+/*
+  Lists settle in one after another (first 10 children, 45 ms apart), then
+  the rest together. Interruptible: transitions with @starting-style, so a
+  list redrawn by a live update only moves what is new.
+*/
+.stagger > * {
+  transition: opacity 420ms var(--ease-out), transform 500ms var(--ease-out), background-color 220ms ease, border-color 220ms ease, color 220ms ease;
+  @starting-style {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.stagger > :nth-child(2) { transition-delay: 45ms, 45ms, 0ms, 0ms, 0ms; }
+.stagger > :nth-child(3) { transition-delay: 90ms, 90ms, 0ms, 0ms, 0ms; }
+.stagger > :nth-child(4) { transition-delay: 135ms, 135ms, 0ms, 0ms, 0ms; }
+.stagger > :nth-child(5) { transition-delay: 180ms, 180ms, 0ms, 0ms, 0ms; }
+.stagger > :nth-child(6) { transition-delay: 225ms, 225ms, 0ms, 0ms, 0ms; }
+.stagger > :nth-child(7) { transition-delay: 270ms, 270ms, 0ms, 0ms, 0ms; }
+.stagger > :nth-child(8) { transition-delay: 315ms, 315ms, 0ms, 0ms, 0ms; }
+.stagger > :nth-child(n + 9) { transition-delay: 360ms, 360ms, 0ms, 0ms, 0ms; }
+
+/*
+  Something that arrives while the page is open (a lawyer's update, a request
+  for help, a reminder sent): it rises in and glows green for a moment, so the
+  eye finds what is new. Only once the page has settled (LiveRefresh sets
+  data-live), so a first load doesn't flash every row.
+*/
+@property --glow {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+html[data-live="on"] .arrive {
+  /* The glow is its own layer, over the row's colour: hover colours stay quick. */
+  background-image: linear-gradient(var(--glow), var(--glow));
+  transition: opacity 420ms var(--ease-out), transform 500ms var(--ease-out), scale 300ms var(--ease-out), filter 300ms ease, border-color 220ms ease, color 220ms ease, background-color 220ms ease, --glow 1600ms ease 400ms;
+  @starting-style {
+    opacity: 0;
+    transform: translateY(10px);
+    --glow: color-mix(in oklab, var(--forest) 16%, transparent);
+  }
+}
+
+/* A count that changes (requests waiting, failed sends) gives a small hop. Keyed by its value. */
+.bump {
+  display: inline-block;
+  transition: transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  @starting-style {
+    transform: scale(1.45);
+  }
+}
+
+/* A choice that has just been made (Accepted, Saved): the tick draws in. */
+.tick-in {
+  transition: opacity 240ms ease, transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stagger > *,
+  html[data-live="on"] .arrive {
+    transition: opacity 200ms ease, background-color 220ms ease, --glow 1200ms ease 200ms;
+    transition-delay: 0ms;
+  }
+  .stagger > * {
+    @starting-style {
+      transform: none;
+    }
+  }
+  html[data-live="on"] .arrive {
+    @starting-style {
+      transform: none;
+    }
+  }
+  .bump,
+  .tick-in {
+    transition: none;
+  }
+}
+
+/* Loading shapes: a soft light passes over them, left to right. */
+.shimmer {
+  background-image: linear-gradient(100deg, transparent 20%, color-mix(in oklab, var(--paper) 55%, transparent) 50%, transparent 80%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+@keyframes shimmer {
+  from { background-position: 130% 0; }
+  to { background-position: -130% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    animation: none;
+    background-image: none;
+  }
+}

@@ -40,7 +40,7 @@ export function CaseTimeline({
           const isOpen = open === key;
           const yours = h.by === "you";
           return (
-            <li key={key} className="relative pb-1">
+            <li key={key} className="arrive relative pb-1">
               {i < visible.length - 1 && <span aria-hidden className="absolute top-4 bottom-0 left-[0.3125rem] w-px bg-border" />}
               <button type="button" onClick={() => setOpen(isOpen ? null : key)} aria-expanded={isOpen} className="press -mx-1.5 grid w-[calc(100%+0.75rem)] grid-cols-[0.625rem_5.5rem_minmax(0,1fr)_1rem] items-start gap-3 rounded-lg px-1.5 py-1.5 text-left hover:bg-ink/5">
                 <span

@@ -137,9 +137,9 @@ export default async function ConsoleAssist() {
             {doneToday.length === 0 ? (
               <p className="text-[0.8125rem] text-ink2">Nothing finished yet today.</p>
             ) : (
-              <ul className="space-y-2.5">
+              <ul className="stagger space-y-2.5">
                 {doneToday.map((a) => (
-                  <li key={a.id} className="flex items-start gap-2.5 text-[0.875rem]">
+                  <li key={a.id} className="arrive flex items-start gap-2.5 text-[0.875rem]">
                     <CircleCheck className={cn("mt-0.5 size-4 shrink-0", a.status === "resolved" ? "text-forest" : "text-ink2")} aria-hidden />
                     <span className="min-w-0">
                       <span className="block truncate" lang={a.lang}>
@@ -159,9 +159,9 @@ export default async function ConsoleAssist() {
               <summary className="cursor-pointer px-5 py-3 text-sm font-medium">
                 Done earlier <span className="tnum text-ink2">({doneBefore.length})</span>
               </summary>
-              <ul className="divide-y divide-rule border-t border-rule">
+              <ul className="stagger divide-y divide-rule border-t border-rule">
                 {doneBefore.map((a) => (
-                  <li key={a.id} className="px-5 py-2.5 text-[0.8125rem]">
+                  <li key={a.id} className="arrive px-5 py-2.5 text-[0.8125rem]">
                     <span className="block truncate" lang={a.lang}>
                       {String(a.details.said ?? "")}
                     </span>

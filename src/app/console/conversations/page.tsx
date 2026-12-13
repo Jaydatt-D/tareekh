@@ -165,7 +165,7 @@ export default async function ConsoleConversations({ searchParams }: { searchPar
                   const first = s.turns.find((t) => t.transcript);
                   const active = s.id === selected?.id;
                   return (
-                    <li key={s.id} className="border-b border-rule last:border-0">
+                    <li key={s.id} className="arrive border-b border-rule last:border-0">
                       <Link
                         href={href({ ch, q: one("q"), s: s.id })}
                         scroll={false}
@@ -242,9 +242,9 @@ export default async function ConsoleConversations({ searchParams }: { searchPar
                 )}
               </div>
 
-              <ol className="relative space-y-4 border-l border-rule pl-6" aria-label="Transcript">
+              <ol className="stagger relative space-y-4 border-l border-rule pl-6" aria-label="Transcript">
                 {selected.turns.map((t) => (
-                  <li key={t.id} className="relative space-y-2.5">
+                  <li key={t.id} className="arrive relative space-y-2.5">
                     <span className="absolute top-1 -left-[1.95rem] grid h-5 min-w-10 place-items-center rounded-md bg-paper px-1 font-mono text-[0.6875rem] text-ink2 tnum ring-1 ring-rule" aria-hidden>
                       {stamp(selected.start, t.createdAt)}
                     </span>

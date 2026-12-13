@@ -7,7 +7,7 @@
 // applied); after they change something the page is drawn again, so the
 // summary, the card and the reminder form all follow.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { BookOpen, BriefcaseBusiness, FolderOpen, ListOrdered, PencilLine, ShieldCheck } from "lucide-react";
@@ -90,6 +90,28 @@ export function CaseWorkspace({
   useEffect(() => (readOnly ? undefined : onLive(() => setReload((n) => n + 1))), [readOnly]);
   const lawyer = useLawyerView(initial.cnr, lang, !readOnly);
   const waiting = lawyer.view?.pending.length ?? 0;
+  // Their lawyer sent something while the page was open: say so, with a way to it.
+  const seen = useRef<{ pending: Set<number>; messages: Set<number> } | null>(null);
+  useEffect(() => {
+    const v = lawyer.view;
+    if (!v) return;
+    const now = { pending: new Set(v.pending.map((r) => r.id)), messages: new Set(v.messages.map((m) => m.id)) };
+    const before = seen.current;
+    seen.current = now;
+    if (!before) return;
+    const lw = LAWYER_WORDS[lang];
+    const open = {
+      label: lw.tab,
+      onClick: () => {
+        setActive("lawyer");
+        requestAnimationFrame(() => document.getElementById("case-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      },
+    };
+    const update = v.pending.find((r) => !before.pending.has(r.id));
+    if (update) toast(`${update.lawyer ?? lw.tab} ${lw.wantsToAdd}`, { id: `lawyer-update-${update.id}`, description: update.draft.note, action: open });
+    const message = v.messages.find((m) => !before.messages.has(m.id));
+    if (message) toast(`${lw.messages}${message.lawyer ? ` · ${message.lawyer}` : ""}`, { id: `lawyer-message-${message.id}`, description: message.text, action: open });
+  }, [lawyer.view, lang]);
 
   // A change they made: the new card now, and the page (summary, reminders) drawn again.
   const setCard = useCallback(

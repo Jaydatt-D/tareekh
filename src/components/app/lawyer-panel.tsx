@@ -80,9 +80,12 @@ export function LawyerPanel({ lang, view, post, onAccepted }: { lang: Lang; view
   return (
     <div className="space-y-6">
       {view && view.pending.length > 0 && (
-        <ul className="space-y-3">
+        <ul className="stagger space-y-3">
           {view.pending.map((r) => (
-            <li key={r.id} className="rounded-xl border-2 border-ink/80 p-4">
+            <li
+              key={r.id}
+              className={cn("arrive rounded-xl border-2 border-ink/80 p-4 transition-[opacity,transform,filter] duration-300 ease-out", busy === r.id && "pointer-events-none scale-[0.98] opacity-50 blur-[0.5px]")}
+            >
               <p className="font-semibold">
                 {r.lawyer} <span className="font-normal text-muted-foreground">{w.wantsToAdd}</span>
               </p>
@@ -111,11 +114,11 @@ export function LawyerPanel({ lang, view, post, onAccepted }: { lang: Lang; view
       )}
 
       {view && (view.answered?.length ?? 0) > 0 && (
-        <ul className="space-y-2">
+        <ul className="stagger space-y-2">
           {view.answered!.map((r) => (
-            <li key={r.id} className={cn("rounded-xl border p-3.5", r.accepted ? "border-forest/40 bg-forest/5" : "opacity-75")}>
+            <li key={r.id} className={cn("arrive rounded-xl border p-3.5", r.accepted ? "border-forest/40 bg-forest/5" : "opacity-75")}>
               <p className="flex items-center gap-1.5 text-sm font-semibold">
-                {r.accepted ? <Check className="size-4 text-forest" aria-hidden /> : <X className="size-4" aria-hidden />}
+                {r.accepted ? <Check className="tick-in size-4 text-forest" aria-hidden /> : <X className="tick-in size-4" aria-hidden />}
                 {r.accepted ? w.added : w.declined}
                 <span className="font-normal text-muted-foreground">· {r.lawyer}</span>
               </p>
@@ -139,9 +142,9 @@ export function LawyerPanel({ lang, view, post, onAccepted }: { lang: Lang; view
           <h3 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
             <MessageSquareText className="size-4" aria-hidden /> {w.messages}
           </h3>
-          <ul className="mt-2 divide-y">
+          <ul className="stagger mt-2 divide-y">
             {view.messages.map((m) => (
-              <li key={m.id} className="flex items-start gap-3 py-2.5 text-[0.95rem]">
+              <li key={m.id} className="arrive flex items-start gap-3 py-2.5 text-[0.95rem]">
                 <span className="min-w-0 flex-1">
                   <span className="[overflow-wrap:anywhere]">{m.text}</span>
                   <span className="tnum block text-sm text-muted-foreground">
@@ -163,9 +166,9 @@ export function LawyerPanel({ lang, view, post, onAccepted }: { lang: Lang; view
 
       <section>
         {view && view.lawyers.length > 0 ? (
-          <ul className="divide-y">
+          <ul className="stagger divide-y">
             {view.lawyers.map((l) => (
-              <li key={l.id} className="flex items-center justify-between gap-3 py-2.5">
+              <li key={l.id} className="arrive flex items-center justify-between gap-3 py-2.5">
                 <span className="flex min-w-0 items-center gap-2.5">
                   <UserRound className="size-5 shrink-0 text-muted-foreground" aria-hidden />
                   <span className="min-w-0">

@@ -94,7 +94,8 @@ function NavList({ clients, waiting, onNavigate }: { clients: number; waiting: n
                 {count > 0 && n.href === "/lawyer/requests" && <span className="absolute top-2 right-3 hidden size-2 rounded-full bg-marigold group-data-[rail=true]/side:block" aria-hidden />}
                 {count > 0 && (
                   <span
-                    className={cn(FULL, "tnum rounded-full px-2 py-px font-mono text-[0.6875rem]", n.href === "/lawyer/requests" ? "bg-marigold text-on-marigold" : "bg-ledger text-ink2")}
+                    key={count}
+                    className={cn(FULL, "bump tnum rounded-full px-2 py-px font-mono text-[0.6875rem]", n.href === "/lawyer/requests" ? "bg-marigold text-on-marigold" : "bg-ledger text-ink2")}
                     aria-label={n.href === "/lawyer/requests" ? `${count} waiting` : `${count} clients`}
                   >
                     {count}

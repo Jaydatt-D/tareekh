@@ -86,11 +86,11 @@ export default async function LawyerCases({ searchParams }: { searchParams: Prom
                       </th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="stagger">
                     {rows.map((c, i) => {
                       const d = c.nextDate ? daysBetween(today, c.nextDate) : undefined;
                       return (
-                        <tr key={c.id} className="enter group relative border-b border-rule transition-colors duration-220 last:border-0 hover:bg-ledger/40" style={{ animationDelay: `${i * 30}ms` }}>
+                        <tr key={c.id} className="arrive enter group relative border-b border-rule transition-colors duration-220 last:border-0 hover:bg-ledger/40" style={{ animationDelay: `${i * 30}ms` }}>
                           <td className={td}>
                             <Link href={`/lawyer/cases/${c.id}`} className="font-semibold after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
                               {c.clientName}

@@ -164,7 +164,7 @@ export default async function LawyerRequests({ searchParams }: { searchParams: P
                       const left = Date.parse(r.createdAt) + LIFE_MS - now;
                       const fresh = Boolean(r.decidedAt && now - Date.parse(r.decidedAt) < 10 * 60_000);
                       return (
-                        <tr key={r.id} className={cn(fresh && "row-warm", "border-b border-rule transition-colors duration-220 last:border-0 hover:bg-ledger/40", r.status === "pending" && "bg-forest-soft/40")}>
+                        <tr key={r.id} className={cn("arrive", fresh && "row-warm", "border-b border-rule transition-colors duration-220 last:border-0 hover:bg-ledger/40", r.status === "pending" && "bg-forest-soft/40")}>
                           <td className={td}>
                             <Link href={`/lawyer/cases/${r.linkId}`} className="font-semibold underline-offset-4 hover:underline">
                               {r.clientName}
@@ -211,7 +211,7 @@ export default async function LawyerRequests({ searchParams }: { searchParams: P
                   const urgent = left < 86_400_000;
                   const used = Math.min(1, Math.max(0, 1 - left / LIFE_MS));
                   return (
-                    <li key={r.id} className="rounded-xl border border-rule bg-paper p-3.5">
+                    <li key={r.id} className="arrive rounded-xl border border-rule bg-paper p-3.5">
                       <p className="flex items-baseline justify-between gap-2">
                         <Link href={`/lawyer/cases/${r.linkId}`} className="truncate font-semibold hover:underline">
                           {r.clientName}

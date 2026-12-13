@@ -114,7 +114,7 @@ export default async function LawyerVolunteer({ searchParams }: { searchParams: 
                 const s = slotsOf(a);
                 const where = [courtOf(a), s.district].filter(Boolean).join(" · ");
                 return (
-                  <li key={a.id} className={cn("enter rounded-2xl border bg-sheet p-6", mine && a.status === "open" ? "border-forest" : "border-rule")} style={{ animationDelay: `${i * 50}ms` }}>
+                  <li key={a.id} className={cn("arrive enter rounded-2xl border bg-sheet p-6", mine && a.status === "open" ? "border-forest" : "border-rule")} style={{ animationDelay: `${i * 50}ms` }}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="flex items-center gap-2 font-mono text-[0.6875rem] tracking-[0.06em] text-ink2 uppercase">
                         <HandHelping className="size-3.5" aria-hidden />
@@ -219,9 +219,9 @@ export default async function LawyerVolunteer({ searchParams }: { searchParams: 
             {done.length === 0 ? (
               <p className="px-5 py-4 text-sm text-ink2">Requests you finish show here.</p>
             ) : (
-              <ul className="divide-y divide-rule">
+              <ul className="stagger divide-y divide-rule">
                 {done.slice(0, 3).map((a) => (
-                  <li key={a.id} className="flex items-center gap-3 px-5 py-3">
+                  <li key={a.id} className="arrive flex items-center gap-3 px-5 py-3">
                     <span className="grid size-8 shrink-0 place-items-center rounded-full bg-forest-soft font-mono text-[0.625rem] text-forest" aria-hidden>
                       {langName(a.lang).slice(0, 2).toUpperCase()}
                     </span>

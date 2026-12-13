@@ -42,6 +42,8 @@ export function LiveRefresh({ scope }: { scope: "person" | "lawyer" | "console" 
       }
     };
     void check();
+    // After the first load has drawn, new rows glow as they arrive (.arrive).
+    const settle = window.setTimeout(() => document.documentElement.setAttribute("data-live", "on"), 2500);
     const timer = window.setInterval(check, EVERY_MS);
     const back = () => void check();
     document.addEventListener("visibilitychange", back);
@@ -49,6 +51,7 @@ export function LiveRefresh({ scope }: { scope: "person" | "lawyer" | "console" 
     return () => {
       alive = false;
       window.clearInterval(timer);
+      window.clearTimeout(settle);
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("focus", back);
     };

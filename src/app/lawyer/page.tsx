@@ -102,9 +102,9 @@ export default async function LawyerHome() {
                   <span className={cn("font-mono text-[0.625rem] uppercase", isToday ? "text-paper/70" : "text-ink2")}>{f(d.day, { weekday: "short" })}</span>
                 </p>
                 {isToday && on.length === 0 && <p className="mt-3 text-[0.8125rem] text-paper/80">Today · nothing listed</p>}
-                <ul className="mt-3 space-y-1.5">
+                <ul className="stagger mt-3 space-y-1.5">
                   {on.map((c) => (
-                    <li key={c.id}>
+                    <li key={c.id} className="arrive">
                       <Link href={`/lawyer/cases/${c.id}`} className="press block rounded-lg bg-marigold px-2 py-1.5 text-on-marigold hover:bg-marigold/85 hover:shadow-soft">
                         <span className="block text-[0.8125rem] leading-tight font-semibold">{shortTitle(c.title) || c.clientName}</span>
                         {c.stage && <span className="mt-0.5 block font-mono text-[0.5625rem] uppercase opacity-80">{stageText(c.stage, "en").name}</span>}
@@ -235,7 +235,7 @@ export default async function LawyerHome() {
               const d = daysBetween(today, c.nextDate!);
               const answer = lastAnswer.get(c.id);
               return (
-                <li key={c.id}>
+                <li key={c.id} className="arrive">
                   <Link href={`/lawyer/cases/${c.id}`} className="group flex items-center gap-4 px-5 py-3.5 transition-colors duration-220 hover:bg-ledger/40">
                     <DateTile date={c.nextDate!} tone={d <= 3 ? "marigold" : "ledger"} className="transition-transform duration-220 ease-(--ease-out) group-hover:-rotate-3 group-hover:scale-105" />
                     <span className="min-w-0 flex-1">
