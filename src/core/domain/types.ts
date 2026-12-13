@@ -161,6 +161,12 @@ export type Session = {
   /** A case the court records don't have, as the person described it, read back and waiting for a yes before it is kept. */
   /** nextDate: read off a photographed paper by both reads, still ahead. */
   /** paper: read off a photographed paper, not told. */
+  /**
+   * The last paper they photographed, kept for a few hours so a later
+   * question ("what should I do?", "when is the date on it?") is answered
+   * from it, in chat and voice alike. at: when it was read.
+   */
+  paper?: { at: string; kind?: string; orderText?: string; cnr?: string; petitioner?: string; respondent?: string; court?: string; district?: string; nextDate?: string };
   pendingKeep?: { cnr?: string; petitioner?: string; respondent?: string; court?: string; district?: string; nextDate?: string; paper?: boolean; story?: string };
   /** A case being added as told (no eCourts lookup): what is known, and what was asked last. */
   adding?: { cnr?: string; petitioner?: string; respondent?: string; court?: string; nextDate?: string; story?: string; skipped?: ("parties" | "court" | "date" | "story")[] };
@@ -210,6 +216,8 @@ export type Intent =
   | "about"
   /** "How do I find my case / my CNR", "I don't have a case number". */
   | "find_case_help"
+  /** "What is my case about?", "why is this case happening?" (slots.why). */
+  | "case_about"
   /** "Search by name": find a case from party names (wired to a name search when one is set up). */
   | "find_by_name"
   | "other";
@@ -230,6 +238,8 @@ export type Slots = {
   choiceIndex?: number;
   /** The reminder is for a family member ("mere bete ko bhi"). */
   forFamily?: boolean;
+  /** "Why is this case happening?": the reason, not only what the case is. */
+  why?: boolean;
   /** The language the person asked Tareekh to speak ("Tamil mein samjhao"). */
   language?: Lang;
   /** The general rule asked about ("tareekh pe tareekh kyon"). */

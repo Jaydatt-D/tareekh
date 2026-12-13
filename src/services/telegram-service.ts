@@ -20,6 +20,8 @@ import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { LANG_CODES, type Lang } from "@/core/domain/types";
 import { runTurn, type TurnInput, type TurnResult } from "@/services/turn-service";
+import { understandByRules } from "@/core/nlu/rules";
+import { asksSomething } from "@/core/diary/parse";
 
 const logger = log.child("telegram");
 
@@ -95,6 +97,23 @@ async function buttonsFor(result: TurnResult, sessionId: string): Promise<Telegr
   // "Yes, that's right" fits a confirmation; elsewhere a plain "Yes".
   const yes = session.stage === "confirm" ? l.yes : l.yes.split(/[,،]/)[0].trim();
   return [[{ text: yes, data: "yes" }, { text: l.no, data: "no" }]];
+}
+
+/**
+ * Whether the words sent with a photo need an answer of their own after the
+ * photo's reply: a question ("how much do I pay?"), or a command the rules
+ * know. Not a label ("my notice"), not "explain this" with an order (it just
+ * was), and not a command while the reply waits on a yes or no.
+ */
+export async function captionStillAsks(caption: string, result: TurnResult, sessionId: string): Promise<boolean> {
+  if (["photo_unavailable", "blurry", "photo_other"].includes(result.kind)) return false;
+  const rules = understandByRules(caption, "idle", result.lang);
+  if (result.kind === "order_explained" && rules.intent === "explain_order") return false;
+  // "My notice", "see this": a label, not a question.
+  if (asksSomething(caption)) return true;
+  if (rules.confidence < 0.75 || ["case_query", "provide_cnr", "other", "yes", "no"].includes(rules.intent)) return false;
+  const session = await sessions.get(sessionId);
+  return !(session && YES_NO_STAGES.has(session.stage));
 }
 
 /** The reply as text: the date line first, then what was said, then provenance. */
@@ -254,6 +273,8 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
   try {
     let input: TurnInput | null = null;
     let extraButtons: TelegramButton[][] | undefined;
+    // What they wrote with a photo ("what does this mean?", "is my date changed?").
+    let caption: string | undefined;
     if (tapped) {
       await telegram.answerCallback(tapped.id);
       // Buttons answer one question once. A double tap, or a tap on an old
@@ -317,7 +338,9 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
         input = data ? { ...base, audio: { data, mimeType: voice.mime_type ?? "audio/ogg" } } : { ...base, text: "" };
       } else if (picture) {
         const data = await telegram.download(picture.file_id);
-        input = data ? { ...base, image: { data, mediaType: picture.mime_type ?? "image/jpeg" } } : { ...base, text: "" };
+        caption = message.caption?.trim() || undefined;
+        input = data ? { ...base, image: { data, mediaType: picture.mime_type ?? "image/jpeg" } } : { ...base, text: caption ?? "" };
+        if (!data) caption = undefined;
       } else if (text) {
         await people.setPrefersVoice(sessionId, false).catch(() => undefined);
         // "1" or "2" still picks from a list, for people who type.
@@ -330,6 +353,12 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
     // Asked which language: offer all ten as buttons too.
     await reply(chatId, conv, result, result.kind === "ask_language" ? languageButtons() : extraButtons);
     logger.info("telegram turn", { contact: maskContact(contact), kind: result.kind });
+    // The question sent with the photo, answered next with the paper in mind.
+    if (caption && (await captionStillAsks(caption, result, conv))) {
+      const answer = await runTurn({ ...base, text: caption.slice(0, 1000) });
+      await reply(chatId, conv, answer);
+      logger.info("telegram turn", { contact: maskContact(contact), kind: answer.kind, caption: true });
+    }
     // A reminder already due (the hearing is close) goes out now, after the reply.
     if (result.reminder) await outboxService.sendDueFor(contact);
     if (tapped) await leases.sweep("tg-tap:").catch(() => undefined);

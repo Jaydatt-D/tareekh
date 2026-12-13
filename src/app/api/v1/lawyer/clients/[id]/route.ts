@@ -6,7 +6,7 @@ import { z } from "zod";
 import { STAGE_CODES } from "@/core/domain/types";
 import { readJson, route } from "@/platform/http";
 import { requireLawyer } from "@/services/lawyer-auth";
-import { lawyerSide } from "@/services/lawyer-service";
+import { lawyerSide, MESSAGE_MAX } from "@/services/lawyer-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ const Body = z.discriminatedUnion("action", [
     note: z.string().max(200).optional(),
   }),
   z.object({ action: z.literal("withdraw"), requestId: z.number().int().positive() }),
-  z.object({ action: z.literal("message"), kind: z.enum(["reminder", "note"]), text: z.string().min(1).max(300), sendOn: day.optional() }),
+  z.object({ action: z.literal("message"), kind: z.enum(["reminder", "note"]), text: z.string().min(1).max(MESSAGE_MAX), sendOn: day.optional() }),
 ]);
 
 export const POST = route<{ params: Promise<{ id: string }> }>("lawyer.client", async (req, ctx) => {

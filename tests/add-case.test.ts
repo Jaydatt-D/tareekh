@@ -3,6 +3,7 @@
 // checked with the court, and the conversation carries on.
 
 import { TALK } from "@/core/i18n/talk-words";
+import { PHOTO_WORDS } from "@/core/i18n/photo-words";
 import crypto from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { llm } from "@/adapters";
@@ -33,10 +34,14 @@ function paper(reading: object) {
 }
 
 describe("a paper whose case isn't in the records", () => {
-  it("is saved from the paper and listed in my cases", async () => {
+  it("is read back, saved from the paper after a yes, and listed in my cases", async () => {
     paper({ petitioner: "Zoya Fernandes", respondent: "Iqbal Qureshi", court: "Civil Court, Gaya", district: "Gaya", nextDate: inDays(20) });
     const s = sid();
-    const r = await runTurn({ sessionId: s, channel: "web", image: photo, lang: "en" });
+    const asked = await runTurn({ sessionId: s, channel: "web", image: photo, lang: "en" });
+    // Read back and asked first, as when it is said or typed: nothing saved yet.
+    expect(asked).toMatchObject({ kind: "keep_offer", text: PHOTO_WORDS.en.keepOffer("Zoya Fernandes vs Iqbal Qureshi, Civil Court, Gaya") });
+    expect(await caseFile.list(s)).toEqual([]);
+    const r = await runTurn({ sessionId: s, channel: "web", text: "yes", source: "typed", lang: "en" });
     expect(r.text).toContain("Zoya Fernandes vs Iqbal Qureshi");
     expect(r.text).toContain(phrases("en").notCheckedYet);
     const [entry] = await caseFile.list(s);
@@ -55,7 +60,8 @@ describe("a paper whose case isn't in the records", () => {
 
   it("a future date on the paper gets a reminder on Telegram", async () => {
     paper({ petitioner: "Zoya Fernandes", respondent: "Iqbal Qureshi", court: "Civil Court, Gaya", nextDate: inDays(20) });
-    const r = await runTurn({ sessionId: "tg-77", channel: "telegram", image: photo, lang: "en", phone: "tg:77" });
+    await runTurn({ sessionId: "tg-77", channel: "telegram", image: photo, lang: "en", phone: "tg:77" });
+    const r = await runTurn({ sessionId: "tg-77", channel: "telegram", text: "yes", source: "typed", lang: "en", phone: "tg:77" });
     expect(r.reminder?.hearingDate).toBe(inDays(20));
     const items = await outbox.list({});
     expect(items.some((i) => i.kind === "reminder" && i.contact === "tg:77")).toBe(true);
@@ -66,6 +72,7 @@ describe("a paper whose case isn't in the records", () => {
     const s = sid();
     // A web visitor who gave a phone number earlier: not proof the number is theirs.
     await runTurn({ sessionId: s, channel: "web", image: photo, lang: "en", phone: "+919800000001" });
+    await runTurn({ sessionId: s, channel: "web", text: "yes", source: "typed", lang: "en", phone: "+919800000001" });
     expect(await outbox.list({})).toEqual([]);
     const [entry] = await caseFile.list(s);
     expect(entry.title).not.toMatch(/https?:|evil/);
@@ -73,6 +80,7 @@ describe("a paper whose case isn't in the records", () => {
     vi.restoreAllMocks();
     paper({ petitioner: "Zoya Fernandes", respondent: "Iqbal Qureshi", nextDate: inDays(20) });
     await runTurn({ sessionId: "tg-78", channel: "telegram", image: { data: Buffer.from("third-fake-jpeg"), mediaType: "image/jpeg" }, lang: "en", phone: "tg:78" });
+    await runTurn({ sessionId: "tg-78", channel: "telegram", text: "yes", source: "typed", lang: "en", phone: "tg:78" });
     const [kept] = await caseFile.list("tg-78");
     expect((await cases.get(kept.cnr))?.tracked ?? false).toBe(false);
   });
@@ -81,6 +89,7 @@ describe("a paper whose case isn't in the records", () => {
     paper({ cnr: "UPLK010099992024", court: "Lucknow" });
     const s = sid();
     await runTurn({ sessionId: s, channel: "web", image: photo, lang: "en" });
+    await runTurn({ sessionId: s, channel: "web", text: "yes", source: "typed", lang: "en" });
     expect((await caseFile.list(s)).map((c) => c.cnr)).toEqual(["UPLK010099992024"]);
 
     vi.restoreAllMocks();

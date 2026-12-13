@@ -80,7 +80,7 @@ export default async function CasePage({ params, searchParams }: Props) {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-16 sm:px-6 lg:px-10 lg:pt-0" lang={lang}>
       <DocLang lang={lang} />
-      <CaseVoiceActions lang={lang} cnr={res.record.cnr} next={voice.next} last={voice.last} order={voice.order} canRemind={!staff && !res.own && Boolean(card.next)} />
+      <CaseVoiceActions lang={lang} cnr={res.record.cnr} next={voice.next} last={voice.last} order={voice.order} canRemind={!staff && !res.own && Boolean(card.next)} about={aboutLines.join(" ")} story={story} own={!staff} />
       {/* Where this page sits, and a question about this case: its own chat, opened on this case. */}
       <div className="-mx-4 flex min-h-14 items-center justify-between gap-3 border-b border-rule px-4 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
         <p className="label hidden min-w-0 truncate sm:block">

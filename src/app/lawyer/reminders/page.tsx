@@ -39,14 +39,9 @@ export default async function LawyerReminders({ searchParams }: { searchParams: 
   const seen = past.filter((m) => m.seenAt).length;
   // "Read my reminders", for the page mic: the next few coming up.
   const coming = upcoming.slice().sort((a, b) => a.sendOn.localeCompare(b.sendOn)).slice(0, 5);
-  const fmtDay = (iso: string) => fmtDayWith(iso, { weekday: "long", day: "numeric", month: "long" });
-  const readOut = coming.length
-    ? `${coming.length === 1 ? "One reminder" : `${upcoming.length} reminders`} coming up. ${coming.map((m) => `${m.sendOn === today ? "Today" : fmtDay(m.sendOn)}, to ${m.clientName}: ${m.text}`).join(". ")}.`
-    : `No reminders coming up. You have sent ${past.length}.`;
-
   return (
     <>
-      <RemindersVoiceActions answer={readOut.slice(0, 780)} />
+      <RemindersVoiceActions coming={coming.map((m) => ({ sendOn: m.sendOn, clientName: m.clientName, text: m.text }))} upcoming={upcoming.length} sent={past.length} today={today} />
       <TopActions>
         <Link href="#new-reminder" className={btn.forest}>
           <Plus aria-hidden /> New reminder

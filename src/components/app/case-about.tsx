@@ -3,7 +3,7 @@
 // The case page's "What this case is about" (from the record, with the
 // person's own words under it) and "What you can do now".
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Lightbulb, MessageCircle, NotebookPen } from "lucide-react";
 import type { Lang } from "@/core/domain/types";
@@ -14,6 +14,18 @@ export function CaseAbout({ lang, cnr, lines, story: initial, canWrite }: { lang
   const [story, setStory] = useState(initial ?? "");
   const [draft, setDraft] = useState<string | null>(null);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  // Saved by voice ("in my words, ..."): shown at once.
+  useEffect(() => {
+    const show = (e: Event) => {
+      const text = (e as CustomEvent<string>).detail;
+      if (typeof text !== "string") return;
+      setStory(text);
+      setState("saved");
+      setTimeout(() => setState((s) => (s === "saved" ? "idle" : s)), 2500);
+    };
+    window.addEventListener("tareekh:story", show);
+    return () => window.removeEventListener("tareekh:story", show);
+  }, []);
 
   const save = async () => {
     if (draft === null) return;

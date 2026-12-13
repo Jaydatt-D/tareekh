@@ -21,11 +21,11 @@ const KEYS: { key: keyof ReturnType<typeof keyStatus>; env: string; what: string
   { key: "sarvam", env: "SARVAM_API_KEY", what: "Indian-language speech to text and voices" },
   { key: "bhashini", env: "BHASHINI_USER_ID + BHASHINI_API_KEY", what: "Free government speech to text and voices" },
   { key: "elevenlabs", env: "ELEVENLABS_API_KEY", what: "Voices; backup speech to text" },
-  { key: "cloudflare", env: "CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN", what: "Understanding and photos (free models on Workers AI)" },
-  { key: "groq", env: "GROQ_API_KEY", what: "Understanding, backup (fast free open models)" },
-  { key: "gemini", env: "GEMINI_API_KEY", what: "Understanding and photos, backup (Google AI Studio)" },
-  { key: "openrouter", env: "OPENROUTER_API_KEY", what: "Understanding, backup (OpenRouter's free models)" },
-  { key: "anthropic", env: "ANTHROPIC_API_KEY", what: "Understanding, notice photos, explanations" },
+  { key: "cloudflare", env: "CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN", what: "Understanding and photos: first choice (free models on Workers AI)" },
+  { key: "groq", env: "GROQ_API_KEY", what: "Backup for understanding: used only if Cloudflare fails (fast free open models)" },
+  { key: "gemini", env: "GEMINI_API_KEY", what: "Backup for understanding and photos: used only if the ones before it fail (Google AI Studio)" },
+  { key: "openrouter", env: "OPENROUTER_API_KEY", what: "Backup for understanding: used only if the ones before it fail (OpenRouter's free models)" },
+  { key: "anthropic", env: "ANTHROPIC_API_KEY", what: "Last backup for understanding, photos and explanations: used only if every free model fails" },
   { key: "ecourtsIndia", env: "ECOURTSINDIA_API_KEY", what: "Live case records, search by party name, order text" },
   { key: "firecrawl", env: "FIRECRAWL_API_KEY", what: "Live eCourts case records by CNR" },
   { key: "ecourts", env: "ECOURTS_API_URL", what: "eCourts partner API" },
@@ -77,14 +77,14 @@ function Node({ p, serving, simulated }: { p: ProviderStatus; serving: boolean; 
         switched && "line-through decoration-ink2/60",
         tripped && "border-verm/60 text-verm",
       )}
-      title={serving ? (simulated ? "Serving, simulated" : "Serving now") : off ? "Key not set" : switched ? "Switched off here" : tripped ? "Paused after errors" : "Standby"}
+      title={serving ? (simulated ? "Serving, simulated" : "Serving now") : off ? "Key not set" : switched ? "Switched off here" : tripped ? "Paused after errors" : "Backup: used only if the ones above fail"}
     >
       <span className="flex items-center gap-1.5">
         {serving && <span className="live-dot size-1.5 shrink-0 rounded-full bg-marigold text-marigold" aria-hidden />}
         <span className="min-w-0 truncate font-medium">{p.label}</span>
       </span>
       <span className={cn("mt-0.5 block font-mono text-[0.625rem] tracking-[0.04em] uppercase", serving && !simulated ? "text-on-forest/75" : "text-ink2")}>
-        {serving ? (simulated ? "Simulated" : ms(p.lastLatencyMs) || "Serving") : off ? "Key not set" : switched ? "Switched off" : tripped ? "Paused" : p.free ? "Free floor" : "Standby"}
+        {serving ? (simulated ? "Simulated" : ms(p.lastLatencyMs) || "Serving") : off ? "Key not set" : switched ? "Switched off" : tripped ? "Paused" : p.free ? "Free floor" : "Backup"}
       </span>
       <span className="sr-only">{serving ? " (serving now)" : ""}</span>
     </li>
@@ -118,7 +118,7 @@ export default async function ConsoleSystem() {
       </header>
 
       <Card
-        title="Live ladder"
+        title="Live fallbacks"
         className="enter"
         aside={
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[0.75rem] text-ink2" aria-label="Legend">
@@ -129,7 +129,7 @@ export default async function ConsoleSystem() {
               <span className="size-2.5 rounded-[3px] border-2 border-marigold bg-marigold-soft" aria-hidden /> Simulated
             </li>
             <li className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-[3px] border border-dashed border-ink2" aria-hidden /> Standby
+              <span className="size-2.5 rounded-[3px] border border-dashed border-ink2" aria-hidden /> Backup, used only if the ones above fail
             </li>
           </ul>
         }
@@ -146,7 +146,8 @@ export default async function ConsoleSystem() {
                     {label}
                   </h3>
                   {ci < COLUMNS.length - 1 && <span className="absolute top-2.5 right-[-0.75rem] h-px w-3 bg-rule" aria-hidden />}
-                  <ol className="relative space-y-2 before:absolute before:top-2 before:bottom-2 before:left-3 before:border-l before:border-dashed before:border-rule" aria-label={`${label}, in the order tried`}>
+                  <p className="mb-2 text-[0.6875rem] leading-snug text-ink2">One at a time. The next takes over only if the one above fails.</p>
+                  <ol className="space-y-2" aria-label={`${label}: one serves; the others are backups, tried in this order only if it fails`}>
                     {list.map((p, i) => (
                       <Node key={p.id} p={p} serving={i === at} simulated={i === at && STAND_IN.has(p.id) && cap === "messaging"} />
                     ))}

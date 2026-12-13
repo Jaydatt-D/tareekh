@@ -109,7 +109,8 @@ The diagram above is the current system ([PNG](img/architecture.png); regenerate
 Person speaks: "Mera Patna civil court mein zameen ka case hai, umm, Ram Prasad versus Shyam Lal"
  1. Channel adapter     web: browser STT text or recorded audio · Telegram: voice note file · phone: recording
  2. STT (ladder)        Wispr Flow → ElevenLabs Scribe → Sarvam → (web) browser transcript
- 3. Understand          rules (CNR, yes/no, digits, advice, follow-ups) ∥ Claude structured output
+ 3. Understand          rules (CNR, yes/no, digits, advice, follow-ups) first; a language model
+                        only when the rules can't tell (one provider; the next only if it fails)
                         → merged Intent + Slots{cnr, petitioner, respondent, court, district} with confidence
  4. Dialogue policy     stage=idle + case_query → Resolver
  5. Resolver            gazetteer + phonetic match over known cases → 1 match (score .92)
@@ -219,17 +220,19 @@ Phone numbers are stored only where needed for delivery (`subscriptions.contact`
 
 ### 4.5 Resilience Ladder (provider registry)
 
-| Capability | Ladder (first configured and healthy wins) | Free floor |
+Each row is a list of **fallbacks, not a pipeline**: one provider does the job; the next is tried only if the one before it fails (no key, an error, a timeout or a paused breaker). They never run together. Several keys for one service (`GROQ_API_KEY_2` … `_20`) work the same way: the next key is used only when one is refused.
+
+| Capability | Fallbacks, in the order tried (the first configured and healthy one serves) | Free floor |
 |---|---|---|
 | Speech-to-text | Wispr Flow → Sarvam → Bhashini → ElevenLabs (`STT_ORDER`), hedged: the next one is asked after a quiet spell | Browser Web Speech (web); typing / sample chips |
 | Text-to-speech | Audio cache → Sarvam → Bhashini → ElevenLabs (`TTS_ORDER`) | Browser speechSynthesis (web); text |
-| Understanding | Gemma 4 on Cloudflare Workers AI → Claude (structured output) | Rule-based NLU (always runs; its yes/no, CNR, advice and update reading win) |
-| Explanation | Off by default; when on, Gemma 4 → Claude, guarded | Language templates |
-| Notice photo | Gemma 4 on Cloudflare Workers AI, read twice → Claude | Ask for spoken CNR |
+| Understanding | Gemma 4 on Cloudflare Workers AI; if it fails, Groq; if that fails, Gemini; then OpenRouter; then Claude (structured output) | Rule-based NLU (runs first; the model is asked only when the rules can't tell, and the rules' yes/no, CNR, advice and update reading win) |
+| Explanation | Off by default; when on, the models allowed to explain (`*_AI_USE`, Claude by default), one at a time, guarded | Language templates |
+| Notice photo | Gemma 4 on Cloudflare Workers AI (read twice); if it fails, Gemini; then Claude | Ask for spoken CNR |
 | Case data | eCourts partner HTTP → Firecrawl (eCourts CNR) | Saved copy in the database → sample dataset |
 | Messaging | Telegram Bot API | Outbox marks "simulated", visible in console |
 
-Each adapter reports `configured` (key present) and `healthy` (circuit breaker: opens after 3 consecutive failures, retries after 60 s). `/api/v1/status` and the console's System page show the live ladder. Every turn records which provider served each step.
+Each adapter reports `configured` (key present) and `healthy` (circuit breaker: opens after 3 consecutive failures, retries after 60 s). `/api/v1/status` and the console's System page show which one is serving and which are standing by as backups. Every turn records which provider served each step.
 
 ### 4.6 Dialogue policy
 

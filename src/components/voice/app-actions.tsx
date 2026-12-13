@@ -3,7 +3,7 @@
 // What people with a case can say, page by page. The layout registers the
 // commands every page has; the case page and My cases add their own.
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Lang } from "@/core/domain/types";
 import type { ActionTarget } from "@/core/voice-commands/types";
@@ -11,6 +11,15 @@ import { chipPhrase, COMMAND_WORDS } from "@/core/voice-commands/words";
 import { useAppLang } from "@/components/app/app-nav";
 import { OPEN_FILE_EVENT } from "@/components/app/case-top-actions";
 import { usePageActions, type RunnableAction } from "@/components/voice/page-actions";
+import { useLawyerView } from "@/components/app/lawyer-panel";
+import { LIVE_EVENT } from "@/components/live-refresh";
+import { WHY_WORDS } from "@/core/i18n/why-words";
+import { phraseLang } from "@/core/i18n/languages";
+import { stageText } from "@/core/lexicon/stages";
+import { shortDate } from "@/core/speech/format";
+
+/** Fired when "In your words" is saved by voice, so the page shows the new words. */
+export const STORY_EVENT = "tareekh:story";
 
 /** The chip's words, with a capital where the script has one. */
 export function labelFor(id: string, lang: Lang): string {
@@ -54,9 +63,42 @@ function openTab(value: string) {
   requestAnimationFrame(() => document.getElementById("case-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" }));
 }
 
-/** A person's case page: its dates and order read aloud, its tabs, its reminder. */
-export function CaseVoiceActions({ lang, cnr, next, last, order, canRemind }: { lang: Lang; cnr: string; next?: string; last?: string; order?: string; canRemind: boolean }) {
+/**
+ * A person's case page: its dates and order read aloud, every tab, its
+ * reminder, what the case is about and why, the lawyer's updates (accepted or
+ * declined after a read-back and a yes), and their own words (dictated, read
+ * back, saved after a yes).
+ */
+export function CaseVoiceActions({
+  lang,
+  cnr,
+  next,
+  last,
+  order,
+  canRemind,
+  about,
+  story,
+  own,
+}: {
+  lang: Lang;
+  cnr: string;
+  next?: string;
+  last?: string;
+  order?: string;
+  canRemind: boolean;
+  /** What this case is about, as the page says it. */
+  about?: string;
+  /** Their own words about the case, if written. */
+  story?: string;
+  /** Their own case page (not the console's read-only view): updates and their words can change. */
+  own: boolean;
+}) {
   const router = useRouter();
+  const lawyer = useLawyerView(cnr, lang, own);
+  const pending = useMemo(() => lawyer.view?.pending ?? [], [lawyer.view]);
+  // The words as saved now (a voice save changes them without a reload).
+  const [savedByVoice, setSavedByVoice] = useState<string | null>(null);
+  const storyNow = savedByVoice ?? story ?? "";
   const actions = useMemo<RunnableAction[]>(() => {
     const w = COMMAND_WORDS[lang];
     const read = (id: string, answer?: string): RunnableAction => ({ id, kind: "read", changes: false, label: labelFor(id, lang), answer: answer ?? w.notOnRecord });
@@ -71,10 +113,67 @@ export function CaseVoiceActions({ lang, cnr, next, last, order, canRemind }: { 
       tab("open_update", "update"),
       tab("open_lawyer", "lawyer"),
       tab("open_timeline", "hearings"),
+      tab("open_file", "file"),
+      tab("open_rules", "rules"),
+      tab("open_sources", "sources"),
+      read("read_about", about?.slice(0, 780)),
+      read("read_why", (storyNow.trim() ? WHY_WORDS[lang].yourWords(storyNow.trim()) : WHY_WORDS[lang].notInRecord).slice(0, 780)),
+      ...(own ? answerActions() : []),
+      ...(own ? [writeStory()] : []),
       // "Ask a question" here opens this case's own chat.
       { id: "go_home", kind: "go", changes: false, label: labelFor("go_home", lang), run: () => router.push(`/?case=${cnr}&lang=${lang}`) },
     ];
-  }, [canRemind, cnr, lang, last, next, order, router]);
+
+    /** Accept or decline a lawyer's update: read back, then done after a yes. */
+    function answerActions(): RunnableAction[] {
+      const pl = phraseLang(lang);
+      const targets = pending.map((r) => ({
+        id: String(r.id),
+        name: [r.lawyer, shortDate(r.draft.happenedOn, lang), r.draft.stage ? stageText(r.draft.stage, pl).name : undefined, r.draft.nextDate ? `${shortDate(r.draft.nextDate, lang)}` : undefined].filter(Boolean).join(", "),
+        aliases: r.lawyer ? [r.lawyer] : undefined,
+      }));
+      const answer = (id: "accept_update" | "decline_update", action: "accept" | "decline"): RunnableAction =>
+        targets.length
+          ? {
+              id,
+              kind: "set",
+              changes: true,
+              label: labelFor(id, lang),
+              targets,
+              defaultTarget: targets[0].id,
+              run: async (chosen) => {
+                const b = (await lawyer.post({ action, id: Number(chosen.target ?? targets[0].id) })) as { lawyers?: unknown } | null;
+                if (!b) throw new Error(w.notUnderstood);
+                // The lawyer tab and the case show it at once.
+                window.dispatchEvent(new Event(LIVE_EVENT));
+                if (action === "accept") router.refresh();
+              },
+            }
+          : { id, kind: "read", changes: false, label: labelFor(id, lang), answer: w.noUpdateWaiting };
+      return [answer("accept_update", "accept"), answer("decline_update", "decline")];
+    }
+
+    /** "In my words, ...": added to what they wrote before, after a read-back and a yes. */
+    function writeStory(): RunnableAction {
+      return {
+        id: "write_story",
+        kind: "add",
+        changes: true,
+        label: labelFor("write_story", lang),
+        needs: ["text"],
+        run: async (chosen) => {
+          const said = chosen.text?.trim();
+          if (!said) return w.needStory;
+          const text = [storyNow.trim(), said].filter(Boolean).join("\n").slice(0, 2000);
+          const res = await fetch(`/api/v1/cases/${encodeURIComponent(cnr)}/story`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) }).catch(() => null);
+          if (!res?.ok) throw new Error(w.notUnderstood);
+          const out = (await res.json()) as { text: string };
+          setSavedByVoice(out.text);
+          window.dispatchEvent(new CustomEvent(STORY_EVENT, { detail: out.text }));
+        },
+      };
+    }
+  }, [about, canRemind, cnr, lang, last, lawyer, next, order, own, pending, router, storyNow]);
   usePageActions(actions);
   return null;
 }

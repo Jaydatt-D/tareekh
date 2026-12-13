@@ -57,6 +57,18 @@ const HEARING_DAY = [
 ];
 
 /** Asking what the court's order says. Inflected forms are listed because matching is by whole word. */
+/** A word for "case" in each language, so "why" asks about the case and not, say, the date. */
+const CASE_WORD = /(\bcase\b|\bkes\b|\bcases\b|mukadma|mukadama|mamla|mamla|केस|मामला|मामले|मुकदमा|मुक़दमा|খটলা|মামলা|মামলাটা|வழக்கு|வழக்கை|కేసు|కేస్|કેસ|ಪ್ರಕರಣ|ಕೇಸ್|ಕೇಸು|കേസ്|ਕੇਸ|ਮੁਕੱਦਮਾ)/i;
+/** "What is it about", "what kind of case", "explain my case". */
+const CASE_ABOUT = /(\babout\b|kis (baa?re|cheez|chiz|baat)|kis cheez ka|kaisa case|kya case hai|what kind|what type|which kind|explain (my|the|this) case|case (samjhao|samjha do|explain)|किस (बारे|बात|चीज़|चीज)|कैसा केस|क्या केस है|केस समझा|कशाबद्दल|कसली केस|কী নিয়ে|কি নিয়ে|কী ধরনের|কিসের মামলা|எதைப் பற்றி|என்ன வழக்கு|எந்த வகை|దేని గురించి|ఏ రకమైన|ఏమి కేసు|શેના વિશે|કેવો કેસ|શેનો કેસ|ಯಾವುದರ ಬಗ್ಗೆ|ಯಾವ ರೀತಿಯ|ಏನು ಪ್ರಕರಣ|എന്തിനെക്കുറിച്ച്|ഏത് തരം|എന്ത് കേസ്|ਕਿਸ ਬਾਰੇ|ਕਿਹੋ ਜਿਹਾ ਕੇਸ|ਕੀ ਕੇਸ ਹੈ)/i;
+/** "Why ...?", in any of the ten languages. */
+export const asksWhy = (text: string) => WHY.test(text);
+/** "Why": with a word for the case, asks why the case is happening. */
+const WHY = /(\bwhy\b|\bkyun\b|\bkyon\b|\bkyu\b|\bkiyon\b|\bkaahe\b|क्यों|क्यूँ|क्यूं|काहे|कशासाठी|कशामुळे|কেন|ஏன்|ఎందుకు|કેમ|શા માટે|ಯಾಕೆ|ಏಕೆ|എന്തിന്|എന്തുകൊണ്ട്|ਕਿਉਂ)/i;
+
+/** "Why was it adjourned / postponed": about the last hearing, answered as such. */
+const ADJOURNED = /(adjourn|postpon|\btal (gay|di)|\btaal\b|टल|टाल|स्थगित|पुढे ढकल|মুলতবি|ஒத்திவை|వాయిదా|મુલતવી|ಮುಂದೂಡ|മാറ്റിവ|ਮੁਲਤਵੀ)/i;
+
 const EXPLAIN_ORDER = [
   "order", "orders", "aadesh", "adesh", "hukum", "hukm", "आदेश", "आदेशात", "हुक्म", "हुकुम", "ऑर्डर", "आर्डर", "ऑर्डर्स", "ऑर्डरचा", "আদেশ", "আদেশে", "உத்தரவு", "உத்தரவை",
   "ఉత్తర్వు", "ఉత్తర్వులు", "હુકમ", "ಆದೇಶ", "ಆದೇಶವನ್ನು", "ഉത്തരവ്", "ഉത്തരവിൽ", "ਹੁਕਮ",
@@ -158,6 +170,11 @@ export function understandByRules(text: string, stage: DialogueStage, lang?: Lan
   if (rule) {
     slots.rule = rule;
     return pick("ask_rule", 0.85);
+  }
+  // "What is my case about?", "ye case kyun chal raha hai?" (not about an order or a date).
+  if (CASE_WORD.test(text) && (CASE_ABOUT.test(text) || WHY.test(text)) && !has(withoutNames(text), EXPLAIN_ORDER) && !DATE_ASKED.test(text) && !ADJOURNED.test(text)) {
+    if (WHY.test(text)) slots.why = true;
+    return pick("case_about", 0.85);
   }
   if (has(withoutNames(text), EXPLAIN_ORDER)) return pick("explain_order", 0.85);
   // A fact from the open case's record ("judge kaun hai", "mera vakil kaun

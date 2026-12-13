@@ -68,13 +68,13 @@ More in the [architecture PDF](docs/Tareekh-Architecture.pdf). The original text
  Web app (mic, camera)      Telegram (voice notes, photos)
                   \                  /
                    └── Turn Service ─┘
-   speech-to-text ladder → understand (rules ∥ model ladder → meaning match) → dialogue policy
+   speech-to-text ladder → understand (rules first; a model only if they can't tell → meaning match) → dialogue policy
    → Case Resolver → case data ladder → Fact Ledger → compose
    → Fact Guard + Advice Firewall → text-to-speech ladder → turn log
                                │
       Case Watch (on a button) → Outbox → Telegram / simulated
 
- Any page's mic → /api/v1/command → rules ∥ model, choosing only from that page's
+ Any page's mic → /api/v1/command → rules first, a model only if they miss, choosing from the page's
    actions → the page runs it (changes wait for a spoken or tapped "yes")
 ```
 
@@ -90,7 +90,7 @@ Full design, moat and trade-offs: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 | **Grounded Speech** | Every spoken sentence is built from a typed fact ledger. The Fact Guard rejects any date or number not in the record; the Advice Firewall blocks predictions and recommendations. Answers carry provenance. |
 | **Case Watch + Hearing Day** | Snapshots tracked cases, turns changes into events, and tells subscribers. On the day: courtroom, a rough slot in the list, what to bring. |
 | **Step durations** | "How long this step usually takes", from finished case histories per court, said only when enough cases back it, never as a promise. |
-| **Resilience Ladder** | Every outside service has alternatives, circuit breakers and a free floor, so nothing goes silent when a vendor fails or gets expensive. Understanding runs on free models first (Gemma 4 on Cloudflare, then Groq, Gemini and OpenRouter's free models), each with several keys; any rung can be switched off live from the console to show the fallback, and a reply says when a backup answered. |
+| **Resilience Ladder** | Every outside service has alternatives, circuit breakers and a free floor, so nothing goes silent when a vendor fails or gets expensive. Understanding uses one model at a time, free ones first: Gemma 4 on Cloudflare, and only if it fails, Groq, then Gemini, then OpenRouter's free models. They are fallbacks, never run together, and the extra keys for a service work the same way (the next key only when one is refused); any rung can be switched off live from the console to show the fallback, and a reply says when a backup answered. |
 | **Meaning match** | When no model answers and the rules don't recognise a sentence, a multilingual embedding (bge-m3) compares it with examples of each intent, so *“அடுத்த தேதி எப்போது”* still lands on “when is my next date”. |
 | **Page commands** | A mic on every page that knows only what that page can do. Rules in ten languages answer first; the model may only pick from the page's own list; a change is read back and waits for “yes”. |
 | **A mic that ignores the room** | A neural speech detector (Silero VAD, in the browser) tells a person from a crowd, a fan or a door, so a noisy court corridor isn't taken for the person speaking and the mic doesn't keep reopening. |

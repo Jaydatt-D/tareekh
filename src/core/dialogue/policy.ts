@@ -6,11 +6,20 @@
 import type { CaseFact, Session, StageCode, Understanding } from "@/core/domain/types";
 import { completeCnr } from "@/core/cnr/cnr";
 import { answersUpdate } from "@/core/diary/parse";
-import { termAsked } from "@/core/nlu/rules";
+import { asksWhy, termAsked } from "@/core/nlu/rules";
 import { asksAboutDate, asksFindCase } from "@/core/nlu/asks";
 import type { RuleTopic } from "@/core/rules/topics";
 
 export type FollowUp = "next_date" | "last" | "next_step" | "journey" | "meaning";
+
+/** How long a photographed paper is remembered for questions about it. */
+export const PAPER_HOURS = 6;
+
+/** The paper they photographed in the last few hours, if any. */
+export function paperFresh(session: Session, now = Date.now()): Session["paper"] | undefined {
+  const p = session.paper;
+  return p && now - Date.parse(p.at) < PAPER_HOURS * 3_600_000 ? p : undefined;
+}
 
 export type Decision =
   | { do: "greet" }
@@ -39,6 +48,12 @@ export type Decision =
   | { do: "repeat" }
   | { do: "history" }
   | { do: "no_case_yet" }
+  /** "What is my case about / why": from the record, and their own words. */
+  | { do: "case_about"; cnr: string; why: boolean }
+  /** "Explain my order" right after a photographed order: that order. */
+  | { do: "explain_paper" }
+  /** A question with no case open, about the paper they just sent. */
+  | { do: "paper_answer" }
   | { do: "stop_reminders" }
   | { do: "confirm_stop" }
   | { do: "stop_kept" }
@@ -202,7 +217,12 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
       break;
     case "hearing_day":
       return session.lastCnr ? { do: "hearing_day", cnr: session.lastCnr } : { do: "no_case_yet" };
+    case "case_about":
+      return session.lastCnr ? { do: "case_about", cnr: session.lastCnr, why: Boolean(u.slots.why) || asksWhy(text) } : { do: "no_case_yet" };
     case "explain_order":
+      // The order they just photographed, unless they have since opened another
+      // case: with no case open, the case on the paper, or the one kept from it.
+      if (paperFresh(session)?.orderText && (!session.lastCnr || session.paper?.cnr === session.lastCnr || (!session.paper?.cnr && session.lastCnr.startsWith("PAPER-")))) return { do: "explain_paper" };
       return session.lastCnr ? { do: "explain_order", cnr: session.lastCnr } : { do: "no_case_yet" };
     case "repeat":
       return { do: "repeat" };

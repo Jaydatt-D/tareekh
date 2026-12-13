@@ -744,7 +744,13 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     e.target.value = "";
     if (!file) return;
     usedVoice.current = false;
-    send({ image: await shrinkPhoto(file) }, `📷 ${l.photo}`);
+    // Words typed before choosing the photo are the question about it: asked
+    // right after the photo is read, with the paper in mind.
+    const question = draft.trim();
+    if (question) setDraft("");
+    const read = await send({ image: await shrinkPhoto(file) }, `📷 ${l.photo}`);
+    if (question && read) await send({ text: question, source: "typed" }, question);
+    else if (question) setDraft((d) => d || question);
   };
 
   const busy = shownPhase === "thinking";
