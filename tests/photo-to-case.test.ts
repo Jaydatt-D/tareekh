@@ -68,8 +68,33 @@ describe("a photographed order", () => {
   it("never swaps in another case of the same people when the CNR is not known", async () => {
     const t = await send({ cnr: "BRPT010999992021", petitioner: "Ram Prasad", respondent: "Shyam Lal", district: "Patna" }, "photo-case-0003");
     expect(t.confirm).toBeUndefined();
-    expect(t.expectsReply).toBe(false);
     expect(t.text).toContain("₹500");
+    // Not another case: their own, offered to be added as printed.
+    expect(t.expectsReply).toBe(true);
+    expect(t.text).toContain("Ram Prasad vs Shyam Lal");
+  });
+
+  it("an order of a case Tareekh doesn't know: offers to add it, and yes adds it to My cases", async () => {
+    const { owner } = await signedIn("photo-order-new");
+    const t = await send({ petitioner: "Zoya Fernandes", respondent: "Iqbal Qureshi", court: "Civil Court Pune", nextDate: "2027-01-19", check: "agreed" }, owner);
+    expect(t).toMatchObject({ kind: "order_explained", expectsReply: true });
+    expect(t.text).toContain("₹500");
+    expect(t.text).toContain("Zoya Fernandes vs Iqbal Qureshi");
+    const yes = await runTurn({ sessionId: owner, channel: "web", action: "yes" });
+    expect(yes.kind).toBe("case_saved");
+    const { caseFile } = await import("@/platform/repositories/case-file");
+    expect(await caseFile.list(owner)).toEqual([expect.objectContaining({ title: "Zoya Fernandes vs Iqbal Qureshi", nextDate: "2027-01-19" })]);
+  });
+
+  it("an order whose CNR is someone else's case: offers to add theirs without that CNR", async () => {
+    const { owner } = await signedIn("photo-order-wrong");
+    const t = await send({ cnr: known().cnr, petitioner: "Zoya Fernandes", respondent: "Iqbal Qureshi" }, owner);
+    expect(t.confirm).toBeUndefined();
+    expect(t.text).toContain("Zoya Fernandes vs Iqbal Qureshi");
+    expect((await runTurn({ sessionId: owner, channel: "web", action: "yes" })).kind).toBe("case_saved");
+    const { caseFile } = await import("@/platform/repositories/case-file");
+    const [c] = await caseFile.list(owner);
+    expect(c.cnr).not.toBe(known().cnr);
   });
 });
 

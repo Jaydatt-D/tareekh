@@ -157,7 +157,8 @@ export type Session = {
   /** A case update the person told us, read back and waiting for a yes. */
   pendingDiary?: { happenedOn: string; stage?: StageCode; nextDate?: string; nextStage?: StageCode; note?: string };
   /** A case the court records don't have, as the person described it, read back and waiting for a yes before it is kept. */
-  pendingKeep?: { cnr?: string; petitioner?: string; respondent?: string; court?: string; district?: string };
+  /** nextDate: read off a photographed paper by both reads, still ahead. */
+  pendingKeep?: { cnr?: string; petitioner?: string; respondent?: string; court?: string; district?: string; nextDate?: string };
   /** The last few messages, for the model to follow the conversation (core/dialogue/memory.ts). */
   history?: { who: "person" | "tareekh"; text: string }[];
   /** Last thing Tareekh said, for "say that again". */
