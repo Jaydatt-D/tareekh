@@ -397,11 +397,16 @@ function keepReadBack(k: Keep, lang: Lang): string {
   return [title, k.court ?? k.district].filter(Boolean).join(", ") || TALK[lang].keepDropped;
 }
 
+/** A date read off a photo is used only when both reads saw it, and it is still ahead. */
+function paperDate(paper: NoticeReading | null): string | undefined {
+  return paper?.nextDate && /^\d{4}-\d{2}-\d{2}$/.test(paper.nextDate) && paper.check !== "single" && paper.check !== "disagreed" && paper.nextDate > todayIst() ? paper.nextDate : undefined;
+}
+
 async function keepUnmatched(session: Session, channel: Channel, paper: NoticeReading | null, u: Understanding | null, said: string, told?: Keep): Promise<{ text: string; reminder?: Draft["reminder"]; card?: CaseCard } | null> {
   // A date read off a photo is used only when both reads saw it.
   // ("single": the second read came too late to compare.)
-  const nextDate = paper?.nextDate && /^\d{4}-\d{2}-\d{2}$/.test(paper.nextDate) && paper.check !== "single" && paper.check !== "disagreed" && paper.nextDate > todayIst() ? paper.nextDate : undefined;
-  const source = paper ? "paper" : "said";
+  const nextDate = paperDate(paper) ?? told?.nextDate;
+  const source = paper || told?.nextDate ? "paper" : "said";
   const toKeep = told ?? keepable(paper, u, said);
   if (!toKeep) return null;
   const kept = await registerCase(session.id, { ...toKeep, nextDate }, source, { checked: true }).catch((err) => {
@@ -1160,6 +1165,20 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
         // Whatever was being asked before the photo is no longer the question.
         session.stage = "idle";
         session.pendingCnr = undefined;
+        // Not a case we know: offer to add it from the paper (an order is a
+        // case paper too). A CNR whose court record has other names is left out.
+        let paper: NoticeReading = reading;
+        const onPaper = normalizeCnr(reading.cnr ?? "");
+        if (isValidCnr(onPaper)) {
+          const other = (await caseService.get(onPaper).catch(() => null))?.record;
+          if (other && partiesAgree(reading, other) === false) paper = { ...reading, cnr: undefined };
+        }
+        const keep = keepable(paper, null, "");
+        if (keep) {
+          session.pendingKeep = { ...keep, nextDate: paperDate(paper) };
+          session.stage = "keep_offer";
+          draft = { ...draft, text: `${draft.text} ${TALK[session.lang].keepOffer(keepReadBack(keep, session.lang))}`, expectsReply: true, followUps: yesNoChips(session.lang) };
+        }
       }
     } else {
       providers.understand = `${reading.provider ?? "llm"} (vision)`;
