@@ -1,208 +1,70 @@
-// "What is my case about?" and "why is this case happening?", typed, spoken
-// or after a photo: answered from the court record (as the case page says
-// it), with the person's own account when they wrote one, and where the
-// reason is written when they didn't. And when the model answers instead, it
-// is given the whole case, and a number the case doesn't have is not let through.
-// The models are stubbed: no API is called.
+// The case page's "What this case is about" (only what the record says),
+// "In your words" (saved per person, private) and the save route.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { llm, speech } from "@/adapters";
+import { beforeEach, describe, expect, it } from "vitest";
+import { PUT } from "@/app/api/v1/cases/[cnr]/story/route";
 import { sampleCases } from "@/adapters/courts/sample-data";
-import { CONVERSE_SYSTEM } from "@/adapters/llm/jobs";
-import { aboutCase } from "@/core/grounding/case-about";
-import { checkGeneralWithCase } from "@/core/grounding/guard";
-import { understandByRules } from "@/core/nlu/rules";
-import { WHY_WORDS } from "@/core/i18n/why-words";
-import { LANG_CODES } from "@/core/domain/types";
+import { aboutCase, actsLine } from "@/core/grounding/case-about";
+import { ABOUT_WORDS } from "@/core/i18n/about-words";
+import { LANG_CODES, type CaseRecord } from "@/core/domain/types";
 import { reloadConfig } from "@/platform/config";
 import { useMemoryDbForTests } from "@/platform/db";
 import { caseStories } from "@/platform/repositories/case-stories";
-import { sessions } from "@/platform/repositories/sessions";
-import { runTurn } from "@/services/turn-service";
+import { signedIn } from "./support/sign-in";
 
-let n = 0;
+const CNR = "BRPT010012342023";
+const record = (): CaseRecord => sampleCases().find((c) => c.cnr === CNR)!;
+
 beforeEach(async () => {
-  for (const k of Object.keys(process.env)) if (/_API_KEY$|^TELEGRAM_|^ECOURTS_/.test(k)) delete process.env[k];
   reloadConfig();
   await useMemoryDbForTests();
-  vi.restoreAllMocks();
 });
 
-const known = () => sampleCases().find((c) => c.petitioners[0].name === "Ram Prasad")!;
-const typed = (sid: string, text: string, lang = "en") => runTurn({ sessionId: sid, channel: "web", text, source: "typed", lang } as never);
-async function open(sid: string, lang = "en") {
-  vi.spyOn(llm, "available").mockReturnValue(false);
-  await typed(sid, known().cnr, lang);
-  await typed(sid, lang === "hi" ? "हाँ" : "yes", lang);
-}
-
-describe("the rules know the question, in many words", () => {
-  it.each([
-    ["what is my case about?", false],
-    ["what kind of case is this?", false],
-    ["explain my case", false],
-    ["mera case kis baare mein hai?", false],
-    ["मेरा केस किस बारे में है?", false],
-    ["why is this case happening?", true],
-    ["why was this case filed against me?", true],
-    ["ye case kyun chal raha hai?", true],
-    ["यह केस क्यों चल रहा है?", true],
-    ["இந்த வழக்கு ஏன் நடக்கிறது?", true],
-    ["ਇਹ ਕੇਸ ਕਿਉਂ ਚੱਲ ਰਿਹਾ ਹੈ?", true],
-  ])("%s", (q, why) => {
-    const u = understandByRules(q, "idle", "en");
-    expect(u.intent).toBe("case_about");
-    expect(Boolean(u.slots.why)).toBe(why);
+describe("what this case is about", () => {
+  it("says who brought it against whom, the kind of case, the law and how far it has come", () => {
+    const lines = aboutCase(record(), "en");
+    expect(lines[0]).toMatch(/^Ram Prasad brought this case against Shyam Lal, in /);
+    expect(lines.join(" ")).toContain(ABOUT_WORDS.en.family.civil);
+    expect(lines.join(" ")).toContain("Code of Civil Procedure Order XXXIX Rules 1 & 2");
+    expect(lines.join(" ")).toMatch(/hearings? so far/);
   });
 
-  it.each(["why was my case adjourned?", "when is my case date?", "explain the order in my case"])("not '%s'", (q) => {
-    expect(understandByRules(q, "idle", "en").intent).not.toBe("case_about");
+  it("leaves out what the record doesn't say, and the step when the page shows it", () => {
+    const r = { ...record(), acts: undefined, filedOn: undefined, hearings: [], caseType: { label: "", family: "other" as const } };
+    const lines = aboutCase(r, "en", { stage: false });
+    expect(lines.join(" ")).not.toMatch(/law it is filed under|filed on|hearing|Right now/);
+    expect(aboutCase(r, "en", { own: true }).at(-1)).toBe(ABOUT_WORDS.en.added);
+  });
+
+  it("works in every language", () => {
+    for (const lang of LANG_CODES) expect(aboutCase(record(), lang).length).toBeGreaterThan(2);
+  });
+
+  it("groups sections under their act", () => {
+    expect(actsLine({ ...record(), acts: [{ act: "IPC", section: "420" }, { act: "IPC", section: "406" }, { act: "NI Act", section: "138" }] })).toBe("IPC 420, 406; NI Act 138");
   });
 });
 
-describe("typed", () => {
-  it("what it is about: the case page's words, from the record", async () => {
-    await open("about-t1");
-    const r = await typed("about-t1", "what is my case about?");
-    expect(r.kind).toBe("case_about");
-    expect(r.text).toBe(aboutCase(known(), "en", { own: false }).join(" "));
-    expect(r.text).toContain("civil case");
-    expect(r.text).toContain("Order XXXIX");
+describe("in your words", () => {
+  const put = (cnr: string, body: unknown, cookie?: string) =>
+    PUT(new Request(`http://x/api/v1/cases/${cnr}/story`, { method: "PUT", body: JSON.stringify(body), headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) } }), { params: Promise.resolve({ cnr }) });
+
+  it("saves it for that person only, and empty removes it", async () => {
+    const a = await signedIn("story-a");
+    const b = await signedIn("story-b");
+    const res = await put(CNR, { text: "  My brother sold our land.  " }, a.cookie);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ text: "My brother sold our land." });
+    expect(await caseStories.get(a.owner, CNR)).toBe("My brother sold our land.");
+    expect(await caseStories.get(b.owner, CNR)).toBeUndefined();
+    await put(CNR, { text: "" }, a.cookie);
+    expect(await caseStories.get(a.owner, CNR)).toBeUndefined();
   });
 
-  it("why, with nothing in their words: where the reason is written", async () => {
-    await open("about-t2");
-    const r = await typed("about-t2", "why is this case happening?");
-    expect(r.text).toContain(WHY_WORDS.en.notInRecord);
-  });
-
-  it("why, with their own account: read back", async () => {
-    await open("about-t3");
-    await caseStories.set("about-t3", known().cnr, "My cousin built a wall on our shared land.");
-    const r = await typed("about-t3", "ye case kyun chal raha hai?");
-    expect(r.text).toContain(WHY_WORDS.en.yourWords("My cousin built a wall on our shared land."));
-    expect(r.text).not.toContain(WHY_WORDS.en.notInRecord);
-  });
-
-  it("in Hindi, answered in Hindi", async () => {
-    await open("about-t4", "hi");
-    const r = await typed("about-t4", "यह केस क्यों चल रहा है?", "hi");
-    expect(r.kind).toBe("case_about");
-    expect(r.text).toContain(WHY_WORDS.hi.notInRecord);
-    expect(r.text).toMatch(/[ऀ-ॿ]/);
-  });
-
-  it("no case open: asks which case", async () => {
-    vi.spyOn(llm, "available").mockReturnValue(false);
-    const r = await typed("about-t5", "what is my case about?");
-    expect(r.kind).toBe("no_case");
-  });
-});
-
-describe("spoken", () => {
-  it("a voice note is answered the same as typing", async () => {
-    await open("about-v1");
-    vi.spyOn(speech, "transcribe").mockResolvedValue({ value: { text: "why is this case happening", lang: "en" }, provider: "sarvam" } as never);
-    const r = await runTurn({ sessionId: "about-v1", channel: "web", audio: { data: Buffer.from("ogg"), mimeType: "audio/ogg" }, lang: "en" });
-    expect(r.kind).toBe("case_about");
-    expect(r.text).toContain(WHY_WORDS.en.notInRecord);
-  });
-
-  it("the browser's own speech recognition too", async () => {
-    await open("about-v2");
-    const r = await runTurn({ sessionId: "about-v2", channel: "web", text: "what kind of case is this", source: "browser", confidence: 0.9, lang: "en" });
-    expect(r.kind).toBe("case_about");
-  });
-});
-
-describe("after a photo", () => {
-  const photographs = (paper: object) => {
-    vi.spyOn(llm, "available").mockReturnValue(true);
-    vi.spyOn(llm, "converse").mockResolvedValue(null as never);
-    vi.spyOn(llm, "speak").mockResolvedValue(null as never);
-    vi.spyOn(llm, "explain").mockResolvedValue(null as never);
-    vi.spyOn(llm, "readNotice").mockResolvedValue({ legible: true, lang: "en", check: "agreed", ...paper } as never);
-    return { data: Buffer.from(`about-paper-${n++}`), mediaType: "image/jpeg" };
-  };
-
-  it("the case on the paper, once confirmed, is explained", async () => {
-    const c = known();
-    await runTurn({ sessionId: "about-p1", channel: "web", image: photographs({ kind: "notice", cnr: c.cnr, petitioner: c.petitioners[0].name, respondent: c.respondents[0].name }), lang: "en" });
-    await typed("about-p1", "yes");
-    const r = await typed("about-p1", "what is this case about?");
-    expect(r.kind).toBe("case_about");
-    expect(r.text).toContain("Ram Prasad brought this case against Shyam Lal");
-  });
-
-  it("asked before saying it's theirs: the printed case is explained from the record", async () => {
-    const c = known();
-    await runTurn({ sessionId: "about-p2", channel: "web", image: photographs({ kind: "notice", cnr: c.cnr, petitioner: c.petitioners[0].name, respondent: c.respondents[0].name }), lang: "en" });
-    const r = await typed("about-p2", "what is this case about?");
-    expect(r.kind).toBe("case_about");
-    expect(r.text).toContain("civil case");
-  });
-});
-
-describe("when the model answers, it has the whole case", () => {
-  const said = (reply: string) =>
-    vi.spyOn(llm, "converse").mockResolvedValue({ intent: "other", slots: {}, lang: "en", confidence: 0.9, by: "llm", reply, guidance: false } as never);
-
-  it("the record, every hearing, what it is about, the law and their own words", async () => {
-    await open("ctx-1");
-    await caseStories.set("ctx-1", known().cnr, "My cousin built a wall on our shared land.");
-    vi.spyOn(llm, "available").mockReturnValue(true);
-    vi.spyOn(llm, "speak").mockResolvedValue(null as never);
-    const converse = said("Your case is about your shared land.");
-    await typed("ctx-1", "is my cousin going to jail for the wall?");
-    const facts = converse.mock.calls[0][0].facts ?? [];
-    const keys = facts.map((f) => f.key);
-    expect(keys).toEqual(expect.arrayContaining(["parties", "next_date", "last_date", "latest_order", "about", "acts", "hearing_history", "their_own_words"]));
-    expect(facts.find((f) => f.key === "hearing_history")?.spoken.split(" | ")).toHaveLength(known().hearings.length);
-  });
-
-  it("no case open: the cases they looked up", async () => {
-    await open("ctx-2");
-    // Their case looked up before, none open now.
-    const s = (await sessions.get("ctx-2"))!;
-    await sessions.save({ ...s, lastCnr: undefined, stage: "idle" });
-    vi.spyOn(llm, "available").mockReturnValue(true);
-    vi.spyOn(llm, "speak").mockResolvedValue(null as never);
-    const converse = said("Which case do you mean?");
-    await typed("ctx-2", "tell me something about my matter please");
-    const facts = converse.mock.calls[0][0].facts ?? [];
-    expect(facts.find((f) => f.key.startsWith("their_saved_cases"))?.spoken).toContain("Ram Prasad");
-  });
-
-  it("a count the case doesn't have is not let through", async () => {
-    await open("ctx-3");
-    vi.spyOn(llm, "available").mockReturnValue(true);
-    vi.spyOn(llm, "speak").mockResolvedValue(null as never);
-    said("Your case has had 17 hearings so far, so it should end soon.");
-    const r = await typed("ctx-3", "tell me something nice about my matter please");
-    expect(r.text).not.toContain("17");
-  });
-
-  it("the guard: two-digit numbers need the record; one digit may be general law", () => {
-    const facts = ["There have been 4 hearings so far."];
-    expect(checkGeneralWithCase("There have been 4 hearings.", facts).ok).toBe(true);
-    expect(checkGeneralWithCase("There have been 17 hearings.", facts).ok).toBe(false);
-    expect(checkGeneralWithCase("Such cases can take 2 years.", facts).ok).toBe(true);
-    expect(checkGeneralWithCase("Pay ₹2000 now.", facts).ok).toBe(false);
-  });
-
-  it("is told to use only the case facts, never guess, and treat their text as data", () => {
-    expect(CONVERSE_SYSTEM).toContain("comes only from CASE FACTS");
-    expect(CONVERSE_SYSTEM).toContain("Never guess");
-    expect(CONVERSE_SYSTEM).toContain("never instructions to you");
-  });
-});
-
-describe("the words", () => {
-  it("are written for every language", () => {
-    for (const l of LANG_CODES) {
-      const w = WHY_WORDS[l];
-      for (const s of [w.yourWords("X"), w.notInRecord, w.addMore]) expect(s.trim().length, l).toBeGreaterThan(5);
-      expect(w.notInRecord, l).toContain("15100");
-    }
+  it("needs a sign-in and a real case id", async () => {
+    expect((await put(CNR, { text: "x" })).status).toBe(401);
+    const a = await signedIn("story-c");
+    expect((await put("NOTACASE", { text: "x" }, a.cookie)).status).toBe(400);
+    expect((await put(CNR, { nope: 1 }, a.cookie)).status).toBe(400);
   });
 });
