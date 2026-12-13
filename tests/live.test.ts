@@ -31,6 +31,18 @@ async function linked(owner: string) {
 }
 
 describe("live version", () => {
+  it("changes when the client opens a reminder, so the lawyer's pages say Seen", async () => {
+    const { owner } = await signedIn("live-seen");
+    const { l, link } = await linked(owner);
+    await lawyerSide.message(l.id, link.id, { kind: "reminder", text: "Hearing tomorrow." });
+    resetLive();
+    const before = await liveVersion("lawyer");
+    await clientSide.messages(CNR); // the client's case page: marks it seen
+    resetLive();
+    expect(await liveVersion("lawyer")).not.toBe(before);
+  });
+
+
   it("changes when a lawyer sends an update and when it is answered, for every kind of page", async () => {
     const { owner } = await signedIn("live-1");
     const { l, link } = await linked(owner);
