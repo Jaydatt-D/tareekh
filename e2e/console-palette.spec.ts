@@ -15,5 +15,5 @@ test("console: Ctrl+K opens the palette and a typed CNR opens the case", async (
   await page.keyboard.press("Control+k");
   await box.fill("BRPT010012342023");
   await page.getByRole("option", { name: /Open case BRPT010012342023/ }).click();
-  await expect(page).toHaveURL(/\/case\/BRPT010012342023/);
+  await expect(page).toHaveURL(/\/console\/case\/BRPT010012342023/);
 });

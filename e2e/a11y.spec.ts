@@ -3,7 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "./fixtures";
 
-const PAGES = ["/", "/case/BRPT010012342023?lang=hi", "/case/TSHY010045212022?lang=te", "/cases", "/help", "/how-it-works", "/console"];
+const PAGES = ["/", "/case/BRPT010012342023?lang=hi", "/case/TSHY010045212022?lang=te", "/cases", "/help", "/how-it-works", "/console", "/console/case/BRPT010012342023"];
 
 for (const path of PAGES) {
   test(`axe: ${path}`, async ({ page }) => {

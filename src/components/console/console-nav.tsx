@@ -474,7 +474,7 @@ export function ConsoleShell({ children, banner, status }: { children: React.Rea
             <CommandEmpty>Nothing matches. A CNR has 16 characters, like BRPT010012342023.</CommandEmpty>
             {cnrOk && (
               <CommandGroup heading="Case">
-                <CommandItem value={`case ${query}`} onSelect={() => go(`/case/${cnr}?lang=en&view=record`)} className="gap-3 py-2.5">
+                <CommandItem value={`case ${query}`} onSelect={() => go(`/console/case/${cnr}?lang=en`)} className="gap-3 py-2.5">
                   <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-forest text-on-forest">
                     <FolderOpen aria-hidden />
                   </span>

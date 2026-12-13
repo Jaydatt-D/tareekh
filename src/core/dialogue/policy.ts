@@ -287,5 +287,8 @@ export function answersStage(stage: Session["stage"], d: Decision): boolean {
       return d.do === "diary_draft" || d.do === "diary_dropped";
     case "keep_offer":
       return d.do === "keep_save" || d.do === "keep_dropped";
+    case "adding":
+      // Answered before deciding (turn-service addingTurn); anything else leaves it.
+      return false;
   }
 }

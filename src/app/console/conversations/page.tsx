@@ -209,7 +209,7 @@ export default async function ConsoleConversations({ searchParams }: { searchPar
                     {titleOf(selected)}
                   </h2>
                   {selected.cnr && (
-                    <Link href={`/case/${selected.cnr}?lang=en&view=record`} className={btn.outline}>
+                    <Link href={`/console/case/${selected.cnr}?lang=en`} className={btn.outline}>
                       Open case <ArrowUpRight aria-hidden />
                     </Link>
                   )}

@@ -1,6 +1,6 @@
 // The tick: Supabase (pg_cron) calls /api/cron/tick every minute with the
-// secret; it sends due reminders, cleans up, and refreshes tracked cases at
-// most once per WATCH_INTERVAL_MINUTES.
+// secret; it sends due reminders and cleans up. Case Watch is never started by
+// it: a person starts it from the console.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -59,22 +59,17 @@ describe("cron tick route", () => {
 });
 
 describe("tick", () => {
-  it("leaves Case Watch to the console button unless CASE_WATCH_AUTO is on", async () => {
-    delete process.env.CASE_WATCH_AUTO;
-    reloadConfig();
-    const r = await tick();
-    expect(r.watched).toBe(false);
-    expect(watched.runs).toBe(0);
-    expect(r.errors).toEqual([]);
-  });
-
-  it("with CASE_WATCH_AUTO=true, refreshes tracked cases at most once per interval", async () => {
+  it("never runs Case Watch: it changes cases, so only the console's button starts it", async () => {
+    // Not even with the old switch left on in an environment.
     process.env.CASE_WATCH_AUTO = "true";
     reloadConfig();
     const t0 = new Date();
-    expect((await tick(t0)).watched).toBe(true);
-    expect((await tick(new Date(t0.getTime() + 60_000))).watched).toBe(false);
-    expect(watched.runs).toBe(1);
+    const r = await tick(t0);
+    await tick(new Date(t0.getTime() + 7 * 3_600_000));
+    expect(r.watched).toBe(false);
+    expect(watched.runs).toBe(0);
+    expect(r.errors).toEqual([]);
+    delete process.env.CASE_WATCH_AUTO;
   });
 
   it("one step failing doesn't stop the others", async () => {

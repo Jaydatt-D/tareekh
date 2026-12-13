@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Bell, Mic, ShieldCheck } from "lucide-react";
 import { speech } from "@/adapters";
 import { isCaseId, normalizeCnr } from "@/core/cnr/cnr";
@@ -26,7 +26,7 @@ export const maxDuration = 60;
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ cnr: string }>; searchParams: Promise<{ lang?: string; tab?: string; view?: string }> };
+type Props = { params: Promise<{ cnr: string }>; searchParams: Promise<{ lang?: string; tab?: string; view?: string; console?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Case ${normalizeCnr((await params).cnr)}` };
@@ -34,11 +34,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CasePage({ params, searchParams }: Props) {
   const cnr = normalizeCnr((await params).cnr);
-  const { lang: langParam, tab, view } = await searchParams;
+  const { lang: langParam, tab, view, console: inConsole } = await searchParams;
   const lang = isLang(langParam) ? langParam : "hi";
   if (!isCaseId(cnr)) notFound();
   // From the console: the court record only, read-only, nobody's own updates or reminders.
   const staff = view === "record";
+  // The staff view lives in the console now (/console/case/…): old links go there.
+  if (staff && !inConsole) redirect(`/console/case/${cnr}${isLang(langParam) ? `?lang=${langParam}` : ""}`);
   const user = staff ? null : await pageUser();
   if (!staff && !user) return <SignIn lang={isLang(langParam) ? langParam : undefined} />;
   const res = await myCase(user ? ownerOfUser(user) : undefined, cnr);
