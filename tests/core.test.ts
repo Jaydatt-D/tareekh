@@ -256,3 +256,19 @@ describe("Reminders", () => {
     expect(reminderTime("2026-11-20", NOW, 2, 8)).toBeNull();
   });
 });
+
+describe("a CNR dictated the way speech-to-text writes it", () => {
+  it("reads years and pairs said as numbers, sound-alike letters, and Hindi letters run together", () => {
+    const want = "MHPU020012342024";
+    for (const said of [
+      "MHPU 0 2 0 0 1 2 3 4 two thousand twenty four",
+      "MHPU zero two zero zero twelve thirty four twenty twenty four",
+      "em edge pee you zero two zero zero one two three four two zero two four",
+      "एमएचपीयू 020012342024",
+      "एमएच पीयू 02 001234 2024",
+      "MHPU 02 001234 do hazaar 24",
+    ]) expect(cnrFromSpeech(said).cnr, said).toBe(want);
+    expect(cnrFromSpeech("DLST 01 001234 two thousand and twenty three").cnr).toBe("DLST010012342023");
+    expect(phoneFromSpeech("ninety eight seven six five four three two one zero")).toBe("+919876543210");
+  });
+});

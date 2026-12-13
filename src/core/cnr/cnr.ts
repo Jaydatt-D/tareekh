@@ -115,7 +115,7 @@ const LETTER_NAMES: Record<string, string[]> = {
   E: ["e", "ee", "ई", "ই", "இ"],
   F: ["f", "ef", "eff", "एफ", "এফ", "எஃப்"],
   G: ["g", "gee", "jee", "जी", "জি", "ஜி"],
-  H: ["h", "aitch", "etch", "हेच", "एच", "এইচ", "ஹெச்"],
+  H: ["h", "aitch", "haitch", "etch", "edge", "each", "ech", "aych", "हेच", "एच", "এইচ", "ஹெச்"],
   I: ["i", "eye", "आई", "আই", "ஐ"],
   J: ["j", "jay", "जे", "জে", "ஜே"],
   K: ["k", "kay", "के", "কে", "கே"],
@@ -123,12 +123,12 @@ const LETTER_NAMES: Record<string, string[]> = {
   M: ["m", "em", "एम", "এম", "எம்"],
   N: ["n", "en", "एन", "এন", "என்"],
   O: ["o", "oh", "ओ", "ও", "ஓ"],
-  P: ["p", "pee", "pi", "पी", "পি", "பி"],
+  P: ["p", "pee", "pea", "pi", "पी", "পি", "பி"],
   Q: ["q", "cue", "queue", "क्यू", "কিউ", "க்யூ"],
   R: ["r", "ar", "are", "aar", "आर", "আর", "ஆர்"],
   S: ["s", "es", "ess", "एस", "এস", "எஸ்"],
-  T: ["t", "tee", "ti", "टी", "টি", "டி"],
-  U: ["u", "you", "yu", "यू", "ইউ", "யூ"],
+  T: ["t", "tee", "tea", "ti", "टी", "টি", "டி"],
+  U: ["u", "you", "yu", "yoo", "ewe", "यू", "ইউ", "யூ"],
   V: ["v", "vee", "vi", "वी", "ভি", "வி"],
   W: ["w", "doubleyou", "डब्ल्यू", "ডাবলিউ", "டபிள்யூ"],
   X: ["x", "ex", "एक्स", "এক্স", "எக்ஸ்"],
@@ -136,6 +136,74 @@ const LETTER_NAMES: Record<string, string[]> = {
   Z: ["z", "zed", "zee", "ज़ेड", "जेड", "জেড", "இசட்"],
 };
 for (const [letter, names] of Object.entries(LETTER_NAMES)) for (const n of names) LETTERS[n] = letter;
+
+// Letter names in Indian scripts, longest first: "एमएचपीयू" heard as one word is M H P U.
+const SCRIPT_LETTERS = Object.entries(LETTER_NAMES)
+  .flatMap(([letter, names]) => names.filter((n) => !/^[a-z]+$/.test(n)).map((n) => [n, letter] as const))
+  .sort((a, b) => b[0].length - a[0].length);
+
+/** A word made only of letter names ("एमएचपीयू"): its letters, else undefined. */
+function joinedLetters(word: string): string | undefined {
+  if (/^[a-z\d]*$/.test(word)) return undefined;
+  let rest = word;
+  let out = "";
+  while (rest) {
+    const hit = SCRIPT_LETTERS.find(([n]) => rest.startsWith(n));
+    if (!hit) return undefined;
+    out += hit[1];
+    rest = rest.slice(hit[0].length);
+  }
+  return out.length >= 2 && out.length <= 4 ? out : undefined;
+}
+
+// Numbers said as numbers: "two thousand twenty four", "twenty twenty four", "twelve thirty four".
+const UNITS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
+const TEENS: Record<string, number> = { ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const THOUSAND = new Set(["thousand", "hazaar", "hazar", "हज़ार", "हजार"]);
+const unitOf = (w: string | undefined) => (w === undefined ? undefined : (UNITS[w] ?? (w in DIGITS && DIGITS[w] !== "0" ? Number(DIGITS[w]) : undefined)));
+
+/** Under 100 at words[i]: "twenty four", "twenty", "thirteen". [value, words used]. */
+function underHundred(words: string[], i: number): [number, number] | undefined {
+  const w = words[i];
+  if (w in TEENS) return [TEENS[w], 1];
+  if (w in TENS) {
+    const u = UNITS[words[i + 1]];
+    return u ? [TENS[w] + u, 2] : [TENS[w], 1];
+  }
+  return undefined;
+}
+
+/** Number words turned into the digits they say; single digits ("two") are left as they are. */
+function numberWords(words: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < words.length; ) {
+    // "two thousand [twenty four | 24]", "do hazaar 24"
+    const u = unitOf(words[i]);
+    if (u && THOUSAND.has(words[i + 1])) {
+      let j = i + 2;
+      let rest = 0;
+      if (words[j] === "and") j += 1;
+      const tail = underHundred(words, j);
+      if (tail) [rest, j] = [tail[0], j + tail[1]];
+      else if (/^\d{1,3}$/.test(words[j] ?? "")) [rest, j] = [Number(words[j]), j + 1];
+      else if (unitOf(words[j])) [rest, j] = [unitOf(words[j])!, j + 1];
+      out.push(String(u * 1000 + rest));
+      i = j;
+      continue;
+    }
+    // "twenty twenty four", "twelve thirty four": each part two digits.
+    const two = underHundred(words, i);
+    if (two) {
+      out.push(String(two[0]).padStart(2, "0"));
+      i += two[1];
+      continue;
+    }
+    out.push(words[i]);
+    i += 1;
+  }
+  return out;
+}
 
 const NATIVE_DIGITS = ["०१२३४५६७८९", "০১২৩৪৫৬৭৮৯", "௦௧௨௩௪௫௬௭௮௯", "੦੧੨੩੪੫੬੭੮੯", "૦૧૨૩૪૫૬૭૮૯", "౦౧౨౩౪౫౬౭౮౯", "೦೧೨೩೪೫೬೭೮೯", "൦൧൨൩൪൫൬൭൮൯"];
 
@@ -159,9 +227,14 @@ function tokenize(text: string): Token[] {
   t = t.replace(/(^|\s)(?:double|dabal|dubble|डबल|ডাবল|டபுள்|డబుల్|ડબલ|ಡಬಲ್|ഡബിൾ|ਡਬਲ)\s+(\S+)/g, "$1$2 $2");
   t = t.replace(/(^|\s)(?:triple|tripal|ट्रिपल|ট্রিপল|ட்ரிபிள்)\s+(\S+)/g, "$1$2 $2 $2");
   t = t.replace(/double\s*you/g, "doubleyou");
-  const words = t.split(/[\s,.\-/:;।|]+/).filter(Boolean);
+  const words = numberWords(t.split(/[\s,.\-/:;।|]+/).filter(Boolean));
   const out: Token[] = [];
   for (const w of words) {
+    const joined = joinedLetters(w);
+    if (joined && !(w in LETTERS) && !(w in DIGITS)) {
+      out.push({ literal: joined.toUpperCase() });
+      continue;
+    }
     if (/^[a-z]*\d[a-z\d]*$/.test(w) && /\d/.test(w)) {
       out.push({ literal: w.toUpperCase() });
       continue;

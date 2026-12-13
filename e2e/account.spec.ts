@@ -43,6 +43,8 @@ test("the app asks who you are first; a new ID is made only after asking", async
 test("two people on one browser see only their own cases", async ({ page }) => {
   const added = await page.request.post("/api/v1/cases/mine", { data: { case: { petitioner: "Zoya Fernandes", respondent: "Iqbal Qureshi", nextDate: "2027-01-20" } } });
   expect(added.ok()).toBe(true);
+  // English chosen, as a person who picked it has: the app follows the chosen language.
+  await page.addInitScript(() => localStorage.setItem("tareekh.lang", "en"));
   await page.goto("/cases?lang=en");
   await expect(page.getByRole("link", { name: "Zoya Fernandes vs Iqbal Qureshi", exact: true })).toBeVisible();
 
