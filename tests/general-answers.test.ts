@@ -76,6 +76,7 @@ describe("the model reads every message; only exact input skips it", () => {
     const session = { stage: "idle", lang: "en", turnCount: 2 } as never;
     const known = (t: string) => rulesMatched(understandByRules(t, "idle", "en"), t, session);
     for (const t of ["I meant the extra evidence in my next hearing.", "Can I present the witnesses in the next hearing?", "Can I bring my own witnesses?", "what if I miss the next hearing?", "kya main agli tareekh pe gawah la sakta hoon"]) expect(known(t), t).toBe(false);
-    for (const t of ["When is my next hearing?", "when is the next hearing", "next date?", "agli tareekh kab hai", "what happened last time", "when will my next hearing be"]) expect(known(t), t).toBe(true);
+    // Plain asks too: the model reads them first (the rules answer when it is down).
+    for (const t of ["When is my next hearing?", "when is the next hearing", "next date?", "agli tareekh kab hai", "what happened last time", "when will my next hearing be"]) expect(known(t), t).toBe(false);
   });
 });
