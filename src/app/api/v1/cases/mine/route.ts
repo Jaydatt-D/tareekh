@@ -109,6 +109,9 @@ async function detailOf(owner: string, cnr: string, lang: Lang) {
   const today = todayIst();
   const waiting = await clientSide.pending(cnr).catch(() => []);
   const first = waiting[0];
+  // The newest update from their lawyer that they accepted: on the card, so
+  // My cases shows it as the case page does.
+  const fromLawyer = mc.entries.filter((e) => e.by === "lawyer").sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   return {
     step: pos.index + 1,
     steps: pos.steps.length,
@@ -117,6 +120,16 @@ async function detailOf(owner: string, cnr: string, lang: Lang) {
     ...(mc.record.status.disposed ? { disposed: { ...(mc.record.status.decisionDate ? { label: shortDate(mc.record.status.decisionDate, pl) } : {}), ...(mc.record.status.nature ? { nature: mc.record.status.nature } : {}) } } : {}),
     waiting: waiting.length,
     next: !mc.record.status.disposed && mc.record.nextHearing ? mc.record.nextHearing.date : null,
+    ...(fromLawyer
+      ? {
+          accepted: {
+            on: fromLawyer.createdAt,
+            ...(fromLawyer.note ? { note: fromLawyer.note } : {}),
+            ...(fromLawyer.nextDate ? { nextLabel: shortDate(fromLawyer.nextDate, pl) } : {}),
+            ...(fromLawyer.stage ? { stageName: stageText(fromLawyer.stage, pl).name } : {}),
+          },
+        }
+      : {}),
     ...(first ? { update: { lawyer: first.lawyerName ?? "", note: first.draft.note ?? "", ...(first.draft.nextDate ? { nextLabel: shortDate(first.draft.nextDate, pl) } : {}) } } : {}),
   };
 }
