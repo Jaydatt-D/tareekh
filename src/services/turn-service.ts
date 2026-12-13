@@ -26,6 +26,8 @@ import { answersStage, decide, type Decision } from "@/core/dialogue/policy";
 import { draftProblem, type DiaryDraft } from "@/core/diary/overlay";
 import { asksSomething, datesIn, draftFromWords, resolveDate, soundsLikeUpdate, wantsToUpdate } from "@/core/diary/parse";
 import { ADD_WORDS } from "@/core/i18n/add-words";
+import { ABOUT_WORDS } from "@/core/i18n/about-words";
+import { caseStories } from "@/platform/repositories/case-stories";
 import { asksLawyerNews } from "@/core/voice-commands/global-words";
 import { lawyerNews } from "@/services/lawyer-news";
 import { asksLookup, namesInRequest, saysCancel, saysSkip, wantsNewCase } from "@/core/nlu/add-case";
@@ -421,6 +423,7 @@ async function keepUnmatched(session: Session, channel: Channel, paper: NoticeRe
     return null;
   });
   if (!kept || "mismatch" in kept) return null;
+  if (told?.story) await caseStories.set(session.id, kept.cnr, told.story).catch((err) => logger.warn("story not kept", { err }));
   const mc = await myCase(session.id, kept.cnr).catch(() => null);
   session.lastCnr = kept.cnr;
   const p = phrases(session.lang);
@@ -481,6 +484,13 @@ function nameFrom(text: string): string | undefined {
 /** What this message tells about the case being added. */
 function fillAdding(a: Adding, text: string, ask: Session["addingAsk"]): Adding {
   const out: Adding = { ...a, skipped: [...(a.skipped ?? [])] };
+  // What happened, in their words: kept as said (its names and years are not the case's details).
+  if (ask === "story") {
+    const short = text.trim().split(/\s+/).length <= 3;
+    if (saysSkip(text) || (short && isNo(text))) out.skipped!.push("story");
+    else out.story = text.trim().slice(0, 2000);
+    return out;
+  }
   const cnr = cnrFromSpeech(text).cnr;
   if (cnr && isValidCnr(normalizeCnr(cnr))) out.cnr = normalizeCnr(cnr);
   const skip = saysSkip(text) || (ask !== undefined && ask !== "parties" && ask !== "respondent" && isNo(text) && text.trim().split(/\s+/).length <= 3);
@@ -520,7 +530,8 @@ function nextAddingQuestion(session: Session): Draft {
   }
   if (!a.court && !skipped.has("court")) return ask("court", w.askCourt);
   if (!a.nextDate && !skipped.has("date")) return ask("date", w.askDate);
-  const keep = { cnr: a.cnr, petitioner: a.petitioner, respondent: a.petitioner ? a.respondent : undefined, court: a.court, nextDate: a.nextDate };
+  if (!a.story && !skipped.has("story")) return ask("story", ABOUT_WORDS[session.lang].askStory);
+  const keep = { cnr: a.cnr, petitioner: a.petitioner, respondent: a.petitioner ? a.respondent : undefined, court: a.court, nextDate: a.nextDate, story: a.story };
   if (!keepable(null, { intent: "case_query", slots: { cnr: keep.cnr, petitioner: keep.petitioner, respondent: keep.respondent }, confidence: 1, by: "rules" }, "")) {
     // Neither both sides nor a CNR: nothing to know the case by.
     closeQuestion(session);

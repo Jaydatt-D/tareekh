@@ -43,6 +43,8 @@ export function CaseWorkspace({
   listen,
   remind,
   help,
+  about,
+  advice,
   readOnly = false,
 }: {
   initial: CaseCard;
@@ -52,6 +54,8 @@ export function CaseWorkspace({
   listen: React.ReactNode;
   remind: React.ReactNode;
   help: React.ReactNode;
+  about?: React.ReactNode;
+  advice?: React.ReactNode;
   /** The court record only (staff opening a case from the console): no one's own updates, lawyers or edits. */
   readOnly?: boolean;
 }) {
@@ -182,6 +186,8 @@ export function CaseWorkspace({
             lawyers={lawyer.view?.lawyers}
             onSetStage={readOnly ? undefined : setStage}
             onTab={goTo}
+            about={about}
+            advice={advice}
           />
         </TabsContent>
 

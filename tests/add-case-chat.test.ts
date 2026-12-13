@@ -3,6 +3,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ADD_WORDS } from "@/core/i18n/add-words";
+import { ABOUT_WORDS } from "@/core/i18n/about-words";
+import { caseStories } from "@/platform/repositories/case-stories";
 import { wantsNewCase, asksLookup } from "@/core/nlu/add-case";
 import { reloadConfig } from "@/platform/config";
 import { useMemoryDbForTests } from "@/platform/db";
@@ -27,13 +29,17 @@ describe("adding a case in the chat", () => {
     expect((await t("I want to add a new case")).text).toBe(ADD_WORDS.en.askParties);
     expect((await t("Zoya Fernandes versus Iqbal Qureshi")).text).toBe(ADD_WORDS.en.askCourt);
     expect((await t("Civil Court Pune")).text).toBe(ADD_WORDS.en.askDate);
-    const back = await t("19 January 2027");
+    expect((await t("19 January 2027")).text).toBe(ABOUT_WORDS.en.askStory);
+    // Their story: kept as said, its year is not taken for a hearing date.
+    const back = await t("He took a loan of 2 lakh in March 2020 and never paid it back.");
     expect(back.text).toContain("Zoya Fernandes vs Iqbal Qureshi");
     expect(back.text).toContain("Civil Court Pune");
     expect(back.text).toContain("check on eCourts");
     expect((await t(undefined, "yes")).kind).toBe("case_saved");
     expect(await caseFile.list(owner)).toEqual([expect.objectContaining({ title: "Zoya Fernandes vs Iqbal Qureshi", nextDate: "2027-01-19" })]);
     expect(lookups).not.toHaveBeenCalled();
+    const cnr = (await caseFile.list(owner))[0].cnr;
+    expect(await caseStories.get(owner, cnr)).toBe("He took a loan of 2 lakh in March 2020 and never paid it back.");
   });
 
   it("one side at a time, and skip for what they don't know", async () => {
@@ -43,7 +49,8 @@ describe("adding a case in the chat", () => {
     expect((await t("Asha Rani")).text).toBe(ADD_WORDS.en.askRespondent("Asha Rani"));
     expect((await t("Mohan Lal")).text).toBe(ADD_WORDS.en.askCourt);
     expect((await t("skip")).text).toBe(ADD_WORDS.en.askDate);
-    expect((await t("not yet")).text).toContain("Asha Rani vs Mohan Lal");
+    expect((await t("not yet")).text).toBe(ABOUT_WORDS.en.askStory);
+    expect((await t("skip")).text).toContain("Asha Rani vs Mohan Lal");
     expect((await t(undefined, "yes")).kind).toBe("case_saved");
     expect((await caseFile.list(owner)).map((c) => c.title)).toEqual(["Asha Rani vs Mohan Lal"]);
   });
@@ -53,6 +60,7 @@ describe("adding a case in the chat", () => {
     const lookups = vi.spyOn(caseService, "get");
     const t = chat(owner);
     expect((await t("add new case BRPT010012342023")).text).toBe(ADD_WORDS.en.askParties);
+    await t("skip");
     await t("skip");
     await t("skip");
     const back = await t("skip");
