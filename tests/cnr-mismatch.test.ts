@@ -52,6 +52,39 @@ describe("do the names agree", () => {
     expect(partiesAgree({}, ram)).toBeUndefined();
     expect(partiesAgree({ petitioner: "சுரேஷ்" }, { ...ram, petitioners: [{ name: "Ram Prasad" }], respondents: [{ name: "Shyam Lal" }] })).toBeUndefined();
   });
+
+  it("one name spelt another way, or joined up, is the same name", async () => {
+    const ram = (await caseService.get(RAM))!.record;
+    const as = (petitioner: string, respondent: string) => ({ ...ram, petitioners: [{ name: petitioner }], respondents: [{ name: respondent }] });
+    expect(partiesAgree({ petitioner: "Ramprasad" }, ram)).toBe(true);
+    expect(partiesAgree({ petitioner: "Prashad Kumaar" }, as("Prasad Kumar", "Mohan Lal"))).toBe(true);
+    expect(partiesAgree({ respondent: "Sunita Chaudhary" }, as("Anil Verma", "Sunitaa Choudhary"))).toBe(true);
+    expect(partiesAgree({ petitioner: "रामप्रसाद" }, as("राम प्रसाद", "श्याम लाल"))).toBe(true);
+    expect(partiesAgree({ petitioner: "रमेश" }, as("रामेश", "सुरेश"))).toBe(true);
+    // Other people are still other people.
+    expect(partiesAgree({ petitioner: "Rakesh Verma" }, as("Ramesh Gupta", "Mohan Lal"))).toBe(false);
+    expect(partiesAgree({ petitioner: "IDFC First Bank Ltd", respondent: "Suresh Kumar and others" }, ram)).toBe(false);
+  });
+});
+
+describe("a notice whose CNR is another case, in the chat", () => {
+  it.each(["web", "telegram"] as const)("says so and offers to add the notice as printed; yes adds it (%s)", async (channel) => {
+    const { llm } = await import("@/adapters");
+    const { vi } = await import("vitest");
+    vi.spyOn(llm, "available").mockReturnValue(true);
+    vi.spyOn(llm, "readNotice").mockResolvedValue({ legible: true, kind: "notice", lang: "en", cnr: RAM, petitioner: "Zoya Fernandes", respondent: "Iqbal Qureshi", court: "Civil Court Pune" } as never);
+    const { owner } = await signedIn(`notice-${channel}`);
+    const t = await runTurn({ sessionId: owner, channel, image: { data: Buffer.from("fake-jpeg"), mediaType: "image/jpeg" }, lang: "en" });
+    vi.restoreAllMocks();
+    expect(t.kind).toBe("keep_offer");
+    expect(t.confirm).toBeUndefined();
+    expect(t.text).toContain("is another case in the court records");
+    expect(t.text).toContain("Zoya Fernandes vs Iqbal Qureshi");
+    await runTurn({ sessionId: owner, channel, action: "yes", lang: "en" });
+    const cases = await caseFile.list(owner);
+    expect(cases.map((c) => c.title)).toEqual(["Zoya Fernandes vs Iqbal Qureshi"]);
+    expect(cases[0].cnr).toMatch(/^PAPER-/);
+  });
 });
 
 describe("adding a case whose CNR is another case", () => {

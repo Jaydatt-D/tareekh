@@ -1327,9 +1327,18 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
           paperNote = CNR_WORDS[session.lang].paperOtherCase(spokenCnr(onPaper), `${partyName(record.petitioners[0], pl)} – ${partyName(record.respondents[0], pl)}`);
           cnrRead = undefined;
           paperReading = { ...reading, cnr: undefined };
+          // Their paper is their case: offer to add it as printed, rather than
+          // look for other cases by these names and offer one of those.
+          const keep = keepable(paperReading, null, "");
+          if (keep) {
+            session.pendingCnr = undefined;
+            session.pendingKeep = { ...keep, nextDate: paperDate(paperReading), paper: true };
+            session.stage = "keep_offer";
+            draft = say("keep_offer", TALK[session.lang].keepOffer(keepReadBack(keep, session.lang)), true, { followUps: yesNoChips(session.lang) });
+          }
         }
       }
-      understanding = {
+      if (!draft) understanding = {
         intent: cnrRead ? "provide_cnr" : "case_query",
         slots: { cnr: cnrRead, petitioner: reading.petitioner, respondent: reading.respondent, court: reading.court, district: reading.district },
         confidence: 0.9,
