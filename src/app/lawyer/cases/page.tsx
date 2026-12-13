@@ -1,15 +1,15 @@
-import Link from "next/link";
-import { ChevronRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { stageText } from "@/core/lexicon/stages";
 import { todayIst } from "@/core/speech/format";
-import { Card, Seg, Tag, btn, type Tone } from "@/components/console/kit";
+import { Card, Seg, btn, type Tone } from "@/components/console/kit";
 import { SearchBox } from "@/components/console/filters";
 import { TopActions } from "@/components/console/topbar";
-import { daysBetween, td, th, fmtDayWith } from "@/components/console/ui";
+import { daysBetween, fmtDayWith } from "@/components/console/ui";
+import { ClientTable } from "@/components/lawyer/client-table";
+import { isLang } from "@/core/i18n/languages";
 import { AddClientForm } from "@/components/lawyer/forms";
 import { currentLawyer } from "@/services/lawyer-auth";
 import { lawyerSide, type ClientCase } from "@/services/lawyer-service";
-import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Clients' cases" };
@@ -69,69 +69,28 @@ export default async function LawyerCases({ searchParams }: { searchParams: Prom
             />
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-rule bg-sheet">
-            {rows.length === 0 ? (
-              <p className="px-5 py-8 text-sm text-ink2">{cases.length === 0 ? "No clients yet. Ask a client for the code from their case page." : "No case matches."}</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[44rem]">
-                  <thead>
-                    <tr>
-                      <th className={th}>Client</th>
-                      <th className={th}>Case</th>
-                      <th className={th}>Next hearing</th>
-                      <th className={th}>Stage</th>
-                      <th className={cn(th, "w-10")}>
-                        <span className="sr-only">Open</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="stagger">
-                    {rows.map((c, i) => {
-                      const d = c.nextDate ? daysBetween(today, c.nextDate) : undefined;
-                      return (
-                        <tr key={c.id} className="arrive enter group relative border-b border-rule transition-colors duration-220 last:border-0 hover:bg-ledger/40" style={{ animationDelay: `${i * 30}ms` }}>
-                          <td className={td}>
-                            <Link href={`/lawyer/cases/${c.id}`} className="font-semibold after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
-                              {c.clientName}
-                            </Link>
-                            <span className="tnum mt-0.5 block font-mono text-[0.6875rem] text-ink2">{c.cnr}</span>
-                          </td>
-                          <td className={td}>
-                            <span className="block">{shortTitle(c.title) || "—"}</span>
-                            <span className="block truncate text-[0.8125rem] text-ink2">{c.court}</span>
-                          </td>
-                          <td className={cn(td, "tnum whitespace-nowrap")}>
-                            {c.disposed ? (
-                              <span className="text-ink2">Decided</span>
-                            ) : c.nextDate && d !== undefined ? (
-                              <>
-                                <span className="font-semibold">{f(c.nextDate, { weekday: "short", day: "numeric", month: "short" })}</span>
-                                <span className={cn("mt-0.5 block font-mono text-[0.625rem] uppercase", d <= 3 ? "text-verm" : "text-ink2")}>{d === 0 ? "Today" : d === 1 ? "Tomorrow" : d < 0 ? `${-d} days ago` : `In ${d} days`}</span>
-                              </>
-                            ) : (
-                              "—"
-                            )}
-                          </td>
-                          <td className={td}>
-                            <span className="flex flex-wrap gap-1.5">
-                              <Tag tone={stageTone(c)} dot={!c.disposed}>
-                                {c.disposed ? "Decided" : c.stage ? stageText(c.stage, "en").name : "Not listed"}
-                              </Tag>
-                              {c.pending > 0 && <Tag tone="ink">{c.pending} waiting</Tag>}
-                            </span>
-                          </td>
-                          <td className={cn(td, "text-right")}>
-                            <ChevronRight className="inline size-4 text-ink2 transition-transform duration-220 group-hover:translate-x-0.5" aria-hidden />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+          {rows.length === 0 ? (
+            <p className="rounded-2xl border border-rule bg-sheet px-5 py-8 text-sm text-ink2">{cases.length === 0 ? "No clients yet. Ask a client for the code from their case page." : "No case matches."}</p>
+          ) : (
+            <ClientTable
+              today={today}
+              rows={rows.map((c) => {
+                const d = c.nextDate ? daysBetween(today, c.nextDate) : undefined;
+                return {
+                  id: c.id,
+                  clientName: c.clientName,
+                  cnr: c.cnr,
+                  title: shortTitle(c.title),
+                  court: c.court,
+                  lang: isLang(c.lang) ? c.lang : undefined,
+                  disposed: c.disposed,
+                  next: !c.disposed && c.nextDate && d !== undefined ? { date: f(c.nextDate, { weekday: "short", day: "numeric", month: "short" }), when: d === 0 ? "Today" : d === 1 ? "Tomorrow" : d < 0 ? `${-d} days ago` : `In ${d} days`, soon: d <= 3 } : undefined,
+                  stage: { text: c.disposed ? "Decided" : c.stage ? stageText(c.stage, "en").name : "Not listed", tone: stageTone(c) },
+                  pending: c.pending,
+                };
+              })}
+            />
+          )}
         </div>
 
         <aside className="space-y-4 xl:pt-1">

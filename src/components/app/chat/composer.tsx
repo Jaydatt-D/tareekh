@@ -37,6 +37,7 @@ export function Composer({
   labels: l,
   focusKey,
   intro,
+  micTitle,
   switches,
 }: {
   draft: string;
@@ -57,6 +58,8 @@ export function Composer({
   focusKey?: number;
   /** Before the first question: the mic stretches into these words once, then settles back. */
   intro?: { label: string; short: string };
+  /** What the mic is for, shown when the pointer rests on it. */
+  micTitle?: string;
   /** The mic's switches (hands-free, headset), under the box. */
   switches?: React.ReactNode;
 }) {
@@ -158,7 +161,7 @@ export function Composer({
               </span>
             </span>
           )}
-          <MicButton listening={listening} level={level} disabled={busy} mic={onMic} label={listening ? l.stop : (micLabel ?? l.tapToSpeak)} hidden={typed} />
+          <MicButton listening={listening} level={level} disabled={busy} mic={onMic} label={listening ? l.stop : (micLabel ?? l.tapToSpeak)} title={micTitle} hidden={typed} />
           <button
             type="submit"
             disabled={busy || !typed}
@@ -202,7 +205,7 @@ function ToolButton({ label, onClick, children, active, disabled }: { label: str
   );
 }
 
-function MicButton({ listening, level, disabled, mic, label, hidden }: { listening: boolean; level: number; disabled: boolean; mic: { press: () => void; release: () => void; toggle: () => void }; label: string; hidden: boolean }) {
+function MicButton({ listening, level, disabled, mic, label, title, hidden }: { listening: boolean; level: number; disabled: boolean; mic: { press: () => void; release: () => void; toggle: () => void }; label: string; title?: string; hidden: boolean }) {
   return (
     <span inert={hidden} className={cn("relative grid size-14 place-items-center", swap, hidden ? gone : shown)}>
       <span
@@ -228,6 +231,7 @@ function MicButton({ listening, level, disabled, mic, label, hidden }: { listeni
         onContextMenu={(e) => e.preventDefault()}
         disabled={disabled}
         aria-label={label}
+        title={title}
         className={cn(
           "press relative grid size-14 touch-none select-none place-items-center rounded-full shadow-soft disabled:opacity-50 [-webkit-touch-callout:none]",
           listening ? "bg-verm text-paper" : "bg-forest text-on-forest hover:bg-forest/90",

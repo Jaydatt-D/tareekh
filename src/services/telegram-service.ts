@@ -117,7 +117,7 @@ export async function captionStillAsks(caption: string, result: TurnResult, sess
 }
 
 /** The reply as text: the date line first, then what was said, then provenance. */
-export function telegramBody(result: TurnResult): string {
+export function telegramBody(result: TurnResult, opts: { heard?: string } = {}): string {
   const l = ui(result.lang);
   let body = result.text;
   if (result.card) {
@@ -132,12 +132,15 @@ export function telegramBody(result: TurnResult): string {
   }
   // The general-advice note, last and set apart.
   if (result.footnote) body += `\n\n* ${result.footnote}`;
+  // A voice note's words as heard, first: a misheard case number is caught before the answer is trusted.
+  const heard = opts.heard?.replace(/\s+/g, " ").trim();
+  if (heard) body = `🎙 “${heard.length > 300 ? `${heard.slice(0, 300)}…` : heard}”\n\n${body}`;
   return body;
 }
 
-async function reply(chatId: number, sessionId: string, result: TurnResult, buttons?: TelegramButton[][]): Promise<void> {
+async function reply(chatId: number, sessionId: string, result: TurnResult, buttons?: TelegramButton[][], heard?: string): Promise<void> {
   // The turn decided whether to speak (only to a voice note, by default).
-  await messaging.sendTelegram(toTelegramContact(chatId), telegramBody(result), result.speech.url, buttons ?? (await buttonsFor(result, sessionId)));
+  await messaging.sendTelegram(toTelegramContact(chatId), telegramBody(result, { heard }), result.speech.url, buttons ?? (await buttonsFor(result, sessionId)));
 }
 
 /**
@@ -350,8 +353,8 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
     }
     if (!input) return;
     const result = await runTurn(input);
-    // Asked which language: offer all ten as buttons too.
-    await reply(chatId, conv, result, result.kind === "ask_language" ? languageButtons() : extraButtons);
+    // Asked which language: offer all ten as buttons too. A voice note's reply starts with what was heard.
+    await reply(chatId, conv, result, result.kind === "ask_language" ? languageButtons() : extraButtons, input.audio ? result.transcript : undefined);
     logger.info("telegram turn", { contact: maskContact(contact), kind: result.kind });
     // The question sent with the photo, answered next with the paper in mind.
     if (caption && (await captionStillAsks(caption, result, conv))) {

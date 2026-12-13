@@ -18,6 +18,8 @@ export const metadata = { title: "Case" };
 const f = (iso: string, o: Intl.DateTimeFormatOptions) => fmtDayWith(iso, o);
 const day = (iso: string) => f(iso, { day: "numeric", month: "short" });
 const long = (iso: string) => f(iso, { weekday: "short", day: "numeric", month: "short" });
+/** "13 Dec, 4:12 pm", in India's time. */
+const seenWhen = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(iso));
 const stage = (s?: StageCode) => (s ? stageText(s, "en").name : undefined);
 const shortTitle = (t: string) =>
   t
@@ -77,7 +79,16 @@ export default async function LawyerCase({ params, searchParams }: { params: Pro
       kind: m.kind === "note" ? "note" : "reminder",
       title: m.sendOn > today ? (m.kind === "note" ? "Note scheduled" : "Reminder scheduled") : m.kind === "note" ? "Note sent" : "Reminder sent",
       detail: `“${m.text}”`,
-      pill: m.sendOn > today ? { text: "Scheduled", tone: "outline" } : m.seenAt ? { text: "Seen by client", tone: "soft", check: true } : { text: "Not seen yet", tone: "ledger" },
+      // When the client saw it; a nudge when it has waited unopened for days.
+      sub: m.seenAt ? `Seen ${seenWhen(m.seenAt)}` : m.sendOn <= today && daysBetween(m.sendOn, today) >= 2 ? `Not opened in ${daysBetween(m.sendOn, today)} days. Send it again, or call them.` : undefined,
+      pill:
+        m.sendOn > today
+          ? { text: "Scheduled", tone: "outline" }
+          : m.seenAt
+            ? { text: "Seen by client", tone: "soft", check: true }
+            : daysBetween(m.sendOn, today) >= 2
+              ? { text: "Not opened", tone: "verm" }
+              : { text: "Not seen yet", tone: "ledger" },
     });
   items.sort((a, b) => b.date.localeCompare(a.date));
   const shown = items.filter((i) => show === "all" || GROUP[i.kind] === show);
@@ -174,7 +185,7 @@ export default async function LawyerCase({ params, searchParams }: { params: Pro
               <ProposeForm linkId={link.id} today={today} current={link.stage} />
             </section>
           )}
-          <section aria-labelledby="reminder-h" className="rounded-2xl border border-rule bg-sheet p-5">
+          <section id="reminder" aria-labelledby="reminder-h" className="scroll-mt-24 rounded-2xl border border-rule bg-sheet p-5">
             <h2 id="reminder-h" className="label mb-3 text-ink2">
               Reminder or note
             </h2>

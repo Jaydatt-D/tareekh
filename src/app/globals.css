@@ -224,6 +224,10 @@
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
+  /* "Larger text": every rem-based size a step up (chosen in the menu, kept on this device). */
+  html[data-text="large"] {
+    font-size: 118.75%;
+  }
   body {
     @apply bg-background text-base text-foreground antialiased;
     font-feature-settings: "kern";

@@ -9,20 +9,51 @@
 // opening below it. Where a page has no slot, or the heading has scrolled out
 // of sight, it floats at the bottom corner instead, so it is always in reach.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
-import { LoaderCircle, Mic, Square, X } from "lucide-react";
+import { LoaderCircle, Mic, Square, Undo2, X } from "lucide-react";
 import type { Lang } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
 import type { Chosen, CommandChip, CommandReply } from "@/core/voice-commands/types";
 import { COMMAND_WORDS } from "@/core/voice-commands/words";
 import { speak, stopSpeaking, unlockAudio, warmSilero } from "@/components/app/voice-io";
 import { captureMode, listenOnce, type Capture, type CaptureMode, type Heard } from "@/components/voice/capture";
-import { describe, usePageActionList, type RunnableAction } from "@/components/voice/page-actions";
+import { describe, usePageActionList, type RunnableAction, type Undo } from "@/components/voice/page-actions";
+import { UX_WORDS } from "@/core/i18n/ux-words";
 import { cn } from "@/lib/utils";
 
 type Phase = "idle" | "listening" | "thinking" | "speaking";
+
+const MIC_USED = "tareekh.commands.used";
+const micUsedListeners = new Set<() => void>();
+function markMicUsed() {
+  try {
+    localStorage.setItem(MIC_USED, "1");
+  } catch {
+    // Private mode: the label shows again next time.
+  }
+  micUsedListeners.forEach((f) => f());
+}
+function useMicUsed(): boolean {
+  return useSyncExternalStore(
+    (on) => {
+      micUsedListeners.add(on);
+      return () => micUsedListeners.delete(on);
+    },
+    () => {
+      try {
+        return localStorage.getItem(MIC_USED) === "1";
+      } catch {
+        return true;
+      }
+    },
+    () => true,
+  );
+}
+
+/** How long a change made by voice can be taken back. */
+const UNDO_MS = 10_000;
 
 // The slots on screen, each added once React has hydrated it: the mic is
 // never put into a part of the page React has not taken over yet (that
@@ -86,7 +117,7 @@ function usePageMicSlot(): HTMLElement | null {
 }
 
 /** The page's words in reading order, for "read this page". */
-function pageText(): string {
+export function pageText(): string {
   const main = document.querySelector("main");
   if (!main) return "";
   const parts: string[] = [];
@@ -116,6 +147,7 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
   const w = COMMAND_WORDS[lang];
   const [open, setOpen] = useState(false);
   const slot = usePageMicSlot();
+  const micUsed = useMicUsed();
   // The panel opens below the mic when it sits in the page's heading.
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -124,6 +156,13 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
   const [said, setSaid] = useState("");
   const [chips, setChips] = useState<CommandChip[]>([]);
   const [pending, setPending] = useState<Chosen | null>(null);
+  // A change just made, which can be taken back for a few seconds.
+  const [undo, setUndo] = useState<Undo | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const t = window.setTimeout(() => setUndo(null), UNDO_MS);
+    return () => window.clearTimeout(t);
+  }, [undo]);
   // A command still missing something ("which clients?"), finished by the next thing said.
   const asking = useRef<Chosen | null>(null);
   // Who the last command was about, for "send them another reminder".
@@ -176,6 +215,10 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
       if (!action?.run) return undefined;
       try {
         const out = await action.run(chosen, replyLang.current);
+        if (out && typeof out === "object") {
+          if (out.undo) setUndo(() => out.undo!);
+          return out.say;
+        }
         return typeof out === "string" ? out : undefined;
       } catch (err) {
         return err instanceof Error && err.message ? err.message : COMMAND_WORDS[replyLang.current].notUnderstood;
@@ -190,6 +233,7 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
       if (!actions.length) return;
       setPhase("thinking");
       setChips([]);
+      setUndo(null);
       if (input.text) setHeard(input.text);
       const form = new FormData();
       form.set("lang", lang);
@@ -307,6 +351,21 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
     await say(out ?? COMMAND_WORDS[replyLang.current].done, null);
   }, [actionsNow, pending, run, say]);
 
+  /** Take back the change just made. */
+  const undoTap = useCallback(async () => {
+    const fn = undo;
+    if (!fn) return;
+    setUndo(null);
+    setPhase("thinking");
+    const ok = await fn().then(
+      () => true,
+      () => false,
+    );
+    setPhase("idle");
+    router.refresh();
+    await say(ok ? UX_WORDS[replyLang.current].undone : UX_WORDS[replyLang.current].undoFailed, null);
+  }, [router, say, undo]);
+
   const cancelTap = useCallback(async () => {
     setPending(null);
     setChips([]);
@@ -321,8 +380,10 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
     <button
       type="button"
       lang={lang}
+      title={UX_WORDS[lang].commandsMic}
       onClick={(e) => {
         unlockAudio();
+        markMicUsed();
         const r = e.currentTarget.getBoundingClientRect();
         setAnchor(docked ? { top: Math.round(r.bottom + 8), right: Math.max(16, Math.round(window.innerWidth - r.right)) } : null);
         setOpen(true);
@@ -343,7 +404,19 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
   );
   return (
     <>
-    {slot && createPortal(button, slot)}
+    {slot &&
+      createPortal(
+        <span className="inline-flex items-center gap-2">
+          {/* Until it is first used, the mic says what it is for (the chat's own mic is for questions). */}
+          {!micUsed && (
+            <span lang={lang} className="label hidden max-w-[12rem] text-right leading-tight text-ink2 sm:inline">
+              {UX_WORDS[lang].commandsMic}
+            </span>
+          )}
+          {button}
+        </span>,
+        slot,
+      )}
     <div
       lang={lang}
       className={cn("pointer-events-none fixed z-40 flex flex-col items-end gap-3", !anchor && "right-4 bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] lg:right-6 lg:bottom-6")}
@@ -364,6 +437,13 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
             <p className="mt-1.5 max-h-48 overflow-y-auto text-[0.95rem] leading-relaxed text-ink" role="status" data-testid="page-mic-reply">
               {said}
             </p>
+          )}
+          {undo && !pending && (
+            <div className="mt-3">
+              <button type="button" onClick={() => void undoTap()} className="press inline-flex h-10 items-center gap-1.5 rounded-xl border px-4 text-sm font-semibold hover:bg-ink/5">
+                <Undo2 className="size-4" aria-hidden /> {UX_WORDS[shownLang].undo}
+              </button>
+            </div>
           )}
           {pending && (
             <div className="mt-3 flex gap-2">

@@ -499,6 +499,13 @@ export const lawyerSide = {
     if (!n) throw new AppError("INVALID_INPUT", "Your client has already answered this update, or it has expired.");
   },
 
+  /** Take back a reminder or note the client hasn't seen yet (an undo, just after sending). */
+  async unsend(lawyerId: string, linkId: number, messageId: number): Promise<void> {
+    await ownLink(lawyerId, linkId);
+    const n = await (await store()).run("DELETE FROM lawyer_messages WHERE id = ? AND link_id = ? AND lawyer_id = ? AND seen_at IS NULL", messageId, linkId, lawyerId);
+    if (!n) throw new AppError("INVALID_INPUT", "Your client has already seen this message.");
+  },
+
   /** A reminder or note for the client's case page, today or on a later day. */
   async message(lawyerId: string, linkId: number, input: { kind: MessageKind; text: string; sendOn?: string }, now = nowIso()): Promise<LawyerMessage> {
     const link = await ownLink(lawyerId, linkId);

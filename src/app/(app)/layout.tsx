@@ -5,6 +5,7 @@ import { AppVoiceActions } from "@/components/voice/app-actions";
 import { PageActionsProvider } from "@/components/voice/page-actions";
 import { AppPageMic } from "@/components/voice/app-page-mic";
 import { LiveRefresh } from "@/components/live-refresh";
+import { OfflinePages } from "@/components/app/offline-pages";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -28,6 +29,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </div>
       <Toaster position="top-center" />
       <LiveRefresh scope="person" />
+      <OfflinePages />
       {/* Voice on every page; the chat at / has its own mic. */}
       <AppVoiceActions />
       <AppPageMic />

@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpen, BriefcaseBusiness, ChevronsUpDown, FolderOpen, Languages, LifeBuoy, Lock, LogOut, Menu, Plus, ShieldCheck, Info, LayoutDashboard, Mic, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
+import { BookOpen, BriefcaseBusiness, ChevronsUpDown, FolderOpen, Languages, LifeBuoy, Lock, LogOut, Menu, Plus, ShieldCheck, Info, LayoutDashboard, Mic, Moon, PanelLeftClose, PanelLeftOpen, Square, Sun, Type, Volume2 } from "lucide-react";
 import type { Lang, PhraseLang } from "@/core/domain/types";
 import { isLang, LANGS } from "@/core/i18n/languages";
 import { OPEN_CHAT } from "@/components/app/chats";
@@ -18,11 +18,13 @@ import { cn } from "@/lib/utils";
 import { Brand, BrandMark, Wordmark } from "@/components/app/brand";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { setTheme, THEME_ICONS, useTheme, type Theme } from "@/components/theme";
 import { SlideMarker } from "@/components/ui/slide-marker";
 import { LANG_CHOICES, LanguageSheet } from "@/components/app/language-sheet";
 import { pageLang, setChosenLang, useChosenLang } from "@/components/app/app-lang";
+import { ReadAloudRows, useLargeText, useReadPage } from "@/components/app/read-aloud";
+import { UX_WORDS } from "@/core/i18n/ux-words";
 
 function currentLang(): Lang {
   // Only a language a page has set; the root's lang="hi" is a placeholder.
@@ -57,6 +59,8 @@ export function SiteHeader() {
     return () => window.removeEventListener("scroll", on);
   }, []);
   const l = ui(lang);
+  const reader = useReadPage(lang);
+  const [large, setLarge] = useLargeText();
   return (
     // Phones and tablets: the wordmark, the two places people go and a menu.
     // Laptops get the diary's sidebar instead (SiteSidebar).
@@ -84,6 +88,12 @@ export function SiteHeader() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 rounded-xl p-1.5">
               <AccountMenuItems lang={lang} />
+              <DropdownMenuItem className="h-11 rounded-lg" onSelect={reader.toggle}>
+                {reader.reading ? <Square aria-hidden /> : <Volume2 aria-hidden />} {reader.reading ? UX_WORDS[lang].stopReading : UX_WORDS[lang].readPage}
+              </DropdownMenuItem>
+              <DropdownMenuCheckboxItem className="h-11 rounded-lg" checked={large} onCheckedChange={(v) => setLarge(Boolean(v))} onSelect={(e) => e.preventDefault()}>
+                <Type aria-hidden /> {UX_WORDS[lang].largerText}
+              </DropdownMenuCheckboxItem>
               <DropdownMenuItem className="h-11 rounded-lg min-[380px]:hidden" onSelect={() => window.setTimeout(() => setLangOpen(true), 0)}>
                 <Languages aria-hidden /> {l.chooseLanguage}
               </DropdownMenuItem>
@@ -336,6 +346,7 @@ export function SiteSidebar() {
             system: l.themeSystem,
           }}
         />
+        <ReadAloudRows lang={lang} />
         <div className="space-y-0.5">
           <Link
             href="/lawyer"

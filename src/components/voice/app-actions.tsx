@@ -164,12 +164,17 @@ export function CaseVoiceActions({
         run: async (chosen) => {
           const said = chosen.text?.trim();
           if (!said) return w.needStory;
-          const text = [storyNow.trim(), said].filter(Boolean).join("\n").slice(0, 2000);
-          const res = await fetch(`/api/v1/cases/${encodeURIComponent(cnr)}/story`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) }).catch(() => null);
-          if (!res?.ok) throw new Error(w.notUnderstood);
-          const out = (await res.json()) as { text: string };
-          setSavedByVoice(out.text);
-          window.dispatchEvent(new CustomEvent(STORY_EVENT, { detail: out.text }));
+          const before = storyNow;
+          const save = async (text: string) => {
+            const res = await fetch(`/api/v1/cases/${encodeURIComponent(cnr)}/story`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) }).catch(() => null);
+            if (!res?.ok) throw new Error(w.notUnderstood);
+            const out = (await res.json()) as { text: string };
+            setSavedByVoice(out.text);
+            window.dispatchEvent(new CustomEvent(STORY_EVENT, { detail: out.text }));
+          };
+          await save([before.trim(), said].filter(Boolean).join("\n").slice(0, 2000));
+          // Undo: what they had written before.
+          return { undo: () => save(before) };
         },
       };
     }

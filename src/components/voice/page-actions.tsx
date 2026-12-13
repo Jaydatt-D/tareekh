@@ -10,9 +10,12 @@ import { createContext, useContext, useEffect, useId, useMemo } from "react";
 import type { Lang } from "@/core/domain/types";
 import type { Chosen, PageAction } from "@/core/voice-commands/types";
 
-/** Runs the action; a string returned is said instead of the server's reply. */
+/** Takes back a change just made; throws if it can't. */
+export type Undo = () => Promise<void>;
+/** What an action may hand back: words to say instead of the server's reply, and how to undo it. */
+export type RunResult = string | void | { say?: string; undo?: Undo };
 /** Runs a chosen action; `lang` is the language the person spoke, for what it says back. */
-export type Runner = (chosen: Chosen, lang: Lang) => Promise<string | void> | string | void;
+export type Runner = (chosen: Chosen, lang: Lang) => Promise<RunResult> | RunResult;
 export type RunnableAction = PageAction & { run?: Runner };
 
 type Entry = { list: RunnableAction[]; priority: number; at: number };
