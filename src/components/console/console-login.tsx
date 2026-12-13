@@ -9,8 +9,9 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2, LockKeyhole, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AuthAside } from "@/components/app/auth-aside";
+import { JudgeLogins } from "@/components/app/judge-logins";
 
-export function ConsoleLogin({ today, waiting }: { today?: number; waiting?: number }) {
+export function ConsoleLogin({ today, waiting, judgePassword }: { today?: number; waiting?: number; judgePassword?: string }) {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +73,7 @@ export function ConsoleLogin({ today, waiting }: { today?: number; waiting?: num
               {error}
             </p>
           )}
+          {judgePassword && <JudgeLogins rows={[{ label: "Console password", value: judgePassword }]} onFill={() => setPassword(judgePassword)} />}
           <div className="mt-5 flex flex-col items-start gap-2.5">
             <Link href="/lawyer" className="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-forest hover:underline">
               A lawyer? Sign in here <ArrowRight className="size-3.5" aria-hidden />

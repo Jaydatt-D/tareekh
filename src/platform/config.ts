@@ -55,6 +55,10 @@ const Schema = z.object({
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).optional().default("info"),
   LOG_FORMAT: z.enum(["json", "pretty"]).optional(),
   CONSOLE_PASSWORD: optional,
+  /** "1": the sign-in pages show the console and demo-lawyer passwords, for judges to try. */
+  SHOW_JUDGE_LOGINS: optional,
+  /** The demo lawyer's password (Adv. Meera Iyer), set on that account when given. */
+  DEMO_LAWYER_PASSWORD: optional,
 
   WISPR_API_KEY: optional,
   WISPR_API_URL: z.string().optional().default("https://platform-api.wisprflow.ai/api/v1/dash"),
@@ -253,6 +257,14 @@ export const config = {
   },
   get consolePassword() {
     return load().CONSOLE_PASSWORD;
+  },
+  get demoLawyerPassword() {
+    const p = load().DEMO_LAWYER_PASSWORD;
+    return p && p.length >= 10 ? p : undefined;
+  },
+  /** Shown on the sign-in pages, for judges, only while SHOW_JUDGE_LOGINS=1. */
+  get showJudgeLogins() {
+    return load().SHOW_JUDGE_LOGINS === "1";
   },
   wispr: {
     get apiKey() {

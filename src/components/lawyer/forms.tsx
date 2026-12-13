@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { JudgeLogins } from "@/components/app/judge-logins";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 function useCall() {
@@ -107,7 +108,7 @@ export function LawyerAuthPage({ stats, children }: { stats?: { clients: number;
   );
 }
 
-export function LawyerLogin() {
+export function LawyerLogin({ demo }: { demo?: { enrolment: string; password: string } }) {
   const router = useRouter();
   const [enrolment, setEnrolment] = useState("");
   const [password, setPassword] = useState("");
@@ -134,6 +135,18 @@ export function LawyerLogin() {
         {busy ? "Signing in…" : "Sign in"}
       </button>
       {error && <AuthError id="login-error">{error}</AuthError>}
+      {demo && (
+        <JudgeLogins
+          rows={[
+            { label: "Enrolment number", value: demo.enrolment },
+            { label: "Password", value: demo.password },
+          ]}
+          onFill={() => {
+            setEnrolment(demo.enrolment);
+            setPassword(demo.password);
+          }}
+        />
+      )}
       <div className="mt-5 flex flex-col items-start gap-2.5">
         <a href="/lawyer-join" className="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-forest hover:underline">
           First time? Set your password with a code <ArrowRight className="size-3.5" aria-hidden />

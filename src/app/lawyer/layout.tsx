@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { LawyerAuthPage, LawyerLogin } from "@/components/lawyer/forms";
 import { LawyerShell } from "@/components/lawyer/shell";
 import { currentLawyer } from "@/services/lawyer-auth";
-import { ensureLawyerDemo } from "@/services/lawyer-demo";
+import { demoLawyerLogin, ensureLawyerDemo } from "@/services/lawyer-demo";
 import { lawyerSide, lawyerTotals } from "@/services/lawyer-service";
 import { addDays, todayIst } from "@/core/speech/format";
 import { LawyerVoiceActions } from "@/components/voice/lawyer-actions";
@@ -31,7 +31,7 @@ export default async function LawyerLayout({ children }: { children: React.React
     return (
       <>
         <LawyerAuthPage stats={await lawyerTotals().catch(() => undefined)}>
-          <LawyerLogin />
+          <LawyerLogin demo={demoLawyerLogin()} />
         </LawyerAuthPage>
         <Toaster position="bottom-right" />
       </>
