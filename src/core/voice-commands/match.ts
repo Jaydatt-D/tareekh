@@ -18,7 +18,7 @@ export type Decision =
   | { type: "do" | "confirm"; action: PageAction; chosen: Chosen; confirmed?: boolean }
   | { type: "cancel" }
   | { type: "language"; lang: Lang }
-  | { type: "ask"; action: PageAction; missing: ActionNeed; options?: ActionTarget[] }
+  | { type: "ask"; action: PageAction; missing: ActionNeed; options?: ActionTarget[]; chosen?: Chosen }
   | { type: "none" };
 
 /** Lower case, letters and digits only, apostrophes dropped ("tomorrow's" → "tomorrows"), padded with spaces. */
@@ -116,10 +116,18 @@ export function stageIn(text: string): StageCode | undefined {
   return TERM_WORDS.find((t) => t.words.test(text))?.stage;
 }
 
+/** After these, the rest is the message word for word. */
+const THAT = new Set(["that", "ki", "कि", "যে", "என்று", "అని", "કે", "ಎಂದು", "എന്ന്", "ਕਿ", "की"]);
+
 /** Words that start a command, not its message. */
 const LEAD = new Set(
   [
     "message", "send", "a", "an", "tell", "to", "msg", "please", "that", "the", "my", "client", "remind", "reminder", "on", "me", "him", "her", "them",
+    "ask", "request", "inform", "let", "know", "clients", "all", "of", "everyone", "everybody", "these", "those", "another", "again", "this", "same", "case", "cases", "both", "each",
+    "unse", "unhe", "inhe", "inse", "sabko", "sab", "sabhi", "saare", "phir", "fir", "dobara", "ek", "aur",
+    "yaad", "dilao", "dilaao", "clients", "clienton", "reminder", "bhej", "bhejna",
+    "याद", "दिलाओ", "दिला", "दो", "रिमाइंडर", "क्लाइंट", "क्लाइंटों",
+    "उनसे", "उन्हें", "इन्हें", "इनसे", "सबको", "सभी", "सारे", "फिर", "दोबारा", "एक", "और", "से", "की", "कि", "ये", "यह", "इस", "केस",
     "bolo", "batao", "ko", "bhejo", "sandesh", "ki", "ke", "se", "and", "kahna", "kaho", "is", "next", "date", "for", "about",
     "को", "मैसेज", "संदेश", "भेजो", "बोलो", "बताओ", "कहो",
   ].map((w) => w.toLowerCase()),
@@ -129,23 +137,44 @@ const LEAD = new Set(
  * The message in a command: after a colon, or what is left once the command
  * words, the name and the day are taken off the front.
  */
-export function messageText(text: string, target?: ActionTarget): string | undefined {
+export function messageText(text: string, target?: ActionTarget | ActionTarget[]): string | undefined {
+  const named = Array.isArray(target) ? target : target ? [target] : [];
+  // "Message Ram: the hearing moved": after the colon, as said, when before it
+  // is only the command and the name. "Ask them to bring these: X, Y": all of it.
   const colon = text.search(/[:：]/);
-  if (colon >= 0) return text.slice(colon + 1).trim() || undefined;
-  const names = target ? [target.name, ...(target.aliases ?? [])].flatMap((n) => keyTokens(n)) : [];
+  if (colon >= 0) {
+    // Before the colon, only the command and a name (or two): after it is the message.
+    const before = stripLead(text.slice(0, colon), named);
+    if (before.split(/\s+/).filter(Boolean).length <= 3) return text.slice(colon + 1).trim() || undefined;
+  }
+  const rest = stripLead(text, named);
+  if (!rest) return undefined;
+  // "Ask them to submit the documents": sent to the client as "Please submit the documents".
+  const asked = /\b(?:ask|tell|request|remind|inform)\b(?:\s+\S+){0,5}?\s+to\s+(.+)$/is.exec(text)?.[1]?.trim();
+  if (asked && asked.length >= rest.length - 1 && !/^please\b/i.test(asked)) return `Please ${asked}`;
+  return rest;
+}
+
+/** What is left once the command words, the names and the day are taken off the front. */
+function stripLead(text: string, named: ActionTarget[]): string {
+  const names = named.flatMap((t) => [t.name, ...(t.aliases ?? [])]).flatMap((n) => keyTokens(n));
   const dayWords = new Set([...WEEKDAYS.flat(), ...TODAY, ...TOMORROW, ...DAY_AFTER].map((w) => w.toLowerCase()));
   const words = text.trim().split(/\s+/);
   let i = 0;
   for (; i < words.length; i++) {
     const w = words[i].toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
     if (!w) continue;
+    // "Tell Meena that the hearing moved", "Meena ko bolo ki ...": all after it is the message, as said.
+    if (THAT.has(w)) {
+      i++;
+      break;
+    }
     if (LEAD.has(w) || dayWords.has(w)) continue;
     const key = phoneticKey(w);
     if (key && names.some((n) => similarity(n, key) >= 0.85)) continue;
     break;
   }
-  const rest = words.slice(i).join(" ").trim();
-  return rest || undefined;
+  return words.slice(i).join(" ").replace(/^[\s,:;.\-–—]+/u, "").trim();
 }
 
 /** Actions whose text is what they dictate after the command ("in my words, ..."): kept whole, up to 1000 characters. */
@@ -176,10 +205,78 @@ export function startsDictation(text: string): boolean {
   return [...DICTATION].some((id) => Object.values(PHRASES[id] ?? {}).flat().some((p) => { const at = lower.indexOf(p.toLowerCase()); return at >= 0 && at <= 40; }));
 }
 
-export type MatchInput = { text: string; actions: PageAction[]; pending?: Chosen; today: string };
+/** Words for a client's case or hearing, so "tomorrow's cases" is a group and "remind kal" a date. */
+const GROUP_NOUN = "cases|clients|hearings|matters|case|hearing|sunwai|peshi|kes|केस|मामले|क्लाइंट|सुनवाई|पेशी|सुनावणी|केसेस|শুনানি|মামলা|விசாரணை|வழக்கு|విచారణ|కేసు|સુનાવણી|કેસ|ವಿಚಾರಣೆ|ಪ್ರಕರಣ|വിചാരണ|കേസ്|ਸੁਣਵਾਈ|ਕੇਸ";
+/**
+ * "All my clients", "everyone", in the ten languages. A loose "all" ("saare",
+ * "सभी") counts only next to a word for clients or cases, so "tell Meena to
+ * bring all the documents" stays about Meena.
+ */
+const ALL = new RegExp(
+  `(\\ball (?:of )?(?:my |the )?(?:${GROUP_NOUN})\\b|\\ball of them\\b|\\bevery(?:one|body)\\b|\\beach client\\b|\\bsabko\\b|\\bsab ko\\b|सबको|सब को|সবাইকে|அனைவருக்கும்|எல்லோருக்கும்|అందరికీ|બધાને|ಎಲ್ಲರಿಗೂ|എല്ലാവർക്കും|ਸਭ ਨੂੰ|ਸਾਰਿਆਂ ਨੂੰ|सगळ्यांना|सर्वांना` +
+    `|(?:\\bsab(?:hi)?\\b|\\bsaare\\b|\\bsare\\b|सभी|सारे|सब|सर्व|সব|எல்லா|அனைத்து|అన్ని|બધા|ಎಲ್ಲಾ|എല്ലാ|ਸਾਰੇ)\\s*(?:mere |मेरे |my )?(?:${GROUP_NOUN}))`,
+  "i",
+);
+
+/** Groups said by name: "tomorrow's cases", "kal ki sunwai", "this week's hearings". */
+const GROUPS: [string, RegExp][] = [
+  ["tomorrow", new RegExp(`(\\btomorrow'?s?\\b|\\bkal\\b|कल|उद्या|আগামীকাল|காலை நாளை|நாளை|రేపు|આવતીકાલ|ಕಾಲ ನಾಳೆ|ನಾಳೆ|നാളെ|ਕੱਲ੍ਹ)[^.?!]{0,20}(${GROUP_NOUN})`, "i")],
+  ["week", new RegExp(`(\\bthis week'?s?\\b|\\bis hafte\\b|इस हफ़्ते|इस हफ्ते|या आठवड्यात|এই সপ্তাহে|இந்த வார|ఈ వారం|આ અઠવાડિયે|ಈ ವಾರ|ഈ ആഴ്ച|ਇਸ ਹਫ਼ਤੇ)[^.?!]{0,20}(${GROUP_NOUN})`, "i")],
+];
+
+/** The targets a command names: every one said, a group ("tomorrow's cases"), or all of them. */
+export function targetsNamed(targets: ActionTarget[], text: string): ActionTarget[] {
+  if (ALL.test(text)) return targets;
+  const out = new Map<string, ActionTarget>();
+  for (const [tag, re] of GROUPS) if (re.test(text)) for (const t of targets) if (t.tags?.includes(tag)) out.set(t.id, t);
+  const named = rankTargets(targets, text)
+    .filter((r) => r.score >= NAMED)
+    .map((r) => r.target)
+    // In the order they were said: "Ram and Meena" is read back as Ram and Meena.
+    .sort((a, b) => saidAt(a, text) - saidAt(b, text));
+  for (const t of named) out.set(t.id, t);
+  return [...out.values()];
+}
+
+/** Where in what was said a target's name first comes (the end when it can't be found as written). */
+function saidAt(t: ActionTarget, text: string): number {
+  const said = text.toLowerCase();
+  const at = [t.name, ...(t.aliases ?? [])]
+    .flatMap((n) => n.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u))
+    .filter((w) => w.length >= 3)
+    .map((w) => said.indexOf(w))
+    .filter((i) => i >= 0);
+  return at.length ? Math.min(...at) : said.length;
+}
+
+/**
+ * The next thing said, for a command that was missing something ("which
+ * clients?" → "Ram and Meena"): that command, with what was gathered, filled
+ * from it. Undefined when it adds nothing (then it is a new command).
+ */
+export function proceed(asking: Chosen, text: string, actions: PageAction[], today: string): Decision | undefined {
+  const action = actions.find((a) => a.id === asking.id);
+  if (!action) return undefined;
+  const before = fill(action, "", today, asking);
+  if (before.type !== "ask") return undefined;
+  // Asked for the words: all of what they said now is the message.
+  const given: Partial<Chosen> = before.missing === "text" ? { ...asking, text: text.trim().slice(0, 1000) } : asking;
+  const after = fill(action, text, today, given);
+  if (after.type === "ask" && after.missing === before.missing) return undefined;
+  return after;
+}
+
+export type MatchInput = {
+  text: string;
+  actions: PageAction[];
+  pending?: Chosen;
+  today: string;
+  /** Who the last command was about ("send them another reminder"): their target ids. */
+  context?: string[];
+};
 
 /** What this page should do with what was said. */
-export function matchCommand({ text, actions, pending, today }: MatchInput): Decision {
+export function matchCommand({ text, actions, pending, today, context }: MatchInput): Decision {
   const t = norm(text);
   if (!t) return { type: "none" };
 
@@ -212,50 +309,68 @@ export function matchCommand({ text, actions, pending, today }: MatchInput): Dec
     }
   }
   if (!best) return { type: "none" };
-  return fill(best.action, text, today);
+  return fill(best.action, text, today, {}, context);
 }
 
 /** Fill in what the action needs from what was said; ask for what is missing. */
-export function fill(action: PageAction, text: string, today: string, given: Partial<Chosen> = {}): Decision {
+export function fill(action: PageAction, text: string, today: string, given: Partial<Chosen> = {}, context?: string[]): Decision {
   const needs = action.needs ?? [];
   const chosen: Chosen = { id: action.id };
   let target: ActionTarget | undefined;
+  let several: ActionTarget[] = [];
+  const byId = (id: string) => action.targets?.find((x) => x.id === id);
 
   if (action.targets?.length) {
-    const named = given.target ? action.targets.find((x) => x.id === given.target) : undefined;
-    if (named) target = named;
+    const givenIds = given.targets?.length ? given.targets : given.target ? [given.target] : [];
+    const givenTargets = givenIds.map(byId).filter((t): t is ActionTarget => Boolean(t));
+    if (givenTargets.length) several = action.multi ? givenTargets : givenTargets.slice(0, 1);
+    else if (action.multi) several = targetsNamed(action.targets, text);
     else {
       const ranked = rankTargets(action.targets, text).filter((r) => r.score >= NAMED);
       if (ranked.length > 1 && ranked[1].score === ranked[0].score && needs.includes("target")) {
-        return { type: "ask", action, missing: "target", options: ranked.filter((r) => r.score === ranked[0].score).map((r) => r.target) };
+        return { type: "ask", chosen: { ...chosen }, action, missing: "target", options: ranked.filter((r) => r.score === ranked[0].score).map((r) => r.target) };
       }
-      target = ranked[0]?.target ?? action.targets.find((x) => x.id === action.defaultTarget);
+      if (ranked[0]) several = [ranked[0].target];
     }
+    // None named: the client whose page is open, else whoever the last command was about ("them").
+    if (!several.length) {
+      const here = action.defaultTarget ? byId(action.defaultTarget) : undefined;
+      const before = (context ?? []).map(byId).filter((t): t is ActionTarget => Boolean(t));
+      several = here ? [here] : action.multi ? before : before.slice(0, 1);
+    }
+    target = several[0];
   }
-  if (target) chosen.target = target.id;
-  else if (needs.includes("target")) return { type: "ask", action, missing: "target", options: action.targets?.slice(0, 6) };
+  if (target) {
+    chosen.target = target.id;
+    if (several.length > 1) chosen.targets = several.map((t) => t.id);
+  } else if (needs.includes("target")) return { type: "ask", chosen: { ...chosen }, action, missing: "target", options: action.targets?.slice(0, 6) };
 
-  if (needs.includes("date") || given.date) {
-    const date = given.date ?? dateIn(text, today);
+  const update = needs.includes("update");
+  if (needs.includes("date") || given.date || update || action.dateDefault) {
+    const date = given.date ?? dateIn(text, today) ?? (action.dateDefault === "today" ? today : undefined);
     if (date) chosen.date = date;
-    else if (needs.includes("date")) return { type: "ask", action, missing: "date" };
+    else if (needs.includes("date")) return { type: "ask", chosen: { ...chosen }, action, missing: "date" };
   }
-  if (needs.includes("stage") || given.stage) {
+  if (needs.includes("stage") || given.stage || update) {
     const stage = given.stage ?? stageIn(text);
     if (stage) chosen.stage = stage;
-    else if (needs.includes("stage")) return { type: "ask", action, missing: "stage" };
+    else if (needs.includes("stage")) return { type: "ask", chosen: { ...chosen }, action, missing: "stage" };
   }
+  // "Update them": a next date, a stage or both; neither said, asked for.
+  if (update && !chosen.date && !chosen.stage) return { type: "ask", chosen: { ...chosen }, action, missing: "update" };
   if (needs.includes("text") || action.id === "remind_client") {
-    const said = given.text ?? (DICTATION.has(action.id) ? dictated(text, action) : messageText(text, target));
-    if (said) chosen.text = said.slice(0, DICTATION.has(action.id) ? 1000 : 300);
-    else if (needs.includes("text")) return { type: "ask", action, missing: "text" };
+    const said = given.text ?? (DICTATION.has(action.id) ? dictated(text, action) : messageText(text, several.length ? several : target));
+    if (said) chosen.text = said.slice(0, 1000);
+    else if (needs.includes("text")) return { type: "ask", chosen: { ...chosen }, action, missing: "text" };
   }
   return { type: action.changes ? "confirm" : "do", action, chosen };
 }
 
 /** What a waiting change will do, said back before the yes: "Send for approval: Meena Devi, next date 20 January 2027." */
 export function readBack(action: PageAction, chosen: Chosen, lang: Lang): string {
-  const target = action.targets?.find((x) => x.id === chosen.target)?.name;
+  const ids = chosen.targets?.length ? chosen.targets : chosen.target ? [chosen.target] : [];
+  const names = ids.map((id) => action.targets?.find((x) => x.id === id)?.name).filter(Boolean) as string[];
+  const target = names.length > 1 ? listNames(names, lang) : names[0];
   const parts = [
     target,
     chosen.date ? longDate(chosen.date, lang) : undefined,
@@ -264,6 +379,17 @@ export function readBack(action: PageAction, chosen: Chosen, lang: Lang): string
   ].filter(Boolean);
   return parts.length ? `${action.label}: ${parts.join(", ")}.` : `${action.label}.`;
 }
+
+/** "Ram, Meena and Sita" (with the count when long), in the language's own list form. */
+function listNames(names: string[], lang: Lang): string {
+  const shown = names.length > 6 ? [...names.slice(0, 5), `+${names.length - 5}`] : names;
+  try {
+    return new Intl.ListFormat(LANGS_BCP47[lang] ?? "en-IN", { style: "long", type: "conjunction" }).format(shown);
+  } catch {
+    return shown.join(", ");
+  }
+}
+const LANGS_BCP47: Partial<Record<Lang, string>> = { en: "en-IN", hi: "hi-IN", bn: "bn-IN", ta: "ta-IN", mr: "mr-IN", te: "te-IN", gu: "gu-IN", kn: "kn-IN", ml: "ml-IN", pa: "pa-IN" };
 
 /** The chip for an action: its phrase in this language. */
 export function chipFor(action: PageAction, lang: Lang): CommandChip {

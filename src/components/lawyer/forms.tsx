@@ -367,7 +367,8 @@ export function ProposeForm({ linkId, today, current }: { linkId: number; today:
   );
 }
 
-const MESSAGE_MAX = 300;
+// As MESSAGE_MAX in lawyer-service: long enough for a list of documents to bring.
+const MESSAGE_MAX = 1000;
 export type ReminderClient = { id: number; label: string; nextDate?: string; lang?: string };
 
 /** Frame L05 "Preview the voice note": reads the message aloud the way their case page does, in their language. */

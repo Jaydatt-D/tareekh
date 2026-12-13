@@ -337,8 +337,18 @@ export const PHRASES: Record<string, Phrases> = {
   show_tomorrow: { en: ["show tomorrow's hearings", "tomorrow's hearings", "hearings tomorrow", "what is on tomorrow", "whats on tomorrow"], hi: ["kal ki sunwai", "kal ki hearing", "कल की सुनवाई", "कल की पेशी"] },
   propose_stage: { en: ["move the case to", "change the stage", "set the stage", "move to", "move", "stage"], hi: ["stage badlo", "stage par daalo", "स्टेज बदलो"] },
   propose_next_date: { en: ["next date is", "next hearing is", "next date", "next hearing"], hi: ["agli tareekh", "agli tarikh", "agli date", "अगली तारीख"] },
-  message_client: { en: ["send a message to", "message", "tell", "send"], hi: ["message bhejo", "sandesh bhejo", "ko bolo", "ko batao", "संदेश", "मैसेज"] },
-  remind_client: { en: ["remind", "reminder on", "reminder"], hi: ["yaad dilao", "याद दिलाओ"] },
+  update_cases: {
+    en: ["take the following cases and update them", "update the following cases", "update these cases", "update the cases", "update them", "update"],
+    hi: ["in cases ko update karo", "update karo", "इन केसों को अपडेट करो", "अपडेट करो", "अपडेट"],
+  },
+  message_client: {
+    en: ["send a message to", "let them know", "ask them to", "message", "request", "inform", "tell", "send", "ask"],
+    hi: ["message bhejo", "sandesh bhejo", "ko bolo", "ko batao", "se kaho", "unse kaho", "संदेश", "मैसेज", "से कहो", "को बोलो"],
+  },
+  remind_client: {
+    en: ["send them another reminder", "send another reminder", "another reminder", "send a reminder", "remind them again", "reminder on", "remind", "reminder"],
+    hi: ["phir se yaad dilao", "dobara yaad dilao", "yaad dilao", "फिर से याद दिलाओ", "दोबारा याद दिलाओ", "याद दिलाओ", "रिमाइंडर भेजो"],
+  },
   take_next: { en: ["accept the next request", "take the next request", "next request", "i'll help", "accept"], hi: ["agla request lo", "agla request"] },
   read_reminders: { en: ["read my reminders", "read the reminders", "read reminders"], hi: ["reminders padho", "रिमाइंडर पढ़ो"] },
 };
@@ -363,6 +373,10 @@ type Words = {
   needText: string;
   /** "In my words" said with nothing after it. */
   needStory: string;
+  /** "Which clients?" for a command that can take several. */
+  whichClients: string;
+  /** "What is the update?" when neither a date nor a stage was said. */
+  needUpdate: string;
   /** Accept or decline said, and no update from their lawyer is waiting. */
   noUpdateWaiting: string;
   notOnRecord: string;
@@ -399,6 +413,8 @@ export const COMMAND_WORDS: Record<Lang, Words> = {
     needStage: "Please say the stage too, like arguments or evidence.",
     needText: "What should the message say? Say it after the name, like: message Meena, bring the sale deed.",
     needStory: "What happened? Say it after \"in my words\", like: in my words, my brother sold our land without asking me.",
+    whichClients: "Which clients? Say their names, or \"all my clients\", or \"tomorrow's cases\".",
+    needUpdate: "What is the update? Say the next date, the stage, or both, like: next date 20 January, arguments.",
     noUpdateWaiting: "No update from your lawyer is waiting.",
     notOnRecord: "That isn't on record yet.",
     nothingToRead: "There is nothing to read here yet.",
@@ -429,6 +445,8 @@ export const COMMAND_WORDS: Record<Lang, Words> = {
     needStage: "स्टेज भी बोलिए, जैसे बहस या गवाही।",
     needText: "संदेश में क्या कहना है? नाम के बाद बोलिए, जैसे: मीना को मैसेज, सेल डीड लेकर आइए।",
     needStory: "क्या हुआ था? \"मेरे शब्दों में\" के बाद बोलिए, जैसे: मेरे शब्दों में, मेरे भाई ने बिना पूछे हमारी ज़मीन बेच दी।",
+    whichClients: "किन क्लाइंट का? उनके नाम बोलिए, या \"सभी क्लाइंट\", या \"कल के केस\"।",
+    needUpdate: "क्या अपडेट है? अगली तारीख़, स्टेज या दोनों बोलिए, जैसे: अगली तारीख़ 20 जनवरी, बहस।",
     noUpdateWaiting: "आपके वकील का कोई अपडेट इंतज़ार में नहीं है।",
     notOnRecord: "यह अभी रिकॉर्ड में नहीं है।",
     nothingToRead: "यहाँ अभी पढ़ने को कुछ नहीं है।",
@@ -459,6 +477,8 @@ export const COMMAND_WORDS: Record<Lang, Words> = {
     needStage: "পর্যায়টাও বলুন, যেমন সওয়াল বা সাক্ষ্য।",
     needText: "বার্তায় কী বলবেন? নামের পরে বলুন।",
     needStory: "কী হয়েছিল? \"আমার কথায়\" বলে তারপর বলুন, যেমন: আমার কথায়, আমার ভাই না জিজ্ঞেস করে আমাদের জমি বিক্রি করেছে।",
+    whichClients: "কোন মক্কেলদের? তাঁদের নাম বলুন, বা \"সব মক্কেল\", বা \"আগামীকালের মামলা\"।",
+    needUpdate: "আপডেট কী? পরের তারিখ, পর্যায় বা দুটোই বলুন, যেমন: পরের তারিখ 20 জানুয়ারি, সওয়াল।",
     noUpdateWaiting: "আপনার উকিলের কোনো আপডেট অপেক্ষায় নেই।",
     notOnRecord: "এটা এখনও রেকর্ডে নেই।",
     nothingToRead: "এখানে এখনও পড়ার মতো কিছু নেই।",
@@ -489,6 +509,8 @@ export const COMMAND_WORDS: Record<Lang, Words> = {
     needStage: "நிலையையும் சொல்லுங்கள், எ.கா. வாதம் அல்லது சாட்சி.",
     needText: "செய்தியில் என்ன சொல்ல வேண்டும்? பெயருக்குப் பிறகு சொல்லுங்கள்.",
     needStory: "என்ன நடந்தது? \"என் வார்த்தைகளில்\" என்று சொல்லிவிட்டுச் சொல்லுங்கள், உதாரணம்: என் வார்த்தைகளில், என் அண்ணன் கேட்காமல் எங்கள் நிலத்தை விற்றார்.",
+    whichClients: "எந்த வாடிக்கையாளர்கள்? அவர்கள் பெயரைச் சொல்லுங்கள், அல்லது \"அனைத்து வாடிக்கையாளர்கள்\", அல்லது \"நாளை வழக்குகள்\".",
+    needUpdate: "என்ன புதுப்பிப்பு? அடுத்த தேதி, நிலை அல்லது இரண்டையும் சொல்லுங்கள், உதாரணம்: அடுத்த தேதி 20 ஜனவரி, வாதம்.",
     noUpdateWaiting: "உங்கள் வழக்கறிஞரின் எந்தப் புதுப்பிப்பும் காத்திருக்கவில்லை.",
     notOnRecord: "இது இன்னும் பதிவில் இல்லை.",
     nothingToRead: "இங்கே படிக்க இன்னும் எதுவும் இல்லை.",
@@ -519,6 +541,8 @@ export const COMMAND_WORDS: Record<Lang, Words> = {
     needStage: "टप्पाही सांगा, जसे युक्तिवाद किंवा साक्ष.",
     needText: "संदेशात काय सांगायचे? नावानंतर बोला.",
     needStory: "काय झाले? \"माझ्या शब्दांत\" म्हणून मग सांगा, जसे: माझ्या शब्दांत, माझ्या भावाने न विचारता आमची जमीन विकली.",
+    whichClients: "कोणते अशील? त्यांची नावे सांगा, किंवा \"सर्व अशील\", किंवा \"उद्याचे केस\".",
+    needUpdate: "काय अपडेट आहे? पुढची तारीख, टप्पा किंवा दोन्ही सांगा, जसे: पुढची तारीख 20 जानेवारी, युक्तिवाद.",
     noUpdateWaiting: "तुमच्या वकिलाचा कोणताही अपडेट वाट पाहत नाही.",
     notOnRecord: "हे अजून नोंदीत नाही.",
     nothingToRead: "इथे अजून वाचण्यासारखे काही नाही.",
@@ -549,6 +573,8 @@ export const COMMAND_WORDS: Record<Lang, Words> = {
     needStage: "దశ కూడా చెప్పండి, ఉదా. వాదనలు లేదా సాక్ష్యం.",
     needText: "సందేశంలో ఏం చెప్పాలి? పేరు తర్వాత చెప్పండి.",
     needStory: "ఏం జరిగింది? \"నా మాటల్లో\" అని చెప్పి తర్వాత చెప్పండి, ఉదాహరణకు: నా మాటల్లో, మా అన్న అడగకుండా మా భూమి అమ్మేశాడు.",
+    whichClients: "ఏ క్లయింట్లు? వారి పేర్లు చెప్పండి, లేదా \"అందరు క్లయింట్లు\", లేదా \"రేపటి కేసులు\".",
+    needUpdate: "అప్‌డేట్ ఏమిటి? తదుపరి తేదీ, దశ లేదా రెండూ చెప్పండి, ఉదాహరణకు: తదుపరి తేదీ 20 జనవరి, వాదనలు.",
     noUpdateWaiting: "మీ లాయర్ నుంచి ఏ అప్‌డేట్ ఎదురుచూస్తూ లేదు.",
     notOnRecord: "ఇది ఇంకా రికార్డులో లేదు.",
     nothingToRead: "ఇక్కడ చదవడానికి ఇంకా ఏమీ లేదు.",
@@ -579,6 +605,8 @@ export const COMMAND_WORDS: Record<Lang, Words> = {
     needStage: "તબક્કો પણ કહો, જેમ કે દલીલ કે પુરાવા.",
     needText: "સંદેશમાં શું કહેવું છે? નામ પછી બોલો.",
     needStory: "શું થયું હતું? \"મારા શબ્દોમાં\" કહીને પછી બોલો, જેમ કે: મારા શબ્દોમાં, મારા ભાઈએ પૂછ્યા વગર અમારી જમીન વેચી દીધી.",
+    whichClients: "કયા અસીલો? તેમનાં નામ બોલો, અથવા \"બધા અસીલ\", અથવા \"આવતીકાલના કેસ\".",
+    needUpdate: "શું અપડેટ છે? આગલી તારીખ, તબક્કો કે બંને બોલો, જેમ કે: આગલી તારીખ 20 જાન્યુઆરી, દલીલો.",
     noUpdateWaiting: "તમારા વકીલનું કોઈ અપડેટ રાહ જોતું નથી.",
     notOnRecord: "આ હજી રેકોર્ડમાં નથી.",
     nothingToRead: "અહીં હજી વાંચવા જેવું કંઈ નથી.",
@@ -609,6 +637,8 @@ export const COMMAND_WORDS: Record<Lang, Words> = {
     needStage: "ಹಂತವನ್ನೂ ಹೇಳಿ, ಉದಾ. ವಾದ ಅಥವಾ ಸಾಕ್ಷ್ಯ.",
     needText: "ಸಂದೇಶದಲ್ಲಿ ಏನು ಹೇಳಬೇಕು? ಹೆಸರಿನ ನಂತರ ಹೇಳಿ.",
     needStory: "ಏನಾಯಿತು? \"ನನ್ನ ಮಾತಿನಲ್ಲಿ\" ಎಂದು ಹೇಳಿ ನಂತರ ಹೇಳಿ, ಉದಾಹರಣೆಗೆ: ನನ್ನ ಮಾತಿನಲ್ಲಿ, ನನ್ನ ಅಣ್ಣ ಕೇಳದೆ ನಮ್ಮ ಜಮೀನು ಮಾರಿದ.",
+    whichClients: "ಯಾವ ಕಕ್ಷಿದಾರರು? ಅವರ ಹೆಸರು ಹೇಳಿ, ಅಥವಾ \"ಎಲ್ಲಾ ಕಕ್ಷಿದಾರರು\", ಅಥವಾ \"ನಾಳೆಯ ಪ್ರಕರಣಗಳು\".",
+    needUpdate: "ಏನು ಅಪ್‌ಡೇಟ್? ಮುಂದಿನ ದಿನಾಂಕ, ಹಂತ ಅಥವಾ ಎರಡನ್ನೂ ಹೇಳಿ, ಉದಾಹರಣೆಗೆ: ಮುಂದಿನ ದಿನಾಂಕ 20 ಜನವರಿ, ವಾದ.",
     noUpdateWaiting: "ನಿಮ್ಮ ವಕೀಲರ ಯಾವುದೇ ಅಪ್‌ಡೇಟ್ ಕಾಯುತ್ತಿಲ್ಲ.",
     notOnRecord: "ಇದು ಇನ್ನೂ ದಾಖಲೆಯಲ್ಲಿ ಇಲ್ಲ.",
     nothingToRead: "ಇಲ್ಲಿ ಓದಲು ಇನ್ನೂ ಏನೂ ಇಲ್ಲ.",
@@ -639,6 +669,8 @@ export const COMMAND_WORDS: Record<Lang, Words> = {
     needStage: "ഘട്ടവും പറയൂ, ഉദാ. വാദം അല്ലെങ്കിൽ തെളിവ്.",
     needText: "സന്ദേശത്തിൽ എന്ത് പറയണം? പേരിന് ശേഷം പറയൂ.",
     needStory: "എന്താണ് സംഭവിച്ചത്? \"എന്റെ വാക്കുകളിൽ\" എന്ന് പറഞ്ഞിട്ട് പറയൂ, ഉദാഹരണം: എന്റെ വാക്കുകളിൽ, എന്റെ ചേട്ടൻ ചോദിക്കാതെ ഞങ്ങളുടെ സ്ഥലം വിറ്റു.",
+    whichClients: "ഏത് കക്ഷികൾ? അവരുടെ പേര് പറയൂ, അല്ലെങ്കിൽ \"എല്ലാ കക്ഷികളും\", അല്ലെങ്കിൽ \"നാളത്തെ കേസുകൾ\".",
+    needUpdate: "എന്താണ് അപ്ഡേറ്റ്? അടുത്ത തീയതി, ഘട്ടം അല്ലെങ്കിൽ രണ്ടും പറയൂ, ഉദാഹരണം: അടുത്ത തീയതി 20 ജനുവരി, വാദം.",
     noUpdateWaiting: "നിങ്ങളുടെ വക്കീലിന്റെ ഒരു അപ്ഡേറ്റും കാത്തിരിക്കുന്നില്ല.",
     notOnRecord: "ഇത് ഇതുവരെ രേഖയിൽ ഇല്ല.",
     nothingToRead: "ഇവിടെ വായിക്കാൻ ഇതുവരെ ഒന്നുമില്ല.",
@@ -669,6 +701,8 @@ export const COMMAND_WORDS: Record<Lang, Words> = {
     needStage: "ਪੜਾਅ ਵੀ ਦੱਸੋ, ਜਿਵੇਂ ਬਹਿਸ ਜਾਂ ਗਵਾਹੀ।",
     needText: "ਸੁਨੇਹੇ ਵਿੱਚ ਕੀ ਕਹਿਣਾ ਹੈ? ਨਾਂ ਤੋਂ ਬਾਅਦ ਬੋਲੋ।",
     needStory: "ਕੀ ਹੋਇਆ ਸੀ? \"ਮੇਰੇ ਸ਼ਬਦਾਂ ਵਿੱਚ\" ਕਹਿ ਕੇ ਫਿਰ ਦੱਸੋ, ਜਿਵੇਂ: ਮੇਰੇ ਸ਼ਬਦਾਂ ਵਿੱਚ, ਮੇਰੇ ਭਰਾ ਨੇ ਬਿਨਾਂ ਪੁੱਛੇ ਸਾਡੀ ਜ਼ਮੀਨ ਵੇਚ ਦਿੱਤੀ।",
+    whichClients: "ਕਿਹੜੇ ਮੁਵੱਕਿਲ? ਉਨ੍ਹਾਂ ਦੇ ਨਾਂ ਦੱਸੋ, ਜਾਂ \"ਸਾਰੇ ਮੁਵੱਕਿਲ\", ਜਾਂ \"ਕੱਲ੍ਹ ਦੇ ਕੇਸ\"।",
+    needUpdate: "ਕੀ ਅੱਪਡੇਟ ਹੈ? ਅਗਲੀ ਤਾਰੀਖ਼, ਪੜਾਅ ਜਾਂ ਦੋਵੇਂ ਦੱਸੋ, ਜਿਵੇਂ: ਅਗਲੀ ਤਾਰੀਖ਼ 20 ਜਨਵਰੀ, ਬਹਿਸ।",
     noUpdateWaiting: "ਤੁਹਾਡੇ ਵਕੀਲ ਦਾ ਕੋਈ ਅਪਡੇਟ ਉਡੀਕ ਵਿੱਚ ਨਹੀਂ ਹੈ।",
     notOnRecord: "ਇਹ ਹਾਲੇ ਰਿਕਾਰਡ ਵਿੱਚ ਨਹੀਂ ਹੈ।",
     nothingToRead: "ਇੱਥੇ ਹਾਲੇ ਪੜ੍ਹਨ ਲਈ ਕੁਝ ਨਹੀਂ ਹੈ।",

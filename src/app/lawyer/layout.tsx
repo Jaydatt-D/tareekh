@@ -17,6 +17,13 @@ export const maxDuration = 60;
 export const metadata: Metadata = { title: { default: "Lawyer console", template: "%s · Tareekh for lawyers" }, robots: { index: false } };
 export const dynamic = "force-dynamic";
 
+/** The groups a case is in, so "tomorrow's cases" or "this week's hearings" names them by voice. */
+function groupsOf(c: { nextDate?: string; disposed: boolean }, tomorrow: string): string[] {
+  if (c.disposed || !c.nextDate) return [];
+  const today = todayIst();
+  return [...(c.nextDate === tomorrow ? ["tomorrow"] : []), ...(c.nextDate >= today && c.nextDate <= addDays(today, 6) ? ["week"] : [])];
+}
+
 export default async function LawyerLayout({ children }: { children: React.ReactNode }) {
   await ensureLawyerDemo().catch(() => undefined);
   const lawyer = await currentLawyer();
@@ -42,7 +49,7 @@ export default async function LawyerLayout({ children }: { children: React.React
         {children}
         <Toaster position="bottom-right" />
       </LawyerShell>
-      <LawyerVoiceActions clients={cases.map((c) => ({ id: c.id, name: c.clientName, title: c.title }))} tomorrow={tomorrowSaid} />
+      <LawyerVoiceActions clients={cases.map((c) => ({ id: c.id, name: c.clientName, title: c.title, tags: groupsOf(c, tomorrow) }))} tomorrow={tomorrowSaid} />
       <PageMic lang="en" />
     </PageActionsProvider>
   );

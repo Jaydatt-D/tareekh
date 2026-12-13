@@ -19,16 +19,22 @@ export function replyFor(d: Decision, ctx: { heard: string; lang: Lang; actions:
     case "language":
       return { ...base, lang: d.lang, say: COMMAND_WORDS[d.lang].okay, do: { id: "set_lang", text: d.lang } };
     case "ask": {
+      // What was gathered so far goes back with the next thing said.
+      const asking = d.chosen ? { asking: d.chosen } : {};
       if (d.missing === "target") {
-        const verb = d.action.say ?? chipPhrase(d.action.id, ctx.lang) ?? d.action.label;
         const options = d.options ?? [];
+        // Several can be named: a name alone finishes the command waiting. One: the command and the name.
+        const verb = d.action.say ?? chipPhrase(d.action.id, ctx.lang) ?? d.action.label;
         return {
           ...base,
-          say: `${w.whichOne} ${options.map((o) => o.name).join(", ")}`.trim(),
-          chips: options.map((o) => ({ label: o.name, say: `${verb} ${o.name}` })),
+          ...asking,
+          say: `${d.action.multi ? w.whichClients : w.whichOne} ${options.map((o) => o.name).join(", ")}`.trim(),
+          chips: options.map((o) => ({ label: o.name, say: d.action.multi ? o.name : `${verb} ${o.name}` })),
         };
       }
-      return { ...base, say: d.missing === "date" ? w.needDate : d.missing === "stage" ? w.needStage : d.action.id === "write_story" ? w.needStory : w.needText };
+      const say =
+        d.missing === "date" ? w.needDate : d.missing === "stage" ? w.needStage : d.missing === "update" ? w.needUpdate : d.action.id === "write_story" ? w.needStory : w.needText;
+      return { ...base, ...asking, say };
     }
     case "confirm":
       return { ...base, say: `${readBack(d.action, d.chosen, ctx.lang)} ${w.confirm}`, do: d.chosen, confirm: true, chips: [{ label: w.yes, say: w.yes }, { label: w.no, say: w.no }] };

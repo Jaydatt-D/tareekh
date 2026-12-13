@@ -9,11 +9,11 @@
 import { useMemo } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { todayIst } from "@/core/speech/format";
-import type { ActionTarget } from "@/core/voice-commands/types";
+import type { ActionTarget, Chosen } from "@/core/voice-commands/types";
 import { partiesOf } from "@/components/voice/app-actions";
 import { usePageActions, type RunnableAction } from "@/components/voice/page-actions";
 
-export type VoiceClient = { id: number; name: string; title: string };
+export type VoiceClient = { id: number; name: string; title: string; tags?: string[] };
 
 async function postJson(url: string, body: unknown): Promise<void> {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -25,6 +25,11 @@ async function postJson(url: string, body: unknown): Promise<void> {
 
 const REMINDER_TEXT = "A reminder from your lawyer about your case.";
 
+/** "Ram, Meena and Sita". */
+function listOf(names: string[]): string {
+  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
 export function LawyerVoiceActions({ clients, tomorrow }: { clients: VoiceClient[]; tomorrow: string }) {
   const router = useRouter();
   const path = usePathname();
@@ -32,15 +37,28 @@ export function LawyerVoiceActions({ clients, tomorrow }: { clients: VoiceClient
   const here = /^\/lawyer\/cases\/(\d+)/.exec(path)?.[1];
 
   const actions = useMemo<RunnableAction[]>(() => {
-    const targets: ActionTarget[] = clients.map((c) => ({ id: String(c.id), name: c.name, aliases: [c.title, ...partiesOf(c.title)].slice(0, 4) }));
+    const targets: ActionTarget[] = clients.map((c) => ({ id: String(c.id), name: c.name, aliases: [c.title, ...partiesOf(c.title)].slice(0, 4), ...(c.tags?.length ? { tags: c.tags } : {}) }));
     const nameOf = (id?: string) => clients.find((c) => String(c.id) === id)?.name ?? "your client";
     const go = (id: string, label: string, href: string): RunnableAction => ({ id, kind: "go", changes: false, label, run: () => router.push(href) });
-    const forClient = { targets, ...(here ? { defaultTarget: here } : {}) };
-    const send = async (id: string | undefined, body: unknown, done: string) => {
-      if (!id) throw new Error("Which client? Say their name.");
-      await postJson(`/api/v1/lawyer/clients/${id}`, body);
+    // One client or several ("Ram and Meena", "all my clients", "tomorrow's cases").
+    const forClients = { targets, multi: true, ...(here ? { defaultTarget: here } : {}) };
+    /** The same change for each client named; what went through and what didn't, said back. */
+    const send = async (c: Chosen, body: unknown, done: (names: string) => string) => {
+      const ids = c.targets?.length ? c.targets : c.target ? [c.target] : [];
+      if (!ids.length) throw new Error("Which client? Say their name.");
+      const sent: string[] = [];
+      const failed: string[] = [];
+      for (const id of ids) {
+        try {
+          await postJson(`/api/v1/lawyer/clients/${id}`, body);
+          sent.push(nameOf(id));
+        } catch (err) {
+          failed.push(`${nameOf(id)} (${err instanceof Error ? err.message : "didn't go through"})`);
+        }
+      }
       router.refresh();
-      return done;
+      if (!sent.length) throw new Error(`Not sent: ${failed.join("; ")}`);
+      return [done(listOf(sent)), failed.length ? `Not sent to ${failed.join("; ")}.` : ""].filter(Boolean).join(" ");
     };
     return [
       go("lawyer_overview", "Overview", "/lawyer"),
@@ -60,14 +78,24 @@ export function LawyerVoiceActions({ clients, tomorrow }: { clients: VoiceClient
         run: (c) => router.push(`/lawyer/cases/${c.target}`),
       },
       {
+        id: "update_cases",
+        kind: "set",
+        changes: true,
+        label: "Update cases",
+        say: "update Ram Prasad and Meena: next date 20 January, arguments",
+        needs: ["target", "update"],
+        ...forClients,
+        run: (c) => send(c, { action: "propose", happenedOn: todayIst(), ...(c.stage ? { stage: c.stage } : {}), ...(c.date ? { nextDate: c.date } : {}) }, (n) => `Sent to ${n} to approve.`),
+      },
+      {
         id: "propose_stage",
         kind: "set",
         changes: true,
         label: "Move case to stage",
         say: "move the case to arguments",
         needs: ["target", "stage"],
-        ...forClient,
-        run: (c) => send(c.target, { action: "propose", happenedOn: todayIst(), stage: c.stage }, `Sent to ${nameOf(c.target)} to approve.`),
+        ...forClients,
+        run: (c) => send(c, { action: "propose", happenedOn: todayIst(), stage: c.stage, ...(c.date ? { nextDate: c.date } : {}) }, (n) => `Sent to ${n} to approve.`),
       },
       {
         id: "propose_next_date",
@@ -76,28 +104,31 @@ export function LawyerVoiceActions({ clients, tomorrow }: { clients: VoiceClient
         label: "Set next date",
         say: "next date is 20 January",
         needs: ["target", "date"],
-        ...forClient,
-        run: (c) => send(c.target, { action: "propose", happenedOn: todayIst(), nextDate: c.date }, `Sent to ${nameOf(c.target)} to approve.`),
+        ...forClients,
+        run: (c) => send(c, { action: "propose", happenedOn: todayIst(), nextDate: c.date, ...(c.stage ? { stage: c.stage } : {}) }, (n) => `Sent to ${n} to approve.`),
       },
       {
         id: "message_client",
         kind: "send",
         changes: true,
         label: "Send a note",
-        say: "message my client",
+        say: "ask Ram Prasad to bring the sale deed",
         needs: ["target", "text"],
-        ...forClient,
-        run: (c) => send(c.target, { action: "message", kind: "note", text: c.text, sendOn: todayIst() }, `Sent to ${nameOf(c.target)}.`),
+        ...forClients,
+        run: (c) => send(c, { action: "message", kind: "note", text: c.text, sendOn: todayIst() }, (n) => `Sent to ${n}.`),
       },
       {
         id: "remind_client",
         kind: "send",
         changes: true,
-        label: "Set a reminder",
-        say: "remind my client on Friday",
+        label: "Send a reminder",
+        say: "send them another reminder",
         needs: ["target", "date"],
-        ...forClient,
-        run: (c) => send(c.target, { action: "message", kind: "reminder", text: c.text ?? REMINDER_TEXT, sendOn: c.date }, `Reminder set for ${nameOf(c.target)}.`),
+        // "Send them another reminder": today, unless a day is said.
+        dateDefault: "today",
+        ...forClients,
+        run: (c) =>
+          send(c, { action: "message", kind: "reminder", text: c.text ?? REMINDER_TEXT, sendOn: c.date }, (n) => (c.date && c.date > todayIst() ? `Reminder set for ${n}.` : `Reminder sent to ${n}.`)),
       },
       // Said on another page: these open the page that has them.
       { ...go("take_next", "Volunteer queue", "/lawyer/volunteer"), answer: "Here is the volunteer queue. Say: accept the next request." },

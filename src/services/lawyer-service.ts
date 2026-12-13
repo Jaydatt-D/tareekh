@@ -51,6 +51,8 @@ const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const SHARE_MINUTES = 30;
 /** Reminders and notes a lawyer may send in a day, across all clients. */
 export const MESSAGES_PER_DAY = 40;
+/** A note or reminder to a client: long enough for a list of documents to bring. */
+export const MESSAGE_MAX = 1000;
 
 const sha = (kind: string, v: string) => crypto.createHash("sha256").update(`tareekh-lawyer-${kind}:${v}`).digest("hex");
 const hoursFromNow = (h: number) => new Date(Date.now() + h * 3600_000).toISOString();
@@ -500,7 +502,7 @@ export const lawyerSide = {
   /** A reminder or note for the client's case page, today or on a later day. */
   async message(lawyerId: string, linkId: number, input: { kind: MessageKind; text: string; sendOn?: string }, now = nowIso()): Promise<LawyerMessage> {
     const link = await ownLink(lawyerId, linkId);
-    const text = input.text.trim().slice(0, 300);
+    const text = input.text.trim().slice(0, MESSAGE_MAX);
     if (!text) throw new AppError("INVALID_INPUT", "Write the message first.");
     const today = todayIst();
     const sendOn = input.sendOn && /^\d{4}-\d{2}-\d{2}$/.test(input.sendOn) && input.sendOn >= today ? input.sendOn : today;

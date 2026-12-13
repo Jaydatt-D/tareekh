@@ -55,6 +55,10 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
   const [said, setSaid] = useState("");
   const [chips, setChips] = useState<CommandChip[]>([]);
   const [pending, setPending] = useState<Chosen | null>(null);
+  // A command still missing something ("which clients?"), finished by the next thing said.
+  const asking = useRef<Chosen | null>(null);
+  // Who the last command was about, for "send them another reminder".
+  const lastTargets = useRef<string[]>([]);
   const [typed, setTyped] = useState("");
   const mode = useRef<CaptureMode | null>(null);
   const capture = useRef<Capture | null>(null);
@@ -69,6 +73,7 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPending(null);
+    asking.current = null;
   }, [path]);
 
   const say = useCallback(async (text: string, url?: string | null, inLang: Lang = replyLang.current) => {
@@ -120,6 +125,8 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
       form.set("page", path);
       form.set("actions", JSON.stringify(describe(actions)));
       if (pending) form.set("pending", JSON.stringify(pending));
+      else if (asking.current) form.set("asking", JSON.stringify(asking.current));
+      if (lastTargets.current.length) form.set("context", JSON.stringify(lastTargets.current));
       if (input.text) form.set("text", input.text);
       else if (input.wav) form.set("audio", input.wav, "command.wav");
       let reply: CommandReply;
@@ -134,6 +141,9 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
       }
       replyLang.current = reply.lang;
       setShownLang(reply.lang);
+      asking.current = reply.asking ?? null;
+      const about = reply.do?.targets?.length ? reply.do.targets : reply.do?.target ? [reply.do.target] : reply.asking?.targets ?? [];
+      if (about.length) lastTargets.current = about;
       setHeard(reply.heard);
       setChips(reply.chips ?? []);
       if (reply.confirm && reply.do) {

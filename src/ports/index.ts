@@ -94,10 +94,18 @@ export type CommandPickInput = {
   transcript: string;
   lang: Lang;
   today: string;
-  actions: { id: string; label: string; needs?: string[]; targets?: { id: string; name: string }[] }[];
+  actions: { id: string; label: string; needs?: string[]; multi?: boolean; targets?: { id: string; name: string }[] }[];
 };
 /** The model's pick: an action id from the list (or null), and what it applies to. */
-export type CommandPick = { action: string | null; target: string | null; date: string | null; stage: string | null; text: string | null };
+export type CommandPick = {
+  action: string | null;
+  target: string | null;
+  /** Every target named, for an action that takes several. */
+  targets?: string[] | null;
+  date: string | null;
+  stage: string | null;
+  text: string | null;
+};
 
 export interface CourtDataProvider {
   id: string;

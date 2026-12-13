@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { LANG_CODES } from "@/core/domain/types";
-import { dateIn, dictated, matchCommand, messageText, readBack, startsDictation, type Decision } from "@/core/voice-commands/match";
+import { dateIn, dictated, matchCommand, messageText, proceed, readBack, startsDictation, targetsNamed, type Decision } from "@/core/voice-commands/match";
 import { replyFor } from "@/core/voice-commands/reply";
 import type { PageAction } from "@/core/voice-commands/types";
 import { COMMAND_WORDS, PHRASES } from "@/core/voice-commands/words";
@@ -188,7 +188,7 @@ describe("a lawyer's commands, each read back before it happens", () => {
   });
 
   it("a reminder on a weekday, with what to say", () => {
-    expect(pick("Remind Meena on Friday to bring the Aadhaar card", LAWYER)).toMatchObject({ type: "confirm", chosen: { id: "remind_client", target: "3", date: "2026-12-18", text: "bring the Aadhaar card" } });
+    expect(pick("Remind Meena on Friday to bring the Aadhaar card", LAWYER)).toMatchObject({ type: "confirm", chosen: { id: "remind_client", target: "3", date: "2026-12-18", text: "Please bring the Aadhaar card" } });
   });
 
   it("a day in a reminder is not a question about tomorrow's hearings", () => {
@@ -339,6 +339,117 @@ describe("the case page's other tabs, what it is about, the lawyer's updates and
       for (const id of ["open_file", "open_rules", "open_sources", "read_about", "read_why", "accept_update", "decline_update", "write_story"]) expect(PHRASES[id][lang]?.length, `${lang} ${id}`).toBeGreaterThan(0);
       expect(COMMAND_WORDS[lang].needStory.length).toBeGreaterThan(10);
       expect(COMMAND_WORDS[lang].noUpdateWaiting.length).toBeGreaterThan(10);
+    }
+  });
+});
+
+describe("a lawyer's longer commands: several clients, groups, 'them', and what to send", () => {
+  const clients = [
+    { id: "3", name: "Meena Devi", aliases: ["Meena Devi vs Rakesh Kumar"], tags: ["week"] },
+    { id: "1", name: "Ram Prasad", aliases: ["Ram Prasad vs Shyam Lal"], tags: ["tomorrow", "week"] },
+    { id: "5", name: "Sita Kumari", aliases: ["Sita Kumari vs State"], tags: ["tomorrow", "week"] },
+  ];
+  const many = { targets: clients, multi: true };
+  const LAWYER: PageAction[] = [
+    act("update_cases", "set", { changes: true, label: "Update cases", needs: ["target", "update"], ...many }),
+    act("propose_stage", "set", { changes: true, label: "Send for approval: stage", needs: ["target", "stage"], ...many }),
+    act("propose_next_date", "set", { changes: true, label: "Send for approval: next date", needs: ["target", "date"], ...many }),
+    act("message_client", "send", { changes: true, label: "Send a note", needs: ["target", "text"], ...many }),
+    act("remind_client", "send", { changes: true, label: "Send a reminder", needs: ["target", "date"], dateDefault: "today", ...many }),
+    act("open_client", "open", { targets: clients, needs: ["target"] }),
+    act("show_tomorrow", "read", { answer: "Two hearings tomorrow." }),
+    act("lawyer_requests"),
+  ];
+  const say = (text: string, context?: string[]) => matchCommand({ text, actions: LAWYER, today: TODAY, context });
+  const ids = (text: string) => targetsNamed(clients, text).map((t) => t.id);
+
+  it("names several clients, a group, or all of them", () => {
+    expect(ids("Ram Prasad and Meena Devi")).toEqual(["1", "3"]);
+    expect(ids("tomorrow's cases")).toEqual(["1", "5"]);
+    expect(ids("kal ki sunwai wale clients")).toEqual(["1", "5"]);
+    expect(ids("this week's hearings")).toEqual(["3", "1", "5"]);
+    expect(ids("all my clients")).toEqual(["3", "1", "5"]);
+    expect(ids("सभी क्लाइंट को")).toEqual(["3", "1", "5"]);
+    expect(ids("sabhi clients ko")).toEqual(["3", "1", "5"]);
+  });
+
+  it("'all' about the documents is not all the clients", () => {
+    expect(ids("tell Meena to bring all the documents")).toEqual(["3"]);
+    expect(ids("Meena ko bolo saare documents le aaye")).toEqual(["3"]);
+  });
+
+  it("'take the following cases and update them', all in one go", () => {
+    const d = say("Take the following cases and update them: Ram Prasad and Meena Devi, next date 20 January, arguments");
+    expect(d).toMatchObject({ type: "confirm", chosen: { id: "update_cases", targets: ["1", "3"], date: "2027-01-20", stage: "arguments" } });
+    if (d.type !== "confirm") throw new Error();
+    expect(readBack(d.action, d.chosen, "en")).toBe("Update cases: Ram Prasad and Meena Devi, 20 January 2027, Arguments.");
+  });
+
+  it("…or a bit at a time: which clients, then what", () => {
+    const first = say("take the following cases and update them");
+    expect(first).toMatchObject({ type: "ask", missing: "target" });
+    expect(replyFor(first, { heard: "", lang: "en", actions: LAWYER, via: "rules" }).say).toMatch(/^Which clients\? .*Meena Devi, Ram Prasad, Sita Kumari$/);
+    if (first.type !== "ask") throw new Error();
+    const second = proceed(first.chosen!, "Ram Prasad and Sita", LAWYER, TODAY);
+    expect(second).toMatchObject({ type: "ask", missing: "update", chosen: { targets: ["1", "5"] } });
+    if (second?.type !== "ask") throw new Error();
+    expect(replyFor(second, { heard: "", lang: "en", actions: LAWYER, via: "rules" }).say).toMatch(/^What is the update\?/);
+    expect(proceed(second.chosen!, "stage is evidence", LAWYER, TODAY)).toMatchObject({ type: "confirm", chosen: { id: "update_cases", targets: ["1", "5"], stage: "evidence" } });
+    // Saying nothing that helps: not taken as the answer.
+    expect(proceed(second.chosen!, "hmm", LAWYER, TODAY)).toBeUndefined();
+  });
+
+  it("'send them another reminder for this case': the client just spoken about, today", () => {
+    expect(say("send them another reminder for this case", ["3"])).toMatchObject({ type: "confirm", chosen: { id: "remind_client", target: "3", date: TODAY } });
+    expect(say("send them another reminder", ["1", "5"])).toMatchObject({ type: "confirm", chosen: { id: "remind_client", targets: ["1", "5"], date: TODAY } });
+    // Nobody spoken about yet: asks who.
+    expect(say("send them another reminder")).toMatchObject({ type: "ask", missing: "target" });
+    // With nothing to say, the page's own reminder words are used.
+    const d = say("send them another reminder", ["3"]);
+    expect(d.type === "confirm" && d.chosen.text).toBeFalsy();
+  });
+
+  it("a reminder to tomorrow's cases", () => {
+    expect(say("send another reminder to tomorrow's cases")).toMatchObject({ type: "confirm", chosen: { id: "remind_client", targets: ["1", "5"] } });
+  });
+
+  it("'ask them to submit the following documents': the whole list, said to the client", () => {
+    const text = "Ask them to submit the following documents: sale deed, Aadhaar card and the last tax receipt";
+    expect(say(text, ["1"])).toMatchObject({ type: "confirm", chosen: { id: "message_client", target: "1", text: "Please submit the following documents: sale deed, Aadhaar card and the last tax receipt" } });
+    expect(messageText("Ask Meena Devi to submit the following documents: sale deed and the tax receipt", clients[0])).toBe("Please submit the following documents: sale deed and the tax receipt");
+  });
+
+  it("a message to several, word for word after 'that'", () => {
+    expect(say("message all my clients that the court is closed on Monday because of the strike")).toMatchObject({
+      type: "confirm",
+      chosen: { id: "message_client", targets: ["3", "1", "5"], text: "the court is closed on Monday because of the strike" },
+    });
+    expect(say("tell Ram Prasad and Sita that the hearing has moved to Wednesday")).toMatchObject({ chosen: { targets: ["1", "5"], text: "the hearing has moved to Wednesday" } });
+    expect(say("Meena ko bolo ki sale deed le kar aaye")).toMatchObject({ chosen: { id: "message_client", target: "3", text: "sale deed le kar aaye" } });
+  });
+
+  it("several next dates and stages at once", () => {
+    expect(say("next date for Ram Prasad and Meena is 20 January")).toMatchObject({ chosen: { id: "propose_next_date", targets: ["1", "3"], date: "2027-01-20" } });
+    expect(say("move tomorrow's cases to arguments")).toMatchObject({ chosen: { id: "propose_stage", targets: ["1", "5"], stage: "arguments" } });
+  });
+
+  it("Hindi: a reminder to all, tomorrow, with nothing else to say", () => {
+    const d = say("sabhi clients ko kal yaad dilao");
+    expect(d).toMatchObject({ type: "confirm", chosen: { id: "remind_client", targets: ["3", "1", "5"], date: "2026-12-13" } });
+    expect(d.type === "confirm" && d.chosen.text).toBeFalsy();
+  });
+
+  it("the read-back names everyone, in the language of the reply", () => {
+    const d = say("message Ram Prasad and Meena Devi: bring the receipts");
+    if (d.type !== "confirm") throw new Error();
+    expect(readBack(d.action, d.chosen, "en")).toContain("Ram Prasad and Meena Devi");
+    expect(readBack(d.action, d.chosen, "hi")).toContain("Ram Prasad और Meena Devi");
+  });
+
+  it("the new words exist in every language", () => {
+    for (const lang of LANG_CODES) {
+      expect(COMMAND_WORDS[lang].whichClients, lang).toBeTruthy();
+      expect(COMMAND_WORDS[lang].needUpdate, lang).toBeTruthy();
     }
   });
 });
