@@ -831,7 +831,8 @@ export function InviteButton({ id, name }: { id: string; name?: string }) {
 export function RemindButton({ linkId, name }: { linkId: number; name: string }) {
   const { busy, call } = useCall();
   const [done, setDone] = useState(false);
-  // "Reminded" for a moment, then "Remind" again: a lawyer may remind once more later.
+  // "Reminded" for a moment, then "Remind" again. It can be pressed again at
+  // any time, the same day too: only the moment it is sending waits.
   useEffect(() => {
     if (!done) return;
     const t = window.setTimeout(() => setDone(false), 4000);
@@ -840,8 +841,9 @@ export function RemindButton({ linkId, name }: { linkId: number; name: string })
   return (
     <button
       type="button"
-      disabled={busy || done}
+      disabled={busy}
       onClick={async () => {
+        setDone(false);
         const ok = await call(`/api/v1/lawyer/clients/${linkId}`, { action: "message", kind: "reminder", text: "Your lawyer sent an update about your case. Please open Tareekh and say yes or no to it." }, `Reminder sent to ${name}`);
         if (ok) setDone(true);
       }}

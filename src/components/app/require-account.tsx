@@ -6,6 +6,7 @@ import { unstable_rethrow } from "next/navigation";
 import type { Lang } from "@/core/domain/types";
 import { currentUser, type User } from "@/services/accounts";
 import { SignIn } from "@/components/app/sign-in";
+import { demoPersonLogin } from "@/services/judge-demo";
 
 /** The signed-in person on a page, or null (also outside a request, in a test). */
 export async function pageUser(): Promise<User | null> {
@@ -18,6 +19,6 @@ export async function pageUser(): Promise<User | null> {
 }
 
 export async function RequireAccount({ children, lang }: { children: React.ReactNode; lang?: Lang }) {
-  if (!(await pageUser())) return <SignIn lang={lang} />;
+  if (!(await pageUser())) return <SignIn lang={lang} demo={await demoPersonLogin()} />;
   return <>{children}</>;
 }

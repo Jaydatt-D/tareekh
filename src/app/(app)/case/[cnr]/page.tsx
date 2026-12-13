@@ -12,6 +12,7 @@ import { myCase, summaryFor } from "@/services/my-case";
 import { ownerOfUser } from "@/services/accounts";
 import { pageUser } from "@/components/app/require-account";
 import { SignIn } from "@/components/app/sign-in";
+import { demoPersonLogin } from "@/services/judge-demo";
 import { CaseWorkspace } from "@/components/app/case-workspace";
 import { ListenButton, RemindForm } from "@/components/app/case-actions";
 import { TelegramLink } from "@/components/app/telegram-link";
@@ -49,7 +50,7 @@ export default async function CasePage({ params, searchParams }: Props) {
   // The staff view lives in the console now (/console/case/…): old links go there.
   if (staff && !inConsole) redirect(`/console/case/${cnr}${isLang(langParam) ? `?lang=${langParam}` : ""}`);
   const user = staff ? null : await pageUser();
-  if (!staff && !user) return <SignIn lang={isLang(langParam) ? langParam : undefined} />;
+  if (!staff && !user) return <SignIn lang={isLang(langParam) ? langParam : undefined} demo={await demoPersonLogin()} />;
   const res = await myCase(user ? ownerOfUser(user) : undefined, cnr);
   if (!res) notFound();
   const card = await caseCard(res.base, lang, { outdated: res.outdated, diary: res.entries });
