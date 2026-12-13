@@ -10,6 +10,7 @@ import { ui } from "@/core/i18n/ui";
 import { LANGS } from "@/core/i18n/languages";
 import type { Lang } from "@/core/domain/types";
 import { cn } from "@/lib/utils";
+import { PageMicSlot } from "@/components/voice/page-mic";
 
 const WAY_ICONS = [Phone, Building2, Video];
 
@@ -44,7 +45,7 @@ export function HelpView({ lang }: { lang: Lang }) {
       </div>
 
       <p className="label">{x.eyebrow}</p>
-      <h1 className="mt-3 display text-[3rem] leading-[0.95] text-ink sm:text-[4.5rem] lg:text-[5.25rem]">{w.title}</h1>
+      <div className="mt-3 flex items-center gap-3"><h1 className="min-w-0 display text-[3rem] leading-[0.95] text-ink sm:text-[4.5rem] lg:text-[5.25rem]">{w.title}</h1><PageMicSlot /></div>
       <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink2 sm:text-lg">{w.lead}</p>
 
       <div className="mt-8 grid items-start gap-6 sm:mt-10 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-8">

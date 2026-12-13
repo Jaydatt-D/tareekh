@@ -25,6 +25,7 @@ import { aboutCase } from "@/core/grounding/case-about";
 import { composeAdvice } from "@/core/grounding/templates";
 import { ADVICE } from "@/core/i18n/advice-words";
 import { caseStories } from "@/platform/repositories/case-stories";
+import { PageMicSlot } from "@/components/voice/page-mic";
 
 // A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
 export const maxDuration = 60;
@@ -106,7 +107,7 @@ export default async function CasePage({ params, searchParams }: Props) {
       <header className="page-rise mt-7 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
         <div className="min-w-0">
           <p className="label tnum [overflow-wrap:anywhere]">{meta}</p>
-          <h1 className="display mt-2 text-[2.6rem] leading-[1] text-ink [overflow-wrap:anywhere] sm:text-[4rem]">{card.title}</h1>
+          <div className="mt-2 flex items-center gap-3"><h1 className="min-w-0 display text-[2.6rem] leading-[1] text-ink [overflow-wrap:anywhere] sm:text-[4rem]">{card.title}</h1><PageMicSlot /></div>
           {parties && <p className="mt-3 text-[1rem] text-ink2 [overflow-wrap:anywhere]">{parties}</p>}
         </div>
         <dl className="tnum grid w-full grid-cols-3 divide-x divide-rule rounded-2xl border bg-sheet sm:w-auto sm:shrink-0">
