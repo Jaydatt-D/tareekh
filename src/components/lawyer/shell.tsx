@@ -16,6 +16,7 @@ import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, C
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { TOPBAR_ID, TOPCRUMB_ID } from "@/components/console/topbar";
 import { cn } from "@/lib/utils";
+import { PageMicSlot } from "@/components/voice/page-mic";
 
 const NAV = [
   { href: "/lawyer", label: "Overview", icon: Gauge },
@@ -162,6 +163,7 @@ function Crumbs() {
         )}
       </nav>
       <div id={TOPBAR_ID} className="ml-auto flex min-w-0 items-center justify-end gap-2" />
+      <PageMicSlot />
     </div>
   );
 }
@@ -274,6 +276,7 @@ export function LawyerShell({ name, enrolment, waiting, clients, children }: { n
           <button type="button" onClick={() => setPalette(true)} aria-label="Find a client" className="ml-auto grid size-11 place-items-center rounded-lg hover:bg-ink/5">
             <Search className="size-5" aria-hidden />
           </button>
+          <PageMicSlot />
         </div>
         <Crumbs />
         <main className="@container/main mx-auto w-full max-w-[90rem] px-4 py-6 sm:px-6 sm:py-8 xl:px-10">{children}</main>

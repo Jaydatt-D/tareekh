@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CNR_WORDS } from "@/core/i18n/cnr-words";
+import { PageMicSlot } from "@/components/voice/page-mic";
 
 type Fields = { cnr?: string; petitioner?: string; respondent?: string; court?: string; district?: string; nextDate?: string; family?: CaseFamily; stage?: StageCode };
 const FAMILIES: CaseFamily[] = ["civil", "criminal", "cheque", "family", "motor", "other"];
@@ -137,7 +138,7 @@ export function AddCase({ lang: given }: { lang?: Lang }) {
         <span aria-hidden>/</span>
         <span className="text-ink">{m.addTitle}</span>
       </nav>
-      <h1 className="display mt-4 text-[2.75rem] leading-none text-ink sm:text-[3.5rem]">{m.addTitle}</h1>
+      <div className="mt-4 flex items-center gap-3"><h1 className="min-w-0 display text-[2.75rem] leading-none text-ink sm:text-[3.5rem]">{m.addTitle}</h1><PageMicSlot /></div>
       <p className="mt-3 max-w-[60ch] text-[1rem] leading-relaxed text-ink2">{m.addHint}</p>
 
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-8">

@@ -8,6 +8,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Button } from "@/components/ui/button";
 import { LANG_CODES } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
+import { PageMicSlot } from "@/components/voice/page-mic";
 
 export const metadata: Metadata = { title: "How it works" };
 
@@ -73,6 +74,7 @@ export default function HowItWorks() {
             <Link href="/" className="press inline-flex h-10 items-center gap-2 rounded-full bg-forest px-4 text-sm font-semibold text-on-forest hover:bg-forest/90">
               <Mic className="size-4" aria-hidden /> Ask now
             </Link>
+            <PageMicSlot />
           </div>
           <h1 id="top" className="display mt-4 max-w-4xl text-[3rem] leading-[0.98] text-ink sm:text-[4.5rem] lg:text-[5.5rem]">
             Ask by voice.{" "}

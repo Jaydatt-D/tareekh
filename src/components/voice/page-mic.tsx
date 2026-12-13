@@ -4,8 +4,13 @@
 // operator console). Say a command, or type it: it goes to /api/v1/command
 // with this page's actions, and the page runs what comes back. A change is
 // read back first and runs only after a spoken or tapped yes.
+//
+// It sits beside the page's heading (a PageMicSlot there), with its panel
+// opening below it. Where a page has no slot, or the heading has scrolled out
+// of sight, it floats at the bottom corner instead, so it is always in reach.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { LoaderCircle, Mic, Square, X } from "lucide-react";
 import type { Lang } from "@/core/domain/types";
@@ -18,6 +23,67 @@ import { describe, usePageActionList, type RunnableAction } from "@/components/v
 import { cn } from "@/lib/utils";
 
 type Phase = "idle" | "listening" | "thinking" | "speaking";
+
+// The slots on screen, each added once React has hydrated it: the mic is
+// never put into a part of the page React has not taken over yet (that
+// would make React throw the server's page away and build it again).
+const slots = new Set<HTMLElement>();
+const slotListeners = new Set<() => void>();
+const slotsChanged = () => slotListeners.forEach((f) => f());
+
+/** Where the page mic sits on a page: beside its heading, or in its top bar. */
+export function PageMicSlot({ className }: { className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    slots.add(el);
+    slotsChanged();
+    return () => {
+      slots.delete(el);
+      slotsChanged();
+    };
+  }, []);
+  return <span ref={ref} data-page-mic-slot className={cn("inline-flex shrink-0", className)} />;
+}
+
+/** The page's slot for the mic while it is on screen; null when there is none or it has scrolled away. */
+function usePageMicSlot(): HTMLElement | null {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    let current: HTMLElement | null = null;
+    let inView = true;
+    let watch: IntersectionObserver | undefined;
+    const pick = () => {
+      // Phones and laptops may each have one (a top bar shown only on one): the visible one.
+      const found = [...slots].find((el) => el.isConnected && el.getClientRects().length > 0) ?? null;
+      if (found !== current) {
+        watch?.disconnect();
+        watch = undefined;
+        current = found;
+        inView = true;
+        if (found) {
+          watch = new IntersectionObserver(([entry]) => {
+            inView = entry.isIntersecting;
+            setSlot(inView ? current : null);
+          });
+          watch.observe(found);
+        }
+      }
+      setSlot(current && inView ? current : null);
+    };
+    const first = requestAnimationFrame(pick);
+    slotListeners.add(pick);
+    window.addEventListener("resize", pick);
+    return () => {
+      cancelAnimationFrame(first);
+      slotListeners.delete(pick);
+      watch?.disconnect();
+      window.removeEventListener("resize", pick);
+    };
+  }, []);
+  return slot;
+}
 
 /** The page's words in reading order, for "read this page". */
 function pageText(): string {
@@ -49,6 +115,9 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
   const actionsNow = usePageActionList();
   const w = COMMAND_WORDS[lang];
   const [open, setOpen] = useState(false);
+  const slot = usePageMicSlot();
+  // The panel opens below the mic when it sits in the page's heading.
+  const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [level, setLevel] = useState(0);
   const [heard, setHeard] = useState("");
@@ -245,8 +314,39 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
   if (hideOn.includes(path)) return null;
 
   const busy = phase === "listening" || phase === "speaking";
+  const docked = slot !== null;
+  const button = (
+    <button
+      type="button"
+      lang={lang}
+      onClick={(e) => {
+        unlockAudio();
+        const r = e.currentTarget.getBoundingClientRect();
+        setAnchor(docked ? { top: Math.round(r.bottom + 8), right: Math.max(16, Math.round(window.innerWidth - r.right)) } : null);
+        setOpen(true);
+        if (busy) stopAll();
+        else if (phase !== "thinking") void listen();
+      }}
+      aria-label={busy ? w.close : w.speak}
+      aria-pressed={phase === "listening"}
+      className={cn(
+        "press pointer-events-auto relative grid place-items-center rounded-full bg-ink text-paper transition-transform hover:bg-ink/90",
+        docked ? "size-11" : "size-14 shadow-float",
+        phase === "listening" && "scale-105",
+      )}
+    >
+      {phase === "listening" && <span className="absolute inset-0 rounded-full bg-ink/30" style={{ transform: `scale(${1 + Math.min(level, 1) * 0.5})` }} aria-hidden />}
+      {phase === "thinking" ? <LoaderCircle className={cn("relative animate-spin", docked ? "size-5" : "size-6")} aria-hidden /> : busy ? <Square className="relative size-5" aria-hidden /> : <Mic className={cn("relative", docked ? "size-5" : "size-6")} aria-hidden />}
+    </button>
+  );
   return (
-    <div lang={lang} className="pointer-events-none fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] z-40 flex flex-col items-end gap-3 lg:right-6 lg:bottom-6">
+    <>
+    {slot && createPortal(button, slot)}
+    <div
+      lang={lang}
+      className={cn("pointer-events-none fixed z-40 flex flex-col items-end gap-3", !anchor && "right-4 bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] lg:right-6 lg:bottom-6")}
+      style={anchor ? { top: anchor.top, right: anchor.right } : undefined}
+    >
       {open && (
         <section aria-label={w.speak} className="pop pointer-events-auto w-[min(24rem,calc(100vw-2rem))] rounded-2xl border bg-sheet p-4 shadow-float">
           <div className="flex items-start justify-between gap-3">
@@ -309,24 +409,8 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
           </form>
         </section>
       )}
-      <button
-        type="button"
-        onClick={() => {
-          unlockAudio();
-          setOpen(true);
-          if (busy) stopAll();
-          else if (phase !== "thinking") void listen();
-        }}
-        aria-label={busy ? w.close : w.speak}
-        aria-pressed={phase === "listening"}
-        className={cn(
-          "press pointer-events-auto relative grid size-14 place-items-center rounded-full bg-ink text-paper shadow-float transition-transform hover:bg-ink/90",
-          phase === "listening" && "scale-105",
-        )}
-      >
-        {phase === "listening" && <span className="absolute inset-0 rounded-full bg-ink/30" style={{ transform: `scale(${1 + Math.min(level, 1) * 0.5})` }} aria-hidden />}
-        {phase === "thinking" ? <LoaderCircle className="relative size-6 animate-spin" aria-hidden /> : busy ? <Square className="relative size-5" aria-hidden /> : <Mic className="relative size-6" aria-hidden />}
-      </button>
+      {!slot && button}
     </div>
+    </>
   );
 }

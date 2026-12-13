@@ -31,6 +31,7 @@ import { datePassed, forgetCase, keepCases, recentCases, type RecentCase } from 
 import { ACCOUNT_WORDS } from "@/core/i18n/account-words";
 import { signOut } from "@/components/app/me";
 import { MyCasesVoiceActions } from "@/components/voice/app-actions";
+import { PageMicSlot } from "@/components/voice/page-mic";
 
 type Detail = {
   step: number;
@@ -168,7 +169,7 @@ export function MyCases() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="label tnum h-4">{list && list.length > 0 ? cw.counts(active.length, closed.length) : ""}</p>
-          <h1 className="display mt-2 text-[2.75rem] leading-none text-ink sm:text-[3.5rem]">{l.myCases}</h1>
+          <div className="mt-2 flex items-center gap-3"><h1 className="min-w-0 display text-[2.75rem] leading-none text-ink sm:text-[3.5rem]">{l.myCases}</h1><PageMicSlot /></div>
           {list && list.length > 0 && <p className="mt-2.5 max-w-2xl text-[0.95rem] text-ink2">{cw.saved}</p>}
           <p role="status" className="mt-1 flex h-5 items-center gap-1.5 text-sm text-ink2">
             {list && syncing && (
