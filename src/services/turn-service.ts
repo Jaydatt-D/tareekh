@@ -31,6 +31,8 @@ import { asksSomething, datesIn, draftFromWords, resolveDate, soundsLikeUpdate, 
 import { ADD_WORDS } from "@/core/i18n/add-words";
 import { ABOUT_WORDS } from "@/core/i18n/about-words";
 import { VOLUNTEER_WORDS } from "@/core/i18n/volunteer-words";
+import { YOUR_LAWYER_WORDS } from "@/core/i18n/your-lawyer-words";
+import { clientSide } from "@/services/lawyer-service";
 import { caseStories } from "@/platform/repositories/case-stories";
 import { asksLawyerNews } from "@/core/voice-commands/global-words";
 import { lawyerNews } from "@/services/lawyer-news";
@@ -736,7 +738,17 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       const res = await lookup(decision.cnr);
       if (!res) return say("no_case", TALK[session.lang].noCase, true, { followUps: startChips(session.lang) });
       providers.compose = "templates";
-      return say("fact", composeFact(res.record, decision.fact, session.lang), false, {
+      // "Who is my lawyer?": the lawyer they linked in Tareekh comes first;
+      // the court record's list only when it names someone.
+      let said = composeFact(res.record, decision.fact, session.lang);
+      if (decision.fact === "lawyer") {
+        const mine = await linkedLawyers(session.id, decision.cnr);
+        if (mine) {
+          const listed = advocatesOf(res.record, phraseLang(session.lang)).length > 0;
+          said = YOUR_LAWYER_WORDS[session.lang].yours(mine) + (listed ? ` ${said}` : "");
+        }
+      }
+      return say("fact", said, false, {
         card: await cardFor(res),
         followUps: openChips(session.lang).filter((c) => c.key !== decision.fact),
         groundedBy: "template",
@@ -1250,6 +1262,14 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
  * have looked up, so "my case" can be matched. These are the only case facts
  * it may use, and the Fact Guard checks its words against them.
  */
+/** The lawyers linked to one of the person's own cases in Tareekh, by name. */
+async function linkedLawyers(owner: string, cnr: string): Promise<string | undefined> {
+  if (!(await caseFile.get(owner, cnr).catch(() => undefined))) return undefined;
+  const links = await clientSide.lawyers(cnr).catch(() => []);
+  const names = [...new Set(links.map((l) => l.lawyerName).filter(Boolean))];
+  return names.length ? names.join(", ") : undefined;
+}
+
 async function openCaseFacts(session: Session): Promise<{ key: string; spoken: string }[] | undefined> {
   const paper = paperFacts(session);
   if (!session.lastCnr) {
@@ -1281,6 +1301,8 @@ async function openCaseFacts(session: Session): Promise<{ key: string; spoken: s
     // Earlier orders (the latest is in the ledger), newest first.
     const orders = r.orders.slice(0, -1).slice(-6).reverse().map((o) => `${shortDate(o.date, pl)}${o.kind === "final" ? " (final)" : ""}${o.text ? `: ${o.text.slice(0, 300)}` : ""}`);
     if (orders.length) facts.push({ key: "earlier_orders", spoken: orders.join(" | ") });
+    const mine = await linkedLawyers(session.id, session.lastCnr);
+    if (mine) facts.push({ key: "their_lawyer (linked in Tareekh; this is the lawyer they mean by 'my lawyer')", spoken: mine });
     const story = await caseStories.get(session.id, session.lastCnr).catch(() => undefined);
     if (story?.trim()) facts.push({ key: "their_own_words", spoken: story.trim().slice(0, 600) });
   }
