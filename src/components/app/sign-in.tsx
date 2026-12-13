@@ -12,10 +12,11 @@ import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { BrandMark } from "@/components/app/brand";
 import { forgetKeptPages } from "@/components/app/me";
+import { JudgeLogins } from "@/components/app/judge-logins";
 
 type State = { kind: "idle" | "busy" | "ask_create" } | { kind: "error"; message: string };
 
-export function SignIn({ lang: given }: { lang?: Lang }) {
+export function SignIn({ lang: given, demo }: { lang?: Lang; demo?: { id: string; name: string } }) {
   const [lang, setLang] = useState<Lang>(given ?? "hi");
   const [id, setId] = useState("");
   const [name, setName] = useState("");
@@ -149,6 +150,19 @@ export function SignIn({ lang: given }: { lang?: Lang }) {
             </button>
           )}
         </form>
+        {demo && (
+          <JudgeLogins
+            rows={[
+              { label: w.idLabel, value: demo.id },
+              { label: w.nameLabel, value: demo.name },
+            ]}
+            onFill={() => {
+              setId(demo.id);
+              setName(demo.name);
+              setState({ kind: "idle" });
+            }}
+          />
+        )}
       </div>
     </div>
   );
