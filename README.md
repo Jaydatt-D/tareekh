@@ -48,7 +48,7 @@ The same as a [PNG](docs/img/architecture.png) and in the [architecture PDF](doc
  Web app (mic, camera)      Telegram (voice notes, photos)
                   \                  /
                    └── Turn Service ─┘
-   speech-to-text ladder → understand (rules ∥ language model) → dialogue policy
+   speech-to-text ladder → understand (rules; a model only if they can't tell) → dialogue policy
    → Case Resolver → case data ladder → Fact Ledger → compose
    → Fact Guard + Advice Firewall → text-to-speech ladder → turn log
                                │

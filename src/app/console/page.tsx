@@ -345,7 +345,7 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Card title="What is serving each step" aside={<Link href="/console/system" className="text-[0.8125rem] font-semibold text-forest hover:underline">Full ladder</Link>}>
+        <Card title="What is serving each step" aside={<Link href="/console/system" className="text-[0.8125rem] font-semibold text-forest hover:underline">All fallbacks</Link>}>
           <ul className="space-y-3">
             {STEPS.map(({ cap, label }) => {
               const list = ladder[cap] ?? [];
@@ -354,28 +354,37 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
               return (
                 <li key={cap} className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-3">
                   <span className="label text-[0.625rem]">{label}</span>
-                  <ol className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    {list.slice(0, 4).map((p, i) => (
-                      <li key={p.id} className="flex items-center gap-1.5">
-                        {i > 0 && (
-                          <span className="text-[0.75rem] text-ink2" aria-hidden>
-                            ›
-                          </span>
+                  {/* One serves. The ones after it are backups, each tried only if the ones before it fail; they never run together. */}
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    {active && (
+                      <span
+                        className={cn(
+                          "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[0.75rem] font-medium whitespace-nowrap",
+                          STAND_IN.has(active.id) && cap === "messaging" ? "border border-marigold bg-marigold-soft text-ink" : "bg-forest text-on-forest",
                         )}
-                        <span
-                          className={cn(
-                            "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[0.75rem] font-medium whitespace-nowrap",
-                            i === at ? (STAND_IN.has(p.id) && cap === "messaging" ? "border border-marigold bg-marigold-soft text-ink" : "bg-forest text-on-forest") : "border border-dashed border-rule text-ink2",
-                          )}
-                          title={i === at ? "Serving now" : p.state === "key_not_set" ? "Key not set" : "Standby"}
-                        >
-                          {i === at && <span className="live-dot size-1.5 rounded-full bg-marigold text-marigold" aria-hidden />}
-                          {p.label}
-                          {i === at && <span className="sr-only"> (serving now)</span>}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
+                        title="Serving now"
+                      >
+                        <span className="live-dot size-1.5 rounded-full bg-marigold text-marigold" aria-hidden />
+                        {active.label}
+                        <span className="sr-only"> (serving now)</span>
+                      </span>
+                    )}
+                    {list.slice(at + 1).length > 0 && (
+                      <>
+                        <span className="text-[0.6875rem] text-ink2">if it fails:</span>
+                        <ol className="contents" aria-label={`${label} backups, tried one at a time only if the one serving fails`}>
+                          {list.slice(at + 1, at + 4).map((p, i) => (
+                            <li key={p.id} className="flex items-center gap-1.5">
+                              {i > 0 && <span className="text-[0.6875rem] text-ink2">then</span>}
+                              <span className="inline-flex h-7 items-center rounded-md border border-dashed border-rule px-2.5 text-[0.75rem] font-medium whitespace-nowrap text-ink2" title={p.state === "key_not_set" ? "Key not set" : "Backup: used only if the ones before it fail"}>
+                                {p.label}
+                              </span>
+                            </li>
+                          ))}
+                        </ol>
+                      </>
+                    )}
+                  </div>
                   <span className="tnum font-mono text-[0.6875rem] text-ink2">{active?.lastLatencyMs !== undefined ? ms(active.lastLatencyMs) : "—"}</span>
                 </li>
               );
