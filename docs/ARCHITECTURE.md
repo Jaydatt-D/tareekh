@@ -65,7 +65,7 @@ A competitor can wrap an LLM around eCourts in a weekend. What they cannot copy 
 
 ![Tareekh system architecture](architecture.svg)
 
-The diagram above is the current system ([PNG](img/architecture.png); regenerate with `python scripts/architecture-diagram.py docs/architecture.svg`). Amber marks what the case-updates release added; green marks the free floor of each ladder. The text sketch below is the original plan, kept for reference: Telegram, the per-minute cron and case updates came later.
+The diagram above is the current system ([PNG](img/architecture.png); regenerate with `python scripts/architecture-diagram.py docs/architecture.svg`). Amber marks what the latest release added (accounts, page commands, name search, the lawyer console, the meaning match and the free model ladder); green marks the free floor of each ladder. The text sketch below is the original plan, kept for reference: Telegram, the per-minute cron and case updates came later.
 
 ```
                  ┌──────────────────────────── Channels ─────────────────────────────┐
