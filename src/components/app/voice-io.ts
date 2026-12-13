@@ -16,6 +16,7 @@
 //
 // Speaking: play server audio when there is a URL, else the browser's voice.
 
+import type { Lang } from "@/core/domain/types";
 import { voiceDetector } from "@/components/app/voice-detect";
 import { loadSilero, sileroOptions, sileroReady } from "@/components/app/silero";
 
@@ -460,7 +461,21 @@ export type Speakable = {
   text: string;
   bcp47: string;
   rest?: { text: string; url: Promise<string | null> };
+  /**
+   * With no `url`: ask the server for a human voice in this language first
+   * (the browser's voice only if there is none). Leave it out when the server
+   * was already asked for this text.
+   */
+  lang?: Lang;
 };
+
+/** A human-voice clip for words the app says by itself, or null (then the browser speaks). */
+async function clipFor(text: string, lang: Lang): Promise<string | null> {
+  const res = await fetch("/api/v1/voice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: text.slice(0, 2000), lang }) }).catch(() => null);
+  if (!res?.ok) return null;
+  const body = (await res.json().catch(() => null)) as { url?: string | null } | null;
+  return body?.url ?? null;
+}
 
 /**
  * Speak a reply. Resolves when speech ends, when it is stopped (stopSpeaking,
@@ -469,6 +484,11 @@ export type Speakable = {
 export async function speak(opts: Speakable): Promise<Spoken> {
   stopSpeaking();
   const mine = speaking;
+  if (!opts.url && opts.lang) {
+    const url = await clipFor(opts.text, opts.lang);
+    if (mine !== speaking) return "stopped";
+    if (url) opts = { ...opts, url };
+  }
   if (!opts.url) return speakWithBrowser(opts.text, opts.bcp47);
   const audio = player();
   current = audio;

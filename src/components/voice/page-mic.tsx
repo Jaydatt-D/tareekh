@@ -188,7 +188,9 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
     setSaid(text);
     if (!text) return;
     setPhase("speaking");
-    await speak({ url: url ?? undefined, text, bcp47: LANGS[inLang].bcp47 });
+    // No clip from the command route (the page's own words, or what an action
+    // said): ask for a human voice before the browser's.
+    await speak({ url: url ?? undefined, text, bcp47: LANGS[inLang].bcp47, lang: inLang });
     setPhase((p) => (p === "speaking" ? "idle" : p));
   }, []);
 

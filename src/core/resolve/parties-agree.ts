@@ -51,22 +51,31 @@ function keys(name: string): string[] {
 }
 
 /**
- * true: a name they gave shares a word with a party on the record, as
- * written or as it sounds ("Prashad" for "Prasad", "Ramprasad" for "Ram Prasad").
- * false: they can be compared (both have names in the same script) and none agree.
+ * true: every name they gave (petitioner and respondent) shares a word with a
+ * party on the record, as written or as it sounds ("Prashad" for "Prasad",
+ * "Ramprasad" for "Ram Prasad").
+ * false: a name they gave can be compared (same script as the record) and
+ * shares no word with anyone on it. One shared word on one side is not
+ * enough when the other side is a stranger: "Ramesh Kumar Sharma vs Vijay
+ * Singh Verma" is not "IDFC First Bank vs Gaurav Kumar" because both have a
+ * Kumar.
  * undefined: nothing to compare (no names given, or the names are in another
  * script than the record's), so it can't be told either way.
  */
 export function partiesAgree(given: { petitioner?: string | null; respondent?: string | null }, record: CaseRecord): boolean | undefined {
   const givenNames = [given.petitioner, given.respondent].filter((n): n is string => Boolean(n?.trim()));
-  const mine = givenNames.flatMap(words);
-  if (!mine.length) return undefined;
+  if (!givenNames.flatMap(words).length) return undefined;
   const names = [...record.petitioners, ...record.respondents].flatMap((p) => [p.name, ...Object.values(p.local ?? {})]).filter((n): n is string => typeof n === "string");
   const theirs = new Set(names.flatMap(words));
   // The same word, or the same name spelt another way or joined up differently.
   const theirKeys = new Set(names.flatMap(keys));
-  if (givenNames.flatMap(keys).some((k) => theirKeys.has(k))) return true;
-  // Only words of a script the record also has can disagree.
-  const comparable = mine.filter((w) => (latin(w) ? [...theirs].some(latin) : [...theirs].some((t) => !latin(t))));
-  return comparable.length ? false : undefined;
+  // Each side on its own: agrees, disagrees, or can't be told (another script, or only common words).
+  const sides = givenNames.map((name): boolean | undefined => {
+    if (keys(name).some((k) => theirKeys.has(k))) return true;
+    // Only words of a script the record also has can disagree.
+    const comparable = words(name).filter((w) => (latin(w) ? [...theirs].some(latin) : [...theirs].some((t) => !latin(t))));
+    return comparable.length ? false : undefined;
+  });
+  if (sides.includes(false)) return false;
+  return sides.includes(true) ? true : undefined;
 }
