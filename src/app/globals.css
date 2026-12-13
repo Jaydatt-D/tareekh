@@ -805,15 +805,15 @@ html.theme-vt::view-transition-new(root) {
 /*
   Something that arrives while the page is open (a lawyer's update, a request
   for help, a reminder sent): it rises in and glows green for a moment, so the
-  eye finds what is new. Only once the page has settled (LiveRefresh sets
-  data-live), so a first load doesn't flash every row.
+  eye finds what is new. Only once the page has settled (LiveRefresh marks
+  the list data-live), so a first load doesn't flash every row.
 */
 @property --glow {
   syntax: "<color>";
   inherits: false;
   initial-value: transparent;
 }
-html[data-live="on"] .arrive {
+[data-live="on"] > .arrive {
   /* The glow is its own layer, over the row's colour: hover colours stay quick. */
   background-image: linear-gradient(var(--glow), var(--glow));
   transition: opacity 420ms var(--ease-out), transform 500ms var(--ease-out), scale 300ms var(--ease-out), filter 300ms ease, border-color 220ms ease, color 220ms ease, background-color 220ms ease, --glow 1600ms ease 400ms;
@@ -844,7 +844,7 @@ html[data-live="on"] .arrive {
 
 @media (prefers-reduced-motion: reduce) {
   .stagger > *,
-  html[data-live="on"] .arrive {
+  [data-live="on"] > .arrive {
     transition: opacity 200ms ease, background-color 220ms ease, --glow 1200ms ease 200ms;
     transition-delay: 0ms;
   }
@@ -853,7 +853,7 @@ html[data-live="on"] .arrive {
       transform: none;
     }
   }
-  html[data-live="on"] .arrive {
+  [data-live="on"] > .arrive {
     @starting-style {
       transform: none;
     }

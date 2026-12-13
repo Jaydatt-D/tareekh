@@ -17,6 +17,14 @@ export function onLive(fn: () => void): () => void {
   return () => window.removeEventListener(LIVE_EVENT, fn);
 }
 
+/** Lists holding rows that glow when new (.arrive): marked once their first rows are drawn. */
+function markLists() {
+  for (const row of Array.from(document.querySelectorAll(".arrive"))) {
+    const list = row.parentElement;
+    if (list && list.dataset.live !== "on") list.dataset.live = "on";
+  }
+}
+
 export function LiveRefresh({ scope }: { scope: "person" | "lawyer" | "console" }) {
   const router = useRouter();
   const last = useRef<string | null>(null);
@@ -35,6 +43,7 @@ export function LiveRefresh({ scope }: { scope: "person" | "lawyer" | "console" 
           window.dispatchEvent(new Event(LIVE_EVENT));
         }
         last.current = b.v;
+        markLists();
       } catch {
         // Offline for a moment: the next check tries again.
       } finally {
@@ -42,8 +51,10 @@ export function LiveRefresh({ scope }: { scope: "person" | "lawyer" | "console" 
       }
     };
     void check();
-    // After the first load has drawn, new rows glow as they arrive (.arrive).
-    const settle = window.setTimeout(() => document.documentElement.setAttribute("data-live", "on"), 2500);
+    // After the first load has drawn, new rows glow as they arrive (.arrive):
+    // their lists are marked, never the whole page (a change to <html> restyles
+    // everything, and the mic, measuring the room just then, felt it).
+    const settle = window.setTimeout(markLists, 2500);
     const timer = window.setInterval(check, EVERY_MS);
     const back = () => void check();
     document.addEventListener("visibilitychange", back);
