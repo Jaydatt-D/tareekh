@@ -759,7 +759,7 @@ export function store(): Promise<Store> {
   return g.__tareekhStore;
 }
 
-export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings", "people", "session_links", "link_codes", "case_file", "usage_daily", "case_diary", "my_cases", "lawyers", "lawyer_sessions", "lawyer_invites", "lawyer_share_codes", "lawyer_clients", "case_update_requests", "lawyer_messages", "provider_switches", "users", "user_sessions", "user_telegram"];
+export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings", "people", "session_links", "link_codes", "case_file", "usage_daily", "case_diary", "my_cases", "lawyers", "lawyer_sessions", "lawyer_invites", "lawyer_share_codes", "lawyer_clients", "case_update_requests", "lawyer_messages", "provider_switches", "users", "user_sessions", "user_telegram", "case_stories"];
 const gt = globalThis as unknown as { __tareekhTestPg?: Promise<Store> };
 
 /**
