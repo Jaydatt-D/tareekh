@@ -1,5 +1,7 @@
 // The case diary: each person's own notes on their case ("evidence happened
 // today, next date 15 January"). Separate from the court record on purpose.
+// What a lawyer sent and someone accepted (by_kind 'lawyer') belongs to the
+// case, not the person: everyone with the case sees it and can change it.
 
 import { STAGE_CODES, type StageCode } from "@/core/domain/types";
 import { isOutcome, type DiaryBy, type DiaryDraft, type DiaryEntry } from "@/core/diary/overlay";
@@ -41,6 +43,11 @@ function toEntry(r: Row): DiaryEntry {
   };
 }
 
+/** Whose entries a person may touch: their own, and with the case named, its lawyer's. */
+function mine(ownerId: string, cnr?: string): { where: string; params: string[] } {
+  return cnr ? { where: "(owner_id = ? OR (by_kind = 'lawyer' AND cnr = ?))", params: [ownerId, cnr] } : { where: "owner_id = ?", params: [ownerId] };
+}
+
 export const caseDiary = {
   async add(ownerId: string, cnr: string, d: DiaryDraft, by: DiaryBy, now = nowIso()): Promise<DiaryEntry> {
     const db = await store();
@@ -72,17 +79,19 @@ export const caseDiary = {
     return toEntry({ id: row!.id, cnr, happened_on: d.happenedOn, stage: d.stage ?? null, next_date: d.nextDate ?? null, next_stage: d.nextStage ?? null, note: d.note?.trim().slice(0, 200) || null, outcome: d.outcome ?? null, no_next: d.noNext ? 1 : 0, by_kind: by, created_at: now });
   },
 
-  /** One of the owner's own entries. */
-  async get(ownerId: string, id: number): Promise<DiaryEntry | undefined> {
-    const row = await (await store()).get<Row>("SELECT * FROM case_diary WHERE owner_id = ? AND id = ?", ownerId, id);
+  /** One of the owner's own entries, or with `cnr`, a lawyer's entry on that case. */
+  async get(ownerId: string, id: number, cnr?: string): Promise<DiaryEntry | undefined> {
+    const m = mine(ownerId, cnr);
+    const row = await (await store()).get<Row>(`SELECT * FROM case_diary WHERE ${m.where} AND id = ?`, ...m.params, id);
     return row ? toEntry(row) : undefined;
   },
 
   /** Change one of the owner's own entries. Resolves to the entry as saved, or undefined if it isn't theirs. */
-  async update(ownerId: string, id: number, d: DiaryDraft): Promise<DiaryEntry | undefined> {
+  async update(ownerId: string, id: number, d: DiaryDraft, cnr?: string): Promise<DiaryEntry | undefined> {
     const db = await store();
+    const m = mine(ownerId, cnr);
     const changed = await db.run(
-      `UPDATE case_diary SET happened_on = ?, stage = ?, next_date = ?, next_stage = ?, note = ?, outcome = ?, no_next = ? WHERE owner_id = ? AND id = ?`,
+      `UPDATE case_diary SET happened_on = ?, stage = ?, next_date = ?, next_stage = ?, note = ?, outcome = ?, no_next = ? WHERE ${m.where} AND id = ?`,
       d.happenedOn,
       d.stage ?? null,
       d.nextDate ?? null,
@@ -90,21 +99,22 @@ export const caseDiary = {
       d.note?.trim().slice(0, 200) || null,
       d.outcome ?? null,
       d.noNext ? 1 : 0,
-      ownerId,
+      ...m.params,
       id,
     );
-    return changed > 0 ? caseDiary.get(ownerId, id) : undefined;
+    return changed > 0 ? caseDiary.get(ownerId, id, cnr) : undefined;
   },
 
-  /** Oldest first. */
+  /** The owner's own entries and the case's lawyer entries, oldest first. */
   async list(ownerId: string, cnr: string): Promise<DiaryEntry[]> {
-    const rows = await (await store()).all<Row>("SELECT * FROM case_diary WHERE owner_id = ? AND cnr = ? ORDER BY happened_on, id", ownerId, cnr);
+    const rows = await (await store()).all<Row>("SELECT * FROM case_diary WHERE cnr = ? AND (owner_id = ? OR by_kind = 'lawyer') ORDER BY happened_on, id", cnr, ownerId);
     return rows.map(toEntry);
   },
 
-  /** Only the owner's own entry. Resolves to whether one was removed. */
-  async remove(ownerId: string, id: number): Promise<boolean> {
-    return (await (await store()).run("DELETE FROM case_diary WHERE owner_id = ? AND id = ?", ownerId, id)) > 0;
+  /** The owner's own entry, or with `cnr`, a lawyer's entry on that case. Resolves to whether one was removed. */
+  async remove(ownerId: string, id: number, cnr?: string): Promise<boolean> {
+    const m = mine(ownerId, cnr);
+    return (await (await store()).run(`DELETE FROM case_diary WHERE ${m.where} AND id = ?`, ...m.params, id)) > 0;
   },
 
   async removeCase(ownerId: string, cnr: string): Promise<number> {

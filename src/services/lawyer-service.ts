@@ -250,40 +250,41 @@ export const clientSide = {
     return { code, expiresAt };
   },
 
-  /** The lawyers following this case for this person. */
-  async lawyers(ownerId: string, cnr: string): Promise<(ClientLink & { lawyerName: string; enrolment: string })[]> {
+  /** The lawyers following this case. A link belongs to the case, not to whoever shared the code. */
+  async lawyers(cnr: string): Promise<(ClientLink & { lawyerName: string; enrolment: string })[]> {
     const rows = await (await store()).all<LinkRow & { name: string; enrolment: string }>(
-      "SELECT c.*, l.name, l.enrolment FROM lawyer_clients c JOIN lawyers l ON l.id = c.lawyer_id WHERE c.owner_id = ? AND c.cnr = ? AND c.status = 'active' ORDER BY c.id",
-      ownerId,
+      "SELECT c.*, l.name, l.enrolment FROM lawyer_clients c JOIN lawyers l ON l.id = c.lawyer_id WHERE c.cnr = ? AND c.status = 'active' ORDER BY c.id",
       cnr,
     );
     return rows.map((r) => ({ ...toLink(r), lawyerName: r.name, enrolment: r.enrolment }));
   },
 
-  async remove(ownerId: string, linkId: number): Promise<boolean> {
+  async remove(cnr: string, linkId: number): Promise<boolean> {
     const db = await store();
-    const n = await db.run("UPDATE lawyer_clients SET status = 'removed', updated_at = ? WHERE id = ? AND owner_id = ? AND status = 'active'", nowIso(), linkId, ownerId);
+    const n = await db.run("UPDATE lawyer_clients SET status = 'removed', updated_at = ? WHERE id = ? AND cnr = ? AND status = 'active'", nowIso(), linkId, cnr);
     // Their unanswered updates go with them.
     if (n) await db.run("UPDATE case_update_requests SET status = 'declined', decided_at = ? WHERE link_id = ? AND status = 'pending'", nowIso(), linkId);
     return n > 0;
   },
 
-  /** Updates waiting for this person's yes, newest first. */
-  async pending(ownerId: string, cnr: string): Promise<UpdateRequest[]> {
+  /** Updates on this case waiting for a yes, newest first. */
+  async pending(cnr: string): Promise<UpdateRequest[]> {
     const rows = await (await store()).all<RequestRow>(
       `SELECT r.*, l.name AS lawyer_name FROM case_update_requests r JOIN lawyers l ON l.id = r.lawyer_id
        JOIN lawyer_clients c ON c.id = r.link_id AND c.status = 'active'
-       WHERE r.owner_id = ? AND r.cnr = ? AND r.status = 'pending' ORDER BY r.id DESC`,
-      ownerId,
+       WHERE r.cnr = ? AND r.status = 'pending' ORDER BY r.id DESC`,
       cnr,
     );
     return rows.map((r) => toRequest(r)).filter((r) => r.status === "pending");
   },
 
-  /** Accepting writes the update to the case diary (marked "from your lawyer"). */
-  async decide(ownerId: string, requestId: number, accept: boolean, now = nowIso()): Promise<UpdateRequest> {
+  /**
+   * Anyone with the case can answer. Accepting writes the update to the case
+   * diary (marked "from your lawyer"), which everyone with the case sees.
+   */
+  async decide(ownerId: string, cnr: string, requestId: number, accept: boolean, now = nowIso()): Promise<UpdateRequest> {
     const db = await store();
-    const r = await db.get<RequestRow>("SELECT * FROM case_update_requests WHERE id = ? AND owner_id = ?", requestId, ownerId);
+    const r = await db.get<RequestRow>("SELECT * FROM case_update_requests WHERE id = ? AND cnr = ?", requestId, cnr);
     if (!r) throw new AppError("NOT_FOUND");
     const req = toRequest(r);
     if (req.status !== "pending") throw new AppError("INVALID_INPUT", "This update was already answered or has expired.");
@@ -298,19 +299,18 @@ export const clientSide = {
     return { ...req, status: accept ? "accepted" : "declined", decidedAt: now };
   },
 
-  /** Reminders and notes from their lawyers that are due, newest first; marks them seen. */
-  async messages(ownerId: string, cnr: string): Promise<LawyerMessage[]> {
+  /** Reminders and notes from the case's lawyers that are due, newest first; marks them seen. */
+  async messages(cnr: string): Promise<LawyerMessage[]> {
     const db = await store();
     const today = todayIst();
     const rows = await db.all<MessageRow>(
       `SELECT m.*, l.name AS lawyer_name FROM lawyer_messages m JOIN lawyers l ON l.id = m.lawyer_id
        JOIN lawyer_clients c ON c.id = m.link_id AND c.status = 'active'
-       WHERE m.owner_id = ? AND m.cnr = ? AND m.send_on <= ? ORDER BY m.send_on DESC, m.id DESC LIMIT 10`,
-      ownerId,
+       WHERE m.cnr = ? AND m.send_on <= ? ORDER BY m.send_on DESC, m.id DESC LIMIT 10`,
       cnr,
       today,
     );
-    await db.run("UPDATE lawyer_messages SET seen_at = ? WHERE owner_id = ? AND cnr = ? AND send_on <= ? AND seen_at IS NULL", nowIso(), ownerId, cnr, today);
+    await db.run("UPDATE lawyer_messages SET seen_at = ? WHERE cnr = ? AND send_on <= ? AND seen_at IS NULL", nowIso(), cnr, today);
     return rows.map(toMessage);
   },
 };
@@ -358,7 +358,8 @@ export const lawyerSide = {
     if (!row || row.expires_at < now || !(await db.run("DELETE FROM lawyer_share_codes WHERE code_hash = ?", hash))) {
       throw new AppError("INVALID_INPUT", "That code is wrong or has expired. Ask your client for a new one.");
     }
-    const existing = await db.get<LinkRow>("SELECT * FROM lawyer_clients WHERE lawyer_id = ? AND owner_id = ? AND cnr = ? AND status = 'active'", lawyerId, row.owner_id, row.cnr);
+    // One link per lawyer per case, whoever gave the code.
+    const existing = await db.get<LinkRow>("SELECT * FROM lawyer_clients WHERE lawyer_id = ? AND cnr = ? AND status = 'active'", lawyerId, row.cnr);
     if (existing) return toLink(existing);
     const record = await caseService.peek(row.cnr).catch(() => null);
     const name = row.client_name || record?.petitioners[0]?.name || "Client";
@@ -403,7 +404,7 @@ export const lawyerSide = {
     return { link: { ...link, ...caseSummary(record), pending: requests.filter((r) => r.status === "pending").length }, requests, messages };
   },
 
-  /** The client's accepted diary for this case: what the lawyer may see on the timeline. */
+  /** The case's accepted diary: what the lawyer may see on the timeline. */
   async diary(lawyerId: string, linkId: number) {
     const link = await ownLink(lawyerId, linkId);
     return caseDiary.list(link.ownerId, link.cnr);

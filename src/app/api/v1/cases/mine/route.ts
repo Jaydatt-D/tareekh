@@ -107,7 +107,7 @@ async function detailOf(owner: string, cnr: string, lang: Lang) {
   const pl = phraseLang(lang);
   const pos = journeyPosition(mc.record);
   const today = todayIst();
-  const waiting = await clientSide.pending(owner, cnr).catch(() => []);
+  const waiting = await clientSide.pending(cnr).catch(() => []);
   const first = waiting[0];
   return {
     step: pos.index + 1,

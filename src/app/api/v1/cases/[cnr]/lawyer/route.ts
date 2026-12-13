@@ -1,5 +1,7 @@
-// The client's side of the lawyer console, for one case (the signed-in person's):
-//   GET                               → their lawyers, updates waiting, messages
+// The client's side of the lawyer console, for one case. A lawyer follows a
+// case, not a person: anyone signed in who opens the case sees its lawyers,
+// can answer their updates and read their reminders.
+//   GET                               → the case's lawyers, updates waiting, messages
 //   POST { action: "share", name? }   → a code to give their lawyer (consent)
 //   POST { action: "accept"|"decline", id } → answer an update
 //   POST { action: "remove", id }     → the lawyer no longer follows the case
@@ -31,8 +33,8 @@ async function who(req: Request, ctx: Ctx) {
   return { owner, cnr, lang: isLang(langParam) ? langParam : "hi" } as const;
 }
 
-async function view(owner: string, cnr: string) {
-  const [lawyers, pending, messages] = await Promise.all([clientSide.lawyers(owner, cnr), clientSide.pending(owner, cnr), clientSide.messages(owner, cnr)]);
+async function view(cnr: string) {
+  const [lawyers, pending, messages] = await Promise.all([clientSide.lawyers(cnr), clientSide.pending(cnr), clientSide.messages(cnr)]);
   return {
     lawyers: lawyers.map((l) => ({ id: l.id, name: l.lawyerName, enrolment: l.enrolment, since: l.createdAt })),
     pending: pending.map((r) => ({ id: r.id, lawyer: r.lawyerName, draft: r.draft, createdAt: r.createdAt })),
@@ -41,8 +43,8 @@ async function view(owner: string, cnr: string) {
 }
 
 export const GET = route<Ctx>("case-lawyer", async (req, ctx) => {
-  const { owner, cnr } = await who(req, ctx);
-  return Response.json(await view(owner, cnr));
+  const { cnr } = await who(req, ctx);
+  return Response.json(await view(cnr));
 });
 
 const Body = z.discriminatedUnion("action", [
@@ -59,7 +61,7 @@ export const POST = route<Ctx>("case-lawyer", async (req, ctx) => {
     const named = body.name?.trim() || (await accounts.get(userIdOfOwner(owner) ?? ""))?.name;
     return Response.json(await clientSide.shareCode(owner, cnr, lang, named));
   }
-  if (body.action === "remove") await clientSide.remove(owner, body.id);
-  else await clientSide.decide(owner, body.id, body.action === "accept");
-  return Response.json(await view(owner, cnr));
+  if (body.action === "remove") await clientSide.remove(cnr, body.id);
+  else await clientSide.decide(owner, cnr, body.id, body.action === "accept");
+  return Response.json(await view(cnr));
 });
