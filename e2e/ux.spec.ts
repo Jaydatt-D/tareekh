@@ -170,3 +170,47 @@ test("a photo sent in the chat shows as the picture itself", async ({ page }) =>
   expect((await photo.getAttribute("alt"))?.length).toBeGreaterThan(3);
   await expect(page.getByText(/^📷/)).toHaveCount(0);
 });
+
+test("a lawyer can send a reminder again the same day, as often as needed", async ({ request, browser }) => {
+  const added = await request.post("/api/v1/console/lawyers", { data: { name: "Adv. Twice", enrolment: `E2E/${crypto.randomInt(1e6)}/2023` } });
+  const { invite } = await added.json();
+  const lawyer = await browser.newPage();
+  await lawyer.goto("/lawyer-join");
+  await lawyer.getByLabel("Code").fill(invite.code);
+  await lawyer.getByLabel(/new password/i).fill(crypto.randomBytes(9).toString("base64url"));
+  await lawyer.getByRole("button", { name: /set password/i }).click();
+  await expect(lawyer.getByRole("region", { name: "To do" })).toBeVisible();
+  const client = await (await browser.newContext()).newPage();
+  await signInAs(client, "Ram Prasad");
+  await addCaseByCnr(client, "BRPT010012342023");
+  await client.goto(`/case/BRPT010012342023?lang=en`);
+  await client.getByRole("tab", { name: /your lawyer/i }).click();
+  await client.getByRole("button", { name: /give my lawyer a code/i }).click();
+  const code = (await client.locator("p.tracking-\\[0\\.2em\\]").textContent())!.trim();
+  await client.context().close();
+  await lawyer.goto("/lawyer/cases");
+  await lawyer.getByLabel("Code from your client").fill(code);
+  await lawyer.getByRole("button", { name: "Add client" }).click();
+  await lawyer.getByRole("link", { name: "Ram Prasad" }).click();
+  // From the client's page: the same reminder, three times.
+  const box = lawyer.locator("#reminder");
+  await box.locator("textarea").fill("Bring your Aadhaar card.");
+  for (let i = 0; i < 3; i++) {
+    const sent = lawyer.waitForResponse((r) => /\/api\/v1\/lawyer\/clients\/\d+$/.test(r.url()) && r.request().method() === "POST");
+    await box.getByRole("button", { name: /Save reminder|Saved/ }).click();
+    expect((await sent).ok()).toBe(true);
+  }
+  // An update waiting for the client: "Remind" pressed again straight away.
+  const linkId = /\/lawyer\/cases\/(\d+)/.exec(lawyer.url())![1];
+  const proposed = await lawyer.request.post(`/api/v1/lawyer/clients/${linkId}`, { data: { action: "propose", happenedOn: new Date().toISOString().slice(0, 10), stage: "arguments" } });
+  expect(proposed.ok()).toBe(true);
+  await lawyer.goto("/lawyer/requests?status=pending");
+  const remind = lawyer.getByRole("button", { name: /^(Remind|Reminded) Ram Prasad$/ }).first();
+  for (let i = 0; i < 2; i++) {
+    const sent = lawyer.waitForResponse((r) => /\/api\/v1\/lawyer\/clients\/\d+$/.test(r.url()) && r.request().method() === "POST");
+    await expect(remind).toBeEnabled();
+    await remind.click();
+    expect((await sent).ok()).toBe(true);
+  }
+  await expect(remind).toBeEnabled();
+});
