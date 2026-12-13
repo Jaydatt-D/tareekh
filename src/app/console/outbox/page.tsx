@@ -30,6 +30,17 @@ const hearingOf = (m: OutboxItem) => m.dedupeKey?.match(/(\d{4}-\d{2}-\d{2})$/)?
 
 type Tone = "due" | "wait" | "sent" | "failed" | "cancelled";
 
+/**
+ * Each case gets two reminders, and they say different things: a short one two
+ * days before, and the hearing-day message (where, when, what to bring). Named
+ * apart, so one is not taken for another version of the other.
+ */
+function kindLabel(m: OutboxItem): string {
+  if (m.kind === "reminder" && m.dedupeKey?.startsWith("dayof:")) return "On the hearing day";
+  if (m.kind === "reminder") return "Reminder, 2 days before";
+  return KIND[m.kind] ?? m.kind;
+}
+
 function MessageCard({ m, when, tone, title, today }: { m: OutboxItem; when: string; tone: Tone; title?: string; today: string }) {
   const c = CHANNEL[m.channel] ?? CHANNEL.whatsapp;
   const hearing = hearingOf(m);
@@ -37,7 +48,7 @@ function MessageCard({ m, when, tone, title, today }: { m: OutboxItem; when: str
   return (
     <article className={cn("reveal rounded-xl border bg-sheet p-3.5 transition-shadow duration-220 hover:shadow-[0_2px_10px_rgb(0_0_0/0.06)]", tone === "failed" ? "border-verm/60" : "border-rule", tone === "cancelled" && "opacity-70")}>
       <div className="flex items-baseline justify-between gap-2">
-        <h4 className="min-w-0 truncate font-semibold">{title ?? KIND[m.kind] ?? m.kind}</h4>
+        <h4 className="min-w-0 truncate font-semibold">{title ?? kindLabel(m)}</h4>
         <span className="tnum shrink-0 font-mono text-[0.75rem] text-ink2">{istDay(when) === today ? fmtClock(when) : `${relDay(today, istDay(when))} ${fmtClock(when)}`}</span>
       </div>
       <p className="mt-0.5 flex items-center gap-1.5 text-[0.8125rem] text-ink2">
@@ -47,7 +58,7 @@ function MessageCard({ m, when, tone, title, today }: { m: OutboxItem; when: str
         </span>
       </p>
       <p className="tnum mt-0.5 text-[0.8125rem] text-ink2">
-        {KIND[m.kind] ?? m.kind}
+        {kindLabel(m)}
         {hearing ? ` · hearing ${fmtDate(hearing)}` : ""} · {maskContact(m.contact)}
       </p>
       <details className="group mt-2">
@@ -160,7 +171,7 @@ export default async function ConsoleOutbox() {
       <header className="enter mb-5">
         <p className="label text-ink2">Outbox</p>
         <h1 className="display mt-1 text-[2.5rem] leading-none">Reminders</h1>
-        <p className="mt-2 max-w-2xl text-[0.9375rem] text-ink2">Two days before each hearing, in the person&apos;s own language, on Telegram. Updates go out when Case Watch sees a change.</p>
+        <p className="mt-2 max-w-2xl text-[0.9375rem] text-ink2">Two per hearing, in the person&apos;s own language, on Telegram: a short reminder two days before, and on the morning of the hearing where to go and what to bring. Updates go out when Case Watch sees a change.</p>
       </header>
 
       {!telegramLive && (
