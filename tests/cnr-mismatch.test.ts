@@ -68,19 +68,19 @@ describe("do the names agree", () => {
 });
 
 describe("a notice whose CNR is another case, in the chat", () => {
-  it("says so and offers to add the notice as printed; yes adds it", async () => {
+  it.each(["web", "telegram"] as const)("says so and offers to add the notice as printed; yes adds it (%s)", async (channel) => {
     const { llm } = await import("@/adapters");
     const { vi } = await import("vitest");
     vi.spyOn(llm, "available").mockReturnValue(true);
     vi.spyOn(llm, "readNotice").mockResolvedValue({ legible: true, kind: "notice", lang: "en", cnr: RAM, petitioner: "Zoya Fernandes", respondent: "Iqbal Qureshi", court: "Civil Court Pune" } as never);
-    const { owner } = await signedIn("notice-other01");
-    const t = await runTurn({ sessionId: owner, channel: "web", image: { data: Buffer.from("fake-jpeg"), mediaType: "image/jpeg" }, lang: "en" });
+    const { owner } = await signedIn(`notice-${channel}`);
+    const t = await runTurn({ sessionId: owner, channel, image: { data: Buffer.from("fake-jpeg"), mediaType: "image/jpeg" }, lang: "en" });
     vi.restoreAllMocks();
     expect(t.kind).toBe("keep_offer");
     expect(t.confirm).toBeUndefined();
     expect(t.text).toContain("is another case in the court records");
     expect(t.text).toContain("Zoya Fernandes vs Iqbal Qureshi");
-    await runTurn({ sessionId: owner, channel: "web", action: "yes", lang: "en" });
+    await runTurn({ sessionId: owner, channel, action: "yes", lang: "en" });
     const cases = await caseFile.list(owner);
     expect(cases.map((c) => c.title)).toEqual(["Zoya Fernandes vs Iqbal Qureshi"]);
     expect(cases[0].cnr).toMatch(/^PAPER-/);
