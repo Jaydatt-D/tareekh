@@ -13,46 +13,69 @@ docker compose up --build
 # open http://localhost:3000
 ```
 
-| Ask by voice | Hear and see the answer | Operator console |
+| Ask by voice | Hear and see the answer | Get reminded |
 |---|---|---|
-| ![Home](docs/img/home.png) | ![Answer](docs/img/answer.png) | ![Console](docs/img/console.png) |
-| **Get reminded** | **In your language** | **My cases** |
-| ![Reminder](docs/img/reminder.png) | ![A case in Tamil](docs/img/case-tamil.png) | ![My cases](docs/img/my-cases.png) |
+| ![Ask: the greeting, examples to try, and the mic](docs/img/home.png) | ![An answer with the case file beside it](docs/img/answer.png) | ![A reminder set by voice](docs/img/reminder.png) |
+| **In your language** | **My cases** | **Light and dark** |
+| ![A case page in Tamil](docs/img/case-tamil.png) | ![My cases with the hearing calendar](docs/img/my-cases.png) | ![A case page in Hindi, dark](docs/img/dark.png) |
+| **For lawyers** | **A mic on every page** | **Operator console** |
+| ![The lawyer console](docs/img/lawyer.png) | ![A spoken command, read back before it runs](docs/img/page-mic.png) | ![The operator console](docs/img/console.png) |
 
 No `.env` and no keys are needed. Without keys the whole flow runs on the free floor: the browser's speech recognition and voice, rule-based understanding, and 13 fictional sample cases across 12 states and UTs. Use Chrome or Edge for voice input; in any browser you can tap a sample sentence or type.
 
-The look is black and white with one bright yellow (the mic and the main buttons), in light and dark mode.
+The look is a court diary: warm paper, forest green for the one thing to do, marigold for dates, and a serif for names and dates, in light and dark. One language switch (in the sidebar, or the header on a phone) changes the whole app; the sidebar folds to icons (its button, or `Ctrl+\`); and light/dark spreads out from where you tap. More screens: [signing in](docs/img/sign-in.png), [a case on a phone](docs/img/mobile-case.png), [the whole case page](docs/img/case-page-full.png), [the folded sidebar](docs/img/sidebar-folded.png), [conversations in the console](docs/img/console-conversations.png), [reminders going out](docs/img/console-outbox.png), [free legal help](docs/img/help.png) and [how it works](docs/img/how-it-works.png).
 
 ---
 
 ## What to try
 
+Sign in first with any ID and your name (*ramesh.patna*, *Ramesh*); a new ID makes a new account. Your cases, chats and reminders stay in that account.
+
 1. Tap **“Mera Patna civil court mein zameen ka case hai… Ram Prasad versus Shyam Lal”** (or say it). Tareekh reads it back: *“आपने कहा: राम प्रसाद बनाम श्याम लाल, पटना सिविल कोर्ट। सही है?”*
 2. Say **“haan”** or tap *हाँ, सही है*. You get the answer spoken, and the case file: a calendar leaf with the date (two days away), last time / next time, and the case journey (step 3 of 8: written reply).
 3. Ask a follow-up by voice or chip: *“pichli baar kya hua?”*, *“aage kya hoga?”*, *“written statement ka matlab kya hai?”*
 4. Ask for advice: *“kya main case jeetunga?”* → Tareekh does not answer; it offers free legal aid (15100).
-5. Say *“yaad dilao”* and a phone number → a reminder is queued. See it in **/console/outbox**.
+5. Say *“yaad dilao”* → a Telegram reminder is queued for two days before the date and the morning of it (connect Telegram from the case page first). See it in **/console/outbox**.
 6. Try the Tamil, Bengali and Marathi samples, or say a CNR: *“B R P T zero one double zero one two three four two zero two three”*.
 7. **Update your case.** With a case open, say *“aaj gawahi ho gayi, agli tareekh 20 January mili”*, or just *“update my case”* and Tareekh asks what happened and the new date (a bare “20 January” is enough). Tareekh reads it back and saves it only after “haan”. The progress bar moves on, marked “from your update”; the court record's own step stays marked, and if the two disagree on the next date both are shown. On the case page, **Update my case** has the same as a form that can fill itself in from your words; **Timeline** shows every date, yours marked “you told us”, and lets you tap a stage to read what it means.
 8. **Ask a general question:** *“tareekh pe tareekh kyon milti hai?”*, *“agar main tareekh pe nahi ja paya to?”*, *“order ki copy kaise milegi?”*. The answers are written by hand in every language; the case page lists them under **General rules**.
 9. **Chats.** Every chat is kept on the phone. **Chats** lists them, **New chat** starts afresh, and each chat keeps to its own case. On a case page, **New question** opens that case's chat.
-10. Open **/how-it-works** for the architecture and the live provider status, and **/console** for the operator view.
+10. **Speak on any page.** The round mic at the bottom right of My cases, a case page or the lawyer console takes commands: *“open my cases”*, *“read this page”*, or on the lawyer console *“remind Murugan on Friday”*. Anything that changes data is read back and runs only after a yes.
+11. **For lawyers.** **Lawyer sign in** (sidebar or menu) opens **/lawyer**: the week's hearings, clients added by a code from their case page, updates the client accepts, reminders and the volunteer queue. An operator adds a lawyer in **/console/lawyers** and gives them a one-time code to set a password at **/lawyer-join**.
+12. Open **/how-it-works** for the architecture and the live provider status, and **/console** for the operator view.
 
-## Architecture in one picture
+## Architecture
 
-![Tareekh system architecture](docs/architecture.svg)
+**Who uses Tareekh, and what it talks to.** People reach one server through four doors: the web app and the Telegram bot for litigants, a portal for lawyers and a console for the operator. Every outside service is optional: without keys the server falls back to free, built-in versions.
 
-The same as a [PNG](docs/img/architecture.png) and in the [architecture PDF](docs/Tareekh-Architecture.pdf). The original text sketch:
+<img alt="System context: the litigant, lawyer and operator; the web app, Telegram bot, lawyer portal and operator console; the Tareekh server; and the speech, language model, court record, Telegram, database and scheduler services it uses" src="docs/img/architecture/context-light.png">
+
+**Inside the server: six layers.** Screens and API routes are thin; services run each job; the core holds the domain logic with no network or database calls; every outside service sits behind a port.
+
+<img alt="The six layers of the codebase: screens, API routes, services, core logic, ports and adapters, and platform" src="docs/img/architecture/layers-light.png">
+
+**One conversation turn, step by step.** Rules come first: when they know what was meant, the app answers with no model at all. Only when they don't does a model read the message, and any wording a model writes is checked against the court record before anyone hears it.
+
+<img alt="One turn: check who, hold the conversation, hear, understand by rules, a model only when the rules don't know, decide, act, word the reply, then speak, save and send, with a free fallback beside each step" src="docs/img/architecture/turn-light.png">
+
+**Reminders and Case Watch.** How reminders are planned, queued and sent on Telegram, and how Case Watch spots a changed date.
+
+<img alt="Reminders: a person asks, Telegram is linked, the subscription is saved and two messages are planned into the outbox; Case Watch re-checks waiting cases and re-plans on a new date; Supabase pg_cron calls the tick every minute, and the dispatcher sends due rows on Telegram" src="docs/img/architecture/reminders-light.png">
+
+More in the [architecture PDF](docs/Tareekh-Architecture.pdf). The original text sketch:
 
 ```
  Web app (mic, camera)      Telegram (voice notes, photos)
                   \                  /
                    └── Turn Service ─┘
-   speech-to-text ladder → understand (rules; a model only if they can't tell) → dialogue policy
+   speech-to-text ladder → understand (rules first; a model only if they can't tell → meaning match) → dialogue policy
    → Case Resolver → case data ladder → Fact Ledger → compose
    → Fact Guard + Advice Firewall → text-to-speech ladder → turn log
                                │
       Case Watch (on a button) → Outbox → Telegram / simulated
+
+ Any page's mic → /api/v1/command → rules first, a model only if they miss, choosing from the page's
+   actions → the page runs it (changes wait for a spoken or tapped "yes")
 ```
 
 Full design, moat and trade-offs: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** (also as a PDF with diagrams in `docs/`).
@@ -67,7 +90,11 @@ Full design, moat and trade-offs: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 | **Grounded Speech** | Every spoken sentence is built from a typed fact ledger. The Fact Guard rejects any date or number not in the record; the Advice Firewall blocks predictions and recommendations. Answers carry provenance. |
 | **Case Watch + Hearing Day** | Snapshots tracked cases, turns changes into events, and tells subscribers. On the day: courtroom, a rough slot in the list, what to bring. |
 | **Step durations** | "How long this step usually takes", from finished case histories per court, said only when enough cases back it, never as a promise. |
-| **Resilience Ladder** | Every outside service has alternatives, circuit breakers and a free floor, so nothing goes silent when a vendor fails or gets expensive. |
+| **Resilience Ladder** | Every outside service has alternatives, circuit breakers and a free floor, so nothing goes silent when a vendor fails or gets expensive. Understanding uses one model at a time, free ones first: Gemma 4 on Cloudflare, and only if it fails, Groq, then Gemini, then OpenRouter's free models. They are fallbacks, never run together, and the extra keys for a service work the same way (the next key only when one is refused); any rung can be switched off live from the console to show the fallback, and a reply says when a backup answered. |
+| **Meaning match** | When no model answers and the rules don't recognise a sentence, a multilingual embedding (bge-m3) compares it with examples of each intent, so *“அடுத்த தேதி எப்போது”* still lands on “when is my next date”. |
+| **Page commands** | A mic on every page that knows only what that page can do. Rules in ten languages answer first; the model may only pick from the page's own list; a change is read back and waits for “yes”. |
+| **A mic that ignores the room** | A neural speech detector (Silero VAD, in the browser) tells a person from a crowd, a fan or a door, so a noisy court corridor isn't taken for the person speaking and the mic doesn't keep reopening. |
+| **Lawyer console** | Clients join by consent with a code from their case page; a lawyer follows the case, and their updates reach the client's case file only when the client accepts them. |
 | **Saathi Console** | What the machine cannot do goes to a legal-aid volunteer's queue. |
 
 ### Code layout
@@ -79,23 +106,25 @@ src/
 │   ├── gazetteer/     State and court establishment codes
 │   ├── lexicon/       Legal Lexicon (stages × 10 languages) and case journeys
 │   ├── resolve/       Cross-script phonetic matching
-│   ├── nlu/           Rule-based understanding + merge with the LLM
+│   ├── nlu/           Rule-based understanding, the meaning match, merge with the LLM
+│   ├── voice-commands/ Page commands: what was said, against what a page can do
+│   ├── diary/         The person's own updates, parsed and laid over the record
 │   ├── dialogue/      Dialogue policy (state machine)
 │   ├── grounding/     Fact ledger, templates, Fact Guard, Advice Firewall
 │   ├── i18n/          Phrases and UI labels in ten languages
 │   └── speech/        Dates and numbers as they are spoken
 ├── ports/         Interfaces for speech, language model, court data, messaging
-├── adapters/      Vendors: Wispr, Sarvam, Bhashini, ElevenLabs, Cloudflare Workers AI, Claude, Firecrawl/eCourts, Telegram, ffmpeg
-├── services/      Turn, case, outbox, Case Watch, console, Telegram, phone
+├── adapters/      Vendors: Wispr, Sarvam, Bhashini, ElevenLabs, Cloudflare Workers AI, Groq, Gemini, OpenRouter, Claude, eCourtsIndia, Firecrawl/eCourts, Telegram, ffmpeg
+├── services/      Accounts, turn, case, name search, outbox, Case Watch, lawyers, console, Telegram
 ├── platform/      Config (zod), logger, errors, rate limits, SQLite + repositories, provider registry
-├── app/           Next.js routes: litigant app, case pages, console, API v1, Telegram webhook
-└── components/    UI
+├── app/           Next.js routes: litigant app, case pages, lawyer console, operator console, API v1, Telegram webhook
+└── components/    UI (app, console, lawyer, voice: the page mic and its commands)
 tests/             Vitest: core logic and whole conversations
 ```
 
 ## Turning on real services
 
-Copy `.env.example` to `.env` and fill in what you have. Each one is independent.
+Copy `.env.example` to `.env` and fill in what you have. Each one is independent. Most take several keys (`NAME_2` … `NAME_20`, or commas): a key that is refused or out of credit hands over to the next within the same request.
 
 | Variable | Service | Unlocks |
 |---|---|---|
@@ -104,8 +133,10 @@ Copy `.env.example` to `.env` and fill in what you have. Each one is independent
 | `BHASHINI_USER_ID`, `BHASHINI_API_KEY` | [Bhashini](https://bhashini.gitbook.io/bhashini-apis) (Government of India, free) | Indian-language speech-to-text and voices |
 | `DATABASE_URL` | Postgres or Supabase | Shared storage for several web servers and a worker (default: SQLite, no setup). See "Use Supabase" below |
 | `ELEVENLABS_API_KEY` | ElevenLabs | Voices; backup speech-to-text |
-| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Free models on [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) | Photos of court papers and loose speech ("Tamil mein samjhao na", "reminder band karo"), Gemma 4, 10,000 free Neurons a day; `CLOUDFLARE_AI_USE` sets the jobs |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Free models on [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) | Photos of court papers and loose speech ("Tamil mein samjhao na", "reminder band karo"), Gemma 4, and the meaning match's embeddings; 10,000 free Neurons a day; `CLOUDFLARE_AI_USE` sets the jobs |
+| `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | [Groq](https://console.groq.com/keys), [Google AI Studio](https://aistudio.google.com/apikey), [OpenRouter](https://openrouter.ai/keys) (free models) | More free rungs, tried in that order when Cloudflare is busy, slow or out of allowance; `*_MODELS` and `*_AI_USE` choose models and jobs |
 | `ANTHROPIC_API_KEY` | Claude (optional) | Messy speech, notice photos, richer explanations (guarded) |
+| `ECOURTSINDIA_API_KEY` | [eCourtsIndia](https://ecourtsindia.com/dashboard/settings) | Live case status by CNR, search by party name, and the text of orders; tried first |
 | `FIRECRAWL_API_KEY` | [Firecrawl](https://docs.firecrawl.dev) | Live eCourts case status by CNR |
 | `ECOURTS_API_URL` | Partner API | Alternative live case source |
 | `TELEGRAM_BOT_TOKEN` | Telegram (free) | The Telegram bot: chat, voice notes, photos, reminders, linking with the app |
@@ -172,6 +203,7 @@ Requires Node 22.13+ (uses the built-in `node:sqlite`). The Docker image uses No
 |---|---|---|
 | GET / POST / DELETE | `/api/v1/account` | Sign in with `{ id, name }` (`create: true` makes a new ID), see who is signed in, sign out. Sets the `tareekh_user` session cookie (HttpOnly) |
 | POST | `/api/v1/turn` | One conversation turn for the signed-in account (multipart: `text` / `audio` / `image` / `action`) |
+| POST | `/api/v1/command` | A command on any page (multipart: `text` / `audio`, `lang`, `page`, the page's `actions`); returns the action to run, `confirm: true` for changes |
 | GET | `/api/v1/greet?lang=hi` | Greeting text and speech |
 | GET | `/api/v1/status` | Keys set (booleans) and the provider ladder |
 | GET | `/api/v1/cases/{cnr}?lang=hi` | Case card, journey, provenance |
@@ -181,7 +213,8 @@ Requires Node 22.13+ (uses the built-in `node:sqlite`). The Docker image uses No
 | POST | `/api/telegram` | Telegram webhook (secret-token header) |
 | POST | `/api/cron/tick` | Due messages, then Case Watch (`Authorization: Bearer CRON_SECRET`) |
 | GET | `/api/health` | Liveness (used by the Docker health check) |
-| GET/POST | `/api/v1/console/*` | Console data and actions |
+| GET/POST | `/api/v1/console/*` | Console data and actions, including the live provider switch (`/providers`) and a live court check (`/courts/check`) |
+| GET/POST/DELETE | `/api/v1/lawyer/*` | Lawyer sign-in, joining with a one-time code, clients and the volunteer queue |
 
 Everything personal (cases, updates, chats, reminders, the lawyer panel, the Telegram link) belongs to the signed-in account and needs its cookie; without one these routes answer 401. Court records (`/api/v1/cases/{cnr}`) are public.
 
@@ -189,6 +222,6 @@ Errors use one envelope: `{ "error": { "code", "message", "requestId" } }`, and 
 
 ## Honest limits
 
-- **eCourts access.** eCourts has no open public API, and its searches by party name are behind a CAPTCHA. Tareekh looks cases up only by CNR (through Firecrawl's eCourts provider or a partner API) and never scrapes CAPTCHA-protected pages. Without a key, it uses 13 fictional sample cases. They are not marked as samples on screen (the console's System page names the source), so say so when demoing. A litigant can always send a photo of the order instead.
+- **eCourts access.** eCourts has no open public API, and its own searches by party name are behind a CAPTCHA. Tareekh looks cases up by CNR, and by party name only through eCourtsIndia's API when its key is set; it never scrapes CAPTCHA-protected pages. Without a key, it uses 13 fictional sample cases. They are not marked as samples on screen (the console's System page names the source), so say so when demoing. A litigant can always send a photo of the order instead.
 - **Advice with limits.** Asked what to do, Tareekh gives practical advice for the case's stage (from the model, or from templates when no model is available), with a note that a free lawyer on 15100 can check it. It never predicts an outcome or names a lawyer: the Advice Firewall blocks both.
 - **Languages.** Hand-written phrases and stage explanations cover Hindi, English, Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam and Punjabi. Other Indian languages are understood and explained through Claude when its key is set.
