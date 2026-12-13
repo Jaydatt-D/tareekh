@@ -40,14 +40,15 @@ export async function addUpdate(ownerId: string, cnr: string, d: DiaryDraft, by:
   return { entry, mc: await afterChange(ownerId, cnr) };
 }
 
-export async function changeUpdate(ownerId: string, id: number, d: DiaryDraft): Promise<MyCase | null | undefined> {
-  const saved = await caseDiary.update(ownerId, id, d);
+/** With `cnr`, the case's lawyer entries can be changed and removed too, not only the person's own. */
+export async function changeUpdate(ownerId: string, id: number, d: DiaryDraft, cnr?: string): Promise<MyCase | null | undefined> {
+  const saved = await caseDiary.update(ownerId, id, d, cnr);
   return saved ? afterChange(ownerId, saved.cnr) : undefined;
 }
 
-export async function removeUpdate(ownerId: string, id: number): Promise<MyCase | null | undefined> {
-  const entry = await caseDiary.get(ownerId, id);
-  if (!entry || !(await caseDiary.remove(ownerId, id))) return undefined;
+export async function removeUpdate(ownerId: string, id: number, cnr?: string): Promise<MyCase | null | undefined> {
+  const entry = await caseDiary.get(ownerId, id, cnr);
+  if (!entry || !(await caseDiary.remove(ownerId, id, cnr))) return undefined;
   return afterChange(ownerId, entry.cnr);
 }
 

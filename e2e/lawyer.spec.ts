@@ -24,7 +24,8 @@ test("a client chooses a lawyer, the lawyer sends an update, the client accepts 
   // The client opens their case and gets a code for their lawyer.
   // The client signs in as Ram Prasad: the lawyer sees them by that name.
   await signInAs(page, "Ram Prasad");
-  await page.goto("/case/BRPT010012342023?lang=en");
+  // A sample case with no lawyer yet (the starting data gives BRPT… one).
+  await page.goto("/case/TSHY010045212022?lang=en");
   await page.getByRole("tab", { name: /your lawyer/i }).click();
   await expect(page.getByText("No lawyer follows this case yet.")).toBeVisible();
   await page.getByRole("button", { name: /give my lawyer a code/i }).click();
