@@ -8,7 +8,7 @@ import { lawyerSide, lawyerTotals } from "@/services/lawyer-service";
 import { addDays, todayIst } from "@/core/speech/format";
 import { LawyerVoiceActions } from "@/components/voice/lawyer-actions";
 import { PageActionsProvider } from "@/components/voice/page-actions";
-import { PageMic } from "@/components/voice/page-mic";
+import { LawyerMic } from "@/components/voice/lawyer-mic";
 import { LiveRefresh } from "@/components/live-refresh";
 
 // A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
@@ -41,7 +41,6 @@ export default async function LawyerLayout({ children }: { children: React.React
   // "Show tomorrow's hearings", for the page mic.
   const tomorrow = addDays(todayIst(), 1);
   const due = cases.filter((c) => !c.disposed && c.nextDate === tomorrow);
-  const tomorrowSaid = due.length ? `${due.length === 1 ? "One hearing" : `${due.length} hearings`} tomorrow: ${due.map((c) => `${c.clientName}, ${c.court}`).join("; ")}.` : "No hearings tomorrow.";
   return (
     <PageActionsProvider>
       <LiveRefresh scope="lawyer" />
@@ -49,8 +48,11 @@ export default async function LawyerLayout({ children }: { children: React.React
         {children}
         <Toaster position="bottom-right" />
       </LawyerShell>
-      <LawyerVoiceActions clients={cases.map((c) => ({ id: c.id, name: c.clientName, title: c.title, tags: groupsOf(c, tomorrow) }))} tomorrow={tomorrowSaid} />
-      <PageMic lang="en" />
+      <LawyerVoiceActions
+        clients={cases.map((c) => ({ id: c.id, name: c.clientName, title: c.title, lang: c.lang, tags: groupsOf(c, tomorrow) }))}
+        tomorrow={due.map((c) => ({ name: c.clientName, court: c.court }))}
+      />
+      <LawyerMic />
     </PageActionsProvider>
   );
 }

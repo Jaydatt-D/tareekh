@@ -8,12 +8,14 @@
 
 import { useMemo } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { todayIst } from "@/core/speech/format";
+import type { Lang } from "@/core/domain/types";
+import { LAWYER_VOICE } from "@/core/i18n/lawyer-voice-words";
+import { longDate, todayIst } from "@/core/speech/format";
 import type { ActionTarget, Chosen } from "@/core/voice-commands/types";
 import { partiesOf } from "@/components/voice/app-actions";
 import { usePageActions, type RunnableAction } from "@/components/voice/page-actions";
 
-export type VoiceClient = { id: number; name: string; title: string; tags?: string[] };
+export type VoiceClient = { id: number; name: string; title: string; lang?: Lang; tags?: string[] };
 
 async function postJson(url: string, body: unknown): Promise<void> {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -23,14 +25,16 @@ async function postJson(url: string, body: unknown): Promise<void> {
   }
 }
 
-const REMINDER_TEXT = "A reminder from your lawyer about your case.";
-
-/** "Ram, Meena and Sita". */
-function listOf(names: string[]): string {
-  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+/** "Ram, Meena and Sita", in the language spoken. */
+function listOf(names: string[], lang: Lang): string {
+  try {
+    return new Intl.ListFormat(`${lang}-IN`, { style: "long", type: "conjunction" }).format(names);
+  } catch {
+    return names.join(", ");
+  }
 }
 
-export function LawyerVoiceActions({ clients, tomorrow }: { clients: VoiceClient[]; tomorrow: string }) {
+export function LawyerVoiceActions({ clients, tomorrow }: { clients: VoiceClient[]; tomorrow: { name: string; court: string }[] }) {
   const router = useRouter();
   const path = usePathname();
   // On a client's own page, commands are about that client unless another is named.
@@ -43,30 +47,43 @@ export function LawyerVoiceActions({ clients, tomorrow }: { clients: VoiceClient
     // One client or several ("Ram and Meena", "all my clients", "tomorrow's cases").
     const forClients = { targets, multi: true, ...(here ? { defaultTarget: here } : {}) };
     /** The same change for each client named; what went through and what didn't, said back. */
-    const send = async (c: Chosen, body: unknown, done: (names: string) => string) => {
+    const send = async (c: Chosen, lang: Lang, body: (id: string) => unknown, done: (names: string) => string) => {
+      const w = LAWYER_VOICE[lang];
       const ids = c.targets?.length ? c.targets : c.target ? [c.target] : [];
-      if (!ids.length) throw new Error("Which client? Say their name.");
+      if (!ids.length) throw new Error(w.whichClient);
       const sent: string[] = [];
       const failed: string[] = [];
       for (const id of ids) {
         try {
-          await postJson(`/api/v1/lawyer/clients/${id}`, body);
+          await postJson(`/api/v1/lawyer/clients/${id}`, body(id));
           sent.push(nameOf(id));
         } catch (err) {
           failed.push(`${nameOf(id)} (${err instanceof Error ? err.message : "didn't go through"})`);
         }
       }
       router.refresh();
-      if (!sent.length) throw new Error(`Not sent: ${failed.join("; ")}`);
-      return [done(listOf(sent)), failed.length ? `Not sent to ${failed.join("; ")}.` : ""].filter(Boolean).join(" ");
+      if (!sent.length) throw new Error(w.notSent(failed.join("; ")));
+      return [done(listOf(sent, lang)), failed.length ? w.notSent(failed.join("; ")) : ""].filter(Boolean).join(" ");
     };
+    // The reminder a client gets when nothing more was said: in the client's own language.
+    const reminderFor = (id: string) => LAWYER_VOICE[clients.find((x) => String(x.id) === id)?.lang ?? "en"].reminderText;
     return [
       go("lawyer_overview", "Overview", "/lawyer"),
       go("lawyer_cases", "Clients' cases", "/lawyer/cases"),
       go("lawyer_requests", "Updates sent", "/lawyer/requests"),
       go("lawyer_reminders", "Reminders", "/lawyer/reminders"),
       go("lawyer_volunteer", "Volunteer queue", "/lawyer/volunteer"),
-      { id: "show_tomorrow", kind: "read", changes: false, label: "Tomorrow's hearings", say: "show tomorrow's hearings", answer: tomorrow },
+      {
+        id: "show_tomorrow",
+        kind: "read",
+        changes: false,
+        label: "Tomorrow's hearings",
+        say: "show tomorrow's hearings",
+        run: (_c, lang) => {
+          const w = LAWYER_VOICE[lang];
+          return tomorrow.length ? w.hearingsTomorrow(tomorrow.length, tomorrow.map((d) => `${d.name}, ${d.court}`).join("; ")) : w.noHearingsTomorrow;
+        },
+      },
       {
         id: "open_client",
         kind: "open",
@@ -85,7 +102,7 @@ export function LawyerVoiceActions({ clients, tomorrow }: { clients: VoiceClient
         say: "update Ram Prasad and Meena: next date 20 January, arguments",
         needs: ["target", "update"],
         ...forClients,
-        run: (c) => send(c, { action: "propose", happenedOn: todayIst(), ...(c.stage ? { stage: c.stage } : {}), ...(c.date ? { nextDate: c.date } : {}) }, (n) => `Sent to ${n} to approve.`),
+        run: (c, lang) => send(c, lang, () => ({ action: "propose", happenedOn: todayIst(), ...(c.stage ? { stage: c.stage } : {}), ...(c.date ? { nextDate: c.date } : {}) }), LAWYER_VOICE[lang].sentToApprove),
       },
       {
         id: "propose_stage",
@@ -95,7 +112,7 @@ export function LawyerVoiceActions({ clients, tomorrow }: { clients: VoiceClient
         say: "move the case to arguments",
         needs: ["target", "stage"],
         ...forClients,
-        run: (c) => send(c, { action: "propose", happenedOn: todayIst(), stage: c.stage, ...(c.date ? { nextDate: c.date } : {}) }, (n) => `Sent to ${n} to approve.`),
+        run: (c, lang) => send(c, lang, () => ({ action: "propose", happenedOn: todayIst(), stage: c.stage, ...(c.date ? { nextDate: c.date } : {}) }), LAWYER_VOICE[lang].sentToApprove),
       },
       {
         id: "propose_next_date",
@@ -105,7 +122,7 @@ export function LawyerVoiceActions({ clients, tomorrow }: { clients: VoiceClient
         say: "next date is 20 January",
         needs: ["target", "date"],
         ...forClients,
-        run: (c) => send(c, { action: "propose", happenedOn: todayIst(), nextDate: c.date, ...(c.stage ? { stage: c.stage } : {}) }, (n) => `Sent to ${n} to approve.`),
+        run: (c, lang) => send(c, lang, () => ({ action: "propose", happenedOn: todayIst(), nextDate: c.date, ...(c.stage ? { stage: c.stage } : {}) }), LAWYER_VOICE[lang].sentToApprove),
       },
       {
         id: "message_client",
@@ -115,7 +132,7 @@ export function LawyerVoiceActions({ clients, tomorrow }: { clients: VoiceClient
         say: "ask Ram Prasad to bring the sale deed",
         needs: ["target", "text"],
         ...forClients,
-        run: (c) => send(c, { action: "message", kind: "note", text: c.text, sendOn: todayIst() }, (n) => `Sent to ${n}.`),
+        run: (c, lang) => send(c, lang, () => ({ action: "message", kind: "note", text: c.text, sendOn: todayIst() }), LAWYER_VOICE[lang].sent),
       },
       {
         id: "remind_client",
@@ -127,12 +144,12 @@ export function LawyerVoiceActions({ clients, tomorrow }: { clients: VoiceClient
         // "Send them another reminder": today, unless a day is said.
         dateDefault: "today",
         ...forClients,
-        run: (c) =>
-          send(c, { action: "message", kind: "reminder", text: c.text ?? REMINDER_TEXT, sendOn: c.date }, (n) => (c.date && c.date > todayIst() ? `Reminder set for ${n}.` : `Reminder sent to ${n}.`)),
+        run: (c, lang) =>
+          send(c, lang, (id) => ({ action: "message", kind: "reminder", text: c.text ?? reminderFor(id), sendOn: c.date }), c.date && c.date > todayIst() ? LAWYER_VOICE[lang].reminderSet : LAWYER_VOICE[lang].reminderSent),
       },
       // Said on another page: these open the page that has them.
-      { ...go("take_next", "Volunteer queue", "/lawyer/volunteer"), answer: "Here is the volunteer queue. Say: accept the next request." },
-      { ...go("read_reminders", "Reminders", "/lawyer/reminders"), answer: "Here are your reminders. Say: read my reminders." },
+      { ...go("take_next", "Volunteer queue", "/lawyer/volunteer"), run: (_c, lang) => (router.push("/lawyer/volunteer"), LAWYER_VOICE[lang].volunteerHere) },
+      { ...go("read_reminders", "Reminders", "/lawyer/reminders"), run: (_c, lang) => (router.push("/lawyer/reminders"), LAWYER_VOICE[lang].remindersHere) },
       { id: "read_page", kind: "read", changes: false, label: "Read this page" },
       { id: "go_back", kind: "go", changes: false, label: "Go back" },
       { id: "what_can_i_say", kind: "read", changes: false, label: "What can I say here" },
@@ -155,13 +172,13 @@ export function VolunteerVoiceActions({ next }: { next?: { id: number; said: str
             changes: true,
             label: "Take the next volunteer request",
             say: "accept the next request",
-            run: async () => {
+            run: async (_c, lang) => {
               await postJson(`/api/v1/lawyer/queue/${next.id}`, { action: "take" });
               router.refresh();
-              return next.said ? `It's yours now. They said: ${next.said}` : "It's yours now.";
+              return next.said ? LAWYER_VOICE[lang].takenSaid(next.said) : LAWYER_VOICE[lang].taken;
             },
           }
-        : { id: "take_next", kind: "read", changes: false, label: "Take the next volunteer request", say: "accept the next request", answer: "Nobody is waiting right now." },
+        : { id: "take_next", kind: "read", changes: false, label: "Take the next volunteer request", say: "accept the next request", run: (_c, lang) => LAWYER_VOICE[lang].nobodyWaiting },
     ],
     [next, router],
   );
@@ -169,9 +186,28 @@ export function VolunteerVoiceActions({ next }: { next?: { id: number; said: str
   return null;
 }
 
-/** Reminders: read the coming ones aloud. */
-export function RemindersVoiceActions({ answer }: { answer: string }) {
-  const actions = useMemo<RunnableAction[]>(() => [{ id: "read_reminders", kind: "read", changes: false, label: "Read my reminders", say: "read my reminders", answer }], [answer]);
+export type ComingReminder = { sendOn: string; clientName: string; text: string };
+
+/** Reminders: read the coming ones aloud, in the language spoken (what each says stays as written). */
+export function RemindersVoiceActions({ coming, upcoming, sent, today }: { coming: ComingReminder[]; upcoming: number; sent: number; today: string }) {
+  const actions = useMemo<RunnableAction[]>(
+    () => [
+      {
+        id: "read_reminders",
+        kind: "read",
+        changes: false,
+        label: "Read my reminders",
+        say: "read my reminders",
+        run: (_c, lang) => {
+          const w = LAWYER_VOICE[lang];
+          if (!coming.length) return w.noReminders(sent);
+          const items = coming.map((m) => w.reminderItem(m.sendOn === today ? w.today : longDate(m.sendOn, lang), m.clientName, m.text)).join(". ");
+          return w.reminders(upcoming, items).slice(0, 900);
+        },
+      },
+    ],
+    [coming, upcoming, sent, today],
+  );
   usePageActions(actions);
   return null;
 }

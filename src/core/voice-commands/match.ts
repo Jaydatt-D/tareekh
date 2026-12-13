@@ -13,6 +13,7 @@ import { keyTokens, phoneticKey, phraseScore, similarity } from "@/core/resolve/
 import { addDays, longDate } from "@/core/speech/format";
 import type { ActionNeed, ActionTarget, Chosen, CommandChip, PageAction } from "./types";
 import { chipPhrase, COMMAND_WORDS, PHRASES } from "./words";
+import { LAWYER_VOICE } from "@/core/i18n/lawyer-voice-words";
 
 export type Decision =
   | { type: "do" | "confirm"; action: PageAction; chosen: Chosen; confirmed?: boolean }
@@ -26,6 +27,8 @@ export function norm(text: string): string {
   const t = text
     .toLowerCase()
     .normalize("NFC")
+    // Joiners inside Telugu, Kannada or Malayalam words ("అప్‌డేట్"): heard with or without them.
+    .replace(/[\u200c\u200d]/g, "")
     .replace(/['’]/g, "")
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
     .replace(/\s+/g, " ")
@@ -116,6 +119,9 @@ export function stageIn(text: string): StageCode | undefined {
   return TERM_WORDS.find((t) => t.words.test(text))?.stage;
 }
 
+/** "To" joined onto a name, in the ten languages. */
+const NAME_ENDINGS = ["கிட்ட", "இடம்", "விடம்", "க்கு", "ಅವರಿಗೆ", "ಿಗೆ", "ಗೆ", "നോട്", "ക്ക്", "ਨੂੰ", "কে", "েরকে", "ला", "ना", "ને", "కి", "కు", "గారికి"];
+
 /** After these, the rest is the message word for word. */
 const THAT = new Set(["that", "ki", "कि", "যে", "என்று", "అని", "કે", "ಎಂದು", "എന്ന്", "ਕਿ", "की"]);
 
@@ -155,6 +161,19 @@ export function messageText(text: string, target?: ActionTarget | ActionTarget[]
   return rest;
 }
 
+/**
+ * Most Indian languages put the verb last ("மீனாவிடம் ஆவணங்களைக் கொண்டு வரச்
+ * சொல்லுங்கள்"): the command's own phrase at the end is not part of the message.
+ */
+export function withoutVerbAtEnd(text: string, action: PageAction): string {
+  const trimmed = text.trim().replace(/[\s.।!?]+$/u, "");
+  const ending = phrasesOf(action)
+    .map((p) => p.trim())
+    .filter((p) => p && !ASCII.test(p) && trimmed.endsWith(p))
+    .sort((a, b) => b.length - a.length)[0];
+  return ending ? trimmed.slice(0, -ending.length).trim() : text;
+}
+
 /** What is left once the command words, the names and the day are taken off the front. */
 function stripLead(text: string, named: ActionTarget[]): string {
   const names = named.flatMap((t) => [t.name, ...(t.aliases ?? [])]).flatMap((n) => keyTokens(n));
@@ -170,8 +189,9 @@ function stripLead(text: string, named: ActionTarget[]): string {
       break;
     }
     if (LEAD.has(w) || dayWords.has(w)) continue;
-    const key = phoneticKey(w);
-    if (key && names.some((n) => similarity(n, key) >= 0.85)) continue;
+    // A name, also with "to" joined on ("মীনাকে", "மீனாவிடம்", "मीनाला").
+    const keys = [w, ...NAME_ENDINGS.filter((e) => w.length > e.length + 1 && w.endsWith(e)).map((e) => w.slice(0, -e.length))].map(phoneticKey).filter(Boolean);
+    if (keys.some((key) => names.some((n) => similarity(n, key) >= 0.85))) continue;
     break;
   }
   return words.slice(i).join(" ").replace(/^[\s,:;.\-–—]+/u, "").trim();
@@ -292,13 +312,18 @@ export function matchCommand({ text, actions, pending, today, context }: MatchIn
     if (lang) return { type: "language", lang };
   }
 
-  // The action whose phrase was said most fully.
+  // The action whose phrase was said most fully. In a sentence, a change
+  // said in it ("message all my clients that …") comes before a page named in
+  // it ("my clients").
   let best: { action: PageAction; score: number } | undefined;
+  let bestChange: { action: PageAction; score: number } | undefined;
   for (const action of actions) {
     if (action.short && wordCount(t) > 3) continue;
     const score = Math.max(0, ...phrasesOf(action).map((p) => phraseHit(t, p)));
     if (score > (best?.score ?? 0)) best = { action, score };
+    if (action.changes && score > (bestChange?.score ?? 0)) bestChange = { action, score };
   }
+  if (bestChange && best && !best.action.changes && wordCount(t) > 4) best = bestChange;
 
   // Nothing said but a name on screen: open it.
   if (!best) {
@@ -359,7 +384,7 @@ export function fill(action: PageAction, text: string, today: string, given: Par
   // "Update them": a next date, a stage or both; neither said, asked for.
   if (update && !chosen.date && !chosen.stage) return { type: "ask", chosen: { ...chosen }, action, missing: "update" };
   if (needs.includes("text") || action.id === "remind_client") {
-    const said = given.text ?? (DICTATION.has(action.id) ? dictated(text, action) : messageText(text, several.length ? several : target));
+    const said = given.text ?? (DICTATION.has(action.id) ? dictated(text, action) : messageText(withoutVerbAtEnd(text, action), several.length ? several : target));
     if (said) chosen.text = said.slice(0, 1000);
     else if (needs.includes("text")) return { type: "ask", chosen: { ...chosen }, action, missing: "text" };
   }
@@ -377,7 +402,8 @@ export function readBack(action: PageAction, chosen: Chosen, lang: Lang): string
     chosen.stage ? stageText(chosen.stage, phraseLang(lang)).name : undefined,
     chosen.text ? `“${chosen.text}”` : undefined,
   ].filter(Boolean);
-  return parts.length ? `${action.label}: ${parts.join(", ")}.` : `${action.label}.`;
+  const label = (LAWYER_VOICE[lang].labels as Record<string, string>)[action.id] ?? action.label;
+  return parts.length ? `${label}: ${parts.join(", ")}.` : `${label}.`;
 }
 
 /** "Ram, Meena and Sita" (with the count when long), in the language's own list form. */

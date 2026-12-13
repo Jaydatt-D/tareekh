@@ -238,6 +238,14 @@ test("a lawyer, by voice: several cases updated at once, documents asked for, an
   await yes(1);
   await expect(lawyer.getByTestId("page-mic-reply")).toContainText("Reminder sent to Meena Devi");
 
+  // In Hindi: read back in Hindi, and a "no" sends nothing.
+  const hindi = await command(lawyer, "सभी क्लाइंट को संदेश भेजो कि सोमवार को कोर्ट बंद है");
+  expect(hindi).toMatchObject({ lang: "hi", confirm: true, do: { id: "message_client" } });
+  expect(hindi.do.targets).toHaveLength(2);
+  await expect(lawyer.getByTestId("page-mic-reply")).toContainText("संदेश भेजें");
+  await lawyer.getByRole("button", { name: COMMAND_WORDS.hi.no, exact: true }).click();
+  await expect(lawyer.getByTestId("page-mic-reply")).toContainText(COMMAND_WORDS.hi.cancelled);
+
   // What the clients see: the update waiting for each, the note and the reminder for Meena.
   for (const cnr of ["BRPT010012342023", "TSHY010045212022"]) {
     const view = await (await clients[cnr].request.get(`/api/v1/cases/${cnr}/lawyer`)).json();

@@ -7,10 +7,12 @@
 // opens that case's chat).
 
 import { createContext, useContext, useEffect, useId, useMemo } from "react";
+import type { Lang } from "@/core/domain/types";
 import type { Chosen, PageAction } from "@/core/voice-commands/types";
 
 /** Runs the action; a string returned is said instead of the server's reply. */
-export type Runner = (chosen: Chosen) => Promise<string | void> | string | void;
+/** Runs a chosen action; `lang` is the language the person spoke, for what it says back. */
+export type Runner = (chosen: Chosen, lang: Lang) => Promise<string | void> | string | void;
 export type RunnableAction = PageAction & { run?: Runner };
 
 type Entry = { list: RunnableAction[]; priority: number; at: number };

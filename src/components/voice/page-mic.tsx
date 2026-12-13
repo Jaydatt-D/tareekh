@@ -104,7 +104,7 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
       const action = actions.find((a) => a.id === chosen.id);
       if (!action?.run) return undefined;
       try {
-        const out = await action.run(chosen);
+        const out = await action.run(chosen, replyLang.current);
         return typeof out === "string" ? out : undefined;
       } catch (err) {
         return err instanceof Error && err.message ? err.message : COMMAND_WORDS[replyLang.current].notUnderstood;

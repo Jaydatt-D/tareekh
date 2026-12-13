@@ -146,6 +146,13 @@ export const POST = route("command", async (req) => {
         via = "model";
       }
     }
+    // In languages that put the verb last, the words to send are harder to cut
+    // out by rule: the model gives them, for the same action and only the words.
+    if (decision.type === "confirm" && decision.action.needs?.includes("text") && !given(asking, "text") && !["en", "hi"].includes(replyLang) && llm.available("understand")) {
+      const action = decision.action;
+      const pick = await llm.pickAction({ transcript: text, lang: replyLang, today, actions: [{ id: action.id, label: action.label, needs: action.needs, multi: action.multi, targets: action.targets }] }).catch(() => null);
+      if (pick?.action === action.id && pick.text?.trim()) decision = { ...decision, chosen: { ...decision.chosen, text: pick.text.trim().slice(0, 1000) } };
+    }
     return replyFor(decision, { heard: text, lang: replyLang, actions, via: decision.type === "none" ? "none" : via });
   };
 
@@ -191,6 +198,11 @@ function keepMessagesWhole(parts: string[], actions: PageAction[], today: string
     else out.push(part);
   }
   return out;
+}
+
+/** The command was waiting for exactly this: what they say now is it, word for word. */
+function given(asking: Chosen | undefined, what: "text"): boolean {
+  return Boolean(asking && what === "text" && !asking.text);
 }
 
 /** A request the chat does: said there, as if typed. */

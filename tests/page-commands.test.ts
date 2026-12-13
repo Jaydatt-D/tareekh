@@ -7,6 +7,7 @@ import { dateIn, dictated, matchCommand, messageText, proceed, readBack, startsD
 import { replyFor } from "@/core/voice-commands/reply";
 import type { PageAction } from "@/core/voice-commands/types";
 import { COMMAND_WORDS, PHRASES } from "@/core/voice-commands/words";
+import { LAWYER_VOICE } from "@/core/i18n/lawyer-voice-words";
 
 const TODAY = "2026-12-12"; // a Saturday
 
@@ -450,6 +451,94 @@ describe("a lawyer's longer commands: several clients, groups, 'them', and what 
     for (const lang of LANG_CODES) {
       expect(COMMAND_WORDS[lang].whichClients, lang).toBeTruthy();
       expect(COMMAND_WORDS[lang].needUpdate, lang).toBeTruthy();
+    }
+  });
+});
+
+describe("the lawyer's commands in all ten languages", () => {
+  // As the lawyer's pages register them, in the same order.
+  const clients = [
+    { id: "3", name: "Meena Devi", aliases: ["Meena Devi vs Rakesh Kumar"], tags: ["week"] },
+    { id: "1", name: "Ram Prasad", aliases: ["Ram Prasad vs Shyam Lal"], tags: ["tomorrow", "week"] },
+  ];
+  const many = { targets: clients, multi: true };
+  const LAWYER: PageAction[] = [
+    act("lawyer_overview"),
+    act("lawyer_cases"),
+    act("lawyer_requests"),
+    act("lawyer_reminders"),
+    act("lawyer_volunteer"),
+    act("show_tomorrow", "read"),
+    act("open_client", "open", { targets: clients, needs: ["target"] }),
+    act("update_cases", "set", { changes: true, label: "Update cases", needs: ["target", "update"], ...many }),
+    act("propose_stage", "set", { changes: true, label: "Move case to stage", needs: ["target", "stage"], ...many }),
+    act("propose_next_date", "set", { changes: true, label: "Set next date", needs: ["target", "date"], ...many }),
+    act("message_client", "send", { changes: true, label: "Send a note", needs: ["target", "text"], ...many }),
+    act("remind_client", "send", { changes: true, label: "Send a reminder", needs: ["target", "date"], dateDefault: "today", ...many }),
+    act("take_next", "set", { changes: true, label: "Take the next volunteer request" }),
+    act("read_reminders", "read"),
+  ];
+  const decide = (text: string, context?: string[]) => matchCommand({ text, actions: LAWYER, today: TODAY, context });
+
+  it("every lawyer command's chip phrase picks that command, in every language", () => {
+    for (const lang of LANG_CODES) {
+      for (const a of LAWYER) {
+        const phrase = PHRASES[a.id]?.[lang]?.[0];
+        expect(phrase, `${a.id} has a ${lang} phrase`).toBeTruthy();
+        expect(actionOf(decide(phrase!)), `${lang}: "${phrase}"`).toBe(a.id);
+      }
+    }
+  });
+
+  // One whole command per language: several clients, a date, a stage, a message.
+  const SAID: Record<string, { text: string; context?: string[]; want: Record<string, unknown> }[]> = {
+    hi: [
+      { text: "सभी क्लाइंट को संदेश भेजो कि सोमवार को कोर्ट बंद है", want: { id: "message_client", targets: ["3", "1"] } },
+      { text: "Meena aur Ram ki agli tareekh 20 January", want: { id: "propose_next_date", targets: ["3", "1"], date: "2027-01-20" } },
+    ],
+    bn: [{ text: "আবার রিমাইন্ডার পাঠাও", context: ["3"], want: { id: "remind_client", target: "3", date: TODAY } }],
+    ta: [{ text: "மீண்டும் நினைவூட்டல் அனுப்பு", context: ["1"], want: { id: "remind_client", target: "1" } }],
+    mr: [{ text: "पुन्हा रिमाइंडर पाठवा", context: ["1"], want: { id: "remind_client", target: "1" } }],
+    te: [{ text: "ఈ కేసులను అప్డేట్ చేయి", want: { id: "update_cases" } }],
+    gu: [{ text: "ફરી રિમાઇન્ડર મોકલો", context: ["3"], want: { id: "remind_client", target: "3" } }],
+    kn: [{ text: "ಮತ್ತೆ ಜ್ಞಾಪನೆ ಕಳುಹಿಸಿ", context: ["3"], want: { id: "remind_client", target: "3" } }],
+    ml: [{ text: "വീണ്ടും ഓർമ്മപ്പെടുത്തൽ അയയ്ക്കൂ", context: ["1"], want: { id: "remind_client", target: "1" } }],
+    pa: [{ text: "ਫਿਰ ਰਿਮਾਈਂਡਰ ਭੇਜੋ", context: ["1"], want: { id: "remind_client", target: "1" } }],
+  };
+  for (const [lang, cases] of Object.entries(SAID)) {
+    it(`${lang}: whole commands`, () => {
+      for (const c of cases) {
+        const d = decide(c.text, c.context);
+        expect(d.type === "confirm" || d.type === "ask", c.text).toBe(true);
+        expect("chosen" in d ? d.chosen : undefined, c.text).toMatchObject(c.want);
+      }
+    });
+  }
+
+  it("Telugu and Kannada words match with or without the invisible joiner", () => {
+    expect(actionOf(decide("ఈ కేసులను అప్డేట్ చేయి"))).toBe("update_cases");
+    expect(actionOf(decide("ಈ ಪ್ರಕರಣಗಳನ್ನು ಅಪ್ಡೇಟ್ ಮಾಡಿ"))).toBe("update_cases");
+  });
+
+  it("the verb at the end is not sent as part of the message", () => {
+    const d = decide("मीना को बोलो सेल डीड लेकर आना को बोलो");
+    expect(d).toMatchObject({ chosen: { id: "message_client" } });
+    expect(d.type === "confirm" && d.chosen.text).not.toMatch(/बोलो$/);
+  });
+
+  it("the read-back is in the language spoken", () => {
+    const d = decide("next date for Ram Prasad and Meena is 20 January");
+    if (d.type !== "confirm") throw new Error();
+    for (const lang of LANG_CODES) expect(readBack(d.action, d.chosen, lang).startsWith(LAWYER_VOICE[lang].labels.propose_next_date), lang).toBe(true);
+  });
+
+  it("every spoken reply exists in every language", () => {
+    for (const lang of LANG_CODES) {
+      const w = LAWYER_VOICE[lang];
+      for (const v of [w.whichClient, w.noHearingsTomorrow, w.today, w.volunteerHere, w.remindersHere, w.nobodyWaiting, w.taken, w.reminderText, ...Object.values(w.labels)]) expect(v, lang).toBeTruthy();
+      for (const f of [w.sentToApprove, w.sent, w.reminderSet, w.reminderSent, w.notSent, w.takenSaid]) expect(f("Meena Devi"), lang).toContain("Meena Devi");
+      expect(w.hearingsTomorrow(2, "Meena Devi, Patna"), lang).toContain("Meena Devi");
+      expect(w.reminderItem("X", "Meena Devi", "bring the deed"), lang).toContain("bring the deed");
     }
   });
 });
