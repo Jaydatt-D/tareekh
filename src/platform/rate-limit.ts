@@ -22,10 +22,12 @@ export const LIMITS = {
   linkPerIp: { capacity: 20, perMinute: 2 },
   // A CNR we haven't seen is a paid court lookup.
   caseLookupPerIp: { capacity: 30, perMinute: 10 },
-  // Webhooks come from Telegram's and Twilio's own servers, so they are
+  // Webhooks come from Telegram's servers, so they are
   // limited per chat or phone number, not per address. A person can't type
   // or tap faster than this.
   webhookPerChat: { capacity: 30, perMinute: 30 },
+  // Open pages asking whether anything changed (every few seconds, many on one wifi).
+  livePerIp: { capacity: 600, perMinute: 600 },
 } satisfies Record<string, Limit>;
 
 /** Returns true when the request may go ahead. */

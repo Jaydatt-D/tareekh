@@ -77,11 +77,11 @@ export default async function ConsoleLawyers() {
                     <th className="px-4 py-3 font-normal">Sign-in</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="stagger">
                   {lawyers.map((l) => {
                     const pending = invited.get(l.id);
                     return (
-                      <tr key={l.id} className="border-b border-rule align-top transition-colors duration-220 last:border-0 hover:bg-ledger/40">
+                      <tr key={l.id} className="arrive border-b border-rule align-top transition-colors duration-220 last:border-0 hover:bg-ledger/40">
                         <td className="px-5 py-3.5">
                           <span className="flex items-center gap-3">
                             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest-soft font-mono text-[0.75rem] font-semibold text-forest" aria-hidden>

@@ -291,9 +291,9 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
           {attention.length === 0 ? (
             <Empty>Failed reminders, people waiting for a volunteer and errors show up here.</Empty>
           ) : (
-            <ul className="divide-y divide-rule">
+            <ul className="stagger divide-y divide-rule">
               {attention.map((a) => (
-                <li key={a.text} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 transition-colors duration-220 hover:bg-ledger/40">
+                <li key={a.text} className="arrive flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 transition-colors duration-220 hover:bg-ledger/40">
                   <span className={cn("w-1 self-stretch rounded-full", a.tone === "verm" ? "bg-verm" : a.tone === "marigold" ? "bg-marigold" : "bg-forest")} aria-hidden />
                   <div className="min-w-0 flex-1 basis-56">
                     <p className="text-[0.9375rem] font-semibold">{a.text}</p>
@@ -324,7 +324,7 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
                 const left = daysBetween(today, date);
                 const note = left <= 1 ? "Reminder goes out today" : "Reminder set";
                 return (
-                  <li key={r.cnr} className="group relative flex items-center gap-3.5 px-5 py-3 transition-colors duration-220 hover:bg-ledger/40">
+                  <li key={r.cnr} className="arrive group relative flex items-center gap-3.5 px-5 py-3 transition-colors duration-220 hover:bg-ledger/40">
                     <DateTile date={date} tone={left <= 2 ? "marigold" : "ledger"} className="transition-transform duration-220 ease-(--ease-out) group-hover:-rotate-3 group-hover:scale-105" />
                     <div className="min-w-0 flex-1">
                       <Link href={`/console/case/${r.cnr}?lang=en`} className="block truncate text-[0.9375rem] font-semibold group-hover:text-forest after:absolute after:inset-0">
@@ -397,7 +397,7 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
               const ev = EVENT[e.type] ?? { label: e.type, tone: "ledger" as const };
               const p = e.payload as { to?: unknown; from?: unknown };
               return (
-                <li key={e.id} className="group relative -mx-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2.5 transition-colors duration-220 hover:bg-ledger/40">
+                <li key={e.id} className="arrive group relative -mx-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2.5 transition-colors duration-220 hover:bg-ledger/40">
                   <Tag tone={ev.tone} className="min-w-24 justify-center">
                     {ev.label}
                   </Tag>

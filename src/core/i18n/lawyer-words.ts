@@ -15,6 +15,8 @@ export type LawyerWords = {
   decline: string;
   messages: string;
   none: string;
+  added: string;
+  declined: string;
 };
 
 export const LAWYER_WORDS: Record<Lang, LawyerWords> = {
@@ -31,6 +33,8 @@ export const LAWYER_WORDS: Record<Lang, LawyerWords> = {
     decline: "Decline",
     messages: "From your lawyer",
     none: "No lawyer follows this case yet.",
+    added: "Added to your case",
+    declined: "You declined this",
   },
   hi: {
     tab: "आपके वकील",
@@ -45,6 +49,8 @@ export const LAWYER_WORDS: Record<Lang, LawyerWords> = {
     decline: "मना करें",
     messages: "आपके वकील की ओर से",
     none: "अभी कोई वकील यह केस नहीं देख रहा।",
+    added: "आपके केस में जुड़ गया",
+    declined: "आपने मना किया",
   },
   bn: {
     tab: "আপনার উকিল",
@@ -59,6 +65,8 @@ export const LAWYER_WORDS: Record<Lang, LawyerWords> = {
     decline: "না",
     messages: "আপনার উকিলের থেকে",
     none: "এখনও কোনো উকিল এই মামলা দেখছেন না।",
+    added: "আপনার মামলায় যোগ হয়েছে",
+    declined: "আপনি নাকচ করেছেন",
   },
   ta: {
     tab: "உங்கள் வழக்கறிஞர்",
@@ -73,6 +81,8 @@ export const LAWYER_WORDS: Record<Lang, LawyerWords> = {
     decline: "வேண்டாம்",
     messages: "உங்கள் வழக்கறிஞரிடமிருந்து",
     none: "இன்னும் எந்த வழக்கறிஞரும் இந்த வழக்கைப் பின்தொடரவில்லை.",
+    added: "உங்கள் வழக்கில் சேர்க்கப்பட்டது",
+    declined: "நீங்கள் மறுத்தீர்கள்",
   },
   mr: {
     tab: "तुमचे वकील",
@@ -87,6 +97,8 @@ export const LAWYER_WORDS: Record<Lang, LawyerWords> = {
     decline: "नको",
     messages: "तुमच्या वकिलांकडून",
     none: "अजून कोणतेही वकील ही केस पाहत नाहीत.",
+    added: "तुमच्या केसमध्ये जोडले",
+    declined: "तुम्ही नाकारले",
   },
   te: {
     tab: "మీ న్యాయవాది",
@@ -101,6 +113,8 @@ export const LAWYER_WORDS: Record<Lang, LawyerWords> = {
     decline: "వద్దు",
     messages: "మీ న్యాయవాది నుండి",
     none: "ఇంకా ఏ న్యాయవాదీ ఈ కేసును చూడటం లేదు.",
+    added: "మీ కేసులో చేర్చబడింది",
+    declined: "మీరు తిరస్కరించారు",
   },
   gu: {
     tab: "તમારા વકીલ",
@@ -115,6 +129,8 @@ export const LAWYER_WORDS: Record<Lang, LawyerWords> = {
     decline: "ના",
     messages: "તમારા વકીલ તરફથી",
     none: "હજી કોઈ વકીલ આ કેસ જોતા નથી.",
+    added: "તમારા કેસમાં ઉમેરાયું",
+    declined: "તમે ના પાડી",
   },
   kn: {
     tab: "ನಿಮ್ಮ ವಕೀಲರು",
@@ -129,6 +145,8 @@ export const LAWYER_WORDS: Record<Lang, LawyerWords> = {
     decline: "ಬೇಡ",
     messages: "ನಿಮ್ಮ ವಕೀಲರಿಂದ",
     none: "ಇನ್ನೂ ಯಾವ ವಕೀಲರೂ ಈ ಪ್ರಕರಣವನ್ನು ನೋಡುತ್ತಿಲ್ಲ.",
+    added: "ನಿಮ್ಮ ಪ್ರಕರಣಕ್ಕೆ ಸೇರಿಸಲಾಗಿದೆ",
+    declined: "ನೀವು ನಿರಾಕರಿಸಿದಿರಿ",
   },
   ml: {
     tab: "നിങ്ങളുടെ വക്കീൽ",
@@ -143,6 +161,8 @@ export const LAWYER_WORDS: Record<Lang, LawyerWords> = {
     decline: "വേണ്ട",
     messages: "നിങ്ങളുടെ വക്കീലിൽ നിന്ന്",
     none: "ഇതുവരെ ഒരു വക്കീലും ഈ കേസ് പിന്തുടരുന്നില്ല.",
+    added: "നിങ്ങളുടെ കേസിൽ ചേർത്തു",
+    declined: "നിങ്ങൾ നിരസിച്ചു",
   },
   pa: {
     tab: "ਤੁਹਾਡੇ ਵਕੀਲ",
@@ -157,5 +177,7 @@ export const LAWYER_WORDS: Record<Lang, LawyerWords> = {
     decline: "ਨਹੀਂ",
     messages: "ਤੁਹਾਡੇ ਵਕੀਲ ਵੱਲੋਂ",
     none: "ਅਜੇ ਕੋਈ ਵਕੀਲ ਇਹ ਕੇਸ ਨਹੀਂ ਦੇਖ ਰਿਹਾ।",
+    added: "ਤੁਹਾਡੇ ਕੇਸ ਵਿੱਚ ਜੁੜ ਗਿਆ",
+    declined: "ਤੁਸੀਂ ਮਨ੍ਹਾ ਕੀਤਾ",
   },
 };

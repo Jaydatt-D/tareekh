@@ -210,6 +210,22 @@ export function CaseFileTab({
               ))}
             </ul>
           ) : null}
+          {/* The newest update from their lawyer that they accepted: here, not only in Hearings. */}
+          {(() => {
+            const fromLawyer = card.diary.find((e) => e.by === "lawyer");
+            if (!fromLawyer) return null;
+            return (
+              <div className="mt-3 rounded-xl bg-forest-soft px-3.5 py-3">
+                <p className="text-xs font-semibold text-forest">{lw.messages}</p>
+                <p className="tnum mt-0.5 text-sm font-medium text-ink">
+                  {fromLawyer.label}
+                  {fromLawyer.stageName && <> · {fromLawyer.stageName}</>}
+                  {fromLawyer.nextLabel && <> · {w.nextDate}: {fromLawyer.nextLabel}</>}
+                </p>
+                {fromLawyer.note && <p className="mt-0.5 text-sm text-ink2 [overflow-wrap:anywhere]">“{fromLawyer.note}”</p>}
+              </div>
+            );
+          })()}
           <p className="mt-3 text-sm leading-snug text-ink2">{lw.intro}</p>
           <button type="button" onClick={() => onTab("lawyer")} className="press mt-3 inline-flex h-9 items-center rounded-full border border-forest/30 bg-sheet px-4 text-sm font-medium text-forest hover:bg-forest-soft">
             {lw.share}

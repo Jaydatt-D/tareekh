@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppVoiceActions } from "@/components/voice/app-actions";
 import { PageActionsProvider } from "@/components/voice/page-actions";
 import { AppPageMic } from "@/components/voice/app-page-mic";
+import { LiveRefresh } from "@/components/live-refresh";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -26,6 +27,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </div>
       <Toaster position="top-center" />
+      <LiveRefresh scope="person" />
       {/* Voice on every page; the chat at / has its own mic. */}
       <AppVoiceActions />
       <AppPageMic />

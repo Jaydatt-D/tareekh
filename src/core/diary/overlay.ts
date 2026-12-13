@@ -115,7 +115,7 @@ export function withDiary(record: CaseRecord, entries: DiaryEntry[], now: Date =
     }
     // The day it was decided reads as such ("the case was decided"), not "judgment reserved".
     const stage: StageCode = e.outcome ? "disposed" : (e.stage ?? "misc");
-    hearings.push({ date: e.happenedOn, purposeRaw: e.note ?? "", stage, by: "you", note: e.note, entryId: e.id });
+    hearings.push({ date: e.happenedOn, purposeRaw: e.note ?? "", stage, by: "you", note: e.note, entryId: e.id, ...(e.by === "lawyer" ? { fromLawyer: true as const } : {}) });
   }
   hearings.sort((a, b) => a.date.localeCompare(b.date));
 

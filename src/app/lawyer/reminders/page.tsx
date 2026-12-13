@@ -81,9 +81,9 @@ export default async function LawyerReminders({ searchParams }: { searchParams: 
                   <li key={day} className={cn("enter min-h-28 rounded-xl p-2.5", i === 0 ? "bg-ink text-paper" : items.length ? "border border-rule bg-paper" : "border border-dashed border-rule")} style={{ animationDelay: `${i * 40}ms` }}>
                     <p className={cn("font-mono text-[0.625rem] tracking-[0.05em] uppercase", i === 0 ? "text-paper/70" : "text-ink2")}>{i === 0 ? "Today" : f(day, { weekday: "short" })}</p>
                     <p className="display tnum text-[1.5rem] leading-tight">{f(day, { day: "numeric" })}</p>
-                    <ul className="mt-1.5 space-y-1">
+                    <ul className="stagger mt-1.5 space-y-1">
                       {items.slice(0, 3).map((m) => (
-                        <li key={m.id}>
+                        <li key={m.id} className="arrive">
                           <Link href={`/lawyer/cases/${m.linkId}`} className={cn("block truncate rounded-md px-1.5 py-0.5 text-[0.6875rem] font-semibold", m.kind === "reminder" ? "bg-marigold text-on-marigold" : "bg-forest-soft text-forest")}>
                             {m.clientName.split(" ")[0]}
                           </Link>
@@ -130,7 +130,7 @@ export default async function LawyerReminders({ searchParams }: { searchParams: 
                         const ahead = m.sendOn > today;
                         const d = daysBetween(today, m.sendOn);
                         return (
-                          <tr key={m.id} className="enter border-b border-rule transition-colors duration-220 last:border-0 hover:bg-ledger/40">
+                          <tr key={m.id} className="arrive enter border-b border-rule transition-colors duration-220 last:border-0 hover:bg-ledger/40">
                             <td className={cn(td, "tnum whitespace-nowrap")}>
                               <span className={cn(ahead && "font-semibold")}>{f(m.sendOn, { weekday: "short", day: "numeric", month: "short" })}</span>
                               <span className="mt-0.5 block font-mono text-[0.625rem] tracking-[0.05em] text-ink2 uppercase">{d === 0 ? "Today" : d === 1 ? "Tomorrow" : d > 1 ? `In ${d} days` : `${-d} days ago`}</span>

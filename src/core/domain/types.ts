@@ -71,6 +71,8 @@ export type Hearing = {
   note?: string;
   /** Their diary entry, so it can be removed. */
   entryId?: number;
+  /** Sent by their lawyer and accepted by them. */
+  fromLawyer?: true;
 };
 
 export type Order = {

@@ -181,8 +181,9 @@ function NavList({ onNavigate, rail = false, status }: { onNavigate?: () => void
                       <span className={cn("flex-1", RAIL_FADE)}>{item.label}</span>
                       {badge && (
                         <span
+                          key={badge.text}
                           className={cn(
-                            "tnum rounded-md px-1.5 py-px font-mono text-[0.625rem] tracking-[0.04em] uppercase",
+                            "bump tnum rounded-md px-1.5 py-px font-mono text-[0.625rem] tracking-[0.04em] uppercase",
                             badge.tone === "verm" ? "bg-verm-soft text-verm" : "bg-marigold text-on-marigold",
                             RAIL_FADE,
                           )}

@@ -20,6 +20,7 @@ import { nowIso, num, store, type Store } from "@/platform/db";
 import { assist } from "@/platform/repositories/assist";
 import { caseDiary, isStageCode } from "@/platform/repositories/case-diary";
 import { caseService } from "@/services/case-service";
+import { myCases } from "@/platform/repositories/my-cases";
 import { afterChange } from "@/services/case-updates";
 
 export type Lawyer = { id: string; name: string; enrolment: string; phone?: string; hasPassword: boolean; createdAt: string };
@@ -278,6 +279,18 @@ export const clientSide = {
     return rows.map((r) => toRequest(r)).filter((r) => r.status === "pending");
   },
 
+  /** The updates answered in the last 30 days, newest first: what happened to each. */
+  async answered(cnr: string): Promise<UpdateRequest[]> {
+    const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const rows = await (await store()).all<RequestRow>(
+      `SELECT r.*, l.name AS lawyer_name FROM case_update_requests r JOIN lawyers l ON l.id = r.lawyer_id
+       WHERE r.cnr = ? AND r.status IN ('accepted', 'declined') AND r.decided_at >= ? ORDER BY r.decided_at DESC, r.id DESC LIMIT 5`,
+      cnr,
+      since,
+    );
+    return rows.map((r) => toRequest(r));
+  },
+
   /**
    * Anyone with the case can answer. Accepting writes the update to the case
    * diary (marked "from your lawyer"), which everyone with the case sees.
@@ -380,6 +393,16 @@ function caseSummary(record: CaseRecord | null) {
   };
 }
 
+/**
+ * The case a lawyer follows: the court's record, or for a case the person
+ * added themselves (a PAPER- id, or one the records don't have) their copy.
+ */
+async function recordFor(ownerId: string, cnr: string): Promise<CaseRecord | null> {
+  const court = await caseService.peek(cnr).catch(() => null);
+  if (court) return court;
+  return (await myCases.get(ownerId, cnr).catch(() => undefined))?.record ?? null;
+}
+
 export const lawyerSide = {
   /** Links a client from the code they gave (their consent). */
   async addClient(lawyerId: string, code: string, now = nowIso()): Promise<ClientLink> {
@@ -393,7 +416,7 @@ export const lawyerSide = {
     // One link per lawyer per case, whoever gave the code.
     const existing = await db.get<LinkRow>("SELECT * FROM lawyer_clients WHERE lawyer_id = ? AND cnr = ? AND status = 'active'", lawyerId, row.cnr);
     if (existing) return toLink(existing);
-    const record = await caseService.peek(row.cnr).catch(() => null);
+    const record = await recordFor(row.owner_id, row.cnr);
     const name = row.client_name || record?.petitioners[0]?.name || "Client";
     const inserted = await db.get<{ id: number | string }>(
       "INSERT INTO lawyer_clients (lawyer_id, owner_id, cnr, client_name, lang, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?) RETURNING id",
@@ -420,7 +443,7 @@ export const lawyerSide = {
     const byLink = new Map(pending.filter((p) => p.created_at >= cutoff).map((p) => [num(p.link_id), num(p.n)]));
     const out = await Promise.all(
       links.map(async (l) => {
-        const record = await caseService.peek(l.cnr).catch(() => null);
+        const record = await recordFor(l.ownerId, l.cnr);
         return { ...l, ...caseSummary(record), pending: byLink.get(l.id) ?? 0 } as ClientCase;
       }),
     );
@@ -430,7 +453,7 @@ export const lawyerSide = {
   async client(lawyerId: string, linkId: number): Promise<{ link: ClientCase; requests: UpdateRequest[]; messages: LawyerMessage[] }> {
     const link = await ownLink(lawyerId, linkId);
     const db = await store();
-    const record = await caseService.peek(link.cnr).catch(() => null);
+    const record = await recordFor(link.ownerId, link.cnr);
     const requests = (await db.all<RequestRow>("SELECT * FROM case_update_requests WHERE link_id = ? ORDER BY id DESC", linkId)).map((r) => toRequest(r));
     const messages = (await db.all<MessageRow>("SELECT * FROM lawyer_messages WHERE link_id = ? ORDER BY send_on DESC, id DESC LIMIT 30", linkId)).map(toMessage);
     return { link: { ...link, ...caseSummary(record), pending: requests.filter((r) => r.status === "pending").length }, requests, messages };
