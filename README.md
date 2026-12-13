@@ -74,6 +74,13 @@ Sign in first with any ID and your name (*ramesh.patna*, *Ramesh*); a new ID mak
   <img alt="One turn: check who, hold the conversation, hear, understand by rules, a model only when the rules don't know, decide, act, word the reply, then speak, save and send, with a free fallback beside each step" src="docs/img/architecture/turn-light.png">
 </picture>
 
+**Reminders and Case Watch.** How reminders are planned, queued and sent on Telegram, and how Case Watch spots a changed date.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/architecture/reminders-dark.png">
+  <img alt="Reminders: a person asks, Telegram is linked, the subscription is saved and two messages are planned into the outbox; Case Watch re-checks waiting cases and re-plans on a new date; Supabase pg_cron calls the tick every minute, and the dispatcher sends due rows on Telegram" src="docs/img/architecture/reminders-light.png">
+</picture>
+
 More in the [architecture PDF](docs/Tareekh-Architecture.pdf). The original text sketch:
 
 ```
