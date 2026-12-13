@@ -125,7 +125,7 @@ export type CaseRecord = {
 /** One case a party-name search found: as much as a read-back needs. */
 export type NameHit = { cnr: string; petitioner: string; respondent: string; court: string; district?: string; state?: string; nextDate?: string; disposed: boolean };
 
-export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer" | "stop_offer" | "confirm_phone" | "diary_offer" | "diary_ask" | "keep_offer";
+export type DialogueStage = "idle" | "confirm" | "choose" | "await_cnr_rest" | "await_phone" | "advice_offer" | "assist_offer" | "remind_offer" | "stop_offer" | "confirm_phone" | "diary_offer" | "diary_ask" | "keep_offer" | "adding";
 
 export type Session = {
   id: string;
@@ -158,7 +158,13 @@ export type Session = {
   pendingDiary?: { happenedOn: string; stage?: StageCode; nextDate?: string; nextStage?: StageCode; note?: string };
   /** A case the court records don't have, as the person described it, read back and waiting for a yes before it is kept. */
   /** nextDate: read off a photographed paper by both reads, still ahead. */
-  pendingKeep?: { cnr?: string; petitioner?: string; respondent?: string; court?: string; district?: string; nextDate?: string };
+  /** paper: read off a photographed paper, not told. */
+  pendingKeep?: { cnr?: string; petitioner?: string; respondent?: string; court?: string; district?: string; nextDate?: string; paper?: boolean };
+  /** A case being added as told (no eCourts lookup): what is known, and what was asked last. */
+  adding?: { cnr?: string; petitioner?: string; respondent?: string; court?: string; nextDate?: string; skipped?: ("parties" | "court" | "date")[] };
+  addingAsk?: "parties" | "respondent" | "court" | "date";
+  /** They asked to look in eCourts ("check on eCourts"): the court record, not their own copy. */
+  askedCourt?: boolean;
   /** The last few messages, for the model to follow the conversation (core/dialogue/memory.ts). */
   history?: { who: "person" | "tareekh"; text: string }[];
   /** Last thing Tareekh said, for "say that again". */

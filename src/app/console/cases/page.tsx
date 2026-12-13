@@ -139,7 +139,7 @@ export default async function ConsoleCases({ searchParams }: { searchParams: Pro
                   {shown.map((row, i) => (
                     <tr key={row.cnr} className={cn(tr, i === 0 && page === 1 && row.daysLeft !== undefined && row.daysLeft >= 0 && row.daysLeft <= 3 && "bg-forest-soft/35")}>
                       <td className={cn(td, "py-3")}>
-                        <Link href={`/case/${row.cnr}?lang=en&view=record`} className="block text-[0.90625rem] font-semibold hover:text-forest hover:underline">
+                        <Link href={`/console/case/${row.cnr}?lang=en`} className="block text-[0.90625rem] font-semibold hover:text-forest hover:underline">
                           {row.title}
                         </Link>
                         <span className="tnum font-mono text-[0.625rem] tracking-[0.04em] text-ink2">{row.cnr}</span>
@@ -167,7 +167,7 @@ export default async function ConsoleCases({ searchParams }: { searchParams: Pro
               {shown.map((row) => (
                 <li key={row.cnr} className="space-y-2 px-4 py-4">
                   <div className="flex items-start justify-between gap-3">
-                    <Link href={`/case/${row.cnr}?lang=en&view=record`} className="min-w-0 font-semibold hover:text-forest hover:underline">
+                    <Link href={`/console/case/${row.cnr}?lang=en`} className="min-w-0 font-semibold hover:text-forest hover:underline">
                       {row.title}
                     </Link>
                     <StagePill row={row} />

@@ -16,6 +16,7 @@ import { deliveryChannelFor, subscriptions } from "@/platform/repositories/outbo
 import { sessions } from "@/platform/repositories/sessions";
 import { isContactSessionId, ownsContact } from "@/core/session-ids";
 import { partiesFrom } from "@/core/nlu/parties";
+import { myCases } from "@/platform/repositories/my-cases";
 import { caseFile } from "@/platform/repositories/case-file";
 import { links } from "@/platform/repositories/links";
 import { sessionHash, turns, type TurnProviders, type TurnTimings } from "@/platform/repositories/turns";
@@ -23,7 +24,9 @@ import { enforce, LIMITS } from "@/platform/rate-limit";
 import type { CaseRecord, Channel, Lang, Session, Understanding } from "@/core/domain/types";
 import { answersStage, decide, type Decision } from "@/core/dialogue/policy";
 import { draftProblem, type DiaryDraft } from "@/core/diary/overlay";
-import { asksSomething, draftFromWords, soundsLikeUpdate, wantsToUpdate } from "@/core/diary/parse";
+import { asksSomething, datesIn, draftFromWords, resolveDate, soundsLikeUpdate, wantsToUpdate } from "@/core/diary/parse";
+import { ADD_WORDS } from "@/core/i18n/add-words";
+import { asksLookup, saysCancel, saysSkip, wantsNewCase } from "@/core/nlu/add-case";
 import { DIARY } from "@/core/diary/words";
 import { MORE } from "@/core/diary/words-more";
 import { splitNote } from "@/core/i18n/guidance-note";
@@ -31,7 +34,7 @@ import { RULES } from "@/core/rules/topics";
 import { SMALL_TALK } from "@/core/i18n/small-talk";
 import { stageText } from "@/core/lexicon/stages";
 import { leases } from "@/platform/repositories/leases";
-import { isCaseId, isValidCnr, normalizeCnr, spokenCnr, withoutClockTimes } from "@/core/cnr/cnr";
+import { cnrFromSpeech, isCaseId, isValidCnr, normalizeCnr, spokenCnr, withoutClockTimes } from "@/core/cnr/cnr";
 import { establishmentFor } from "@/core/gazetteer/courts";
 import { checkAgainstLedger } from "@/core/grounding/guard";
 import { advocatesOf, courtName, judgeName, partyName } from "@/core/grounding/ledger";
@@ -49,7 +52,7 @@ import { phrases } from "@/core/i18n/phrases";
 import { CNR_WORDS } from "@/core/i18n/cnr-words";
 import { partiesAgree } from "@/core/resolve/parties-agree";
 import { ui } from "@/core/i18n/ui";
-import { mergeModelFirst, understandByRules } from "@/core/nlu/rules";
+import { isNo, mergeModelFirst, understandByRules } from "@/core/nlu/rules";
 import { recent, remember } from "@/core/dialogue/memory";
 import { wordsFor } from "@/services/reply-words";
 import { buildLedger } from "@/core/grounding/ledger";
@@ -361,6 +364,8 @@ function closeQuestion(session: Session): void {
   session.pendingPhone = undefined;
   session.pendingDiary = undefined;
   session.pendingKeep = undefined;
+  session.adding = undefined;
+  session.addingAsk = undefined;
 }
 
 function keptDetails(c: { title: string; court?: string; nextDate?: string }, lang: Lang): string {
@@ -406,7 +411,7 @@ async function keepUnmatched(session: Session, channel: Channel, paper: NoticeRe
   // A date read off a photo is used only when both reads saw it.
   // ("single": the second read came too late to compare.)
   const nextDate = paperDate(paper) ?? told?.nextDate;
-  const source = paper || told?.nextDate ? "paper" : "said";
+  const source = paper || told?.paper ? "paper" : "said";
   const toKeep = told ?? keepable(paper, u, said);
   if (!toKeep) return null;
   const kept = await registerCase(session.id, { ...toKeep, nextDate }, source, { checked: true }).catch((err) => {
@@ -452,6 +457,114 @@ function startChips(lang: Lang): Chip[] {
 function openChips(lang: Lang): Chip[] {
   const t = TALK[lang].chips;
   return [t.next, t.last, t.judge, t.lawyer];
+}
+
+// ---------------------------------------------------------------------------
+// Adding a case as told: "add a new case" asks for what is missing and saves
+// it after a read-back, with no eCourts lookup. "Check on eCourts" looks.
+
+type Adding = NonNullable<Session["adding"]>;
+
+/** A name as answered: the words without fillers or a CNR in them. */
+function nameFrom(text: string): string | undefined {
+  const t = text
+    .replace(/[A-Z]{4}\s?\d[\d\s-]{9,}/gi, " ")
+    .replace(/^\s*(the\s+)?(other\s+side\s+is|against|versus|vs\.?|it'?s|it\s+is|naam|name\s+is)\s+/i, "")
+    .replace(/[.!?।]+$/u, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return t && t.length <= 80 && /\p{L}/u.test(t) ? t : undefined;
+}
+
+/** What this message tells about the case being added. */
+function fillAdding(a: Adding, text: string, ask: Session["addingAsk"]): Adding {
+  const out: Adding = { ...a, skipped: [...(a.skipped ?? [])] };
+  const cnr = cnrFromSpeech(text).cnr;
+  if (cnr && isValidCnr(normalizeCnr(cnr))) out.cnr = normalizeCnr(cnr);
+  const skip = saysSkip(text) || (ask !== undefined && ask !== "parties" && ask !== "respondent" && isNo(text) && text.trim().split(/\s+/).length <= 3);
+  const both = partiesFrom(text);
+  if (both) {
+    out.petitioner = both.petitioner;
+    out.respondent = both.respondent;
+    if (both.court) out.court = both.court;
+  } else if (!skip && ask === "parties" && !cnr) out.petitioner = nameFrom(text);
+  else if (!skip && ask === "respondent" && !cnr) out.respondent = nameFrom(text);
+  else if (!skip && ask === "court") out.court = nameFrom(text);
+  // A date said (never the CNR's digits): the next hearing.
+  const withoutCnr = text.replace(/[A-Z]{4}\s?\d[\d\s-]{9,}/gi, " ");
+  const found = datesIn(withoutCnr)[0];
+  const date = found ? resolveDate(found, true, todayIst()) : undefined;
+  if (date && date >= todayIst()) out.nextDate = date;
+  if (skip && ask) out.skipped!.push(ask === "respondent" ? "parties" : ask);
+  else if (ask === "date" && !date) out.skipped!.push("date");
+  return out;
+}
+
+/** The next question while adding, or the read-back when nothing is missing. */
+function nextAddingQuestion(session: Session): Draft {
+  const w = ADD_WORDS[session.lang];
+  const a = session.adding ?? {};
+  const skipped = new Set(a.skipped ?? []);
+  const ask = (what: NonNullable<Session["addingAsk"]>, text: string) => {
+    session.stage = "adding";
+    session.addingAsk = what;
+    return say("keep_offer", text, true, { verbatim: true });
+  };
+  // Both sides, unless they have a CNR and would rather not.
+  if (!(a.cnr && skipped.has("parties"))) {
+    if (!a.petitioner && !a.respondent && !skipped.has("parties")) return ask("parties", w.askParties);
+    if (a.petitioner && !a.respondent && !skipped.has("parties")) return ask("respondent", w.askRespondent(a.petitioner));
+    if (!a.petitioner && a.respondent && !skipped.has("parties")) return ask("parties", w.askParties);
+  }
+  if (!a.court && !skipped.has("court")) return ask("court", w.askCourt);
+  if (!a.nextDate && !skipped.has("date")) return ask("date", w.askDate);
+  const keep = { cnr: a.cnr, petitioner: a.petitioner, respondent: a.petitioner ? a.respondent : undefined, court: a.court, nextDate: a.nextDate };
+  if (!keepable(null, { intent: "case_query", slots: { cnr: keep.cnr, petitioner: keep.petitioner, respondent: keep.respondent }, confidence: 1, by: "rules" }, "")) {
+    // Neither both sides nor a CNR: nothing to know the case by.
+    closeQuestion(session);
+    return say("no", TALK[session.lang].keepDropped, true);
+  }
+  session.adding = undefined;
+  session.addingAsk = undefined;
+  session.pendingKeep = keep;
+  session.stage = "keep_offer";
+  const pl = phraseLang(session.lang);
+  const title = keep.petitioner && keep.respondent ? `${keep.petitioner} vs ${keep.respondent}` : undefined;
+  const details = [title, keep.cnr ? `CNR ${spokenCnr(keep.cnr)}` : undefined, keep.court, keep.nextDate ? `${ui(session.lang).nextDate} ${shortDate(keep.nextDate, pl)}` : undefined].filter(Boolean).join(", ");
+  return say("keep_offer", w.readBack(details), true, { verbatim: true, followUps: yesNoChips(session.lang) });
+}
+
+/**
+ * Adding a case in the chat. Starts on "add a new case"; answers its own
+ * questions; "check on eCourts" turns it into a lookup. Null: not about adding.
+ */
+function addingTurn(session: Session, text: string): { draft: Draft } | { understanding: Understanding } | null {
+  const lookup = asksLookup(text);
+  const open = session.stage === "adding" || (session.stage === "keep_offer" && session.pendingKeep && !session.pendingKeep.paper);
+  if (lookup && (open || wantsNewCase(text))) {
+    const known = { ...(session.adding ?? {}), ...(session.pendingKeep ?? {}) };
+    const told = fillAdding(known, text, undefined);
+    closeQuestion(session);
+    session.askedCourt = true;
+    if (told.cnr) return { understanding: { intent: "provide_cnr", slots: { cnr: told.cnr }, confidence: 0.95, by: "rules" } };
+    if (told.petitioner && told.respondent) return { understanding: { intent: "case_query", slots: { petitioner: told.petitioner, respondent: told.respondent, court: told.court }, confidence: 0.9, by: "rules" } };
+    return null;
+  }
+  if (session.stage === "adding") {
+    const ask = session.addingAsk;
+    if (saysCancel(text) || ((ask === "parties" || ask === "respondent") && isNo(text) && text.trim().split(/\s+/).length <= 2)) {
+      closeQuestion(session);
+      return { draft: say("no", TALK[session.lang].keepDropped, true) };
+    }
+    session.adding = fillAdding(session.adding ?? {}, text, ask);
+    return { draft: nextAddingQuestion(session) };
+  }
+  if (wantsNewCase(text)) {
+    closeQuestion(session);
+    session.adding = fillAdding({}, text, undefined);
+    return { draft: nextAddingQuestion(session) };
+  }
+  return null;
 }
 
 function yesNoChips(lang: Lang): Chip[] {
@@ -518,7 +631,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
   // added), with their own updates applied. Every reply below uses it.
   const lookup = async (cnr: string, track = false) => {
     const started = Date.now();
-    const res = await myCase(session.id, cnr, { track });
+    const res = await myCase(session.id, cnr, { track, court: session.askedCourt });
     timings.lookup = (timings.lookup ?? 0) + (Date.now() - started);
     if (res) providers.cases = res.provider;
     return res;
@@ -660,6 +773,9 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       session.stage = "idle";
       session.pendingCnr = undefined;
       session.lastCnr = res.record.cnr;
+      // They asked eCourts and took its record: it replaces the copy they told.
+      if (session.askedCourt && !res.own) await myCases.remove(session.id, res.record.cnr).catch(() => undefined);
+      session.askedCourt = undefined;
       const template = composeAnswer(res.record, session.lang, { outdated: res.outdated });
       const out = await explain(res.record, session.lang, "answer", template, timings, providers);
       const text = [res.outdated && out.by === "llm" ? `${out.text} ${p.outdated}` : out.text, courtLine(res, session.lang)].filter(Boolean).join(" ");
@@ -767,6 +883,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       session.pendingCnr = undefined;
       session.confirmFromPhoto = undefined;
       session.confirmFromCnr = undefined;
+      session.askedCourt = undefined;
       // Not their case, though it was on their paper: the CNR printed on it settles it.
       // Not the case of the number they gave: a digit may be wrong, or theirs is new.
       return say("no", fromPhoto ? p.noPhoto : fromCnr ? CNR_WORDS[session.lang].notThisOne : p.no, true);
@@ -1175,7 +1292,7 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
         }
         const keep = keepable(paper, null, "");
         if (keep) {
-          session.pendingKeep = { ...keep, nextDate: paperDate(paper) };
+          session.pendingKeep = { ...keep, nextDate: paperDate(paper), paper: true };
           session.stage = "keep_offer";
           draft = { ...draft, text: `${draft.text} ${TALK[session.lang].keepOffer(keepReadBack(keep, session.lang))}`, expectsReply: true, followUps: yesNoChips(session.lang) };
         }
@@ -1230,6 +1347,18 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   if (noise) return quietTurn(session, text, noise, input, providers, timings, started);
   // What speech-to-text heard the language as counts only once it is a person speaking.
   if (heardLang && !session.langPinned) session.lang = heardLang;
+
+  // Adding a case as told, before anything looks it up.
+  if (!draft && !understanding && text.trim()) {
+    const added = addingTurn(session, text);
+    if (added && "draft" in added) {
+      draft = added.draft;
+      providers.understand = "rules";
+    } else if (added) {
+      understanding = added.understanding;
+      providers.understand = "rules";
+    }
+  }
 
   // 2. Understand.
   if (!draft && !understanding) {

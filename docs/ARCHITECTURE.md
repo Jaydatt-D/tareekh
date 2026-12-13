@@ -267,9 +267,9 @@ Errors use one envelope: `{ "error": { "code": "CASE_NOT_FOUND", "message": "…
 
 ### 4.9 Background work
 
-On Vercel, Supabase `pg_cron` calls `POST /api/cron/tick` every minute (a Vercel daily cron is the backup); each tick sends due messages, then runs Case Watch under a lease. In Docker, `instrumentation.ts` starts the same two jobs as loops in the Node runtime (guarded so they start once):
+On Vercel, Supabase `pg_cron` calls `POST /api/cron/tick` every minute (a Vercel daily cron is the backup); each tick sends due messages and cleans up. In Docker, `instrumentation.ts` runs the same work as loops in the Node runtime (guarded so they start once):
 - **Outbox dispatcher** every 60 s: sends due reminders/updates through the messaging ladder, or marks them `simulated` when no provider is configured.
-- **Case Watch** every 6 h (and on demand from the console): refreshes tracked cases, diffs snapshots, writes events, enqueues voice updates.
+- **Case Watch** only from the console's "Run Case Watch now" button, never on a timer: a refresh can change a case's dates, so a person starts it. It refreshes tracked cases, diffs snapshots, writes events and enqueues voice updates.
 
 ### 4.10 Case updates (the person's own diary)
 

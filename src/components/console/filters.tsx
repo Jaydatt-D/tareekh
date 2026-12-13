@@ -86,7 +86,7 @@ export function CaseRowMenu({ cnr, title }: { cnr: string; title: string }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem asChild>
-          <a href={`/case/${cnr}?lang=en&view=record`}>
+          <a href={`/console/case/${cnr}?lang=en`}>
             <ExternalLink aria-hidden /> Open the case page
           </a>
         </DropdownMenuItem>
