@@ -5,27 +5,23 @@
 
 import { z } from "zod";
 import { speech } from "@/adapters";
-import { isWebSessionId } from "@/core/session-ids";
 import { route } from "@/platform/http";
 import { clientIp, enforce, LIMITS } from "@/platform/rate-limit";
-import { links } from "@/platform/repositories/links";
 import { turns } from "@/platform/repositories/turns";
+import { requireOwner } from "@/services/accounts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const Body = z.object({
-  sessionId: z.string().refine(isWebSessionId),
-  requestId: z.string().regex(/^[\w-]{8,64}$/),
-});
+const Body = z.object({ requestId: z.string().regex(/^[\w-]{8,64}$/) }).passthrough();
 
 export const POST = route("speak", async (req) => {
   enforce(`speak-ip:${clientIp(req)}`, LIMITS.turnPerIp);
+  const owner = await requireOwner(req);
   const parsed = Body.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "sessionId and requestId are needed" }, { status: 400 });
-  const { sessionId, requestId } = parsed.data;
-  // A browser linked to Telegram writes into the chat's conversation.
-  const turn = await turns.byRequest(requestId, await links.sessionsOf(await links.conversationFor(sessionId)));
+  if (!parsed.success) return Response.json({ error: "requestId is needed" }, { status: 400 });
+  // Only a reply in the signed-in account's own conversation.
+  const turn = await turns.byRequest(parsed.data.requestId, [owner]);
   if (!turn) return Response.json({ error: "No such reply" }, { status: 404 });
   // No paid voice configured: the browser speaks it itself.
   const clip = await speech.synthesize(turn.replyText, turn.lang).catch(() => null);

@@ -14,6 +14,7 @@ import { reloadConfig } from "@/platform/config";
 import { useMemoryDbForTests } from "@/platform/db";
 import { sampleCases } from "@/adapters/courts/sample-data";
 import { runTurn } from "@/services/turn-service";
+import { signedIn } from "./support/sign-in";
 
 const photo = { data: Buffer.from("fake-jpeg"), mediaType: "image/jpeg" };
 const ORDER = "Time allowed for W.S. subject to cost of Rs. 500/- to be paid to the plaintiff.";
@@ -129,14 +130,13 @@ describe("speaking in two parts", () => {
   });
 
   const post = async (headers: Record<string, string>) => {
-    const sessionId = `parts-${crypto.randomUUID()}`;
-    await runTurn({ sessionId, channel: "voice", text: "Ram Prasad vs Shyam Lal Patna", lang: "en" });
+    const { owner, cookie } = await signedIn(`parts-${crypto.randomUUID().slice(0, 8)}`);
+    await runTurn({ sessionId: owner, channel: "web", text: "Ram Prasad vs Shyam Lal Patna", lang: "en" });
     const form = new FormData();
-    form.set("sessionId", sessionId);
     // "Yes" said into the mic: a spoken reply (a tapped Yes is answered in text).
     form.set("text", "yes");
     form.set("source", "browser");
-    return turnRoute(new Request("http://x/api/v1/turn", { method: "POST", body: form, headers }), {});
+    return turnRoute(new Request("http://x/api/v1/turn", { method: "POST", body: form, headers: { ...headers, cookie } }), {});
   };
 
   it("streams the turn first, then where the rest is", async () => {

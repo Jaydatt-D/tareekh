@@ -69,8 +69,35 @@ const NO_NEXT =
 const ENDING_AHEAD = /होने\s+में|होने\s+तक|कितना\s+(टाइम|समय|वक़?्त)|कब\s+तक|\bhone\s+(m(e|ein|ai)n?|tak)\b|\bkitna\s+(time|samay|waqt)\b|\bkab\s+tak\b|\bhow\s+long\b|\bwhen\s+will\b/iu;
 
 /** How the case ended, if the words say it did (and not that a decision is still ahead). */
+/**
+ * Told as an instruction, in a case's own chat: "mark the case as closed",
+ * "close this case", "mark it as won", "केस बंद कर दो". What it should be
+ * marked as, if it says.
+ */
+const MARK_AS = /\b(mark|set|put|change|update|show)\s+(it|this|the|my|our)?\s*(case|matter|mukadma)?\s*(status\s+)?(as|to)\s+(\w+)/iu;
+const CLOSE_IT = /\b(close|end|finish)\s+(this|the|my|our)\s+(case|matter)\b|\b(case|mukadma|mukadama|matter)\s+(ko\s+)?(band|close|closed|khatam|khatm|samapt)\s+(kar|kr)\w*|(केस|मुक़?दमा|मामला)\s+(को\s+)?(बंद|ख़?त्म|समाप्त|क्लोज़?)\s+कर|(केस|मुक़?दमा)\s+बंद\s+(हो\s+गया|हुआ)|केस\s+बंद\s+करा|केस\s+बंद\s+झाली|केस\s+बंद\s+करा|মামলা\s+বন্ধ|வழக்கை\s+முடி|కేసు\s+ముగించ|કેસ\s+બંધ|ಕೇಸ್\s+ಮುಚ್ಚ|കേസ്\s+അവസാനിപ്പി|ਕੇਸ\s+ਬੰਦ/iu;
+const MARKED: [RegExp, Outcome][] = [
+  [/^(won|win|jeet|jeeta|jita)$/i, "won"],
+  [/^(lost|lose|haar|hara|haara)$/i, "lost"],
+  [/^(settled|settlement|compromise[d]?)$/i, "settled"],
+  [/^(withdrawn|withdraw)$/i, "withdrawn"],
+  [/^(dismissed|kharij)$/i, "dismissed"],
+  [/^(closed|close|decided|disposed|done|finished|over|complete[d]?|ended|khatam|band)$/i, "decided"],
+];
+
+function markedAs(text: string): Outcome | undefined {
+  const m = MARK_AS.exec(text);
+  if (m) {
+    const hit = MARKED.find(([re]) => re.test(m[6]));
+    if (hit) return hit[1];
+  }
+  return CLOSE_IT.test(text) ? "decided" : undefined;
+}
+
 export function outcomeIn(text: string): Outcome | undefined {
   if (QUESTION.test(text) || DECISION_AHEAD.test(text) || ENDING_AHEAD.test(text)) return undefined;
+  const marked = markedAs(text);
+  if (marked) return marked;
   // "Bail granted in our favour", "IA dismissed": a side matter, unless the case itself is named.
   if (SIDE_MATTER.test(text) && !CASE_ITSELF.test(text)) return undefined;
   if (WON.test(text)) return "won";

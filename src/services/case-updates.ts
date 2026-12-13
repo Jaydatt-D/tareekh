@@ -8,6 +8,7 @@ import { isValidCnr, normalizeCnr } from "@/core/cnr/cnr";
 import type { CaseFamily, CaseRecord, StageCode } from "@/core/domain/types";
 import { draftProblem, type DiaryBy, type DiaryDraft, type DiaryEntry } from "@/core/diary/overlay";
 import { establishmentFor } from "@/core/gazetteer/courts";
+import { partiesAgree } from "@/core/resolve/parties-agree";
 import { todayIst } from "@/core/speech/format";
 import { log } from "@/platform/logger";
 import { caseDiary } from "@/platform/repositories/case-diary";
@@ -73,6 +74,8 @@ function clean(s: string | undefined, max = 80): string | undefined {
 }
 
 export type Registered = { cnr: string; inCourtRecords: boolean; title: string; court?: string };
+/** The CNR given is another case in the court records (other parties): nothing was kept. */
+export type CnrMismatch = { mismatch: true; cnr: string; courtTitle: string; court: string };
 
 /**
  * Add a case to this person's cases. A CNR the court records have links to
@@ -80,7 +83,7 @@ export type Registered = { cnr: string; inCourtRecords: boolean; title: string; 
  * case is theirs alone: kept with what they gave, private to them.
  * Null when there is too little to know it by (no CNR and not both parties).
  */
-export async function registerCase(ownerId: string, input: NewCase, source: MyCaseSource, opts: { checked?: boolean } = {}): Promise<Registered | null> {
+export async function registerCase(ownerId: string, input: NewCase, source: MyCaseSource, opts: { checked?: boolean } = {}): Promise<Registered | CnrMismatch | null> {
   const raw = normalizeCnr(input.cnr ?? "");
   const cnr = isValidCnr(raw) ? raw : undefined;
   const petitioner = clean(input.petitioner);
@@ -98,6 +101,8 @@ export async function registerCase(ownerId: string, input: NewCase, source: MyCa
   if (court && cnr) {
     const r = court.record;
     const title = `${r.petitioners[0]?.name ?? ""} vs ${r.respondents[0]?.name ?? ""}`;
+    // One wrong digit in a CNR is someone else's real case: theirs only if the names agree.
+    if (partiesAgree({ petitioner, respondent }, r) === false) return { mismatch: true, cnr, courtTitle: title, court: r.court.name };
     await caseFile.record(ownerId, { cnr, title, court: r.court.name, nextDate: r.nextHearing?.date, source: source === "paper" ? "paper" : "court" });
     await tell(cnr);
     await afterChange(ownerId, cnr);

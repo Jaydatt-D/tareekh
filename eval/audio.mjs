@@ -11,6 +11,7 @@
 //
 // Only use recordings people agreed to; they are sent to the speech service.
 
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -22,11 +23,30 @@ if (!manifestPath) {
 const items = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function turn(fields) {
+// Each conversation is its own account (the app needs one), made on its first turn.
+const signedIn = new Map();
+async function cookieFor(conversation) {
+  if (signedIn.has(conversation)) return signedIn.get(conversation);
+  const id = `eval-${createHash("sha256").update(conversation).digest("hex").slice(0, 20)}`;
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(`${base}/api/v1/account`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, name: "Audio eval", create: true }) });
+    if (res.status === 429 && attempt < 5) {
+      await wait(10_000);
+      continue;
+    }
+    const token = /tareekh_user=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")?.[1];
+    if (!res.ok || !token) throw new Error(`sign-in HTTP ${res.status}`);
+    signedIn.set(conversation, `tareekh_user=${token}`);
+    return `tareekh_user=${token}`;
+  }
+}
+
+async function turn({ sessionId, ...fields }) {
+  const cookie = await cookieFor(sessionId);
   for (let attempt = 0; ; attempt++) {
     const form = new FormData();
     for (const [k, v] of Object.entries(fields)) if (v !== undefined) form.set(k, v, ...(v instanceof Blob ? ["speech.wav"] : []));
-    const res = await fetch(`${base}/api/v1/turn`, { method: "POST", body: form, signal: AbortSignal.timeout(60_000) });
+    const res = await fetch(`${base}/api/v1/turn`, { method: "POST", body: form, headers: { cookie }, signal: AbortSignal.timeout(60_000) });
     if (res.status === 429 && attempt < 5) {
       await wait(10_000);
       continue;

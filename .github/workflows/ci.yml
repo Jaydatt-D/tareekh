@@ -83,9 +83,13 @@ jobs:
             code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:3000$path")
             echo "$path → $code"; test "$code" = 200
           done
-          turn() { curl -fsS http://localhost:3000/api/v1/turn --form-string sessionId=ci-smoke-0001 --form-string source=browser --form-string "text=$1"; }
+          # Personal routes need a signed-in account: without one, a turn is refused.
+          test "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/api/v1/turn --form-string source=browser --form-string text=hello)" = 401
+          curl -fsS -c /tmp/jar -H "Content-Type: application/json" -d '{"id":"ci-smoke","name":"CI Smoke","create":true}' http://localhost:3000/api/v1/account | grep -q '"id":"ci-smoke"'
+          turn() { curl -fsS -b /tmp/jar http://localhost:3000/api/v1/turn --form-string source=browser --form-string "text=$1"; }
           turn "Ram Prasad versus Shyam Lal, Patna" | grep -q '"kind":"confirm"'
           turn "haan" | grep -q '"kind":"answer"'
+          curl -fsS -b /tmp/jar http://localhost:3000/api/v1/cases/mine | grep -q '"cases":\[{'
       - if: failure()
         run: docker compose logs
       - run: docker compose -f docker-compose.scale.yml config --quiet

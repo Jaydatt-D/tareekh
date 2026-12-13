@@ -16,7 +16,7 @@ import { withDiary } from "@/core/diary/overlay";
 import { caseDiary } from "@/platform/repositories/case-diary";
 import { composeDayOf, composeReminder, composeUpdate } from "@/core/grounding/templates";
 import { isValidCnr } from "@/core/cnr/cnr";
-import { ownsContact } from "@/core/session-ids";
+import { ownsContactOf } from "@/services/accounts";
 import { addDays, todayIst } from "@/core/speech/format";
 import { isRecipientError } from "@/platform/registry";
 
@@ -146,7 +146,7 @@ export const outboxService = {
    * person's dates, nor take over reminders that follow someone else's.
    */
   async subscribe(base: CaseRecord, contact: string, channel: DeliveryChannel, lang: Lang, relation: Relation = "self", opts: { track?: boolean; ownerId?: string } = {}) {
-    const ownerId = ownsContact(opts.ownerId, contact) ? opts.ownerId : undefined;
+    const ownerId = (await ownsContactOf(opts.ownerId, contact)) ? opts.ownerId : undefined;
     const sub = await subscriptions.upsert({ cnr: base.cnr, contact, channel, lang, relation, ownerId });
     const entries = sub.ownerId ? await caseDiary.list(sub.ownerId, base.cnr).catch(() => []) : [];
     const record = entries.length ? withDiary(base, entries).record : base;

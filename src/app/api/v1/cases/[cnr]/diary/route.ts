@@ -1,5 +1,4 @@
-// The person's own updates for one case (the session id comes in
-// X-Session-Id, never the address).
+// The signed-in person's own updates for one case.
 //   POST { words }                → reads loose words into an update, saves nothing
 //   POST { entry: {...} }         → saves an update the person checked
 //   PATCH { id, entry: {...} }    → changes one of their own updates
@@ -13,13 +12,12 @@ import { draftFromWords } from "@/core/diary/parse";
 import { isLang } from "@/core/i18n/languages";
 import { partyName, courtName } from "@/core/grounding/ledger";
 import { phraseLang } from "@/core/i18n/languages";
-import { isWebSessionId } from "@/core/session-ids";
+import { requireOwner } from "@/services/accounts";
 import { AppError } from "@/platform/errors";
 import { route } from "@/platform/http";
 import { enforce, LIMITS } from "@/platform/rate-limit";
 import { isStageCode } from "@/platform/repositories/case-diary";
 import { caseFile } from "@/platform/repositories/case-file";
-import { links } from "@/platform/repositories/links";
 import { caseCard } from "@/services/case-card";
 import { addUpdate, changeUpdate, removeUpdate } from "@/services/case-updates";
 import { myCase } from "@/services/my-case";
@@ -34,13 +32,12 @@ type Ctx = { params: Promise<{ cnr: string }> };
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 async function who(req: Request, ctx: Ctx) {
-  const sessionId = req.headers.get("x-session-id");
-  if (!isWebSessionId(sessionId)) throw new AppError("INVALID_INPUT", "A valid sessionId is needed");
-  enforce(`diary:${sessionId}`, LIMITS.turnPerSession);
+  const owner = await requireOwner(req);
+  enforce(`diary:${owner}`, LIMITS.turnPerSession);
   const cnr = normalizeCnr((await ctx.params).cnr);
   if (!isCaseId(cnr)) throw new AppError("INVALID_INPUT", "That is not a valid CNR.");
   const langParam = new URL(req.url).searchParams.get("lang");
-  return { owner: await links.conversationFor(sessionId), cnr, lang: isLang(langParam) ? langParam : "hi" } as const;
+  return { owner, cnr, lang: isLang(langParam) ? langParam : "hi" } as const;
 }
 
 /** Only known fields, in the right shape. */

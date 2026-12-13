@@ -2,7 +2,7 @@
 // until opened, a removed case folds away, and a theme flip leaves nothing
 // stuck mid-transition.
 
-import { test, expect } from "./fixtures";
+import { test, expect, addCaseByCnr } from "./fixtures";
 
 test("a court order opens and closes in place, and is out of reach while closed", async ({ page }) => {
   await page.goto("/case/BRPT010012342023?lang=en");
@@ -18,18 +18,9 @@ test("a court order opens and closes in place, and is out of reach while closed"
 });
 
 test("a removed case folds away from My cases", async ({ page }) => {
+  await addCaseByCnr(page, "BRPT010012342023");
+  await addCaseByCnr(page, "TSHY010045212022");
   await page.goto("/cases");
-  await page.evaluate(() => {
-    const at = new Date().toISOString();
-    localStorage.setItem(
-      "tareekh.cases",
-      JSON.stringify([
-        { cnr: "BRPT010012342023", title: "Ram Prasad – Shyam Lal", court: "Patna civil court", lang: "en", sample: true, savedAt: at },
-        { cnr: "TSHY010045212022", title: "Lakshmi – Ravi", court: "Hyderabad", lang: "en", sample: true, savedAt: at },
-      ]),
-    );
-  });
-  await page.reload();
   const remove = page.getByRole("button", { name: /^(हटाएँ|Remove): / }).first();
   // Count only once the list is on the page.
   await expect(remove).toBeVisible();

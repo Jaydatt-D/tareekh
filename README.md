@@ -180,18 +180,21 @@ Requires Node 22.13+ (uses the built-in `node:sqlite`). The Docker image uses No
 
 | Method | Path | |
 |---|---|---|
-| POST | `/api/v1/turn` | One conversation turn (multipart: `sessionId` + `text` / `audio` / `image` / `action`) |
+| GET / POST / DELETE | `/api/v1/account` | Sign in with `{ id, name }` (`create: true` makes a new ID), see who is signed in, sign out. Sets the `tareekh_user` session cookie (HttpOnly) |
+| POST | `/api/v1/turn` | One conversation turn for the signed-in account (multipart: `text` / `audio` / `image` / `action`) |
 | GET | `/api/v1/greet?lang=hi` | Greeting text and speech |
 | GET | `/api/v1/status` | Keys set (booleans) and the provider ladder |
 | GET | `/api/v1/cases/{cnr}?lang=hi` | Case card, journey, provenance |
-| POST | `/api/v1/cases/{cnr}/subscribe` | `{ phone, channel, lang }` reminders |
-| GET / POST / DELETE | `/api/v1/cases/{cnr}/diary?lang=hi` | The person's own updates (header `X-Session-Id`): GET the card with them laid over; POST `{ words }` for a draft, `{ entry }` to save; DELETE `{ id }` |
-| GET / POST / DELETE | `/api/v1/cases/mine` | "My cases" (header `X-Session-Id`) |
+| POST | `/api/v1/cases/{cnr}/subscribe` | `{ lang }`: a Telegram reminder to the account's linked chat |
+| GET / POST / DELETE | `/api/v1/cases/{cnr}/diary?lang=hi` | The signed-in person's own updates: GET the card with them laid over; POST `{ words }` for a draft, `{ entry }` to save; DELETE `{ id }` |
+| GET / POST / DELETE | `/api/v1/cases/mine` | The signed-in person's "My cases" |
 | POST | `/api/telegram` | Telegram webhook (secret-token header) |
 | POST | `/api/cron/tick` | Due messages, then Case Watch (`Authorization: Bearer CRON_SECRET`) |
 | GET | `/api/health` | Liveness (used by the Docker health check) |
 | POST | `/api/twilio/whatsapp`, `/api/twilio/voice`, `/api/twilio/voice/reply` | Twilio webhooks |
 | GET/POST | `/api/v1/console/*` | Console data and actions |
+
+Everything personal (cases, updates, chats, reminders, the lawyer panel, the Telegram link) belongs to the signed-in account and needs its cookie; without one these routes answer 401. Court records (`/api/v1/cases/{cnr}`) are public.
 
 Errors use one envelope: `{ "error": { "code", "message", "requestId" } }`, and every response carries `x-request-id`, which also appears in the logs.
 

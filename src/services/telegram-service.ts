@@ -9,7 +9,7 @@ import { telegram, toTelegramContact, type TelegramButton } from "@/adapters/mes
 import { config } from "@/platform/config";
 import { log, maskContact } from "@/platform/logger";
 import { people } from "@/platform/repositories/people";
-import { linkCodes } from "@/platform/repositories/links";
+import { linkCodes, links } from "@/platform/repositories/links";
 import { take } from "@/platform/rate-limit";
 import { linkService } from "@/services/link-service";
 import { sessions } from "@/platform/repositories/sessions";
@@ -200,18 +200,20 @@ export async function finishLinkInApp(webOwnerId: string): Promise<boolean> {
   const chatId = chatOf(sessionId);
   const contact = toTelegramContact(chatId);
   // The chat's own language, as it was when it said yes.
-  const lang = (await sessions.get(sessionId))?.lang ?? langOf(offer.lang) ?? "hi";
+  const lang = (await sessions.get(await links.conversationFor(sessionId)))?.lang ?? langOf(offer.lang) ?? "hi";
   await linkService.join(webOwnerId, sessionId);
   await telegram.sendText(String(chatId), phrases(lang).linked);
+  // From now on the chat's conversation is the account's.
+  const conv = await links.conversationFor(sessionId);
   logger.info("telegram linked to the app", { contact: maskContact(contact) });
   if (!offer.cnr) return true;
   // The person was looking at this case in the app: they have seen it is theirs.
-  const s = await sessions.getOrCreate(sessionId, "telegram", lang, contact);
+  const s = await sessions.getOrCreate(conv, "telegram", lang, contact);
   s.stage = "confirm";
   s.pendingCnr = offer.cnr;
   await sessions.save(s);
   const result = await runTurn({ sessionId, channel: "telegram", phone: contact, source: "telegram", clientKey: contact, action: "yes" });
-  await reply(chatId, sessionId, result);
+  await reply(chatId, conv, result);
   if (result.reminder) await outboxService.sendDueFor(contact);
   return true;
 }
@@ -220,7 +222,7 @@ export async function finishLinkInApp(webOwnerId: string): Promise<boolean> {
 export async function declineLinkInApp(webOwnerId: string): Promise<boolean> {
   const offer = await linkCodes.takeOffer(webOwnerId);
   if (!offer) return false;
-  const lang = (await sessions.get(offer.conversationId))?.lang ?? langOf(offer.lang) ?? "hi";
+  const lang = (await sessions.get(await links.conversationFor(offer.conversationId)))?.lang ?? langOf(offer.lang) ?? "hi";
   await telegram.sendText(String(chatOf(offer.conversationId)), phrases(lang).linkDeclined);
   return true;
 }
@@ -235,7 +237,9 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
   if (message && message.chat.type !== "private") return; // One person, one case file.
   const sessionId = sessionOf(chatId);
   const contact = toTelegramContact(chatId);
-  const existing = await sessions.get(sessionId);
+  // A chat linked to an account speaks as the account: its conversation is the account's.
+  const conv = await links.conversationFor(sessionId);
+  const existing = await sessions.get(conv);
   // The phone's language is only a first guess: writing or speaking in
   // another language still switches, until the person picks one.
   const base: Pick<TurnInput, "sessionId" | "channel" | "phone" | "source" | "clientKey" | "defaultLang"> = {
@@ -324,7 +328,7 @@ export async function telegramUpdate(update: TelegramUpdate): Promise<void> {
     if (!input) return;
     const result = await runTurn(input);
     // Asked which language: offer all ten as buttons too.
-    await reply(chatId, sessionId, result, result.kind === "ask_language" ? languageButtons() : extraButtons);
+    await reply(chatId, conv, result, result.kind === "ask_language" ? languageButtons() : extraButtons);
     logger.info("telegram turn", { contact: maskContact(contact), kind: result.kind });
     // A reminder already due (the hearing is close) goes out now, after the reply.
     if (result.reminder) await outboxService.sendDueFor(contact);

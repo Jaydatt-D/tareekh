@@ -46,7 +46,7 @@ export function CaseFileTab({
   remind: React.ReactNode;
   help: React.ReactNode;
   lawyers: LawyerView["lawyers"] | undefined;
-  onSetStage: (stage: string) => void;
+  onSetStage?: (stage: string) => void;
   onTab: (t: FileTabTarget) => void;
 }) {
   const l = ui(lang);

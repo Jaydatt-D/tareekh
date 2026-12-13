@@ -11,7 +11,6 @@ import { phrases } from "@/core/i18n/phrases";
 import { speak, stopSpeaking, unlockAudio } from "@/components/app/voice-io";
 import {
   LINK_EVENT,
-  sessionId,
   type LinkEventDetail,
 } from "@/components/app/session";
 
@@ -20,7 +19,7 @@ function useTelegramLinked(): boolean {
   const [linked, setLinked] = useState(false);
   useEffect(() => {
     let live = true;
-    fetch("/api/v1/link", { headers: { "X-Session-Id": sessionId() } })
+    fetch("/api/v1/link")
       .then((r) => (r.ok ? r.json() : { linked: false }))
       .then((s: { linked: boolean }) => live && setLinked(Boolean(s.linked)))
       .catch(() => undefined);
@@ -154,8 +153,8 @@ export function RemindForm({
       const res = await fetch(`/api/v1/cases/${cnr}/subscribe`, {
         method: "POST",
         // Whose reminder it is: it follows their own updates to the case.
-        headers: { "Content-Type": "application/json", "X-Session-Id": sessionId() },
-        body: JSON.stringify({ sessionId: sessionId(), channel: "telegram", lang }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel: "telegram", lang }),
       });
       const body = await res.json();
       if (!res.ok) {

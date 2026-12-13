@@ -240,16 +240,16 @@ States: `idle → confirm → answered`, plus `choose`, `await_cnr_rest`, `await
 
 | Method | Path | Body / query | Returns |
 |---|---|---|---|
-| POST | `/api/v1/turn` | multipart: `sessionId`, `text` \| `audio` \| `image` \| `action`, `lang?`, `source?` | `{ turn: { kind, lang, text, speech, card?, options?, followUps?, expectsReply }, meta: { requestId, understoodBy, providers, timings } }` |
+| POST | `/api/v1/turn` | account cookie; multipart: `text` \| `audio` \| `image` \| `action`, `lang?`, `source?` | `{ turn: { kind, lang, text, speech, card?, options?, followUps?, expectsReply }, meta: { requestId, understoodBy, providers, timings } }` |
 | GET | `/api/v1/greet?lang=` | | greeting text + speech |
 | GET | `/api/v1/status` | | capability ladder, keys set, version |
 | GET | `/api/health` | | liveness for Docker healthcheck |
 | GET | `/api/v1/cases/[cnr]` | | case card + journey + ledger + provenance |
 | POST | `/api/v1/cases/[cnr]/subscribe` | `{ phone, channel, lang }` | subscription + scheduled reminders |
-| GET | `/api/v1/cases/[cnr]/diary?lang=` | header `X-Session-Id` | the case card with this person's updates laid over it |
+| GET | `/api/v1/cases/[cnr]/diary?lang=` | account cookie | the case card with this person's updates laid over it |
 | POST | `/api/v1/cases/[cnr]/diary?lang=` | `{ words }` → a draft read from free words (nothing saved) · `{ entry }` → saved | `{ draft, problem }` · `{ card }` |
 | DELETE | `/api/v1/cases/[cnr]/diary?lang=` | `{ id }` (own entries only) | `{ card }` |
-| GET/POST/DELETE | `/api/v1/cases/mine` | header `X-Session-Id` | "My cases" (removing a case also removes its updates) |
+| GET/POST/DELETE | `/api/v1/cases/mine` | account cookie | "My cases" (removing a case also removes its updates) |
 | POST | `/api/telegram` | Telegram update (secret-token header) | replies through the Bot API |
 | POST | `/api/cron/tick` | `Authorization: Bearer CRON_SECRET` | sends due messages, runs Case Watch |
 | GET | `/api/audio/[id]` | | cached TTS audio |
@@ -296,6 +296,9 @@ Six questions litigants ask most (how many adjournments, what if I miss a date, 
 
 ## 6. Security and privacy
 
+- Accounts: a person signs in with an ID and their name (no password). The server keeps only a hash of the session token, which lives in an HttpOnly cookie for 30 days. Every personal route (cases, updates, chats, reminders, the lawyer panel, the Telegram link) works out the owner from that cookie and never from an id the browser sends. Court records are public by CNR. The console opens case pages as a read-only court record (`?view=record`), with nobody's updates on it.
+- Telegram: a chat is linked to an account after a Yes in the chat and a Yes in the app. One chat may be linked to more than one account. It then speaks as the account linked last, and reminders for each account go to that chat. On its first link, what the chat kept before moves into the account.
+- Sign-in limits: tries that miss (an unknown ID, a wrong name) and new accounts are limited per address; a right ID and name always goes through, so a room on one Wi-Fi can sign in.
 - Input validation with zod on every route; payload caps (audio 3 MB, image 8 MB, text 1 000 chars).
 - Rate limiting: 30 turns/minute per session, 120/minute per IP.
 - Twilio webhooks verified with `X-Twilio-Signature`.

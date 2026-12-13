@@ -137,6 +137,10 @@ export type Session = {
   pendingCnr?: string;
   /** The case being confirmed was found on a photographed paper. */
   confirmFromPhoto?: boolean;
+  /** The case being confirmed is the one a CNR they gave belongs to. */
+  confirmFromCnr?: boolean;
+  /** Cases they said "no, not mine" to in this conversation: never offered again. */
+  rejected?: string[];
   candidates?: string[];
   /** Cases found in the court records by party name, read back for the person to pick. */
   nameHits?: NameHit[];

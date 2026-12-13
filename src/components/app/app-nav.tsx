@@ -7,10 +7,12 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpen, BriefcaseBusiness, ChevronsUpDown, FolderOpen, Languages, LifeBuoy, Lock, Menu, Plus, ShieldCheck, Info, LayoutDashboard, Mic, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
+import { BookOpen, BriefcaseBusiness, ChevronsUpDown, FolderOpen, Languages, LifeBuoy, Lock, LogOut, Menu, Plus, ShieldCheck, Info, LayoutDashboard, Mic, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
 import type { Lang, PhraseLang } from "@/core/domain/types";
 import { isLang, LANGS } from "@/core/i18n/languages";
 import { OPEN_CHAT } from "@/components/app/chats";
+import { me, signOut, type Me } from "@/components/app/me";
+import { ACCOUNT_WORDS } from "@/core/i18n/account-words";
 import { ui } from "@/core/i18n/ui";
 import { cn } from "@/lib/utils";
 import { Brand, BrandMark, Wordmark } from "@/components/app/brand";
@@ -80,7 +82,8 @@ export function SiteHeader() {
                 <Menu className="size-5" aria-hidden />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52 rounded-xl p-1.5">
+            <DropdownMenuContent align="end" className="w-56 rounded-xl p-1.5">
+              <AccountMenuItems lang={lang} />
               <DropdownMenuItem className="h-11 rounded-lg min-[380px]:hidden" onSelect={() => window.setTimeout(() => setLangOpen(true), 0)}>
                 <Languages aria-hidden /> {l.chooseLanguage}
               </DropdownMenuItem>
@@ -323,6 +326,7 @@ export function SiteSidebar() {
         </RailTip>
       </div>
       <div className={cn("mt-auto space-y-3 px-4 pt-4 pb-5", RAIL_HIDE)}>
+        <AccountRow lang={lang} />
         <LanguageSwitch lang={lang} variant="row" />
         <ThemeWords
           labels={{
@@ -682,5 +686,55 @@ export function SiteFooter() {
         </p>
       </div>
     </footer>
+  );
+}
+
+/** The signed-in person, read after the page has loaded (the cookie is the browser's). */
+function useMe(): Me | null {
+  const [who, setWho] = useState<Me | null>(null);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setWho(me()), []);
+  return who;
+}
+
+/** The sidebar: who is signed in, and Sign out. */
+function AccountRow({ lang }: { lang: Lang }) {
+  const who = useMe();
+  if (!who) return null;
+  const w = ACCOUNT_WORDS[lang];
+  return (
+    <div className="flex items-center gap-2.5 rounded-xl border bg-sheet px-2.5 py-2">
+      <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-forest-soft font-semibold text-forest">
+        {who.name.trim().charAt(0).toLocaleUpperCase() || "?"}
+      </span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="sr-only">{w.signedInAs} </span>
+        <span className="block truncate text-[0.9375rem] font-medium text-ink">{who.name}</span>
+        <span className="block truncate font-mono text-xs text-ink2">{who.id}</span>
+      </span>
+      <button type="button" onClick={() => void signOut()} aria-label={w.signOut} title={w.signOut} className="press grid size-9 shrink-0 place-items-center rounded-lg text-ink2 hover:bg-ledger/70 hover:text-ink">
+        <LogOut className="size-4" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/** The phone menu: who is signed in, and Sign out, at the top. */
+function AccountMenuItems({ lang }: { lang: Lang }) {
+  const who = useMe();
+  if (!who) return null;
+  const w = ACCOUNT_WORDS[lang];
+  return (
+    <>
+      <DropdownMenuLabel className="px-2 py-1.5 leading-tight">
+        <span className="sr-only">{w.signedInAs} </span>
+        <span className="block truncate text-sm font-medium text-ink">{who.name}</span>
+        <span className="block truncate font-mono text-xs font-normal text-ink2">{who.id}</span>
+      </DropdownMenuLabel>
+      <DropdownMenuItem className="h-11 rounded-lg" onSelect={() => void signOut()}>
+        <LogOut aria-hidden /> {w.signOut}
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+    </>
   );
 }

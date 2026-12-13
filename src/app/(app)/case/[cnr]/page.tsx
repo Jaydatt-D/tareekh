@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cookies, headers } from "next/headers";
-import { notFound, unstable_rethrow } from "next/navigation";
+import { notFound } from "next/navigation";
 import { ArrowLeft, Bell, Mic, ShieldCheck } from "lucide-react";
 import { speech } from "@/adapters";
 import { isCaseId, normalizeCnr } from "@/core/cnr/cnr";
@@ -9,7 +8,10 @@ import { MORE } from "@/core/diary/words-more";
 import { isLang, LANGS } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
 import { caseCard } from "@/services/case-card";
-import { myCase, ownerOf, sessionFrom, summaryFor } from "@/services/my-case";
+import { myCase, summaryFor } from "@/services/my-case";
+import { ownerOfUser } from "@/services/accounts";
+import { pageUser } from "@/components/app/require-account";
+import { SignIn } from "@/components/app/sign-in";
 import { CaseWorkspace } from "@/components/app/case-workspace";
 import { ListenButton, RemindForm } from "@/components/app/case-actions";
 import { TelegramLink } from "@/components/app/telegram-link";
@@ -24,29 +26,22 @@ export const maxDuration = 60;
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ cnr: string }>; searchParams: Promise<{ lang?: string; tab?: string }> };
+type Props = { params: Promise<{ cnr: string }>; searchParams: Promise<{ lang?: string; tab?: string; view?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Case ${normalizeCnr((await params).cnr)}` };
 }
 
-/** Whose page it is (the cookie the app sets): their updates, or the case they added. */
-async function pageSession(): Promise<string | undefined> {
-  try {
-    return sessionFrom(await headers(), (await cookies()).get("tareekh_sid")?.value);
-  } catch (err) {
-    unstable_rethrow(err);
-    // Drawn outside a request (a test): no one's own updates.
-    return undefined;
-  }
-}
-
 export default async function CasePage({ params, searchParams }: Props) {
   const cnr = normalizeCnr((await params).cnr);
-  const { lang: langParam, tab } = await searchParams;
+  const { lang: langParam, tab, view } = await searchParams;
   const lang = isLang(langParam) ? langParam : "hi";
   if (!isCaseId(cnr)) notFound();
-  const res = await myCase(await ownerOf(await pageSession()), cnr);
+  // From the console: the court record only, read-only, nobody's own updates or reminders.
+  const staff = view === "record";
+  const user = staff ? null : await pageUser();
+  if (!staff && !user) return <SignIn lang={isLang(langParam) ? langParam : undefined} />;
+  const res = await myCase(user ? ownerOfUser(user) : undefined, cnr);
   if (!res) notFound();
   const card = await caseCard(res.base, lang, { outdated: res.outdated, diary: res.entries });
   const summary = summaryFor(res, lang);
@@ -72,12 +67,12 @@ export default async function CasePage({ params, searchParams }: Props) {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-16 sm:px-6 lg:px-10 lg:pt-0" lang={lang}>
       <DocLang lang={lang} />
-      <CaseVoiceActions lang={lang} cnr={res.record.cnr} next={voice.next} last={voice.last} order={voice.order} canRemind={!res.own && Boolean(card.next)} />
+      <CaseVoiceActions lang={lang} cnr={res.record.cnr} next={voice.next} last={voice.last} order={voice.order} canRemind={!staff && !res.own && Boolean(card.next)} />
       {/* Where this page sits, and a question about this case: its own chat, opened on this case. */}
       <div className="-mx-4 flex min-h-14 items-center justify-between gap-3 border-b border-rule px-4 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
         <p className="label hidden min-w-0 truncate sm:block">
-          <Link href={`/cases?lang=${lang}`} className="hover:text-ink">
-            {l.myCases}
+          <Link href={staff ? "/console/cases" : `/cases?lang=${lang}`} className="hover:text-ink">
+            {staff ? "Console · court record, read only" : l.myCases}
           </Link>
           <span className="px-2 text-rule" aria-hidden>
             /
@@ -86,10 +81,10 @@ export default async function CasePage({ params, searchParams }: Props) {
         </p>
         {/* On the smallest phones the question link gives way, so the bar never runs off the screen. */}
         <div className="flex min-w-0 flex-1 items-center justify-between gap-1 sm:flex-none sm:shrink-0 sm:justify-end sm:gap-2">
-          <Link href={`/?case=${res.record.cnr}&lang=${lang}`} className="press -ml-2 inline-flex h-10 min-w-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-forest hover:bg-forest-soft sm:ml-0">
+          {!staff && <Link href={`/?case=${res.record.cnr}&lang=${lang}`} className="press -ml-2 inline-flex h-10 min-w-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-forest hover:bg-forest-soft sm:ml-0">
             <ArrowLeft className="size-4 shrink-0 sm:hidden" aria-hidden />
             <Mic className="hidden size-4 shrink-0 sm:block" aria-hidden /> <span className="min-w-0 truncate">{l.newQuestion}</span>
-          </Link>
+          </Link>}
           <CaseTopActions lang={lang} title={card.title} text={summary} />
         </div>
       </div>
@@ -115,8 +110,9 @@ export default async function CasePage({ params, searchParams }: Props) {
           tab={tab}
           summary={summary}
           listen={<ListenButton text={summary} lang={lang} audioUrl={audio?.url} cnr={cnr} />}
+          readOnly={staff}
           remind={
-            <section id="remind" className="scroll-mt-6 space-y-4 rounded-2xl border bg-sheet p-5" aria-labelledby="remind-title">
+            staff ? null : <section id="remind" className="scroll-mt-6 space-y-4 rounded-2xl border bg-sheet p-5" aria-labelledby="remind-title">
               <h2 id="remind-title" className="label flex items-center gap-2">
                 <Bell className="size-3.5 text-forest" aria-hidden /> {c.reminders}
               </h2>

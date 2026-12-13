@@ -2,6 +2,7 @@
 // phone. Each chat remembers the case it is about, so going back to it keeps
 // asking about that case. Newest first; the oldest go once there are 20.
 
+import { personalKey } from "@/components/app/me";
 import type { Msg } from "@/components/app/chat/message";
 import type { Lang } from "@/core/domain/types";
 
@@ -15,7 +16,8 @@ export type SavedChat = {
   messages: Msg[];
 };
 
-const KEY = "tareekh.chats";
+// Each signed-in person on this phone has their own list.
+const key = () => personalKey("tareekh.chats");
 /** Fired on this page when the list changes, so the sidebar's list keeps up. */
 export const CHATS_CHANGED = "tareekh:chats";
 /** Asks the conversation on the home screen to open a chat (detail: its id) or, with no id, start a new one. */
@@ -28,14 +30,14 @@ function changed() {
 /** The kept list, unparsed: a stable value for useSyncExternalStore. */
 export function chatsSnapshot(): string {
   try {
-    return localStorage.getItem(KEY) ?? "[]";
+    return localStorage.getItem(key()) ?? "[]";
   } catch {
     return "[]";
   }
 }
 
 export function subscribeChats(on: () => void): () => void {
-  const storage = (e: StorageEvent) => e.key === KEY && on();
+  const storage = (e: StorageEvent) => e.key === key() && on();
   window.addEventListener(CHATS_CHANGED, on);
   window.addEventListener("storage", storage);
   return () => {
@@ -49,7 +51,7 @@ const LONGEST_TITLE = 60;
 
 export function listChats(): SavedChat[] {
   try {
-    const all = JSON.parse(localStorage.getItem(KEY) ?? "[]") as SavedChat[];
+    const all = JSON.parse(localStorage.getItem(key()) ?? "[]") as SavedChat[];
     return Array.isArray(all) ? all.filter((c) => c && typeof c.id === "string" && Array.isArray(c.messages)) : [];
   } catch {
     return [];
@@ -89,7 +91,7 @@ export function saveChat(chat: SavedChat): void {
   // A full phone: drop the oldest chats until it fits.
   while (all.length) {
     try {
-      localStorage.setItem(KEY, JSON.stringify(all));
+      localStorage.setItem(key(), JSON.stringify(all));
       break;
     } catch {
       all = all.slice(0, -1);
@@ -100,7 +102,7 @@ export function saveChat(chat: SavedChat): void {
 
 export function removeChat(id: string): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(listChats().filter((c) => c.id !== id)));
+    localStorage.setItem(key(), JSON.stringify(listChats().filter((c) => c.id !== id)));
   } catch {
     // Nothing to do: the list stays as it was.
   }

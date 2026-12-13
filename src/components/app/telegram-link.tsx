@@ -15,7 +15,6 @@ import { ui } from "@/core/i18n/ui";
 import {
   announceLink,
   LINK_EVENT,
-  sessionId,
   type LinkEventDetail,
 } from "@/components/app/session";
 
@@ -32,7 +31,7 @@ type State =
 const WATCH_MS = 3_000;
 
 const status = (): Promise<Status> =>
-  fetch("/api/v1/link", { headers: { "X-Session-Id": sessionId() } }).then(
+  fetch("/api/v1/link").then(
     (r) => (r.ok ? r.json() : { linked: false }),
   );
 
@@ -73,7 +72,7 @@ function LinkBody({ cnr, lang }: { cnr?: string; lang: Lang }) {
     const res = await fetch("/api/v1/link", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId: sessionId(), cnr }),
+      body: JSON.stringify({ cnr }),
     });
     if (!res.ok)
       return setState({ kind: res.status === 404 ? "off" : "unlinked" });
@@ -136,7 +135,7 @@ function LinkBody({ cnr, lang }: { cnr?: string; lang: Lang }) {
     const res = await fetch("/api/v1/link/confirm", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId: sessionId(), yes }),
+      body: JSON.stringify({ yes }),
     }).catch(() => null);
     const linked = yes && Boolean(res?.ok);
     if (linked) announceLink(true);
@@ -184,7 +183,7 @@ function LinkBody({ cnr, lang }: { cnr?: string; lang: Lang }) {
             await fetch("/api/v1/link", {
               method: "DELETE",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ sessionId: sessionId() }),
+              body: JSON.stringify({}),
             });
             announceLink(false);
             setState({ kind: "unlinked" });
