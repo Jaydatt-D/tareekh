@@ -46,6 +46,8 @@ import type { NoticeReading } from "@/ports";
 import { detectLang, isLang, isLatin, isPhraseLang, phraseLang } from "@/core/i18n/languages";
 import { languageCommand, namesLanguage, startOverCommand } from "@/core/nlu/commands";
 import { phrases } from "@/core/i18n/phrases";
+import { CNR_WORDS } from "@/core/i18n/cnr-words";
+import { partiesAgree } from "@/core/resolve/parties-agree";
 import { ui } from "@/core/i18n/ui";
 import { mergeModelFirst, understandByRules } from "@/core/nlu/rules";
 import { recent, remember } from "@/core/dialogue/memory";
@@ -57,6 +59,7 @@ import { shortDate, todayIst } from "@/core/speech/format";
 import { splitForSpeech } from "@/core/speech/parts";
 import { caseCard, type CaseCard } from "@/services/case-card";
 import { addUpdate, registerCase } from "@/services/case-updates";
+import { telegramContactOf, userIdOfOwner } from "@/services/accounts";
 import { courtLine, myCase, type MyCase } from "@/services/my-case";
 import { caseService } from "@/services/case-service";
 import { findByName, FOUND_IN_RECORDS, recordFromHit } from "@/services/name-search";
@@ -282,7 +285,11 @@ async function explainPhotographedOrder(orderText: string, lang: Lang, timings: 
 async function caseOnPaper(reading: NoticeReading): Promise<CaseRecord | null> {
   try {
     const cnr = normalizeCnr(reading.cnr ?? "");
-    if (isValidCnr(cnr)) return (await caseService.get(cnr))?.record ?? null;
+    if (isValidCnr(cnr)) {
+      // A CNR misread by one digit is someone else's case: theirs only if the names agree.
+      const record = (await caseService.get(cnr))?.record ?? null;
+      return record && partiesAgree(reading, record) !== false ? record : null;
+    }
     if (!reading.petitioner || !reading.respondent) return null;
     const query = [reading.petitioner, "versus", reading.respondent, reading.district].filter(Boolean).join(" ");
     const matches = matchCases(query, await caseService.known());
@@ -297,6 +304,8 @@ async function caseOnPaper(reading: NoticeReading): Promise<CaseRecord | null> {
 
 /** The session's own contact, when the channel proves it: tg-42 ↔ tg:42, wa-/call-<digits> ↔ +<digits>. */
 function ownContact(sessionId: string, phone: string | undefined, channel: Channel): string | undefined {
+  // An account's phone is set from its linked Telegram on every turn (never typed), so it is its own.
+  if (userIdOfOwner(sessionId)) return phone?.startsWith("tg:") ? phone : undefined;
   return channel !== "web" && ownsContact(sessionId, phone) ? phone : undefined;
 }
 
@@ -399,7 +408,7 @@ async function keepUnmatched(session: Session, channel: Channel, paper: NoticeRe
     logger.warn("case not kept", { err });
     return null;
   });
-  if (!kept) return null;
+  if (!kept || "mismatch" in kept) return null;
   const mc = await myCase(session.id, kept.cnr).catch(() => null);
   session.lastCnr = kept.cnr;
   const p = phrases(session.lang);
@@ -574,7 +583,12 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       const res = await lookup(decision.cnr);
       // Their own case needs no "is this yours?": it is.
       if (res?.own) return execute({ do: "answer", cnr: res.record.cnr }, session, u, text, timings, providers, channel);
-      if (res) return confirmDraft(session, res.record);
+      if (res) {
+        const asked = confirmDraft(session, res.record);
+        // "No" to this one means the number they gave is not theirs: said so, not searched around it.
+        if (decision.do === "lookup_confirm") session.confirmFromCnr = true;
+        return asked;
+      }
       // One the person added from a paper or a description: what is known.
       const kept = await caseFile.get(session.id, decision.cnr).catch(() => undefined);
       if (kept && kept.source !== "court") {
@@ -590,7 +604,9 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
 
     case "resolve": {
       session.lastQuery = text;
-      const known = await caseService.known();
+      // A case they already said is not theirs is never offered again.
+      const notRejected = (cnr: string) => !session.rejected?.includes(cnr);
+      const known = (await caseService.known()).filter((c) => notRejected(c.cnr));
       // Picking from cases found by name in the court records: those are not in `known`.
       const fromSearch = decision.within ? (session.nameHits ?? []).filter((h) => decision.within!.includes(h.cnr)).map(recordFromHit) : [];
       const pool = decision.within ? [...known.filter((c) => decision.within!.includes(c.cnr)), ...fromSearch] : known;
@@ -620,7 +636,7 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
         return say("rephrase", TALK[session.lang].rephrase, true, { followUps: openChips(session.lang) });
       }
       // Not among the cases Tareekh knows: ask the court records by name (when that source is set).
-      const hits = decision.within ? [] : await findByName(u.slots, said).catch(() => []);
+      const hits = decision.within ? [] : (await findByName(u.slots, said).catch(() => [])).filter((h) => notRejected(h.cnr));
       if (hits.length === 1) return execute({ do: "confirm_known", cnr: hits[0].cnr }, session, u, text, timings, providers, channel);
       if (hits.length > 1) {
         const pl = phraseLang(session.lang);
@@ -741,11 +757,14 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
 
     case "say_no": {
       const fromPhoto = session.confirmFromPhoto;
+      const fromCnr = session.confirmFromCnr;
       session.stage = "idle";
       session.pendingCnr = undefined;
       session.confirmFromPhoto = undefined;
+      session.confirmFromCnr = undefined;
       // Not their case, though it was on their paper: the CNR printed on it settles it.
-      return say("no", fromPhoto ? p.noPhoto : p.no, true);
+      // Not the case of the number they gave: a digit may be wrong, or theirs is new.
+      return say("no", fromPhoto ? p.noPhoto : fromCnr ? CNR_WORDS[session.lang].notThisOne : p.no, true);
     }
 
     case "remind_declined":
@@ -1056,6 +1075,8 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   // cleanup removed its memory and a linked browser starts it again.
   // Only the webhook itself, or a browser linked by a one-time code, reaches it.
   if (!session.phone && convId.startsWith("tg-") && (input.channel === "telegram" || convId !== input.sessionId)) session.phone = `tg:${convId.slice(3)}`;
+  // An account's contact is its own linked Telegram chat, as the server has it now (none once unlinked).
+  if (userIdOfOwner(convId)) session.phone = await telegramContactOf(convId);
   session.turnCount += 1;
   if (input.lang && isLang(input.lang)) {
     session.lang = input.lang;
@@ -1088,6 +1109,8 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   let text = withoutClockTimes((input.text ?? "").slice(0, 1000));
   let understanding: Understanding | null = null;
   let paperReading: NoticeReading | null = null;
+  // Said before the reply when the CNR on a paper is someone else's case.
+  let paperNote: string | undefined;
   const photo = Boolean(input.image) || input.action === "sample_order";
   const inputKind: "text" | "audio" | "image" | "action" = photo ? "image" : input.action ? "action" : input.audio ? "audio" : "text";
   let draft: Draft | null = null;
@@ -1144,9 +1167,22 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
       // the one already spoken (an English summons for a Hindi speaker).
       if (reading.lang && reading.lang !== "en" && !session.langPinned && session.turnCount <= 1) session.lang = reading.lang;
       text = [reading.petitioner, reading.respondent, reading.court, reading.district].filter(Boolean).join(" ");
+      // The CNR on the paper is used only if its court record has the paper's
+      // names: one misread digit is someone else's real case.
+      let cnrRead = reading.cnr ?? undefined;
+      const onPaper = normalizeCnr(cnrRead ?? "");
+      if (isValidCnr(onPaper) && (reading.petitioner || reading.respondent)) {
+        const record = (await caseService.get(onPaper).catch(() => null))?.record;
+        if (record && partiesAgree(reading, record) === false) {
+          const pl = phraseLang(session.lang);
+          paperNote = CNR_WORDS[session.lang].paperOtherCase(spokenCnr(onPaper), `${partyName(record.petitioners[0], pl)} – ${partyName(record.respondents[0], pl)}`);
+          cnrRead = undefined;
+          paperReading = { ...reading, cnr: undefined };
+        }
+      }
       understanding = {
-        intent: reading.cnr ? "provide_cnr" : "case_query",
-        slots: { cnr: reading.cnr, petitioner: reading.petitioner, respondent: reading.respondent, court: reading.court, district: reading.district },
+        intent: cnrRead ? "provide_cnr" : "case_query",
+        slots: { cnr: cnrRead, petitioner: reading.petitioner, respondent: reading.respondent, court: reading.court, district: reading.district },
         confidence: 0.9,
         by: "llm",
       };
@@ -1248,6 +1284,10 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
 
   // 3. Decide and act.
   if (!draft && understanding) {
+    // "No, not mine" to the case being confirmed: remembered, so it is not offered again.
+    if (session.stage === "confirm" && session.pendingCnr && understanding.intent === "no") {
+      session.rejected = [...(session.rejected ?? []).filter((c) => c !== session.pendingCnr), session.pendingCnr].slice(-10);
+    }
     const decision = decide(session, understanding, text);
     if (decision.do !== "repeat" && !answersStage(session.stage, decision)) closeQuestion(session);
     draft = await execute(decision, session, understanding, text, timings, providers, input.channel);
@@ -1271,6 +1311,8 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
     if (draft.kind !== "confirm_stop" && session.stage === "stop_offer") session.stage = "idle";
     if (draft.kind !== "confirm_phone" && session.stage === "confirm_phone") session.pendingPhone = undefined;
   }
+  // The paper's CNR was someone else's case: said first, then the rest of the reply.
+  if (paperNote && draft) draft = { ...draft, text: `${paperNote} ${draft.text}` };
   // "This was on your photo" only matters while "is this your case?" is open:
   // a later "no" (to legal help, say) is a plain no.
   if (session.stage !== "confirm") session.confirmFromPhoto = undefined;

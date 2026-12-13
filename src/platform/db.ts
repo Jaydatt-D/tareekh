@@ -418,6 +418,32 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       );
     `,
   },
+  {
+    version: 14,
+    name: "user accounts",
+    // A person signs in with an ID they pick and their name. Their data is
+    // kept under "u:<id>". Sessions are random tokens; only their hash is kept.
+    // A Telegram chat linked to an account: one chat per account.
+    sql: `
+      CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS user_sessions (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS user_sessions_user ON user_sessions (user_id);
+      CREATE TABLE IF NOT EXISTS user_telegram (
+        user_id TEXT PRIMARY KEY,
+        chat_id TEXT NOT NULL,
+        linked_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS user_telegram_chat ON user_telegram (chat_id);
+    `,
+  },
 ];
 
 /** SQLite DDL → Postgres DDL. The rest of the schema is portable as written. */
@@ -719,7 +745,7 @@ export function store(): Promise<Store> {
   return g.__tareekhStore;
 }
 
-export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings", "people", "session_links", "link_codes", "case_file", "usage_daily", "case_diary", "my_cases", "lawyers", "lawyer_sessions", "lawyer_invites", "lawyer_share_codes", "lawyer_clients", "case_update_requests", "lawyer_messages", "provider_switches"];
+export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings", "people", "session_links", "link_codes", "case_file", "usage_daily", "case_diary", "my_cases", "lawyers", "lawyer_sessions", "lawyer_invites", "lawyer_share_codes", "lawyer_clients", "case_update_requests", "lawyer_messages", "provider_switches", "users", "user_sessions", "user_telegram"];
 const gt = globalThis as unknown as { __tareekhTestPg?: Promise<Store> };
 
 /**

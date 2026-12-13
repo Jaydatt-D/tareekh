@@ -12,6 +12,7 @@ import { useMemoryDbForTests } from "@/platform/db";
 import { audioStore } from "@/platform/repositories/audio";
 import { turns } from "@/platform/repositories/turns";
 import { runTurn } from "@/services/turn-service";
+import { signedIn } from "./support/sign-in";
 
 const photo = (n: number) => ({ data: Buffer.from(`photo-${n}`), mediaType: "image/jpeg" });
 const reading = { legible: true, kind: "order" as const, lang: "en" as const, orderText: "Time allowed for W.S. subject to cost of Rs. 500/- to be paid to the plaintiff." };
@@ -92,12 +93,12 @@ describe("speech inside the reply", () => {
       await audioStore.put(id, Buffer.from("ID3-fake-mp3"), "audio/mpeg", null);
       return { id, url: `/api/audio/${id}`, provider: "x", cached: false, ms: 1 };
     });
+    const { cookie } = await signedIn("inline-audio-1");
     const form = new FormData();
-    form.set("sessionId", "inline-audio-1");
     form.set("text", "Ram Prasad vs Shyam Lal Patna");
     form.set("source", "browser"); // said into the mic, so the reply is spoken
     form.set("lang", "en");
-    const body = await (await turnRoute(new Request("http://x/api/v1/turn", { method: "POST", body: form }), {})).json();
+    const body = await (await turnRoute(new Request("http://x/api/v1/turn", { method: "POST", body: form, headers: { cookie } }), {})).json();
     expect(body.speech.url).toBe(`data:audio/mpeg;base64,${Buffer.from("ID3-fake-mp3").toString("base64")}`);
   });
 });

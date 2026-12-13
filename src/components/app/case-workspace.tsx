@@ -25,7 +25,6 @@ import { GeneralRules } from "@/components/app/general-rules";
 import { UpdateCase } from "@/components/app/update-case";
 import { LawyerPanel, useLawyerView } from "@/components/app/lawyer-panel";
 import { LAWYER_WORDS } from "@/core/i18n/lawyer-words";
-import { sessionId } from "@/components/app/session";
 import { OPEN_FILE_EVENT } from "@/components/app/case-top-actions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SlideMarker } from "@/components/ui/slide-marker";
@@ -44,6 +43,7 @@ export function CaseWorkspace({
   listen,
   remind,
   help,
+  readOnly = false,
 }: {
   initial: CaseCard;
   lang: Lang;
@@ -52,6 +52,8 @@ export function CaseWorkspace({
   listen: React.ReactNode;
   remind: React.ReactNode;
   help: React.ReactNode;
+  /** The court record only (staff opening a case from the console): no one's own updates, lawyers or edits. */
+  readOnly?: boolean;
 }) {
   const [card, setCardOnly] = useState(initial);
   const [editing, setEditing] = useState<CaseCard["diary"][number] | undefined>();
@@ -67,8 +69,9 @@ export function CaseWorkspace({
   // lawyer's update is accepted).
   const [reload, setReload] = useState(0);
   useEffect(() => {
+    if (readOnly) return;
     let alive = true;
-    fetch(url, { headers: { "x-session-id": sessionId() } })
+    fetch(url)
       .then((r) => (r.ok ? r.json() : null))
       .then((b: { card?: CaseCard } | null) => {
         if (alive && b?.card) setCardOnly(b.card);
@@ -77,8 +80,8 @@ export function CaseWorkspace({
     return () => {
       alive = false;
     };
-  }, [url, reload]);
-  const lawyer = useLawyerView(initial.cnr, lang);
+  }, [url, reload, readOnly]);
+  const lawyer = useLawyerView(initial.cnr, lang, !readOnly);
   const waiting = lawyer.view?.pending.length ?? 0;
 
   // A change they made: the new card now, and the page (summary, reminders) drawn again.
@@ -92,7 +95,7 @@ export function CaseWorkspace({
 
   const remove = useCallback(
     async (id: number) => {
-      const res = await fetch(url, { method: "DELETE", headers: { "content-type": "application/json", "x-session-id": sessionId() }, body: JSON.stringify({ id }) }).catch(() => null);
+      const res = await fetch(url, { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => null);
       const b = res?.ok ? ((await res.json()) as { card?: CaseCard }) : null;
       if (b?.card) setCard(b.card);
       if (editing?.id === id) setEditing(undefined);
@@ -105,7 +108,7 @@ export function CaseWorkspace({
     async (stage: string) => {
       const res = await fetch(url, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-session-id": sessionId() },
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({ entry: { happenedOn: todayIst(), stage } }),
       }).catch(() => null);
       const b = res?.ok ? ((await res.json()) as { card?: CaseCard }) : null;
@@ -149,13 +152,17 @@ export function CaseWorkspace({
             <ListOrdered aria-hidden /> {w.timeline} <span className="tnum text-muted-foreground">{card.timeline.length}</span>
           </TabsTrigger>
           {/* Always there: a decided case can be reopened, a date moved either way. */}
-          <TabsTrigger value="update" className={trigger}>
-            <PencilLine aria-hidden /> {w.title}
-          </TabsTrigger>
-          <TabsTrigger value="lawyer" className={trigger}>
-            <BriefcaseBusiness aria-hidden /> {LAWYER_WORDS[lang].tab}
-            {waiting > 0 && <span className="tnum grid min-w-5 place-items-center rounded-full bg-ink px-1.5 text-xs font-semibold text-paper">{waiting}</span>}
-          </TabsTrigger>
+          {!readOnly && (
+            <TabsTrigger value="update" className={trigger}>
+              <PencilLine aria-hidden /> {w.title}
+            </TabsTrigger>
+          )}
+          {!readOnly && (
+            <TabsTrigger value="lawyer" className={trigger}>
+              <BriefcaseBusiness aria-hidden /> {LAWYER_WORDS[lang].tab}
+              {waiting > 0 && <span className="tnum grid min-w-5 place-items-center rounded-full bg-ink px-1.5 text-xs font-semibold text-paper">{waiting}</span>}
+            </TabsTrigger>
+          )}
           <TabsTrigger value="rules" className={trigger}>
             <BookOpen aria-hidden /> {RULES_UI[lang].title}
           </TabsTrigger>
@@ -173,16 +180,16 @@ export function CaseWorkspace({
             remind={remind}
             help={help}
             lawyers={lawyer.view?.lawyers}
-            onSetStage={setStage}
+            onSetStage={readOnly ? undefined : setStage}
             onTab={goTo}
           />
         </TabsContent>
 
         <TabsContent value="hearings" className="enter rounded-2xl border bg-sheet p-5">
-          <CaseTimeline items={card.timeline} words={w} onRemove={remove} />
+          <CaseTimeline items={card.timeline} words={w} onRemove={readOnly ? undefined : remove} />
         </TabsContent>
 
-        <TabsContent value="update" id="update" className="enter rounded-2xl border bg-sheet p-5">
+        {!readOnly && <TabsContent value="update" id="update" className="enter rounded-2xl border bg-sheet p-5">
           <UpdateCase key={editing?.id ?? "new"} card={card} lang={lang} onCard={setCard} editing={editing} onDoneEditing={() => setEditing(undefined)} />
           {card.diary.length > 0 && (
             <div className="mt-6 border-t pt-4">
@@ -224,14 +231,16 @@ export function CaseWorkspace({
               </ul>
             </div>
           )}
-        </TabsContent>
+        </TabsContent>}
 
-        <TabsContent value="lawyer" className="enter rounded-2xl border bg-sheet p-5">
-          <LawyerPanel lang={lang} view={lawyer.view} post={lawyer.post} onAccepted={() => {
-              setReload((n) => n + 1);
-              router.refresh();
-            }} />
-        </TabsContent>
+        {!readOnly && (
+          <TabsContent value="lawyer" className="enter rounded-2xl border bg-sheet p-5">
+            <LawyerPanel lang={lang} view={lawyer.view} post={lawyer.post} onAccepted={() => {
+                setReload((n) => n + 1);
+                router.refresh();
+              }} />
+          </TabsContent>
+        )}
 
         <TabsContent value="rules" className="enter rounded-2xl border bg-sheet p-5">
           <GeneralRules lang={lang} />

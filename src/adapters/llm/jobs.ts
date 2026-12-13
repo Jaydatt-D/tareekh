@@ -72,6 +72,39 @@ export const NoticeSchema = z.object({
   next_date: z.string().nullable(),
 });
 
+const LANG_NAMES: Record<string, Lang> = { hindi: "hi", english: "en", bengali: "bn", bangla: "bn", tamil: "ta", marathi: "mr", telugu: "te", gujarati: "gu", kannada: "kn", malayalam: "ml", punjabi: "pa" };
+const NOTICE_KINDS = ["notice", "summons", "order", "cause_list", "other"] as const;
+
+/**
+ * A photo reading as small free models actually write it, made to fit
+ * NoticeSchema: inside a wrapper ({"result": {...}}), "English" for "en",
+ * "Court Order" for "order", "yes" for true. legible, when left out, is
+ * whether anything was read at all. Nothing is made up: a field the model
+ * did not read stays empty.
+ */
+export function fixNoticeReading(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  let o = raw as Record<string, unknown>;
+  const keys = Object.keys(NoticeSchema.shape);
+  if (!keys.some((k) => k in o)) {
+    const inner = Object.values(o).find((v) => v && typeof v === "object" && !Array.isArray(v) && keys.some((k) => k in (v as object)));
+    if (inner) o = inner as Record<string, unknown>;
+  }
+  const out: Record<string, unknown> = { ...o };
+  const text = (v: unknown) => (typeof v === "string" && v.trim() && !/^(null|none|n\/a|unknown|not (visible|found|available))$/i.test(v.trim()) ? v.trim() : null);
+  for (const k of ["order_text", "cnr", "petitioner", "respondent", "court", "district", "next_date"]) out[k] = text(o[k]);
+  const lang = typeof o.language === "string" ? o.language.trim().toLowerCase() : "";
+  out.language = (LANG_CODES as readonly string[]).includes(lang.slice(0, 2)) && lang.length <= 5 ? lang.slice(0, 2) : (LANG_NAMES[lang.split(/[\s,(/]/)[0]] ?? "en");
+  const kind = typeof o.kind === "string" ? o.kind.trim().toLowerCase().replace(/[\s-]+/g, "_") : "";
+  out.kind = NOTICE_KINDS.find((k) => kind === k || kind.includes(k)) ?? (kind.includes("cause") ? "cause_list" : "other");
+  const anything = ["order_text", "cnr", "petitioner", "respondent", "court"].some((k) => out[k]);
+  const legible = o.legible;
+  const said = typeof legible === "string" ? legible.trim().toLowerCase() : "";
+  // An unclear answer ("maybe") with nothing read stays wrong, so the next model is asked.
+  out.legible = typeof legible === "boolean" ? legible : ["true", "yes"].includes(said) ? true : ["false", "no"].includes(said) ? false : legible == null || anything ? anything : legible;
+  return out;
+}
+
 export const ExplainSchema = z.object({
   sentences: z.array(z.object({ text: z.string(), fact_ids: z.array(z.string()) })),
 });

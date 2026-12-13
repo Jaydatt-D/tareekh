@@ -2,7 +2,7 @@
 // question re-greets in it, the things to try are in it, and ?lang= opens
 // the home screen in it.
 
-import { test, expect } from "./fixtures";
+import { test, expect, addCaseByCnr } from "./fixtures";
 
 const HI_GREET = "नमस्ते, मैं तारीख़ हूँ।";
 const EN_GREET = "Hello, I'm Tareekh.";
@@ -37,19 +37,15 @@ test("a Hindi case page has no English left in the reminder form or footer", asy
 });
 
 test("My cases follows the chosen language, not the language a case was looked up in", async ({ page }) => {
+  // Looked up in Hindi (so its title is kept in Hindi), then English chosen.
+  await addCaseByCnr(page, "BRPT010012342023", "hi");
   await page.goto("/cases");
-  await page.evaluate(() => {
-    localStorage.setItem("tareekh.lang", "en");
-    localStorage.setItem(
-      "tareekh.cases",
-      JSON.stringify([{ cnr: "BRPT010012342023", title: "राम प्रसाद – श्याम लाल", court: "पटना सिविल कोर्ट", lang: "hi", sample: true, savedAt: new Date().toISOString() }]),
-    );
-  });
+  await page.evaluate(() => localStorage.setItem("tareekh.lang", "en"));
   await page.reload();
   await expect(page.getByRole("heading", { name: "My cases" })).toBeVisible();
   // Sample (demo) cases carry no "Sample data" tag.
   await expect(page.getByText("Sample data")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /राम प्रसाद/ })).toHaveAttribute("href", "/case/BRPT010012342023?lang=en");
+  await expect(page.getByRole("link", { name: /राम प्रसाद/ }).first()).toHaveAttribute("href", "/case/BRPT010012342023?lang=en");
 });
 
 test("the case page's sources tab is in the page's language", async ({ page }) => {

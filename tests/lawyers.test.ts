@@ -11,6 +11,7 @@ import { assist } from "@/platform/repositories/assist";
 import { todayIst, addDays } from "@/core/speech/format";
 import { clientSide, lawyerAccounts, lawyerOverview, lawyerQueue, lawyerSide, checkPassword, hashPassword } from "@/services/lawyer-service";
 import { DEMO_LAWYER, ensureLawyerDemo } from "@/services/lawyer-demo";
+import { signedIn } from "./support/sign-in";
 
 const CNR = "BRPT010012342023";
 const owner = () => crypto.randomUUID();
@@ -74,6 +75,16 @@ describe("clients by consent", () => {
     const cases = await lawyerSide.cases(l.id);
     expect(cases[0]).toMatchObject({ cnr: CNR, title: "Ram Prasad vs Shyam Lal" });
     expect((await clientSide.lawyers(me, CNR))[0].lawyerName).toBe("Adv. Test");
+  });
+
+  it("a client who shares from their account is shown by the account's name", async () => {
+    const l = await lawyerWithPassword();
+    const { owner: me, cookie } = await signedIn("asha.lawyer", "Asha Devi");
+    const { POST } = await import("@/app/api/v1/cases/[cnr]/lawyer/route");
+    const res = await POST(new Request(`http://x/api/v1/cases/${CNR}/lawyer?lang=hi`, { method: "POST", headers: { cookie }, body: JSON.stringify({ action: "share" }) }), { params: Promise.resolve({ cnr: CNR }) });
+    expect(res.status).toBe(200);
+    const { code } = (await res.json()) as { code: string };
+    expect(await lawyerSide.addClient(l.id, code)).toMatchObject({ ownerId: me, clientName: "Asha Devi" });
   });
 
   it("a lawyer cannot touch another lawyer's client", async () => {

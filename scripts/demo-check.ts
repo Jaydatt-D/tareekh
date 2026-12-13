@@ -15,6 +15,7 @@
 // It adds a few turns to the database under a "demo-check-" session; they are
 // removed with the other conversations after CONVERSATION_KEEP_HOURS.
 
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 
 const args = process.argv.slice(2);
@@ -41,11 +42,29 @@ async function timed<T>(fn: () => Promise<T>): Promise<{ value?: T; ms: number; 
 
 const s = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
+/**
+ * Each conversation here is its own account (the app needs one): made on its
+ * first turn, from a hash of the conversation's name, and kept for the run.
+ */
+const signedIn = new Map<string, string>();
+async function cookieFor(conversation: string): Promise<string> {
+  const known = signedIn.get(conversation);
+  if (known) return known;
+  const id = `check-${createHash("sha256").update(conversation).digest("hex").slice(0, 20)}`;
+  const res = await fetch(`${site}/api/v1/account`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, name: "Demo check", create: true }) });
+  const token = /tareekh_user=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")?.[1];
+  if (!res.ok || !token) throw new Error(`sign-in HTTP ${res.status}`);
+  signedIn.set(conversation, `tareekh_user=${token}`);
+  return `tareekh_user=${token}`;
+}
+
 async function turn(fields: Record<string, string>, image?: { data: Buffer; type: string }) {
+  const { sessionId, ...rest } = fields;
+  const cookie = await cookieFor(sessionId ?? "demo-check");
   const form = new FormData();
-  for (const [k, v] of Object.entries(fields)) form.set(k, v);
+  for (const [k, v] of Object.entries(rest)) form.set(k, v);
   if (image) form.set("image", new Blob([new Uint8Array(image.data)], { type: image.type }), "photo.jpg");
-  const res = await fetch(`${site}/api/v1/turn`, { method: "POST", body: form });
+  const res = await fetch(`${site}/api/v1/turn`, { method: "POST", body: form, headers: { cookie } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return (await res.json()) as { kind: string; text: string; lang?: string; card?: unknown; meta?: { providers?: Record<string, string> } };
 }

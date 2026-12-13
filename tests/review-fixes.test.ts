@@ -18,15 +18,20 @@ import { reloadConfig } from "@/platform/config";
 import { useMemoryDbForTests } from "@/platform/db";
 import { caseFile } from "@/platform/repositories/case-file";
 import { linkService } from "@/services/link-service";
+import { accounts } from "@/services/accounts";
+import { signedIn } from "./support/sign-in";
 import { runTurn } from "@/services/turn-service";
 
-const WEB = "web-review-0001";
+// A signed-in account: the web routes read it from the session cookie.
+const WEB = "u:review-web";
+let COOKIE = "";
 
 beforeEach(async () => {
   for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^TELEGRAM_|^ECOURTS_|^FIRECRAWL/.test(k)) delete process.env[k];
   reloadConfig();
   await useMemoryDbForTests();
   (globalThis as { __tareekhBuckets?: Map<string, unknown> }).__tareekhBuckets?.clear();
+  COOKIE = (await signedIn("review-web")).cookie;
 });
 afterEach(() => {
   (globalThis as { __hangDb?: boolean }).__hangDb = false;
@@ -43,7 +48,7 @@ describe("cases kept from a paper or a description", () => {
     form.set("action", "choose");
     form.set("choice", "PAPER-0A1B2C3D4E");
     form.set("lang", "en");
-    const res = await POST(new Request("http://x/api/v1/turn", { method: "POST", body: form }), {});
+    const res = await POST(new Request("http://x/api/v1/turn", { method: "POST", body: form, headers: { cookie: COOKIE } }), {});
     expect(res.status).toBe(200);
     const body = (await res.json()) as { text: string };
     expect(body.text).toContain("Zoya Fernandes vs Iqbal Qureshi");
@@ -53,7 +58,7 @@ describe("cases kept from a paper or a description", () => {
   it("can be removed from My cases for good", async () => {
     await caseFile.record(WEB, { cnr: "PAPER-0A1B2C3D4E", title: "A vs B", source: "said" });
     const { DELETE } = await import("@/app/api/v1/cases/mine/route");
-    const res = await DELETE(new Request("http://x/api/v1/cases/mine", { method: "DELETE", headers: { "X-Session-Id": WEB, "Content-Type": "application/json" }, body: JSON.stringify({ cnr: "PAPER-0A1B2C3D4E" }) }), {});
+    const res = await DELETE(new Request("http://x/api/v1/cases/mine", { method: "DELETE", headers: { cookie: COOKIE, "Content-Type": "application/json" }, body: JSON.stringify({ cnr: "PAPER-0A1B2C3D4E" }) }), {});
     expect(res.status).toBe(200);
     expect(await caseFile.list(WEB)).toEqual([]);
   });
@@ -75,15 +80,18 @@ describe("the date question", () => {
   });
 });
 
-describe("a browser that claims a link from the bot", () => {
-  it("doesn't show the chat its own earlier questions", async () => {
-    await runTurn({ sessionId: WEB, channel: "web", text: "Ram Prasad vs Shyam Lal Patna", source: "typed", lang: "en" });
+describe("an account linked to Telegram", () => {
+  it("its Telegram chat shows what was said on Telegram, not in the app", async () => {
+    const made = await accounts.signIn("review01", "Asha", true);
+    if ("problem" in made) throw new Error(made.problem);
+    const owner = `u:${made.user.id}`;
+    await runTurn({ sessionId: owner, channel: "web", text: "Ram Prasad vs Shyam Lal Patna", source: "typed", lang: "en" });
+    await linkService.join(owner, "tg-90");
     await runTurn({ sessionId: "tg-90", channel: "telegram", text: "hello", source: "telegram", lang: "en", phone: "tg:90" });
-    await linkService.join(WEB, "tg-90", { carry: false });
     const { GET } = await import("@/app/api/v1/history/route");
-    const body = (await (await GET(new Request("http://x/api/v1/history", { headers: { "X-Session-Id": WEB } }), {})).json()) as { messages: { text: string }[] };
+    const body = (await (await GET(new Request("http://x/api/v1/history", { headers: { cookie: `tareekh_user=${made.token}` } }), {})).json()) as { messages: { text: string }[] };
     expect(body.messages.map((m) => m.text)).not.toContain("Ram Prasad vs Shyam Lal Patna");
-    expect(body.messages.length).toBeGreaterThan(0);
+    expect(body.messages.map((m) => m.text)).toContain("hello");
   });
 });
 

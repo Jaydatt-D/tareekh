@@ -29,6 +29,24 @@ export const links = {
   },
 };
 
+/**
+ * Accounts and their Telegram chat. An account has one chat; a chat linked
+ * from more than one account speaks as the one linked last.
+ */
+export const telegramLinks = {
+  /** The Telegram chat id of this account, if it has one. */
+  async chatOf(userId: string): Promise<string | undefined> {
+    const row = await (await store()).get<{ chat_id: string }>("SELECT chat_id FROM user_telegram WHERE user_id = ?", userId);
+    return row?.chat_id ?? undefined;
+  },
+
+  /** Accounts linked to a chat, the latest first. */
+  async usersOf(chatId: string): Promise<string[]> {
+    const rows = await (await store()).all<{ user_id: string }>("SELECT user_id FROM user_telegram WHERE chat_id = ? ORDER BY linked_at DESC", chatId);
+    return rows.map((r) => r.user_id);
+  },
+};
+
 export type LinkKind = "token" | "digits";
 export type LinkOffer = { conversationId: string; name: string; lang?: string; cnr?: string };
 const offerHash = (webOwnerId: string) => hash(`offer:${webOwnerId}`);

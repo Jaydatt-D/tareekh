@@ -210,7 +210,7 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
       text: "Case Watch found a new date",
       detail: typeof p.from === "string" && typeof p.to === "string" ? `${moved.cnr} moved from ${fmtDate(p.from)} to ${fmtDate(p.to)}.` : `${moved.cnr} has a new next date.`,
       action: (
-        <Link href={`/case/${moved.cnr}?lang=en`} className={btn.outline}>
+        <Link href={`/case/${moved.cnr}?lang=en&view=record`} className={btn.outline}>
           View case
         </Link>
       ),
@@ -328,7 +328,7 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
                   <li key={r.cnr} className="group relative flex items-center gap-3.5 px-5 py-3 transition-colors duration-220 hover:bg-ledger/40">
                     <DateTile date={date} tone={left <= 2 ? "marigold" : "ledger"} className="transition-transform duration-220 ease-(--ease-out) group-hover:-rotate-3 group-hover:scale-105" />
                     <div className="min-w-0 flex-1">
-                      <Link href={`/case/${r.cnr}?lang=en`} className="block truncate text-[0.9375rem] font-semibold group-hover:text-forest after:absolute after:inset-0">
+                      <Link href={`/case/${r.cnr}?lang=en&view=record`} className="block truncate text-[0.9375rem] font-semibold group-hover:text-forest after:absolute after:inset-0">
                         {r.petitioners[0]?.name} v. {r.respondents[0]?.name}
                       </Link>
                       <p className="truncate text-[0.8125rem] text-ink2">{r.court.name}</p>
@@ -402,7 +402,7 @@ export default async function ConsoleOverview({ searchParams }: { searchParams: 
                   <Tag tone={ev.tone} className="min-w-24 justify-center">
                     {ev.label}
                   </Tag>
-                  <Link href={`/case/${e.cnr}?lang=en`} className="text-[0.875rem] font-medium group-hover:text-forest after:absolute after:inset-0" title={e.cnr}>
+                  <Link href={`/case/${e.cnr}?lang=en&view=record`} className="text-[0.875rem] font-medium group-hover:text-forest after:absolute after:inset-0" title={e.cnr}>
                     {titleOf.get(e.cnr) ?? <span className="tnum font-mono text-[0.8125rem]">{e.cnr}</span>}
                   </Link>
                   {typeof p.to === "string" && (

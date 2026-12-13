@@ -21,11 +21,11 @@ import { stageText } from "@/core/lexicon/stages";
 import { todayIst } from "@/core/speech/format";
 import { onLangChange } from "@/components/app/app-lang";
 import { DocLang } from "@/components/app/doc-lang";
-import { sessionId } from "@/components/app/session";
 import { shrinkPhoto } from "@/components/app/shrink-photo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CNR_WORDS } from "@/core/i18n/cnr-words";
 
 type Fields = { cnr?: string; petitioner?: string; respondent?: string; court?: string; district?: string; nextDate?: string; family?: CaseFamily; stage?: StageCode };
 const FAMILIES: CaseFamily[] = ["civil", "criminal", "cheque", "family", "motor", "other"];
@@ -42,6 +42,8 @@ export function AddCase({ lang: given }: { lang?: Lang }) {
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(false);
+  // The CNR given is another case in the court records: which one, to say so.
+  const [otherCase, setOtherCase] = useState<{ cnr: string; title: string } | null>(null);
   const [over, setOver] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const today = todayIst();
@@ -67,7 +69,7 @@ export function AddCase({ lang: given }: { lang?: Lang }) {
     try {
       const form = new FormData();
       form.set("image", await shrinkPhoto(picked));
-      const res = await fetch("/api/v1/cases/mine/read", { method: "POST", headers: { "X-Session-Id": sessionId() }, body: form });
+      const res = await fetch("/api/v1/cases/mine/read", { method: "POST", body: form });
       const body = (await res.json().catch(() => null)) as { read?: boolean; fields?: Fields } | null;
       if (!res.ok || !body?.read || !body.fields) {
         toast(m.photoFailed);
@@ -84,8 +86,8 @@ export function AddCase({ lang: given }: { lang?: Lang }) {
     }
   }
 
-  async function add(e: React.FormEvent) {
-    e.preventDefault();
+  async function add(e: React.FormEvent | null, withoutCnr = false) {
+    e?.preventDefault();
     const cnr = f.cnr?.replace(/[\s-]/g, "").toUpperCase();
     if (!cnr && !(f.petitioner?.trim() && f.respondent?.trim())) {
       setProblem(true);
@@ -93,13 +95,19 @@ export function AddCase({ lang: given }: { lang?: Lang }) {
     }
     setBusy(true);
     setProblem(false);
+    setOtherCase(null);
     try {
       const res = await fetch("/api/v1/cases/mine", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Session-Id": sessionId() },
-        body: JSON.stringify({ case: { ...f, cnr }, source: fromPaper ? "paper" : "typed" }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ case: { ...f, cnr }, source: fromPaper ? "paper" : "typed", ...(withoutCnr ? { withoutCnr: true } : {}) }),
       });
-      const body = (await res.json().catch(() => null)) as { cnr?: string } | null;
+      const body = (await res.json().catch(() => null)) as { cnr?: string; problem?: string; courtTitle?: string } | null;
+      // That CNR is someone else's case: nothing was added; say which, and let them choose.
+      if (res.status === 409 && body?.problem === "cnr_mismatch" && body.cnr) {
+        setOtherCase({ cnr: body.cnr, title: body.courtTitle ?? "" });
+        return;
+      }
       if (!res.ok || !body?.cnr) {
         setProblem(res.status === 400);
         if (res.status !== 400) toast(res.status === 429 ? l.offline : m.needMore);
@@ -210,6 +218,27 @@ export function AddCase({ lang: given }: { lang?: Lang }) {
             <p role="alert" className="mt-4 rounded-lg bg-verm-soft px-3 py-2 text-sm text-verm">
               {m.needMore}
             </p>
+          )}
+          {otherCase && (
+            <div role="alert" className="mt-4 rounded-lg bg-verm-soft px-3 py-3 text-sm text-verm">
+              <p>{CNR_WORDS[lang].otherCase(otherCase.cnr, otherCase.title)}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button type="button" disabled={busy || !(f.petitioner?.trim() && f.respondent?.trim())} onClick={() => void add(null, true)} className="h-11 rounded-lg px-4">
+                  {CNR_WORDS[lang].addWithout}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setOtherCase(null);
+                    document.getElementById("add-cnr")?.focus();
+                  }}
+                  className="h-11 rounded-lg px-4"
+                >
+                  {CNR_WORDS[lang].fixCnr}
+                </Button>
+              </div>
+            </div>
           )}
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={busy} className="h-12 rounded-lg bg-forest px-6 text-base text-on-forest hover:bg-forest/90">

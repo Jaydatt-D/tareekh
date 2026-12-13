@@ -1,17 +1,22 @@
-// The app's side of linking: make a code, check, claim the bot's link, undo.
+// The app's side of linking an account to Telegram: make a code, check,
+// claim the bot's link, undo. Who is asking is the signed-in account.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reloadConfig } from "@/platform/config";
 import { useMemoryDbForTests } from "@/platform/db";
-import { linkCodes, links } from "@/platform/repositories/links";
+import { linkCodes, links, telegramLinks } from "@/platform/repositories/links";
+import { signedIn } from "./support/sign-in";
 import { GET, POST, DELETE } from "@/app/api/v1/link/route";
 import { POST as CLAIM } from "@/app/api/v1/link/claim/route";
 import { POST as CONFIRM } from "@/app/api/v1/link/confirm/route";
 
 const saved = { ...process.env };
-const SID = "web-route-000001";
-const req = (method: string, body?: unknown, sessionHeader?: string) =>
-  new Request("http://x/api/v1/link", { method, headers: { "Content-Type": "application/json", ...(sessionHeader ? { "X-Session-Id": sessionHeader } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+const SID = "u:route-asha";
+let cookie = "";
+const req = (method: string, body?: unknown, who: string | null = cookie) =>
+  new Request("http://x/api/v1/link", { method, headers: { "Content-Type": "application/json", ...(who ? { cookie: who } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+const claimReq = (token: string, who: string | null = cookie) =>
+  new Request("http://x/api/v1/link/claim", { method: "POST", headers: who ? { cookie: who } : {}, body: JSON.stringify({ token }) });
 
 beforeEach(async () => {
   for (const k of Object.keys(process.env)) if (/^TELEGRAM_/.test(k)) delete process.env[k];
@@ -20,6 +25,7 @@ beforeEach(async () => {
   reloadConfig();
   await useMemoryDbForTests();
   (globalThis as { __tareekhBuckets?: Map<string, unknown> }).__tareekhBuckets?.clear();
+  cookie = (await signedIn("route-asha", "Asha")).cookie;
 });
 afterEach(() => {
   process.env = { ...saved };
@@ -27,8 +33,8 @@ afterEach(() => {
 });
 
 describe("/api/v1/link", () => {
-  it("makes a one-tap link and a 6-digit code for this browser", async () => {
-    const res = await POST(req("POST", { sessionId: SID, cnr: "BRPT010012342023" }), {});
+  it("makes a one-tap link and a 6-digit code for this account", async () => {
+    const res = await POST(req("POST", { cnr: "BRPT010012342023" }), {});
     expect(res.status).toBe(200);
     const body = (await res.json()) as { token: string; digits: string; botUrl: string; bot: string; expiresAt: string };
     expect(body.bot).toBe("TareekhBot");
@@ -41,36 +47,43 @@ describe("/api/v1/link", () => {
   it("is not offered without a bot", async () => {
     delete process.env.TELEGRAM_BOT_TOKEN;
     reloadConfig();
-    expect((await POST(req("POST", { sessionId: SID }), {})).status).toBe(404);
+    expect((await POST(req("POST", {}), {})).status).toBe(404);
   });
 
-  it("refuses a bad session id", async () => {
-    expect((await POST(req("POST", { sessionId: "x" }), {})).status).toBe(400);
+  it("needs a sign-in, whatever id the browser sends", async () => {
+    expect((await POST(req("POST", { sessionId: "web-route-000001" }, null), {})).status).toBe(401);
+    expect((await GET(new Request("http://x/api/v1/link", { headers: { "X-Session-Id": "web-route-000001" } }), {})).status).toBe(401);
+    expect((await CLAIM(claimReq("not-a-real-token-value-000000000", null), {})).status).toBe(401);
   });
 
-  it("is rate-limited per browser", async () => {
-    const id = "web-route-limit-01";
+  it("is rate-limited per account", async () => {
     const codes = [];
-    for (let i = 0; i < 31; i++) codes.push((await POST(req("POST", { sessionId: id }), {})).status);
+    for (let i = 0; i < 31; i++) codes.push((await POST(req("POST", {}), {})).status);
     expect(codes).toContain(429);
   });
 
-  it("says whether the browser is linked, and unlinks", async () => {
-    const ask = async () => (await (await GET(req("GET", undefined, SID), {})).json()) as { linked: boolean; bot?: string };
+  it("says whether the account is linked, and unlinks", async () => {
+    const ask = async () => (await (await GET(req("GET"), {})).json()) as { linked: boolean; bot?: string };
     expect(await ask()).toMatchObject({ linked: false });
     const { code } = await linkCodes.create("token", "tg-42", "BRPT010012342023");
-    const claim = await CLAIM(new Request("http://x/api/v1/link/claim", { method: "POST", body: JSON.stringify({ sessionId: SID, token: code }) }), {});
+    const claim = await CLAIM(claimReq(code), {});
     expect(claim.status).toBe(200);
     expect(await claim.json()).toEqual({ linked: true, cnr: "BRPT010012342023" });
-    expect(await links.conversationFor(SID)).toBe("tg-42");
+    // The chat speaks as the account; the account's Telegram is the chat.
+    expect(await links.conversationFor("tg-42")).toBe(SID);
+    expect(await telegramLinks.chatOf("route-asha")).toBe("42");
     expect(await ask()).toMatchObject({ linked: true, bot: "TareekhBot" });
-    expect(await (await DELETE(req("DELETE", { sessionId: SID }), {})).json()).toEqual({ linked: false });
-    expect(await links.conversationFor(SID)).toBe(SID);
+    expect(await (await DELETE(req("DELETE", {}), {})).json()).toEqual({ linked: false });
+    expect(await telegramLinks.chatOf("route-asha")).toBeUndefined();
+    expect(await links.conversationFor("tg-42")).toBe("tg-42");
   });
 
-  it("is rate-limited per address too, whatever session ids are sent", async () => {
+  it("is rate-limited per address too, across accounts", async () => {
     const codes = [];
-    for (let i = 0; i < 25; i++) codes.push((await POST(req("POST", { sessionId: `web-route-ip-${String(i).padStart(4, "0")}` }), {})).status);
+    for (let i = 0; i < 25; i++) {
+      const other = (await signedIn(`route-ip-${String(i).padStart(4, "0")}`)).cookie;
+      codes.push((await POST(req("POST", {}, other), {})).status);
+    }
     expect(codes).toContain(429);
   });
 
@@ -87,32 +100,32 @@ describe("/api/v1/link", () => {
     expect(await linkCodes.consume("123456", "digits")).toEqual({ ownerId: "web-owner-aaaa-1" });
   });
 
-  it("claiming the bot's link doesn't carry this browser's own cases into the chat", async () => {
+  it("claiming the bot's link keeps the account's own cases in the account", async () => {
     const { caseFile } = await import("@/platform/repositories/case-file");
     await caseFile.record(SID, { cnr: "BRPT010012342023", title: "Ram Prasad vs Shyam Lal" });
     const { code } = await linkCodes.create("token", "tg-42");
-    await CLAIM(new Request("http://x/api/v1/link/claim", { method: "POST", body: JSON.stringify({ sessionId: SID, token: code }) }), {});
+    await CLAIM(claimReq(code), {});
     expect(await caseFile.list("tg-42")).toEqual([]);
     expect(await caseFile.list(SID)).toHaveLength(1);
   });
 
   it("a used or unknown link from the bot is refused", async () => {
     const { code } = await linkCodes.create("token", "tg-42");
-    const claim = (token: string) => CLAIM(new Request("http://x/api/v1/link/claim", { method: "POST", body: JSON.stringify({ sessionId: SID, token }) }), {});
+    const claim = (token: string) => CLAIM(claimReq(token), {});
     expect((await claim(code)).status).toBe(200);
     expect((await claim(code)).status).toBe(410);
     expect((await claim("not-a-real-token-value-000000000")).status).toBe(410);
   });
 
-  it("a link made by a browser can't be claimed by another browser", async () => {
-    const { code } = await linkCodes.create("token", "web-someone-else-1");
-    const res = await CLAIM(new Request("http://x/api/v1/link/claim", { method: "POST", body: JSON.stringify({ sessionId: SID, token: code }) }), {});
+  it("a link made for an account can't be claimed by another account", async () => {
+    const { code } = await linkCodes.create("token", "u:someone-else");
+    const res = await CLAIM(claimReq(code), {});
     expect(res.status).toBe(410);
   });
 });
 
-describe("/api/v1/link/confirm: the browser's yes after the chat's", () => {
-  const confirm = (body: unknown) => CONFIRM(new Request("http://x/api/v1/link/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), {});
+describe("/api/v1/link/confirm: the account's yes after the chat's", () => {
+  const confirm = (body: unknown, who: string | null = cookie) => CONFIRM(new Request("http://x/api/v1/link/confirm", { method: "POST", headers: { "Content-Type": "application/json", ...(who ? { cookie: who } : {}) }, body: JSON.stringify(body) }), {});
   const sentTo: string[] = [];
   beforeEach(() => {
     sentTo.length = 0;
@@ -126,29 +139,30 @@ describe("/api/v1/link/confirm: the browser's yes after the chat's", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("GET tells the browser which Telegram is asking", async () => {
+  it("GET tells the account which Telegram is asking", async () => {
     expect(await linkCodes.offer(SID, "tg-61", "@asha")).toBe(true);
-    const body = (await (await GET(req("GET", undefined, SID), {})).json()) as { linked: boolean; pending?: { name: string } };
+    const body = (await (await GET(req("GET"), {})).json()) as { linked: boolean; pending?: { name: string } };
     expect(body).toMatchObject({ linked: false, pending: { name: "@asha" } });
-    expect(await links.conversationFor(SID)).toBe(SID);
+    expect(await links.conversationFor("tg-61")).toBe("tg-61");
   });
 
-  it("yes links, carrying this browser's cases, and tells the chat", async () => {
+  it("yes links the chat to the account and tells the chat", async () => {
     await linkCodes.offer(SID, "tg-62", "@asha");
-    const res = await confirm({ sessionId: SID, yes: true });
+    const res = await confirm({ yes: true });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ linked: true });
-    expect(await links.conversationFor(SID)).toBe("tg-62");
+    expect(await links.conversationFor("tg-62")).toBe(SID);
+    expect(await telegramLinks.chatOf("route-asha")).toBe("62");
     expect(sentTo).toEqual(["62"]);
   });
 
   it("no leaves it unlinked and tells the chat; nothing waiting is refused", async () => {
     await linkCodes.offer(SID, "tg-63", "@asha");
-    expect(await (await confirm({ sessionId: SID, yes: false })).json()).toEqual({ linked: false });
-    expect(await links.conversationFor(SID)).toBe(SID);
+    expect(await (await confirm({ yes: false })).json()).toEqual({ linked: false });
+    expect(await telegramLinks.chatOf("route-asha")).toBeUndefined();
     expect(sentTo).toEqual(["63"]);
-    expect((await confirm({ sessionId: SID, yes: true })).status).toBe(410);
-    expect((await confirm({ sessionId: "x", yes: true })).status).toBe(400);
+    expect((await confirm({ yes: true })).status).toBe(410);
+    expect((await confirm({ yes: true }, null)).status).toBe(401);
   });
 
   it("an offer lasts 10 minutes", async () => {
@@ -156,7 +170,7 @@ describe("/api/v1/link/confirm: the browser's yes after the chat's", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 11 * 60_000 });
     try {
       expect(await linkCodes.offerFor(SID)).toBeNull();
-      expect((await confirm({ sessionId: SID, yes: true })).status).toBe(410);
+      expect((await confirm({ yes: true })).status).toBe(410);
     } finally {
       vi.useRealTimers();
     }

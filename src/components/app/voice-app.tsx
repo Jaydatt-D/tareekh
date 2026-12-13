@@ -17,7 +17,7 @@
 // looping); a noisy room switches to hold-to-talk.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FolderOpen, History, PanelRightOpen, SquarePen, UserPlus, Volume2, WifiOff } from "lucide-react";
+import { FolderOpen, History, PanelRightOpen, SquarePen, Volume2, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import type { TurnResult } from "@/services/turn-service";
 import type { OfflinePack } from "@/services/offline-pack";
@@ -27,8 +27,7 @@ import { LANGS } from "@/core/i18n/languages";
 import { ASK } from "@/core/i18n/ask-words";
 import { shortDate } from "@/core/speech/format";
 import { CaseTopActions } from "@/components/app/case-top-actions";
-import { forgetAllCases, type RecentCase } from "@/components/app/recent-cases";
-import { newSession } from "@/components/app/session";
+import type { RecentCase } from "@/components/app/recent-cases";
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { CaseFile } from "@/components/app/case-file";
@@ -46,11 +45,11 @@ import { useMic, type HeardInfo, type MicApi } from "@/components/app/use-mic";
 import { MicModeSwitches, micHintText, StopButton } from "@/components/app/mic-controls";
 import { NO_RELISTEN_KINDS } from "@/components/app/turn-taking";
 import { MIC_WORDS } from "@/core/i18n/mic-words";
-import { recentCases, rememberCase } from "@/components/app/recent-cases";
+import { recentCases, rememberCase, syncCases } from "@/components/app/recent-cases";
 import { chatForCase, listChats, OPEN_CHAT, removeChat, saveChat, titleFor, type SavedChat } from "@/components/app/chats";
 import { ChatList } from "@/components/app/chat/chat-list";
 import { shrinkPhoto } from "@/components/app/shrink-photo";
-import { announceLink, sessionId } from "@/components/app/session";
+import { announceLink } from "@/components/app/session";
 import { cn } from "@/lib/utils";
 
 /** Where the second part of each reply can be played from, once it is ready. */
@@ -119,7 +118,6 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     langButtonWrap.current?.querySelector("button")?.focus({ preventScroll: true });
   }, []);
 
-  const sid = useRef<string>("");
   const nextId = useRef(1);
   const usedVoice = useRef(false);
   const thread = useRef<HTMLDivElement>(null);
@@ -141,8 +139,6 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
 
   const l = ui(lang);
   const a = ASK[lang];
-  // The laptop top bar's "new person" question, open or not.
-  const [askingFresh, setAskingFresh] = useState(false);
   // The cases saved on this device, for the side panel; read again after each answer.
   const [others, setOthers] = useState<RecentCase[]>([]);
   // Seconds since the mic opened, shown while listening.
@@ -183,7 +179,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
    */
   const loadHistory = useCallback(
     async () => {
-      const res = await fetch("/api/v1/history", { headers: { "X-Session-Id": sid.current } }).catch(() => null);
+      const res = await fetch("/api/v1/history").catch(() => null);
       if (!res?.ok) return;
       const { messages: lines } = (await res.json()) as { messages: HistoryLine[] };
       const said = lines.filter((m) => m.channel === "telegram" && m.text.trim());
@@ -202,7 +198,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   );
 
   const checkLinked = useCallback(async () => {
-    const res = await fetch("/api/v1/link", { headers: { "X-Session-Id": sid.current } }).catch(() => null);
+    const res = await fetch("/api/v1/link").catch(() => null);
     const s = res?.ok ? ((await res.json()) as { linked: boolean }) : { linked: false };
     setLinked(s.linked);
     if (s.linked) await loadHistory();
@@ -210,7 +206,6 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
 
   // First load: session, language preference, capabilities, greeting.
   useEffect(() => {
-    sid.current = sessionId();
     chatId.current = crypto.randomUUID();
     // A link from the bot: take it out of the address bar at once (so a
     // reload or a shared screenshot doesn't carry it), and ask before using it.
@@ -294,7 +289,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       const token = claim;
       setClaim(null);
       if (!yes || !token) return;
-      const res = await fetch("/api/v1/link/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: sid.current, token }) }).catch(() => null);
+      const res = await fetch("/api/v1/link/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) }).catch(() => null);
       if (!res?.ok) return setNotice(phrases(lang).codeBad);
       setLinked(true);
       announceLink(true);
@@ -343,11 +338,11 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       // then is the clip made (no clip: the browser's own voice).
       if (!opts.tapped) return "done";
       const requestId = turn.meta?.requestId;
-      if (requestId && sid.current) {
+      if (requestId) {
         const res = await fetch("/api/v1/speak", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionId: sid.current, requestId }),
+          body: JSON.stringify({ requestId }),
         }).catch(() => null);
         const body = (await res?.json().catch(() => null)) as { url?: string | null } | null;
         url = body?.url ?? undefined;
@@ -417,7 +412,6 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       if (shown) setMessages((prev) => [...prev, { id: asked!, who: "you", text: shown, lang, at: new Date().toISOString() }]);
       setPhase("thinking");
       const form = new FormData();
-      form.set("sessionId", sid.current);
       if (pinned) form.set("lang", pinned);
       if (input.text) form.set("text", input.text);
       if (input.source) form.set("source", input.source);
@@ -445,6 +439,10 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
           const { first, restUrl } = await readTurn<TurnResult>(res);
           restUrls.set(first, restUrl);
           turn = first;
+        } else if (res.status === 401) {
+          // Signed out meanwhile (another tab, or after 30 days): the page asks who this is again.
+          window.location.reload();
+          return false;
         } else {
           const body = (await res.json().catch(() => null)) as { error?: { code?: string; requestId?: string } } | null;
           const code = body?.error?.code ?? "INTERNAL";
@@ -649,6 +647,16 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     setOthers(recentCases());
   }, [messages.length]);
 
+  // Once a visit: the account's cases from the server, so what was added on
+  // Telegram or another phone is in the side panel too.
+  useEffect(() => {
+    let live = true;
+    void syncCases().then((list) => live && list && setOthers(list));
+    return () => {
+      live = false;
+    };
+  }, []);
+
   // The listening clock: from 0:00 each time the mic opens.
   useEffect(() => {
     if (shownPhase !== "listening") return;
@@ -777,37 +785,8 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
             {shownCard ? (
               <CaseTopActions lang={caseTurn.lang} title={shownCard.title} text={messages.find((m) => m.id === latestTareekhId)?.text ?? shownCard.title} url={`/case/${shownCard.cnr}?lang=${caseTurn.lang}`} remind={false} />
             ) : null}
-            <button
-              type="button"
-              onClick={() => setAskingFresh((x) => !x)}
-              aria-expanded={askingFresh}
-              className="press inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink2 hover:bg-ledger/70 hover:text-ink"
-            >
-              <UserPlus className="size-4" aria-hidden /> {l.newPerson}
-            </button>
           </div>
         </div>
-        {askingFresh && (
-          // A shared laptop passed to the next person: asked once, here, before it happens.
-          <div role="group" aria-label={l.newPerson} className="enter z-10 mt-2 hidden rounded-2xl border bg-sheet p-4 shadow-soft lg:block">
-            <p className="text-[1rem] text-ink">{l.newPersonAsk}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button
-                onClick={() => {
-                  newSession();
-                  forgetAllCases();
-                  window.location.reload();
-                }}
-                className="h-11 rounded-lg px-5"
-              >
-                {l.newPersonYes}
-              </Button>
-              <Button variant="ghost" onClick={() => setAskingFresh(false)} className="h-11 rounded-lg px-5">
-                {l.no}
-              </Button>
-            </div>
-          </div>
-        )}
         {(started || chats.length > 0) && (
           // Older chats, and a new one: always one tap away, just under the header.
           <div className={cn("z-10 -mx-1 flex items-center justify-between gap-2 px-1 py-2", started ? "sticky top-[var(--header-h)] border-b border-rule bg-paper" : "lg:hidden")}>

@@ -23,6 +23,7 @@ import {
   NOTICE_REQUEST,
   NOTICE_SYSTEM,
   NoticeSchema,
+  fixNoticeReading,
   UNDERSTAND_SYSTEM,
   UnderstandSchema,
   explainRequest,
@@ -98,7 +99,9 @@ async function askModel<S extends z.ZodObject>(ep: ChatEndpoint, model: string, 
   if (!text) throw new Error(`${ep.name}: ${body.error?.message ?? "empty reply"}`);
   // Small models often leave out a key instead of writing null.
   const empty = Object.fromEntries(Object.keys(schema.shape).map((k) => [k, null]));
-  const parsed = schema.safeParse({ ...empty, ...(jsonIn(text) as object) });
+  const raw = jsonIn(text);
+  // A photo reading comes back in many shapes from small models: fitted, not refused.
+  const parsed = schema.safeParse({ ...empty, ...(((schema as z.ZodObject) === NoticeSchema ? fixNoticeReading(raw) : raw) as object) });
   if (!parsed.success) throw new Error(`wrong shape: ${parsed.error.issues.map((i) => i.path.join(".")).join(", ")}`);
   return parsed.data;
 }

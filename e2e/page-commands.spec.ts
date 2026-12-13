@@ -3,7 +3,7 @@
 // at once; a change to a client's case is read back and waits for a yes.
 
 import crypto from "node:crypto";
-import { test, expect } from "./fixtures";
+import { test, expect, signInAs } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 async function command(page: Page, text: string) {
@@ -46,6 +46,8 @@ test("a lawyer's note is read back and sent only after yes", async ({ page, requ
   await expect(lawyer.getByText("Hearings in the next 7 days")).toBeVisible();
 
   // The client gives a code; the lawyer adds them.
+  // The client signs in as Ram Prasad: the lawyer sees them by that name.
+  await signInAs(page, "Ram Prasad");
   await page.goto("/case/BRPT010012342023?lang=en");
   await page.getByRole("tab", { name: /your lawyer/i }).click();
   await page.getByRole("button", { name: /give my lawyer a code/i }).click();

@@ -10,9 +10,7 @@ import { withDiary, type DiaryEntry, type DiaryView } from "@/core/diary/overlay
 import { MORE } from "@/core/diary/words-more";
 import { composeAnswer } from "@/core/grounding/templates";
 import { phraseLang } from "@/core/i18n/languages";
-import { isWebSessionId } from "@/core/session-ids";
 import { shortDate, todayIst } from "@/core/speech/format";
-import { links } from "@/platform/repositories/links";
 import { log } from "@/platform/logger";
 import { caseDiary } from "@/platform/repositories/case-diary";
 import { myCases, type MyCaseSource } from "@/platform/repositories/my-cases";
@@ -90,15 +88,3 @@ export function summaryFor(mc: MyCase, lang: Lang): string {
   return [composeAnswer(mc.record, lang, { outdated: mc.outdated }).text, courtLine(mc, lang)].filter(Boolean).join(" ");
 }
 
-/** The browser's session: X-Session-Id, or the tareekh_sid cookie a page request carries. */
-export function sessionFrom(headers: { get(name: string): string | null }, cookie?: string): string | undefined {
-  const h = headers.get("x-session-id");
-  if (isWebSessionId(h)) return h;
-  const c = cookie ?? /(?:^|;\s*)tareekh_sid=([^;]+)/.exec(headers.get("cookie") ?? "")?.[1];
-  return isWebSessionId(c) ? c : undefined;
-}
-
-/** Whose case file a browser's session reads (a browser linked to Telegram reads the chat's). */
-export async function ownerOf(sessionId: string | undefined): Promise<string | undefined> {
-  return sessionId ? links.conversationFor(sessionId).catch(() => sessionId) : undefined;
-}

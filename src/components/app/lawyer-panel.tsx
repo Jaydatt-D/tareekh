@@ -14,7 +14,6 @@ import { ui } from "@/core/i18n/ui";
 import { LAWYER_WORDS } from "@/core/i18n/lawyer-words";
 import { stageText } from "@/core/lexicon/stages";
 import { shortDate } from "@/core/speech/format";
-import { sessionId } from "@/components/app/session";
 import { speak } from "@/components/app/voice-io";
 
 type Draft = { happenedOn: string; stage?: StageCode; nextDate?: string; nextStage?: StageCode; note?: string };
@@ -24,22 +23,24 @@ export type LawyerView = {
   messages: { id: number; lawyer?: string; kind: "reminder" | "note"; text: string; sendOn: string }[];
 };
 
-export function useLawyerView(cnr: string, lang: Lang) {
+/** enabled: false for a read-only view (nobody's own case): nothing is asked for. */
+export function useLawyerView(cnr: string, lang: Lang, enabled = true) {
   const url = `/api/v1/cases/${cnr}/lawyer?lang=${lang}`;
   const [view, setView] = useState<LawyerView | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
-    fetch(url, { headers: { "x-session-id": sessionId() } })
+    fetch(url)
       .then((r) => (r.ok ? r.json() : null))
       .then((b: LawyerView | null) => alive && b && setView(b))
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [url]);
+  }, [url, enabled]);
   const post = useCallback(
     async (body: object) => {
-      const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-session-id": sessionId() }, body: JSON.stringify(body) }).catch(() => null);
+      const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
       const b = res?.ok ? await res.json() : null;
       if (b && "lawyers" in b) setView(b as LawyerView);
       return b;

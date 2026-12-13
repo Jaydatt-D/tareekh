@@ -11,6 +11,7 @@ import { audioStore } from "@/platform/repositories/audio";
 import { people } from "@/platform/repositories/people";
 import { runTurn } from "@/services/turn-service";
 import { POST as speakRoute } from "@/app/api/v1/speak/route";
+import { signedIn } from "./support/sign-in";
 
 const saved = { ...process.env };
 let made: string[] = [];
@@ -81,22 +82,23 @@ describe("web replies", () => {
 });
 
 describe("Listen (the speak route)", () => {
-  const listen = (body: Record<string, unknown>) =>
-    speakRoute(new Request("http://x/api/v1/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), {});
+  const listen = (cookie: string, body: Record<string, unknown>) =>
+    speakRoute(new Request("http://x/api/v1/speak", { method: "POST", headers: { "Content-Type": "application/json", cookie }, body: JSON.stringify(body) }), {});
+  const person = () => signedIn(`listen-${crypto.randomUUID().slice(0, 8)}`);
 
   it("makes the clip for that turn only when asked", async () => {
-    const s = sid();
-    const r = await runTurn({ sessionId: s, channel: "web", text: "Ram Prasad vs Shyam Lal, Patna", source: "typed", requestId: "req-listen-1" });
+    const { owner, cookie } = await person();
+    const r = await runTurn({ sessionId: owner, channel: "web", text: "Ram Prasad vs Shyam Lal, Patna", source: "typed", requestId: "req-listen-1" });
     expect(made).toEqual([]);
-    const res = await listen({ sessionId: s, requestId: "req-listen-1" });
+    const res = await listen(cookie, { requestId: "req-listen-1" });
     expect(res.status).toBe(200);
     expect(((await res.json()) as { url: string }).url).toMatch(/^\/api\/audio\/[a-f0-9]{40}$/);
     expect(made).toEqual([r.text]);
   });
 
-  it("refuses another session's turn", async () => {
-    await runTurn({ sessionId: sid(), channel: "web", text: "Ram Prasad vs Shyam Lal, Patna", source: "typed", requestId: "req-listen-2" });
-    const res = await listen({ sessionId: sid(), requestId: "req-listen-2" });
+  it("refuses another account's turn", async () => {
+    await runTurn({ sessionId: (await person()).owner, channel: "web", text: "Ram Prasad vs Shyam Lal, Patna", source: "typed", requestId: "req-listen-2" });
+    const res = await listen((await person()).cookie, { requestId: "req-listen-2" });
     expect(res.status).toBe(404);
     expect(made).toEqual([]);
   });

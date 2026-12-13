@@ -12,7 +12,8 @@ import { isCaseId, normalizeCnr } from "@/core/cnr/cnr";
 import { AppError } from "@/platform/errors";
 import { route } from "@/platform/http";
 import { clientIp, enforce, LIMITS } from "@/platform/rate-limit";
-import { myCase, ownerOf, sessionFrom, summaryFor } from "@/services/my-case";
+import { myCase, summaryFor } from "@/services/my-case";
+import { ownerOfUser, userOf } from "@/services/accounts";
 
 // A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
 export const maxDuration = 60;
@@ -30,7 +31,9 @@ export const POST = route<{ params: Promise<{ cnr: string }> }>("case-speak", as
   if (!isCaseId(cnr)) throw new AppError("INVALID_INPUT", "That is not a valid CNR.");
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   const lang = parsed.success ? parsed.data.lang : "hi";
-  const res = await myCase(await ownerOf(sessionFrom(req.headers)), cnr);
+  // The signed-in person's own updates; anyone else hears the court record.
+  const user = await userOf(req);
+  const res = await myCase(user ? ownerOfUser(user) : undefined, cnr);
   if (!res) throw new AppError("CASE_NOT_FOUND");
   const summary = summaryFor(res, lang);
   // No paid voice configured: null, and the browser speaks it itself.

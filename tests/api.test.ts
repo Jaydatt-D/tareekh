@@ -13,6 +13,7 @@ import { GET as status } from "@/app/api/v1/status/route";
 import { GET as caseGet } from "@/app/api/v1/cases/[cnr]/route";
 import { POST as whatsapp } from "@/app/api/twilio/whatsapp/route";
 import { turns } from "@/platform/repositories/turns";
+import { signedIn } from "./support/sign-in";
 
 function form(fields: Record<string, string>) {
   const f = new FormData();
@@ -20,30 +21,32 @@ function form(fields: Record<string, string>) {
   return f;
 }
 
+let cookie = "";
 beforeEach(async () => {
   for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^ECOURTS_|^CONSOLE_/.test(k)) delete process.env[k];
   reloadConfig();
   await useMemoryDbForTests();
+  cookie = (await signedIn("api-tester")).cookie;
 });
 
 describe("POST /api/v1/turn", () => {
-  it("rejects a bad session id with the error envelope and a request id", async () => {
-    const res = await turn(new Request("http://x/api/v1/turn", { method: "POST", body: form({ sessionId: "bad", text: "hi" }) }), {});
-    expect(res.status).toBe(400);
+  it("refuses a turn from someone not signed in, with the error envelope and a request id", async () => {
+    const res = await turn(new Request("http://x/api/v1/turn", { method: "POST", body: form({ sessionId: "abcdefgh-1234", text: "hi" }) }), {});
+    expect(res.status).toBe(401);
     const body = await res.json();
-    expect(body.error.code).toBe("INVALID_INPUT");
+    expect(body.error.code).toBe("UNAUTHORIZED");
     expect(body.error.requestId).toBeTruthy();
     expect(res.headers.get("x-request-id")).toBe(body.error.requestId);
   });
 
   it("rejects an empty turn", async () => {
-    const res = await turn(new Request("http://x/api/v1/turn", { method: "POST", body: form({ sessionId: "abcdefgh-1234" }) }), {});
+    const res = await turn(new Request("http://x/api/v1/turn", { method: "POST", body: form({ sessionId: "abcdefgh-1234" }), headers: { cookie } }), {});
     expect(res.status).toBe(400);
   });
 
   it("runs a turn and returns a confirm prompt", async () => {
     const res = await turn(
-      new Request("http://x/api/v1/turn", { method: "POST", body: form({ sessionId: "abcdefgh-1234", text: "Ram Prasad vs Shyam Lal Patna", source: "typed" }) }),
+      new Request("http://x/api/v1/turn", { method: "POST", body: form({ sessionId: "abcdefgh-1234", text: "Ram Prasad vs Shyam Lal Patna", source: "typed" }), headers: { cookie } }),
       {},
     );
     expect(res.status).toBe(200);
@@ -54,7 +57,7 @@ describe("POST /api/v1/turn", () => {
   });
 
   it("opens a case's chat: needs a real CNR, then answers about it", async () => {
-    const post = (f: Record<string, string>) => turn(new Request("http://x/api/v1/turn", { method: "POST", body: form({ sessionId: "abcdefgh-5678", ...f }) }), {});
+    const post = (f: Record<string, string>) => turn(new Request("http://x/api/v1/turn", { method: "POST", body: form({ sessionId: "abcdefgh-5678", ...f }), headers: { cookie } }), {});
     expect((await post({ action: "open_case" })).status).toBe(400);
     expect((await post({ action: "open_case", cnr: "BRPT0100" })).status).toBe(400);
     const res = await post({ action: "open_case", cnr: "BRPU020045672022", lang: "en" });

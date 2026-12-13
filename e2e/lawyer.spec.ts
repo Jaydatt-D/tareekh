@@ -3,7 +3,7 @@
 // update, and it reaches the case only when the client accepts it.
 
 import crypto from "node:crypto";
-import { test, expect } from "./fixtures";
+import { test, expect, signInAs } from "./fixtures";
 
 test("a client chooses a lawyer, the lawyer sends an update, the client accepts it", async ({ page, request, browser }) => {
   // The operator adds a lawyer (the local console has no password) and gets a code.
@@ -22,6 +22,8 @@ test("a client chooses a lawyer, the lawyer sends an update, the client accepts 
   await expect(lawyer.getByText("Hearings in the next 7 days")).toBeVisible();
 
   // The client opens their case and gets a code for their lawyer.
+  // The client signs in as Ram Prasad: the lawyer sees them by that name.
+  await signInAs(page, "Ram Prasad");
   await page.goto("/case/BRPT010012342023?lang=en");
   await page.getByRole("tab", { name: /your lawyer/i }).click();
   await expect(page.getByText("No lawyer follows this case yet.")).toBeVisible();

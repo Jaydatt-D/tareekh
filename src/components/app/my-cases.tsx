@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { BriefcaseBusiness, ChevronRight, FilePlus2, FolderOpen, LoaderCircle, Mic, Plus, Trash2, UserPlus } from "lucide-react";
+import { BriefcaseBusiness, ChevronRight, FilePlus2, FolderOpen, LoaderCircle, LogOut, Mic, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandMark } from "@/components/app/brand";
 import { DocLang } from "@/components/app/doc-lang";
@@ -26,8 +26,9 @@ import { MORE } from "@/core/diary/words-more";
 import { isOutcome } from "@/core/diary/overlay";
 import { CASES_PAGE } from "@/core/i18n/case-page";
 import { relativeDay } from "@/core/speech/format";
-import { datePassed, forgetAllCases, forgetCase, recentCases, type RecentCase } from "@/components/app/recent-cases";
-import { newSession, sessionId } from "@/components/app/session";
+import { datePassed, forgetCase, keepCases, recentCases, type RecentCase } from "@/components/app/recent-cases";
+import { ACCOUNT_WORDS } from "@/core/i18n/account-words";
+import { signOut } from "@/components/app/me";
 import { MyCasesVoiceActions } from "@/components/voice/app-actions";
 
 type Detail = {
@@ -42,19 +43,28 @@ type Detail = {
 type Row = RecentCase & { kept?: "paper" | "said"; opens?: boolean; detail?: Detail };
 type ServerCase = { cnr: string; title: string; court?: string; nextDate?: string; source: "court" | "paper" | "said"; lookedUpAt: string; opens?: boolean; detail?: Detail };
 
-function merge(local: RecentCase[], server: ServerCase[]): Row[] {
-  const lang = local[0]?.lang ?? "hi";
-  const byCnr = new Map<string, Row>(local.map((c) => [c.cnr, c]));
-  for (const s of server) {
-    const seen = byCnr.get(s.cnr);
-    // The server's next date follows the person's own updates (moved, none, decided): it wins.
-    if (seen) {
-      byCnr.set(s.cnr, { ...seen, nextDate: s.nextDate ?? undefined, ...(s.detail ? { detail: s.detail } : {}) });
-      continue;
-    }
-    byCnr.set(s.cnr, { cnr: s.cnr, title: s.title, court: s.court ?? "", nextDate: s.nextDate, lang, sample: false, savedAt: s.lookedUpAt, ...(s.source !== "court" ? { kept: s.source, opens: s.opens } : {}), ...(s.detail ? { detail: s.detail } : {}) });
-  }
-  return [...byCnr.values()].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+/**
+ * The account's list on the server is the real one: what this phone kept
+ * shows first, then the server's list replaces it (a case removed on another
+ * phone goes here too). Only the language each case was looked up in comes
+ * from this phone.
+ */
+function fromServer(local: RecentCase[], server: ServerCase[]): Row[] {
+  const fallback = local[0]?.lang ?? "hi";
+  const langOf = new Map(local.map((c) => [c.cnr, c.lang]));
+  return server
+    .map((s): Row => ({
+      cnr: s.cnr,
+      title: s.title,
+      court: s.court ?? "",
+      nextDate: s.nextDate ?? undefined,
+      lang: langOf.get(s.cnr) ?? fallback,
+      sample: false,
+      savedAt: s.lookedUpAt,
+      ...(s.source !== "court" ? { kept: s.source, opens: s.opens } : {}),
+      ...(s.detail ? { detail: s.detail } : {}),
+    }))
+    .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
 }
 
 export function MyCases() {
@@ -64,9 +74,6 @@ export function MyCases() {
   const [removing, setRemoving] = useState<string[]>([]);
   // Removed while this page is open: never shown again, whatever arrives later.
   const gone = useRef(new Set<string>());
-  // A shared phone: "New person" asks once before starting fresh.
-  const [asking, setAsking] = useState(false);
-  const newPersonButton = useRef<HTMLButtonElement>(null);
   // Today in India, for "tomorrow" highlighting; set after hydration.
   const [today, setToday] = useState("");
   // The language the person picked on the home screen (none: Automatic).
@@ -83,11 +90,14 @@ export function MyCases() {
     let live = true;
     // The server copy, worded in the chosen language (stage names, dates).
     const load = (want: string) =>
-      fetch(`/api/v1/cases/mine?lang=${want}`, { headers: { "X-Session-Id": sessionId() } })
-        .then((r) => (r.ok ? r.json() : { cases: [] }))
-        .then((b: { cases: ServerCase[] }) => {
-          if (!live) return;
-          setList(merge(recentCases(), b.cases.filter((s) => !gone.current.has(s.cnr))));
+      fetch(`/api/v1/cases/mine?lang=${want}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((b: { cases: ServerCase[] } | null) => {
+          // No answer (offline, a failure): what this phone kept stays on screen.
+          if (!live || !b) return;
+          const rows = fromServer(recentCases(), b.cases.filter((s) => !gone.current.has(s.cnr)));
+          setList(rows);
+          keepCases(rows);
         })
         .catch(() => undefined)
         .finally(() => {
@@ -128,7 +138,7 @@ export function MyCases() {
     setRemoving((r) => [...r, c.cnr]);
     const res = await fetch("/api/v1/cases/mine", {
       method: "DELETE",
-      headers: { "Content-Type": "application/json", "X-Session-Id": sessionId() },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ cnr: c.cnr }),
     }).catch(() => null);
     setRemoving((r) => r.filter((x) => x !== c.cnr));
@@ -145,13 +155,6 @@ export function MyCases() {
       setList((prev) => prev && prev.filter((x) => x.cnr !== c.cnr));
       setLeaving((x) => x.filter((y) => y !== c.cnr));
     }, 240);
-  };
-
-  // The next person on a shared phone starts with a new session and an empty list.
-  const startFresh = () => {
-    newSession();
-    forgetAllCases();
-    window.location.reload();
   };
 
   return (
@@ -172,11 +175,10 @@ export function MyCases() {
           </p>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          {list && (
-            <Button ref={newPersonButton} variant="ghost" aria-expanded={asking} onClick={() => setAsking((a) => !a)} className="h-10 rounded-lg px-3 text-ink/80">
-              <UserPlus aria-hidden /> {l.newPerson}
-            </Button>
-          )}
+          {/* A shared phone: the next person signs in to their own account. */}
+          <Button variant="ghost" onClick={() => void signOut()} className="h-10 rounded-lg px-3 text-ink/80">
+            <LogOut aria-hidden /> {ACCOUNT_WORDS[lang].signOut}
+          </Button>
           <Button asChild variant="outline" className="h-10 rounded-lg bg-sheet px-4">
             <Link href="/">
               <Plus aria-hidden /> {l.newQuestion}
@@ -190,27 +192,6 @@ export function MyCases() {
         </div>
       </div>
 
-      {asking && (
-        // A family phone passed to someone else: their own, empty list (asked once, here, before it happens).
-        <div role="group" aria-label={l.newPerson} className="enter mt-4 rounded-2xl border bg-sheet p-4">
-          <p className="text-[1rem] text-ink">{l.newPersonAsk}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button onClick={startFresh} className="h-11 rounded-lg px-5">
-              {l.newPersonYes}
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setAsking(false);
-                newPersonButton.current?.focus();
-              }}
-              className="h-11 rounded-lg px-5"
-            >
-              {l.no}
-            </Button>
-          </div>
-        </div>
-      )}
 
       {/* The four numbers that matter across every case. */}
       {list && list.length > 0 && (

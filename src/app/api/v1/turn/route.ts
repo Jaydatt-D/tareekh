@@ -6,7 +6,7 @@
 // first line is the turn with its first sentence ready to play, the second is
 // {"restUrl"} once the rest is ready (null: use the browser's voice).
 
-import { isWebSessionId } from "@/core/session-ids";
+import { requireOwner } from "@/services/accounts";
 import { after } from "next/server";
 import { z } from "zod";
 import { AppError } from "@/platform/errors";
@@ -25,7 +25,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const Fields = z.object({
-  sessionId: z.string().refine(isWebSessionId, "Invalid sessionId"),
+  // Sent by older pages; the conversation is the signed-in account's, whatever this says.
+  sessionId: z.string().max(64).optional(),
   text: z.string().max(1000).optional(),
   lang: z.enum(LANG_CODES).optional(),
   action: z.enum(["yes", "no", "remind", "legal_help", "choose", "reset", "assist", "sample_order", "open_case"]).optional(),
@@ -47,6 +48,8 @@ const IMAGE_MAX = 8 * 1024 * 1024;
 
 export const POST = route("turn", async (req, _ctx, { requestId }) => {
   enforce(`turn-ip:${clientIp(req)}`, LIMITS.turnPerIp);
+  // Whose conversation: the signed-in account, from its session cookie.
+  const owner = await requireOwner(req);
   let form: FormData;
   try {
     form = await req.formData();
@@ -94,7 +97,7 @@ export const POST = route("turn", async (req, _ctx, { requestId }) => {
   const result = await runTurn({
     speakInParts: streamed,
     clientKey: clientIp(req),
-    sessionId: parsed.data.sessionId,
+    sessionId: owner,
     channel: "web",
     text: parsed.data.text,
     audio: audioInput,

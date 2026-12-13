@@ -16,7 +16,6 @@ import { OUTCOMES, type Outcome } from "@/core/diary/overlay";
 import { DIARY, type DiaryProblem } from "@/core/diary/words";
 import { MORE } from "@/core/diary/words-more";
 import { todayIst } from "@/core/speech/format";
-import { sessionId } from "@/components/app/session";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,7 +57,7 @@ export function UpdateCase({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<DiaryProblem | null>(null);
   const url = `/api/v1/cases/${card.cnr}/diary?lang=${lang}`;
-  const headers = () => ({ "content-type": "application/json", "x-session-id": sessionId() });
+  const headers = () => ({ "content-type": "application/json" });
   // A stage read from words, as one of this case's own steps ("evidence" →
   // the plaintiff's evidence in a civil suit). Not on the route: not sure.
   const fit = (stage?: string) => card.updateStages.find((s) => s.stage === stage || s.also?.includes(stage as never))?.stage;

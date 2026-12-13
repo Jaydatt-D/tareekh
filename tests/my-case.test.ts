@@ -22,10 +22,13 @@ import { outboxService } from "@/services/outbox-service";
 import { telegramBody } from "@/services/telegram-service";
 import { mergeDraft, runTurn, type TurnResult } from "@/services/turn-service";
 import { whatsappBody } from "@/services/twilio-glue";
+import { signedIn } from "./support/sign-in";
 
 const LUCKNOW = "UPLK020034562023";
 const inDays = (n: number) => new Date(Date.parse(`${todayIst()}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const sid = () => `web${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+/** A new signed-in account: the web routes read who it is from the cookie. */
+const person = () => signedIn(`p${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`);
 
 beforeEach(async () => {
   for (const k of Object.keys(process.env)) if (/_API_KEY$|^TWILIO_|^TELEGRAM_|^ECOURTS_|^CLOUDFLARE_|^FIRECRAWL_/.test(k)) delete process.env[k];
@@ -192,9 +195,9 @@ describe("adding a case of one's own", () => {
 
   it("its reminders never go to a number typed on the web", async () => {
     const { POST: subscribe } = await import("@/app/api/v1/cases/[cnr]/subscribe/route");
-    const owner = sid();
+    const { owner, cookie } = await person();
     const added = await registerCase(owner, { petitioner: "Asha Rani", respondent: "Mohan Lal", nextDate: inDays(12) }, "typed");
-    const res = await subscribe(new Request(`http://localhost/api/v1/cases/${added!.cnr}/subscribe`, { method: "POST", headers: { "content-type": "application/json", "x-session-id": owner }, body: JSON.stringify({ phone: "9800000003", lang: "en" }) }), { params: Promise.resolve({ cnr: added!.cnr }) });
+    const res = await subscribe(new Request(`http://localhost/api/v1/cases/${added!.cnr}/subscribe`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify({ phone: "9800000003", lang: "en" }) }), { params: Promise.resolve({ cnr: added!.cnr }) });
     expect(res.status).toBe(400);
     expect(await outbox.list({})).toEqual([]);
   });
@@ -205,13 +208,13 @@ describe("adding a case of one's own", () => {
 });
 
 describe("the web routes", () => {
-  const call = (handler: typeof diaryPost, method: string, session: string, body: unknown) =>
-    handler(new Request(`http://localhost/api/v1/cases/${LUCKNOW}/diary?lang=en`, { method, headers: { "content-type": "application/json", "x-session-id": session }, body: JSON.stringify(body) }), {
+  const call = (handler: typeof diaryPost, method: string, cookie: string, body: unknown) =>
+    handler(new Request(`http://localhost/api/v1/cases/${LUCKNOW}/diary?lang=en`, { method, headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) }), {
       params: Promise.resolve({ cnr: LUCKNOW }),
     });
 
   it("saves 'decided' and 'no next date', and changes an update", async () => {
-    const s = sid();
+    const s = (await person()).cookie;
     const decided = await call(diaryPost, "POST", s, { entry: { happenedOn: todayIst(), outcome: "won" } });
     expect(decided.status).toBe(200);
     const c1 = ((await decided.json()) as { card: CaseCard }).card;
@@ -227,12 +230,14 @@ describe("the web routes", () => {
     expect(c2.diary).toHaveLength(1);
 
     // Someone else's update can't be changed.
-    expect((await call(diaryPatch, "PATCH", sid(), { id, entry: { happenedOn: todayIst(), nextDate: inDays(3) } })).status).toBe(404);
+    expect((await call(diaryPatch, "PATCH", (await person()).cookie, { id, entry: { happenedOn: todayIst(), nextDate: inDays(3) } })).status).toBe(404);
+    // Nobody signed in: refused.
+    expect((await call(diaryPost, "POST", "", { entry: { happenedOn: todayIst(), outcome: "won" } })).status).toBe(401);
   });
 
   it("adds a typed case to My cases", async () => {
-    const s = sid();
-    const post = (body: unknown) => minePost(new Request("http://localhost/api/v1/cases/mine", { method: "POST", headers: { "content-type": "application/json", "x-session-id": s }, body: JSON.stringify(body) }), {});
+    const { cookie } = await person();
+    const post = (body: unknown) => minePost(new Request("http://localhost/api/v1/cases/mine", { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) }), {});
     const ok = await post({ case: { petitioner: "Asha Rani", respondent: "Mohan Lal", nextDate: inDays(12) } });
     expect(ok.status).toBe(200);
     expect(((await ok.json()) as { cnr: string }).cnr).toMatch(/^PAPER-/);
