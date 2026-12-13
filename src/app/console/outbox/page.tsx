@@ -91,35 +91,38 @@ function MessageCard({ m, when, tone, title, today }: { m: OutboxItem; when: str
   );
 }
 
-function Column({ title, tone, items, at, today, empty, titles }: { title: string; tone: Tone; items: OutboxItem[]; at: (m: OutboxItem) => string; today: string; empty: string; titles: Map<string, string> }) {
-  const alarm = tone === "failed" && items.length > 0;
+function Column({ id, title, items, toneOf, at, today, empty, titles }: { id: "pending" | "sent"; title: string; items: OutboxItem[]; toneOf: (m: OutboxItem) => Tone; at: (m: OutboxItem) => string; today: string; empty: string; titles: Map<string, string> }) {
+  const failedHere = items.filter((m) => toneOf(m) === "failed").length;
+  const alarm = failedHere > 0;
+  const tone = id === "sent" ? "sent" : "due";
   const shown = items.slice(0, SHOW);
   const rest = items.slice(SHOW);
-  const dot = { due: "bg-marigold", wait: "bg-ink2/50", sent: "bg-forest", failed: "bg-verm", cancelled: "bg-rule" }[tone];
+  const dot = id === "sent" ? "bg-forest" : "bg-marigold";
   return (
-    <section aria-labelledby={`col-${tone}`} className={cn("flex w-[17.5rem] shrink-0 flex-col rounded-2xl border p-3 lg:w-auto lg:min-w-0", alarm ? "border-verm/40 bg-verm-soft/40" : "border-rule bg-ledger/40")}>
+    <section aria-labelledby={`col-${id}`} className="flex min-w-0 flex-col rounded-2xl border border-rule bg-ledger/40 p-3 sm:p-4">
       <header className="mb-3 flex items-center gap-2 px-1 pt-0.5">
         <span className={cn("size-2 rounded-full", dot, tone === "due" && items.length > 0 && "live-dot")} aria-hidden />
-        <h2 id={`col-${tone}`} className="min-w-0 flex-1 text-[0.9375rem] leading-tight font-semibold">
+        <h2 id={`col-${id}`} className="min-w-0 flex-1 text-[0.9375rem] leading-tight font-semibold">
           {title}
         </h2>
-        <span className={cn("tnum rounded-md px-1.5 py-0.5 font-mono text-[0.75rem]", alarm ? "bg-verm text-paper" : "bg-sheet text-ink2")}>
+        <span className="tnum rounded-md bg-sheet px-1.5 py-0.5 font-mono text-[0.75rem] text-ink2">
           <AnimatedNumber value={items.length} />
         </span>
+        {alarm && <span className="tnum rounded-md bg-verm px-1.5 py-0.5 font-mono text-[0.75rem] text-paper">{failedHere} failed</span>}
       </header>
       {items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-rule px-3 py-6 text-center text-[0.8125rem] text-ink2">{empty}</p>
       ) : (
         <div className="space-y-2.5">
           {shown.map((m) => (
-            <MessageCard key={m.id} m={m} when={at(m)} tone={tone} title={titles.get(m.cnr)} today={today} />
+            <MessageCard key={m.id} m={m} when={at(m)} tone={toneOf(m)} title={titles.get(m.cnr)} today={today} />
           ))}
           {rest.length > 0 && (
             <details>
               <summary className="cursor-pointer rounded-lg px-1 py-1.5 text-sm font-medium text-forest hover:underline">Show {rest.length} more</summary>
               <div className="mt-2.5 space-y-2.5">
                 {rest.map((m) => (
-                  <MessageCard key={m.id} m={m} when={at(m)} tone={tone} title={titles.get(m.cnr)} today={today} />
+                  <MessageCard key={m.id} m={m} when={at(m)} tone={toneOf(m)} title={titles.get(m.cnr)} today={today} />
                 ))}
               </div>
             </details>
@@ -149,7 +152,9 @@ export default async function ConsoleOutbox() {
   const waiting = pending.filter((m) => m.scheduledFor > now).sort((a, b) => asc(a.scheduledFor, b.scheduledFor));
   const sent = items.filter((m) => m.status === "sent" || m.status === "simulated").sort((a, b) => asc(b.sentAt ?? b.scheduledFor, a.sentAt ?? a.scheduledFor));
   const failed = items.filter((m) => m.status === "failed").sort((a, b) => asc(b.scheduledFor, a.scheduledFor));
-  const cancelled = items.filter((m) => m.status === "cancelled").sort((a, b) => asc(b.scheduledFor, a.scheduledFor));
+  // Two lists: Pending (failed first, they need a retry; then due; then later) and Sent.
+  const pendingAll = [...failed, ...due, ...waiting];
+  const toneOf = (m: OutboxItem): Tone => (m.status === "failed" ? "failed" : m.status === "sent" || m.status === "simulated" ? "sent" : m.scheduledFor <= now ? "due" : "wait");
 
   const days = lastDays(7);
   const chart = days.map((d) => {
@@ -186,13 +191,10 @@ export default async function ConsoleOutbox() {
           <Empty>No reminders yet. Ask for a reminder in the voice app (say “yaad dilao” after an answer) and it will appear here.</Empty>
         </div>
       ) : (
-        <div className="-mx-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:overflow-visible lg:px-0">
-          <div className="flex items-start gap-3 lg:grid lg:grid-cols-5">
-            <Column title="Due" tone="due" items={due} at={(m) => m.scheduledFor} today={today} empty="Nothing is due." titles={titles} />
-            <Column title="Waiting for their time" tone="wait" items={waiting} at={(m) => m.scheduledFor} today={today} empty="Nothing is scheduled." titles={titles} />
-            <Column title="Sent" tone="sent" items={sent} at={(m) => m.sentAt ?? m.scheduledFor} today={today} empty="Nothing sent yet." titles={titles} />
-            <Column title="Failed" tone="failed" items={failed} at={(m) => m.scheduledFor} today={today} empty="No failures." titles={titles} />
-            <Column title="Cancelled" tone="cancelled" items={cancelled} at={(m) => m.scheduledFor} today={today} empty="Nothing cancelled." titles={titles} />
+        <div>
+          <div className="grid items-start gap-4 md:grid-cols-2">
+            <Column id="pending" title="Pending" items={pendingAll} toneOf={toneOf} at={(m) => m.scheduledFor} today={today} empty="Nothing waiting to go out." titles={titles} />
+            <Column id="sent" title="Sent" items={sent} toneOf={toneOf} at={(m) => m.sentAt ?? m.scheduledFor} today={today} empty="Nothing sent yet." titles={titles} />
           </div>
         </div>
       )}
