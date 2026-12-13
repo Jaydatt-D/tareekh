@@ -408,9 +408,20 @@ export function MessageForm({ clients, linkId, today, nextDate, lang: linkLang, 
     ...(next && next >= today ? [{ label: "Morning of", day: next }] : []),
     { label: "In a week", day: addDays(today, 7) },
   ];
+  const [missing, setMissing] = useState<string | null>(null);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!to) return;
+    // Always pressable: what is missing is said, and the cursor goes there.
+    if (busy) return;
+    if (!to) {
+      setMissing("Choose a client first.");
+      return document.getElementById("to")?.focus();
+    }
+    if (!text.trim()) {
+      setMissing("Write the message first.");
+      return document.getElementById("text")?.focus();
+    }
+    setMissing(null);
     if (await call(`/api/v1/lawyer/clients/${to}`, { action: "message", kind, text, sendOn }, kind === "reminder" ? "Reminder scheduled" : "Note saved")) {
       // A reminder's words stay, so the same one can go again (another day, another time).
       if (kind === "note") setText("");
@@ -523,10 +534,20 @@ export function MessageForm({ clients, linkId, today, nextDate, lang: linkLang, 
         </button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" disabled={busy || !to || !text.trim()} className="press inline-flex h-10 items-center gap-2 rounded-lg bg-forest px-4 text-[0.875rem] font-semibold text-on-forest hover:bg-forest/90 disabled:opacity-60">
+        <button type="submit" aria-busy={busy} className="press inline-flex h-10 items-center gap-2 rounded-lg bg-forest px-4 text-[0.875rem] font-semibold text-on-forest hover:bg-forest/90">
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
-          {saved ? "Saved" : kind === "reminder" ? (sendOn > today ? "Schedule" : "Save reminder") : "Save note"}
+          {kind === "reminder" ? (sendOn > today ? "Schedule" : "Save reminder") : "Save note"}
         </button>
+        {saved && (
+          <span role="status" className="enter inline-flex items-center gap-1 text-[0.8125rem] font-medium text-forest">
+            <Check className="size-3.5" aria-hidden /> Saved. You can send it again.
+          </span>
+        )}
+        {missing && (
+          <span role="alert" className="enter text-[0.8125rem] font-medium text-verm">
+            {missing}
+          </span>
+        )}
         {onCancelHref && (
           <a href={onCancelHref} className="press inline-flex h-10 items-center rounded-lg border border-rule px-4 text-[0.875rem] font-semibold text-ink hover:bg-ledger/60">
             Cancel
