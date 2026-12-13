@@ -4,7 +4,7 @@
 // template is what is sent when the model is off, slow, or gets it wrong.
 
 import { llm } from "@/adapters";
-import { checkReply } from "@/core/grounding/guard";
+import { checkGeneral, checkReply } from "@/core/grounding/guard";
 import { guidanceIn } from "@/core/grounding/firewall";
 import { guidanceNote } from "@/core/i18n/guidance-note";
 import type { TurnKind, TurnResult } from "@/services/turn-service";
@@ -25,6 +25,15 @@ export const NEW_FACT_KINDS: TurnKind[] = ["confirm", "choose", "answer", "not_f
  * is 20 December, right?" must not be agreed with.
  */
 const FROM_RECORD: TurnKind[] = [...NEW_FACT_KINDS, "follow_up", "hearing_day"];
+
+/**
+ * General conversation, not the case record: small talk, what Tareekh is and
+ * does, practical advice, legal aid, a question about the law in general.
+ * Here the model's own answer comes first, checked by the general guard
+ * (no dates, case numbers, names or predictions of its own); the app's
+ * sentence is only the fallback.
+ */
+export const GENERAL_KINDS: TurnKind[] = ["help", "greet", "about", "advice", "legal_help"];
 
 /** Kept word for word: a free model once named the wrong side to be paid in an order. */
 const NEVER_REWORDED: TurnKind[] = ["order_explained"];
@@ -91,7 +100,7 @@ export async function wordsFor(draft: Pick<TurnResult, "kind" | "text">, ctx: Wo
   // Call 1's own words, when the app added nothing new.
   if (ctx.drafted?.reply && !NEW_FACT_KINDS.includes(draft.kind)) {
     const text = capWords(ctx.drafted.reply);
-    const check = checkReply(text, sources);
+    const check = GENERAL_KINDS.includes(draft.kind) ? checkGeneral(text, sources) : checkReply(text, sources);
     if (check.ok) return { text: withNote(text, ctx.drafted.guidance, ctx.lang), by: "model" };
     fix = check.reasons;
   }

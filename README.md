@@ -45,9 +45,9 @@ The look is black and white with one bright yellow (the mic and the main buttons
 The same as a [PNG](docs/img/architecture.png) and in the [architecture PDF](docs/Tareekh-Architecture.pdf). The original text sketch:
 
 ```
- Web app (mic, camera)   Telegram voice notes   Phone line (IVR)
-            \                    |                    /
-             └──────────── Turn Service ─────────────┘
+ Web app (mic, camera)      Telegram (voice notes, photos)
+                  \                  /
+                   └── Turn Service ─┘
    speech-to-text ladder → understand (rules ∥ language model) → dialogue policy
    → Case Resolver → case data ladder → Fact Ledger → compose
    → Fact Guard + Advice Firewall → text-to-speech ladder → turn log
@@ -85,10 +85,10 @@ src/
 │   ├── i18n/          Phrases and UI labels in ten languages
 │   └── speech/        Dates and numbers as they are spoken
 ├── ports/         Interfaces for speech, language model, court data, messaging
-├── adapters/      Vendors: Wispr, Sarvam, Bhashini, ElevenLabs, Cloudflare Workers AI, Claude, Firecrawl/eCourts, Twilio, ffmpeg
+├── adapters/      Vendors: Wispr, Sarvam, Bhashini, ElevenLabs, Cloudflare Workers AI, Claude, Firecrawl/eCourts, Telegram, ffmpeg
 ├── services/      Turn, case, outbox, Case Watch, console, Telegram, phone
 ├── platform/      Config (zod), logger, errors, rate limits, SQLite + repositories, provider registry
-├── app/           Next.js routes: litigant app, case pages, console, API v1, Twilio webhooks
+├── app/           Next.js routes: litigant app, case pages, console, API v1, Telegram webhook
 └── components/    UI
 tests/             Vitest: core logic and whole conversations
 ```
@@ -108,7 +108,6 @@ Copy `.env.example` to `.env` and fill in what you have. Each one is independent
 | `ANTHROPIC_API_KEY` | Claude (optional) | Messy speech, notice photos, richer explanations (guarded) |
 | `FIRECRAWL_API_KEY` | [Firecrawl](https://docs.firecrawl.dev) | Live eCourts case status by CNR |
 | `ECOURTS_API_URL` | Partner API | Alternative live case source |
-| `TWILIO_*` | Twilio | Phone line (optional) |
 | `TELEGRAM_BOT_TOKEN` | Telegram (free) | The Telegram bot: chat, voice notes, photos, reminders, linking with the app |
 | `CRON_SECRET` | — | The background tick: reminders, case checks, cleanup (see "Background jobs") |
 | `CONSOLE_PASSWORD` | — | Locks `/console` |
@@ -136,7 +135,7 @@ At start-up Tareekh switches on row-level security for every table in `public`. 
 2. A case page shows **Continue on Telegram**: a one-tap link on a phone, a QR code on a computer, or a 6-digit code to send the bot. Telegram asks before linking, then the app asks too, naming the Telegram account, so someone who only saw the code can't link. From the bot, `/link` sends a link that opens the app, which also asks first.
 3. Once linked, the app and the chat share one conversation and one case file. A question can start in one and finish in the other. `/unlink` in the bot or **Disconnect** in the app undoes it.
 4. "My cases" (or `/history`) lists earlier cases. A case the court records don't have yet can be added from a photo of a paper or by saying "A vs B, the court": it is kept and marked as not checked with the court.
-5. Replies speak only when spoken to: a voice note gets a voice reply, typed text gets text (on the web, a **Listen** button). Phone calls always speak. See `TELEGRAM_VOICE_REPLIES` and `WEB_VOICE_REPLIES`. The mic sends nothing until it hears about a fifth of a second of voice, so a cough or a fan is not a message, and sound labels such as "(background noise)" are dropped from transcripts.
+5. Replies speak only when spoken to: a voice note gets a voice reply, typed text gets text (on the web, a **Listen** button). See `TELEGRAM_VOICE_REPLIES` and `WEB_VOICE_REPLIES`. The mic sends nothing until it hears about a fifth of a second of voice, so a cough or a fan is not a message, and sound labels such as "(background noise)" are dropped from transcripts.
 
 ### Background jobs (Vercel and Supabase)
 
@@ -151,15 +150,7 @@ Cleanup: one-off leftovers go after `CLEANUP_AFTER_MINUTES` (15), and conversati
 
 ### API usage
 
-`/console/usage` shows, for each service, whether a key is set, the calls and failures counted by the app today and this week, the provider's own figures where it shares them (ElevenLabs characters, Twilio balance, Firecrawl credits, Telegram webhook, database size), and a link to each dashboard. Lock it with `CONSOLE_PASSWORD`.
-
-### Phone line (Twilio, optional)
-
-1. Expose the app publicly (deploy it, or `ngrok http 3000`) and set `PUBLIC_BASE_URL`.
-2. Voice: set *A call comes in* on your number to `POST {PUBLIC_BASE_URL}/api/twilio/voice`.
-3. Signatures are verified with `TWILIO_AUTH_TOKEN`.
-
-Without a speech key, calls use Twilio's own speech recognition, so the phone line still works.
+`/console/usage` shows, for each service, whether a key is set, the calls and failures counted by the app today and this week, the provider's own figures where it shares them (ElevenLabs characters, Firecrawl credits, Telegram webhook, database size), and a link to each dashboard. Lock it with `CONSOLE_PASSWORD`.
 
 ## Local development
 
@@ -190,7 +181,6 @@ Requires Node 22.13+ (uses the built-in `node:sqlite`). The Docker image uses No
 | POST | `/api/telegram` | Telegram webhook (secret-token header) |
 | POST | `/api/cron/tick` | Due messages, then Case Watch (`Authorization: Bearer CRON_SECRET`) |
 | GET | `/api/health` | Liveness (used by the Docker health check) |
-| POST | `/api/twilio/voice`, `/api/twilio/voice/reply` | Twilio webhooks |
 | GET/POST | `/api/v1/console/*` | Console data and actions |
 
 Everything personal (cases, updates, chats, reminders, the lawyer panel, the Telegram link) belongs to the signed-in account and needs its cookie; without one these routes answer 401. Court records (`/api/v1/cases/{cnr}`) are public.

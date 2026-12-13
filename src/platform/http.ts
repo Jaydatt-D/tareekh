@@ -97,11 +97,11 @@ export function requireConsole(req: Request): void {
   enforce(`console:${clientIp(req)}`, LIMITS.consolePerIp);
   if (!hasConsoleAccess(req.headers.get("cookie"))) throw new AppError("UNAUTHORIZED");
   // Demo mode (no password) is read-mostly: once real delivery is possible
-  // (Twilio or a Telegram bot), actions that can message people require
+  // (a Telegram bot), actions that can message people require
   // CONSOLE_PASSWORD to be set.
-  const realDelivery = Boolean((config.twilio.accountSid && config.twilio.authToken) || config.telegram.botToken);
+  const realDelivery = Boolean(config.telegram.botToken);
   if (req.method !== "GET" && !config.consolePassword && realDelivery) {
-    throw new AppError("UNAUTHORIZED", "Set CONSOLE_PASSWORD before using console actions with Twilio or Telegram configured.");
+    throw new AppError("UNAUTHORIZED", "Set CONSOLE_PASSWORD before using console actions with Telegram configured.");
   }
 }
 

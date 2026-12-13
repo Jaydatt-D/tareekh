@@ -179,3 +179,27 @@ export function checkReply(text: string, sources: string[]): GuardResult {
   if (never) reasons.push(`predicts or picks a lawyer: "${never}"`);
   return { ok: reasons.length === 0, reasons: [...new Set(reasons)] };
 }
+
+/**
+ * The check on a general answer: small talk, what Tareekh is, practical
+ * advice, a legal question that is not about their case record ("what is
+ * bail?", "how long does a cheque case take?"). General facts may carry
+ * numbers (Section 138, two years, ₹500), so those are allowed. What could
+ * pass for a fact of their own case is not: a date or weekday, a long number
+ * (a CNR, a phone number), a named judge or lawyer, a prediction.
+ */
+export function checkGeneral(text: string, sources: string[]): GuardResult {
+  const reasons: string[] = [];
+  const said = sources.join(" ");
+  const allowedLong = new Set<string>(["15100", ...numbersIn(said)]);
+  for (const n of numbersIn(text)) if (n.length >= 5 && !allowedLong.has(n)) reasons.push(`number ${n} is not in the case record or the chat`);
+  const allowedDates = new Set(sources.flatMap((src) => [...datesIn(src)]));
+  for (const d of datesIn(text)) if (!allowedDates.has(d)) reasons.push(`date ${d} is not in the case record or the chat`);
+  const allowedDays = new Set(sources.flatMap((src) => [...weekdaysIn(src)]));
+  for (const w of weekdaysIn(text)) if (!allowedDays.has(w)) reasons.push(`weekday ${w} is not in the case record or the chat`);
+  const lower = said.toLowerCase();
+  for (const n of namesIn(text)) if (!lower.includes(n.toLowerCase())) reasons.push(`name "${n}" is not in the case record or the chat`);
+  const never = predictionIn(text);
+  if (never) reasons.push(`predicts or picks a lawyer: "${never}"`);
+  return { ok: reasons.length === 0, reasons: [...new Set(reasons)] };
+}

@@ -152,7 +152,7 @@ Reply rules for each intent:
 - advice: give practical legal advice as described below, and set guidance=true.
 - update_case: they TELL you what happened ("I won", "judge favoured me", "next date 15 Jan", "adjourned"). Acknowledge it warmly (congratulate a win), say the court record will show it once the court uploads it, and ask whether to stop the reminders for this case (only if a case is open).
 - case_query, provide_cnr, remind, phone_number, yes, no, stop_reminders, change_language, start_over: say briefly what you are doing next; the app acts and adds the details.
-- greet, help, other: talk naturally, and bring the conversation back to their case when it fits.
+- greet, help, other: talk naturally. A question about law, courts, police, legal words or what someone in their situation can do: answer it helpfully and correctly in 2 to 4 short sentences of general information (set guidance=true), without inventing anything about their own case. Anything else: answer briefly and kindly. Then bring the conversation back to their case when it fits.
 Set guidance=true whenever the reply gives guidance (what they could do, options, next steps they might take), not only for advice.
 
 ${VOICE}`;

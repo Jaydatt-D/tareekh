@@ -19,7 +19,6 @@ import { embed, embeddingsConfigured } from "@/adapters/llm/embeddings";
 import { closestIntent, MEANING_SENTENCES } from "@/core/nlu/meaning";
 import { COURT_PROVIDERS } from "@/adapters/courts/providers";
 import { ecourtsIndia, type SearchHit } from "@/adapters/courts/ecourtsindia";
-import { twilioMessaging } from "@/adapters/messaging/twilio";
 import { chatIdOf, telegram, type TelegramButton } from "@/adapters/messaging/telegram";
 import { audioStore } from "@/platform/repositories/audio";
 import { syncSwitches } from "@/platform/repositories/provider-switches";
@@ -28,7 +27,6 @@ import { bhashiniConfigured } from "@/adapters/speech/bhashini";
 import { clipExpiry } from "@/core/speech/fixed-phrases";
 
 
-const twilioReady = () => Boolean(config.twilio.accountSid && config.twilio.authToken);
 
 // Every paid call is counted per day for the console's API usage page.
 setUsageSink((e) => void usage.count(e).catch((err) => log.debug("usage not counted", { err })));
@@ -56,7 +54,6 @@ registerProvider({ id: "firecrawl", label: "eCourts via Firecrawl (CNR)", capabi
 registerProvider({ id: "cache", label: "Last saved copy (SQLite)", capability: "courts", keys: [], free: true, configured: () => true });
 registerProvider({ id: "sample", label: "Sample cases (fictional)", capability: "courts", keys: [], free: true, configured: () => true });
 
-registerProvider({ id: "twilio-voice", label: "Twilio voice calls", capability: "messaging", keys: ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_VOICE_FROM"], configured: () => twilioReady() && Boolean(config.twilio.voiceFrom), docs: "https://www.twilio.com/docs/voice" });
 registerProvider({ id: "telegram", label: "Telegram bot", capability: "messaging", keys: ["TELEGRAM_BOT_TOKEN"], free: true, configured: () => Boolean(config.telegram.botToken), docs: "https://core.telegram.org/bots/api" });
 registerProvider({ id: "outbox", label: "Outbox (simulated delivery)", capability: "messaging", keys: [], free: true, configured: () => true });
 
@@ -69,7 +66,7 @@ export const LADDER_ORDER = {
   },
   llm: ["cloudflare", ...HOSTED_LLMS.map((h) => h.provider.id), "anthropic", "meaning", "rules"],
   courts: ["ecourtsindia", "ecourts-http", "firecrawl", "cache", "sample"],
-  // Reminders go on Telegram; calls (Twilio) are not offered. WhatsApp is gone.
+  // Reminders go on Telegram only.
   messaging: ["telegram", "outbox"],
 };
 
@@ -337,19 +334,6 @@ export const courtData = {
 // Messaging
 
 export const messaging = {
-  /** WhatsApp is no longer used: nothing is ever sent there (Telegram only). */
-  whatsappConfigured(): boolean {
-    return false;
-  },
-  voiceConfigured(): boolean {
-    return twilioReady() && Boolean(config.twilio.voiceFrom);
-  },
-  async sendWhatsApp(to: string, text: string, audioUrl?: string): Promise<SendResult> {
-    if (!messaging.whatsappConfigured()) return { provider: "simulated", ids: [] };
-    const r = await runLadder("messaging", ["twilio-whatsapp"], () => twilioMessaging.sendWhatsApp(to, text, audioUrl));
-    if (!r) throw new Error("WhatsApp delivery failed");
-    return r.value;
-  },
   telegramConfigured(): boolean {
     return Boolean(config.telegram.botToken);
   },
@@ -374,12 +358,6 @@ export const messaging = {
       return { provider: "telegram", ids };
     });
     if (!r) throw new Error("Telegram delivery failed");
-    return r.value;
-  },
-  async call(to: string, opts: { audioUrl?: string; text: string; lang: Lang }): Promise<SendResult> {
-    if (!messaging.voiceConfigured()) return { provider: "simulated", ids: [] };
-    const r = await runLadder("messaging", ["twilio-voice"], () => twilioMessaging.call(to, opts));
-    if (!r) throw new Error("Call failed");
     return r.value;
   },
 };

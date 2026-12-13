@@ -114,11 +114,6 @@ const Schema = z.object({
   ANTHROPIC_API_KEY: optional,
   ANTHROPIC_MODEL: z.string().optional().default("claude-opus-5-5"),
 
-  TWILIO_ACCOUNT_SID: optional,
-  TWILIO_AUTH_TOKEN: optional,
-  TWILIO_WHATSAPP_FROM: optional,
-  TWILIO_VOICE_FROM: optional,
-  TWILIO_VALIDATE_SIGNATURE: z.string().optional().default("true"),
 
   /** From @BotFather. Turns on the Telegram bot. */
   TELEGRAM_BOT_TOKEN: optional,
@@ -138,7 +133,7 @@ const Schema = z.object({
   TTS_ORDER: z.string().optional().default("sarvam,bhashini,elevenlabs"),
 
   // How long a waiting person is kept waiting. Listening and speaking together
-  // must stay under the 15 s Twilio allows a phone-call webhook.
+  // stay well under the time a person will wait for a reply.
   STT_HEDGE_MS: intFrom(2_500, 200, 60_000),
   STT_DEADLINE_MS: intFrom(6_500, 500, 60_000),
   TTS_HEDGE_MS: intFrom(4_500, 200, 60_000),
@@ -351,23 +346,6 @@ export const config = {
       return load().ANTHROPIC_MODEL;
     },
   },
-  twilio: {
-    get accountSid() {
-      return load().TWILIO_ACCOUNT_SID;
-    },
-    get authToken() {
-      return load().TWILIO_AUTH_TOKEN;
-    },
-    get whatsappFrom() {
-      return load().TWILIO_WHATSAPP_FROM;
-    },
-    get voiceFrom() {
-      return load().TWILIO_VOICE_FROM;
-    },
-    get validateSignature() {
-      return load().TWILIO_VALIDATE_SIGNATURE !== "false";
-    },
-  },
   telegram: {
     get botToken() {
       return load().TELEGRAM_BOT_TOKEN;
@@ -480,7 +458,6 @@ export const config = {
 
 /** Which keys are set. Booleans only: never expose a key value. */
 export function keyStatus() {
-  const twilio = Boolean(config.twilio.accountSid && config.twilio.authToken);
   return {
     wispr: Boolean(config.wispr.apiKey),
     elevenlabs: Boolean(config.elevenlabs.apiKey),
@@ -491,8 +468,6 @@ export function keyStatus() {
     gemini: config.gemini.configured,
     openrouter: config.openrouter.configured,
     anthropic: Boolean(config.anthropic.apiKey),
-    twilioWhatsapp: twilio && Boolean(config.twilio.whatsappFrom),
-    twilioVoice: twilio && Boolean(config.twilio.voiceFrom),
     telegram: Boolean(config.telegram.botToken),
     ecourts: Boolean(config.courts.ecourtsApiUrl),
     firecrawl: Boolean(config.courts.firecrawlApiKey),

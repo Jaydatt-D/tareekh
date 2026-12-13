@@ -18,7 +18,6 @@ const DB_LIMIT_BYTES = 500 * 1024 * 1024;
 export const DASHBOARDS = {
   sarvam: "https://dashboard.sarvam.ai",
   elevenlabs: "https://elevenlabs.io/app/subscription",
-  twilio: "https://console.twilio.com/us1/billing/manage-billing/billing-overview",
   telegram: "https://t.me/BotFather",
   database: "https://supabase.com/dashboard/project/_/settings/billing/usage",
   firecrawl: "https://www.firecrawl.dev/app/usage",
@@ -87,22 +86,6 @@ export function elevenlabsCheck(): Promise<LiveCheck> {
     const lines = [`${count(left)} characters left of ${count(limit)}`, `Plan: ${d.tier ?? "unknown"}`];
     if (d.next_character_count_reset_unix) lines.push(`Resets on ${new Date(d.next_character_count_reset_unix * 1000).toISOString().slice(0, 10)}`);
     return { status: share(left, limit) < 0.1 ? "low" : "ok", headline: `${count(left)} characters left`, lines, dashboardUrl: url, ...(limit > 0 ? { left: share(left, limit) } : {}) };
-  });
-}
-
-export function twilioCheck(): Promise<LiveCheck> {
-  const url = DASHBOARDS.twilio;
-  return guarded(url, async () => {
-    const sid = config.twilio.accountSid;
-    const token = config.twilio.authToken;
-    if (!sid || !token) return notSet("TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN", url);
-    const auth = Buffer.from(`${sid}:${token}`).toString("base64");
-    const { status, body } = await getJson(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Balance.json`, { Authorization: `Basic ${auth}` });
-    if (status !== 200) return httpError("Twilio", status, url);
-    const d = body as { balance?: string; currency?: string };
-    const balance = Number(d.balance ?? 0);
-    const lines = ["Pays for phone calls"];
-    return { status: balance < 1 ? "low" : "ok", headline: `${balance.toFixed(2)} ${d.currency ?? ""} left`.trim(), lines, dashboardUrl: url };
   });
 }
 

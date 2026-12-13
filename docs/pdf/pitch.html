@@ -64,7 +64,7 @@
   <div>
     <h1>Tareekh <span style="font-family:'Anek Deva'; color:var(--muted); font-size:30pt">तारीख़</span></h1>
     <p style="font-size:19pt; margin-top:4mm">Your court case, explained in your own language.</p>
-    <p class="muted" style="font-size:13pt">A voice-first companion for Indian litigants: say your case in any of ten languages (Hindi and Hinglish, English, Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Punjabi), on the web, Telegram or any basic phone, and hear your next hearing date, what the last order means and what happens next.</p>
+    <p class="muted" style="font-size:13pt">A voice-first companion for Indian litigants: say your case in any of ten languages (Hindi and Hinglish, English, Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Punjabi), on the web or Telegram, and hear your next hearing date, what the last order means and what happens next.</p>
     <p class="muted" style="font-size:11pt; margin-top:6mm">India Runs on Voice · Scaler × Wispr Flow · Track: Civic services</p>
   </div>
   <span class="num">1</span>
@@ -151,8 +151,8 @@
   <h2 style="margin-bottom:4mm">What it depends on, and what happens if a dependency gets costly or stops</h2>
   <table class="tight">
     <tr><th style="width:15%">Need</th><th style="width:27%">Services we use</th><th style="width:28%">If it stops working</th><th>If it gets costly</th></tr>
-    <tr><td><b>Listening</b></td><td>Wispr Flow API (primary), Sarvam Saaras, Bhashini, ElevenLabs Scribe</td><td>Next provider in line; browser speech on the web; Twilio speech on calls</td><td>Reorder with one setting; Bhashini (Government of India) is free</td></tr>
-    <tr><td><b>Speaking</b></td><td>Sarvam Bulbul, Bhashini, ElevenLabs</td><td>Browser voice; Twilio Say on calls; text is always shown</td><td>Audio is cached by content; fixed phrases are generated once</td></tr>
+    <tr><td><b>Listening</b></td><td>Wispr Flow API (primary), Sarvam Saaras, Bhashini, ElevenLabs Scribe</td><td>Next provider in line; browser speech on the web</td><td>Reorder with one setting; Bhashini (Government of India) is free</td></tr>
+    <tr><td><b>Speaking</b></td><td>Sarvam Bulbul, Bhashini, ElevenLabs</td><td>Browser voice; text is always shown</td><td>Audio is cached by content; fixed phrases are generated once</td></tr>
     <tr><td><b>Understanding</b></td><td>Claude (Anthropic)</td><td>Rules, the Legal Lexicon and the Order Reader answer the core flow in ten languages with no model</td><td>Most turns are decided by rules already; switch to a smaller model by setting</td></tr>
     <tr><td><b>Case records</b></td><td>eCourts by CNR (partner API or Firecrawl); a photo of the order</td><td>Last saved copy, spoken as "may be out of date"; the litigant can always send a photo</td><td>Cached for 6 hours; tracked cases refreshed once a day; aim for a direct eCourts/NJDG partnership (next slide)</td></tr>
     <tr><td><b>Messaging</b></td><td>Telegram Bot API</td><td>Outbox keeps messages and retries; nothing is lost</td><td>Same interface fits Indian telephony (Exotel, Plivo)</td></tr>
@@ -179,7 +179,7 @@
 <div class="slide">
   <h2>Launch plan: start at one court gate, grow through legal aid</h2>
   <div class="cols3">
-    <div class="phase"><h3>Months 0–3 · One district</h3><p>Pilot in Patna with the DLSA and a law-school legal aid clinic. The Telegram bot and a phone line printed on posters at the court gate and in the legal aid office. Para-legal volunteers help people say their first case in the court corridor.</p></div>
+    <div class="phase"><h3>Months 0–3 · One district</h3><p>Pilot in Patna with the DLSA and a law-school legal aid clinic. The Telegram bot printed on posters at the court gate and in the legal aid office. Para-legal volunteers help people say their first case in the court corridor.</p></div>
     <div class="phase"><h3>Months 3–9 · One state</h3><p>All districts of Bihar, then a Marathi and a Tamil state. Onboard through State Legal Services Authorities and Tele-Law at Common Service Centres. Grow the Legal Lexicon with each district's shorthand.</p></div>
     <div class="phase"><h3>Months 9–18 · National</h3><p>Data partnership with eCourts / NJDG for direct case data. All 22 scheduled languages. Offer the console to NGOs and courts' help desks; Telegram reminders as the default way litigants hear about dates.</p></div>
   </div>
@@ -197,10 +197,10 @@
       <li><b>Runs with one command</b> (<code>docker compose up</code>) and no keys: full voice flow on the free floor with 13 fictional sample cases across 12 states and UTs.</li>
       <li><b>Ten languages</b> end to end: Hindi (incl. Hinglish), English, Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Punjabi, each with 26 stage explanations.</li>
       <li><b>Explain my order</b> from the record or a photo; <b>hearing-day help</b>; <b>reminders for family</b> and a morning-of message.</li>
-      <li><b>Three channels</b> on one engine: web app, Telegram bot and phone line (Twilio), plus an operator console with a volunteer queue.</li>
+      <li><b>Two channels</b> on one engine: web app and Telegram bot, plus an operator console with a volunteer queue.</li>
     </ul>
     <ul>
-      <li><b>Every vendor is optional</b> and swappable: Wispr Flow, Sarvam, Bhashini, ElevenLabs, Claude, eCourts, Twilio.</li>
+      <li><b>Every vendor is optional</b> and swappable: Wispr Flow, Sarvam, Bhashini, ElevenLabs, Claude, eCourts.</li>
       <li><b>Tested:</b> 127 unit tests (also on Postgres), browser tests in Hindi and Telugu on desktop and phone, accessibility checks; CI on every push.</li>
       <li><b>Ready to scale:</b> SQLite for one box, Postgres with web servers and a background worker for many.</li>
       <li><b>Honest by design:</b> sample data labelled everywhere; no CAPTCHA scraping; advice always routed to legal aid. <b>Built by talking</b> with Wispr Flow.</li>

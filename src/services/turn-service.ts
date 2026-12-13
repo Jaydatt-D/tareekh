@@ -1113,7 +1113,8 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       return say("help", SMALL_TALK[session.lang].anythingElse, true);
 
     case "meaning_unknown":
-      return say("meaning", SMALL_TALK[session.lang].termUnknown, false);
+      // A word the app has no meaning for: the model's own answer, when it gave one (reply-words.ts).
+      return say("help", SMALL_TALK[session.lang].termUnknown, false);
   }
 }
 
