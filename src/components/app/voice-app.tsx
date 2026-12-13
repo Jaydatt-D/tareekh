@@ -864,7 +864,7 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
               {busy && (
                 <div className="mt-7">
                   {/* About a case already open here: the steps it takes; otherwise the dots. */}
-                  <Typing label={l.thinking} title={caseTurn ? a.lookingUp : undefined} steps={caseTurn ? a.steps : undefined} />
+                  <Typing label={l.thinking} phrases={caseTurn ? [a.lookingUp, ...a.steps] : a.working} />
                 </div>
               )}
             </div>
