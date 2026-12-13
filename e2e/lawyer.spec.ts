@@ -41,18 +41,23 @@ test("a client chooses a lawyer, the lawyer sends an update, the client accepts 
   await lawyer.getByRole("button", { name: "Send for approval" }).click();
   await expect(lawyer.getByText("Waiting for client")).toBeVisible();
 
-  // The client sees it waiting, accepts it, and it is on their case.
-  await page.reload();
-  await page.getByRole("tab", { name: /your lawyer/i }).click();
-  await expect(page.getByText("Adv. Test Lawyer").first()).toBeVisible();
-  await expect(page.getByText("“Written statement filed today.”")).toBeVisible();
+  // The client sees it arrive without a reload, accepts it, and it is on their case.
+  await expect(page.getByText("Adv. Test Lawyer").first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("“Written statement filed today.”")).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Accept" }).click();
-  await expect(page.getByText("“Written statement filed today.”")).toHaveCount(0);
+  // It stays on the lawyer tab as added, not gone.
+  await expect(page.getByText("Added to your case")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Accept" })).toHaveCount(0);
+  // On the case's main page, under Your lawyer.
+  await page.getByRole("tab", { name: /case file/i }).click();
+  await expect(page.getByText("“Written statement filed today.”").first()).toBeVisible();
+  // In Hearings, marked as from the lawyer.
+  await page.getByRole("tab", { name: /hearings/i }).click();
+  await expect(page.getByText("From your lawyer").first()).toBeVisible();
   await page.getByRole("tab", { name: /update my case/i }).click();
   await expect(page.getByText("“Written statement filed today.”")).toBeVisible();
 
-  // The lawyer sees it accepted.
-  await lawyer.reload();
-  await expect(lawyer.getByText("Your update, accepted").first()).toBeVisible();
+  // The lawyer sees it accepted, without a reload.
+  await expect(lawyer.getByText("Your update, accepted").first()).toBeVisible({ timeout: 15_000 });
   await lawyer.close();
 });
