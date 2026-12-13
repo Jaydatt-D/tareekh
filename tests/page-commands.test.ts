@@ -3,14 +3,20 @@
 
 import { describe, expect, it } from "vitest";
 import { LANG_CODES } from "@/core/domain/types";
-import { dateIn, matchCommand, messageText, readBack, type Decision } from "@/core/voice-commands/match";
+import { dateIn, dictated, matchCommand, messageText, readBack, startsDictation, type Decision } from "@/core/voice-commands/match";
 import { replyFor } from "@/core/voice-commands/reply";
 import type { PageAction } from "@/core/voice-commands/types";
-import { PHRASES } from "@/core/voice-commands/words";
+import { COMMAND_WORDS, PHRASES } from "@/core/voice-commands/words";
 
 const TODAY = "2026-12-12"; // a Saturday
 
 const act = (id: string, kind: PageAction["kind"] = "go", more: Partial<PageAction> = {}): PageAction => ({ id, kind, changes: false, label: id, ...more });
+
+/** A lawyer's updates waiting on a case page. */
+const UPDATES = [
+  { id: "41", name: "Adv. Meena Rao, 12 Dec, Evidence", aliases: ["Adv. Meena Rao"] },
+  { id: "42", name: "Adv. Meena Rao, 13 Dec, Arguments", aliases: ["Adv. Meena Rao"] },
+];
 
 /** What a person's case page offers, as the page registers it. */
 const CASE_PAGE: PageAction[] = [
@@ -21,6 +27,14 @@ const CASE_PAGE: PageAction[] = [
   act("open_update", "open"),
   act("open_lawyer", "open"),
   act("open_timeline", "open"),
+  act("open_file", "open"),
+  act("open_rules", "open"),
+  act("open_sources", "open"),
+  act("read_about", "read", { answer: "Ram Prasad brought this case against Shyam Lal." }),
+  act("read_why", "read"),
+  act("accept_update", "set", { changes: true, targets: UPDATES, defaultTarget: "41" }),
+  act("decline_update", "set", { changes: true, targets: UPDATES, defaultTarget: "41" }),
+  act("write_story", "add", { changes: true, needs: ["text"] }),
   act("go_home"),
   act("my_cases"),
   act("add_case"),
@@ -36,6 +50,8 @@ const CASE_PAGE: PageAction[] = [
 
 const pick = (text: string, actions: PageAction[] = CASE_PAGE, pending?: Parameters<typeof matchCommand>[0]["pending"]): Decision => matchCommand({ text, actions, pending, today: TODAY });
 const idOf = (d: Decision) => (d.type === "do" || d.type === "confirm" ? d.chosen.id : d.type);
+/** The action chosen, even when it still asks for something ("in my words" alone asks what happened). */
+const actionOf = (d: Decision) => (d.type === "ask" ? d.action.id : idOf(d));
 
 describe("phrase rules in ten languages", () => {
   const ids = CASE_PAGE.map((a) => a.id).filter((id) => PHRASES[id]);
@@ -43,7 +59,7 @@ describe("phrase rules in ten languages", () => {
     it(`every chip phrase in ${lang} picks its own action`, () => {
       for (const id of ids) {
         const phrase = PHRASES[id][lang]?.[0] ?? PHRASES[id].en[0];
-        expect(idOf(pick(phrase)), `${lang}: "${phrase}"`).toBe(id);
+        expect(actionOf(pick(phrase)), `${lang}: "${phrase}"`).toBe(id);
       }
     });
   }
@@ -229,5 +245,100 @@ describe("dates and messages", () => {
     expect(messageText("message Meena: bring the sale deed")).toBe("bring the sale deed");
     expect(messageText("send a message to Meena Devi please come early", { id: "3", name: "Meena Devi" })).toBe("come early");
     expect(messageText("message Meena Devi", { id: "3", name: "Meena Devi" })).toBeUndefined();
+  });
+});
+
+describe("the case page's other tabs, what it is about, the lawyer's updates and their own words", () => {
+  it.each([
+    ["open the case file", "open_file"],
+    ["case file kholo", "open_file"],
+    ["வழக்குக் கோப்பைத் திற", "open_file"],
+    ["show the general rules", "open_rules"],
+    ["आम नियम दिखाओ", "open_rules"],
+    ["where does this come from", "open_sources"],
+    ["यह कहाँ से आया, दिखाओ", "open_sources"],
+    ["what is this case about", "read_about"],
+    ["mera case kis baare mein hai", "read_about"],
+    ["ಈ ಪ್ರಕರಣ ಯಾವುದರ ಬಗ್ಗೆ", "read_about"],
+    ["why is this case happening", "read_why"],
+    ["ye case kyun chal raha hai", "read_why"],
+    ["ਇਹ ਕੇਸ ਕਿਉਂ ਚੱਲ ਰਿਹਾ ਹੈ", "read_why"],
+    ["accept my lawyer's update", "accept_update"],
+    ["वकील का अपडेट मान लो", "accept_update"],
+    ["don't accept it", "decline_update"],
+    ["वकील का अपडेट मत जोड़ो", "decline_update"],
+    ["in my words my brother sold our land", "write_story"],
+    ["मेरे शब्दों में, भाई ने ज़मीन बेच दी", "write_story"],
+  ])("%s", (said, id) => {
+    expect(idOf(pick(said))).toBe(id);
+  });
+
+  it("accepting or declining is read back and waits for a yes, in every language", () => {
+    for (const lang of LANG_CODES) {
+      for (const id of ["accept_update", "decline_update"]) {
+        const phrase = PHRASES[id][lang]![0];
+        const d = pick(phrase);
+        expect(d.type, `${lang}: ${phrase}`).toBe("confirm");
+        const r = replyFor(d, { heard: phrase, lang, actions: CASE_PAGE, via: "rules" });
+        expect(r.confirm).toBe(true);
+        expect(r.say).toContain(COMMAND_WORDS[lang].confirm);
+        expect(r.say).toContain("Adv. Meena Rao, 12 Dec, Evidence");
+      }
+    }
+  });
+
+  it("the update named is the one answered; a yes then does it", () => {
+    const d = pick("accept the update of 13 Dec arguments");
+    expect(d.type === "confirm" && d.chosen.target).toBe("42");
+    const yes = pick("yes", CASE_PAGE, { id: "accept_update", target: "42" });
+    expect(yes).toMatchObject({ type: "do", confirmed: true, chosen: { id: "accept_update", target: "42" } });
+  });
+
+  it("their words: what follows the command, read back, saved after a yes", () => {
+    const d = pick("in my words, my brother sold our shared land and then he filed a case against me");
+    expect(d.type).toBe("confirm");
+    expect(d.type === "confirm" && d.chosen.text).toBe("my brother sold our shared land and then he filed a case against me");
+    const r = replyFor(d, { heard: "", lang: "en", actions: CASE_PAGE, via: "rules" });
+    expect(r.say).toContain("“my brother sold our shared land and then he filed a case against me”");
+  });
+
+  it("their words in every language", () => {
+    for (const lang of LANG_CODES) {
+      const phrase = PHRASES.write_story[lang]![0];
+      const d = pick(`${phrase}, abc def`);
+      expect(d.type === "confirm" && d.chosen, lang).toMatchObject({ id: "write_story", text: "abc def" });
+      expect(startsDictation(`${phrase} abc and then tell me`), lang).toBe(true);
+    }
+  });
+
+  it("the command with nothing after it: asks what happened, in their language", () => {
+    for (const lang of LANG_CODES) {
+      const d = pick(PHRASES.write_story[lang]![0]);
+      expect(d.type, lang).toBe("ask");
+      expect(replyFor(d, { heard: "", lang, actions: CASE_PAGE, via: "rules" }).say).toBe(COMMAND_WORDS[lang].needStory);
+    }
+  });
+
+  it("dictation keeps long accounts whole (up to 1000 characters)", () => {
+    const long = "x".repeat(900);
+    const write = CASE_PAGE.find((a) => a.id === "write_story")!;
+    expect(dictated(`in my words ${long}`, write)).toHaveLength(900);
+  });
+
+  it("no update waiting: said so in their language, nothing changes", () => {
+    for (const lang of LANG_CODES) {
+      const page = CASE_PAGE.map((a) => (a.id === "accept_update" ? act("accept_update", "read", { answer: COMMAND_WORDS[lang].noUpdateWaiting }) : a));
+      const d = matchCommand({ text: PHRASES.accept_update[lang]![0], actions: page, today: TODAY });
+      expect(d.type, lang).toBe("do");
+      expect(replyFor(d, { heard: "", lang, actions: page, via: "rules" }).say).toBe(COMMAND_WORDS[lang].noUpdateWaiting);
+    }
+  });
+
+  it("every language has its words", () => {
+    for (const lang of LANG_CODES) {
+      for (const id of ["open_file", "open_rules", "open_sources", "read_about", "read_why", "accept_update", "decline_update", "write_story"]) expect(PHRASES[id][lang]?.length, `${lang} ${id}`).toBeGreaterThan(0);
+      expect(COMMAND_WORDS[lang].needStory.length).toBeGreaterThan(10);
+      expect(COMMAND_WORDS[lang].noUpdateWaiting.length).toBeGreaterThan(10);
+    }
   });
 });

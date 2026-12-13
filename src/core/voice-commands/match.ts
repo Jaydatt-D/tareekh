@@ -60,15 +60,18 @@ export function rankTargets(targets: ActionTarget[], text: string): { target: Ac
     const names = [target.name, ...(target.aliases ?? [])];
     let score = 0;
     for (const n of names) score = Math.max(score, phraseScore(n, spoken));
-    // A first name or a surname alone ("Meena", "the Sharma case").
+    // A first name or a surname alone ("Meena", "the Sharma case"). Each more
+    // word of it said counts a little more ("Meena, arguments" over "Meena").
+    const hits = new Set<string>();
     for (const n of names) {
       for (const w of keyTokens(n)) {
         // Short keys ("min" for Meena) must match exactly; longer ones may differ a little.
         if (w.length < 3) continue;
         const need = w.length === 3 ? 1 : 0.85;
-        for (const s of spoken) if (similarity(w, s) >= need) score = Math.max(score, 0.8);
+        if (spoken.some((s) => similarity(w, s) >= need)) hits.add(w);
       }
     }
+    if (hits.size) score = Math.max(score, Math.min(0.95, 0.8 + 0.02 * (hits.size - 1)));
     return { target, score };
   });
   return out.filter((r) => r.score > 0).sort((a, b) => b.score - a.score);
@@ -145,6 +148,34 @@ export function messageText(text: string, target?: ActionTarget): string | undef
   return rest || undefined;
 }
 
+/** Actions whose text is what they dictate after the command ("in my words, ..."): kept whole, up to 1000 characters. */
+const DICTATION = new Set(["write_story"]);
+
+/**
+ * What was dictated after the command phrase: "in my words, my brother sold
+ * our land" gives "my brother sold our land". The phrase said earliest and
+ * longest is taken off; nothing after it gives undefined.
+ */
+export function dictated(text: string, action: PageAction): string | undefined {
+  const lower = text.toLowerCase();
+  let cut: { at: number; end: number } | undefined;
+  for (const p of phrasesOf(action)) {
+    const q = p.trim().toLowerCase();
+    if (!q) continue;
+    const at = lower.indexOf(q);
+    if (at < 0 || at > 40) continue;
+    if (!cut || at < cut.at || (at === cut.at && at + q.length > cut.end)) cut = { at, end: at + q.length };
+  }
+  const rest = (cut ? text.slice(cut.end) : "").replace(/^[\s,:;.\-–—।]+/u, "").trim();
+  return rest || undefined;
+}
+
+/** Starts with a dictation command ("in my words, ..."): what follows is one account, not several requests. */
+export function startsDictation(text: string): boolean {
+  const lower = text.trim().toLowerCase();
+  return [...DICTATION].some((id) => Object.values(PHRASES[id] ?? {}).flat().some((p) => { const at = lower.indexOf(p.toLowerCase()); return at >= 0 && at <= 40; }));
+}
+
 export type MatchInput = { text: string; actions: PageAction[]; pending?: Chosen; today: string };
 
 /** What this page should do with what was said. */
@@ -215,8 +246,8 @@ export function fill(action: PageAction, text: string, today: string, given: Par
     else if (needs.includes("stage")) return { type: "ask", action, missing: "stage" };
   }
   if (needs.includes("text") || action.id === "remind_client") {
-    const said = given.text ?? messageText(text, target);
-    if (said) chosen.text = said.slice(0, 300);
+    const said = given.text ?? (DICTATION.has(action.id) ? dictated(text, action) : messageText(text, target));
+    if (said) chosen.text = said.slice(0, DICTATION.has(action.id) ? 1000 : 300);
     else if (needs.includes("text")) return { type: "ask", action, missing: "text" };
   }
   return { type: action.changes ? "confirm" : "do", action, chosen };

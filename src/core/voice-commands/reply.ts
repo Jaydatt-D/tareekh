@@ -28,7 +28,7 @@ export function replyFor(d: Decision, ctx: { heard: string; lang: Lang; actions:
           chips: options.map((o) => ({ label: o.name, say: `${verb} ${o.name}` })),
         };
       }
-      return { ...base, say: d.missing === "date" ? w.needDate : d.missing === "stage" ? w.needStage : w.needText };
+      return { ...base, say: d.missing === "date" ? w.needDate : d.missing === "stage" ? w.needStage : d.action.id === "write_story" ? w.needStory : w.needText };
     }
     case "confirm":
       return { ...base, say: `${readBack(d.action, d.chosen, ctx.lang)} ${w.confirm}`, do: d.chosen, confirm: true, chips: [{ label: w.yes, say: w.yes }, { label: w.no, say: w.no }] };

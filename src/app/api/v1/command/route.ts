@@ -12,7 +12,7 @@ import { llm, speech } from "@/adapters";
 import { LANG_CODES, STAGE_CODES, type StageCode } from "@/core/domain/types";
 import { detectLang } from "@/core/i18n/languages";
 import { todayIst } from "@/core/speech/format";
-import { fill, matchCommand, type Decision } from "@/core/voice-commands/match";
+import { fill, matchCommand, startsDictation, type Decision } from "@/core/voice-commands/match";
 import { replyFor } from "@/core/voice-commands/reply";
 import type { Chosen, CommandReply, PageAction } from "@/core/voice-commands/types";
 import { COMMAND_WORDS } from "@/core/voice-commands/words";
@@ -47,7 +47,7 @@ const Action = z.object({
   answer: z.string().max(800).optional(),
   short: z.boolean().optional(),
 });
-const Pending = z.object({ id: z.string().max(40), target: z.string().max(80).optional(), date: z.string().max(10).optional(), stage: z.enum(STAGE_CODES).optional(), text: short.optional() });
+const Pending = z.object({ id: z.string().max(40), target: z.string().max(80).optional(), date: z.string().max(10).optional(), stage: z.enum(STAGE_CODES).optional(), text: z.string().max(1000).optional() });
 
 const AUDIO_MAX = 3 * 1024 * 1024;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -76,7 +76,7 @@ export const POST = route("command", async (req) => {
   if (!actions?.length) throw new AppError("INVALID_INPUT", "This page sent no actions.");
   const pending: Chosen | undefined = json(form.get("pending"), Pending);
 
-  let heard = typeof form.get("text") === "string" ? String(form.get("text")).slice(0, 500).trim() : "";
+  let heard = typeof form.get("text") === "string" ? String(form.get("text")).slice(0, 1200).trim() : "";
   const audio = form.get("audio");
   if (!heard && audio instanceof Blob && audio.size > 0) {
     if (audio.size > AUDIO_MAX) throw new AppError("PAYLOAD_TOO_LARGE");
@@ -131,7 +131,7 @@ export const POST = route("command", async (req) => {
   // chat and the person's lawyer news are not theirs.
   const personPage = !/^\/(?:lawyer|console)(?:\/|$)/.test(page);
   // A yes or no for a waiting change is about that change only.
-  const parts = pending ? [heard] : splitRequests(heard);
+  const parts = pending || startsDictation(heard) ? [heard] : splitRequests(heard);
   const replies: CommandReply[] = [];
   for (const part of parts) {
     const global = pending || !personPage ? null : await globalReply(part, { lang: replyLang, owner, page });
