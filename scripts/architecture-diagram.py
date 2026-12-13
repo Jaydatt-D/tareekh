@@ -79,14 +79,14 @@ a(f'<rect width="{W}" height="{H}" fill="{PAPER}"/>')
 
 # ---------------------------------------------------------------- header
 text(40, 52, "Tareekh  तारीख़  — how the whole system fits together", "h1")
-text(40, 76, "Voice-first court-case companion · 10 Indian languages · Next.js 16 on Vercel (hnd1) · Supabase Postgres (Tokyo) · Cloudflare Workers AI (Gemma 4) · works with no keys via docker compose up", "sub")
+text(40, 76, "Voice-first court-case companion · 10 Indian languages · Next.js 16 on Vercel (hnd1) · Supabase Postgres (Tokyo) · free model ladder · works with no keys via docker compose up", "sub")
 
 # ---------------------------------------------------------------- channels
 text(40, 112, "PEOPLE AND CHANNELS", "sec")
 chans = [
-    ("Web app (PWA)", ["Mic, camera, typing, chips", "Home chat · My cases · Case page", "Journey · Timeline · Update my case"]),
-    ("Telegram bot", ["Voice notes, photos, buttons", "Linked to the web by a one-time code", "One case file across both"]),
-    ("Operator console", ["Conversations, outbox, help queue", "Case Watch on a button", "Provider ladders and fallbacks"]),
+    ("Web app (PWA)", ["Sign in with an ID and a name", "Ask · My cases · Case page", "A mic on every page (page commands)"]),
+    ("Telegram bot", ["Voice notes, photos, buttons", "Linked to an account, Yes on both sides", "One case file across both"]),
+    ("Consoles", ["Operator: chats, outbox, help queue", "Lawyer: clients, updates, reminders", "Case Watch on a button"]),
     ("Reminders", ["On Telegram, 2 days before", "And on the morning of the hearing", "Lawyer's notes and reminders"]),
 ]
 cx = [40, 410, 780, 1150]
@@ -100,7 +100,7 @@ for (title, lines), x in zip(chans, cx):
 box(40, 246, 1450, 54, "band", 10)
 text(58, 270, "Next.js route handlers", "hw")
 text(58, 289, "request ids · rate limits · signed webhooks", "tw")
-eps = ["/api/v1/turn", "/api/telegram", "/api/v1/command", "/api/v1/cases/[cnr]", "…/diary (new)", "/subscribe · /speak", "/cases/mine", "/api/cron/tick", "/console"]
+eps = ["/api/v1/turn", "/command (new)", "/account (new)", "/api/telegram", "/cases/[cnr]", "/diary · /subscribe", "/cases/mine", "/api/cron/tick", "/console · /lawyer"]
 ex = 330
 for e in eps:
     w = chip(ex, 261, e, "chipn" if "new" in e else "chip")
@@ -115,7 +115,7 @@ text(58, 374, "Turn service", "h")
 text(160, 374, "— the web and Telegram both call runTurn(); one turn per conversation at a time (lease)", "s")
 steps = [
     ("1", "Words in", ["Speech-to-text", "ladder, or the", "photo reader"]),
-    ("2", "Understand", ["Rules first (CNR,", "yes/no, advice) ∥", "Gemma 4; merged"]),
+    ("2", "Understand", ["Rules first ∥ the", "model ladder; the", "meaning match"]),
     ("3", "Decide", ["Dialogue policy,", "a pure state", "machine"]),
     ("4", "Act", ["Find the case, look", "it up, update diary,", "rule, reminder"]),
     ("5", "Check", ["Fact Guard +", "Advice Firewall;", "else template"]),
@@ -137,7 +137,7 @@ for i, (n, t, ls) in enumerate(steps):
 text(58, 530, "What “Act” can do", "t", extra='font-weight="700"')
 acts = [("Find the case (CNR, names, photo)", "chipc"), ("Read back, wait for “yes”", "chipc"), ("Next date, last time, what next", "chipc"),
         ("Explain an order", "chipc"), ("Hearing-day help", "chipc"), ("Reminders", "chipc"),
-        ("Case update, saved on “yes”", "chipn"), ("General rules", "chipn"), ("Advice → legal aid 15100", "chipf")]
+        ("Case update, saved on “yes”", "chipc"), ("General rules", "chipc"), ("Advice → legal aid 15100", "chipf")]
 ax, ay = 58, 542
 for s, c in acts:
     w = int(len(s) * 6.3 + 18)
@@ -152,12 +152,12 @@ text(1030, 336, "CASE SERVICES", "sec")
 box(1030, 348, 460, 262, "box")
 svcs = [
     ("Case service", "live → saved copy → sample; snapshots; what changed"),
-    ("Case card", "journey, timeline, provenance, facts, for every screen"),
-    ("Case diary (new)", "the person's updates laid over the record, marked theirs"),
-    ("Case Watch", "re-checks followed cases, diffs them into events"),
-    ("Outbox", "reminder 2 days before 08:00, day-of 07:00, updates;"),
-    ("", "re-checks the court just before sending"),
+    ("Case diary", "the person's updates laid over the record, marked theirs"),
+    ("Case Watch", "on a button: re-checks cases, diffs them into events"),
+    ("Outbox", "2 days before, on the day, and updates; re-checks first"),
     ("Photo reader", "reads a paper twice; speaks only what both agree on"),
+    ("Name search (new)", "party names in the court records, read back to pick"),
+    ("Lawyers (new)", "clients by consent, updates the client accepts"),
     ("Link · Insights · Usage", "web↔Telegram, typical durations, free-quota meter"),
 ]
 yy = 372
@@ -177,9 +177,9 @@ core = [
     ("Lexicon + journeys", "26 court stages × 10 languages; route per case family"),
     ("Grounding", "Fact ledger → templates → Fact Guard → Advice Firewall"),
     ("Order Reader", "what an order says, in plain words (eval-gated: 0 wrong)"),
-    ("Diary overlay + parser (new)", "“aaj gawahi hui, agli tareekh 15 Jan” → a checked update"),
-    ("General rules (new)", "6 topics × 10 languages, hand-written; the model only picks"),
-    ("Dialogue policy + NLU rules", "stages, yes/no, advice, follow-ups, in 10 languages"),
+    ("Diary overlay + parser", "“aaj gawahi hui, agli tareekh 15 Jan” → a checked update"),
+    ("Page commands (new)", "“remind Murugan on Friday” → read back, wait for “yes”"),
+    ("NLU rules + meaning match (new)", "10 languages; bge-m3 embeddings when the rules miss"),
 ]
 for i, (n, d) in enumerate(core):
     col, row = i % 4, i // 4
@@ -193,8 +193,8 @@ arrow(1260, 610, 1260, 656)
 text(40, 822, "PROVIDER LADDERS — EVERY STEP HAS A CIRCUIT BREAKER; SPEECH ASKS THE NEXT ONE AFTER A QUIET SPELL; THE GREEN FLOOR IS FREE AND ALWAYS THERE", "sec")
 ladders = [
     ("Speech-to-text", ["Wispr Flow", "Sarvam", "Bhashini", "ElevenLabs"], "Browser speech"),
-    ("Language model", ["Gemma 4, Cloudflare Workers AI", "Claude (Anthropic)", "reads photos, understands words;", "never writes a date or name"], "Rules + templates"),
-    ("Court data", ["eCourts API", "Firecrawl", "Saved copy (Postgres)"], "Sample cases"),
+    ("Language model", ["Gemma 4, Cloudflare Workers AI", "Groq · Gemini · OpenRouter (free)", "Claude (Anthropic)", "switched live from the console"], "Rules + templates"),
+    ("Court data", ["eCourtsIndia (CNR, names, orders)", "eCourts partner API", "Firecrawl (eCourts)", "Saved copy (Postgres)"], "Sample cases"),
     ("Text-to-speech", ["Audio cache", "Sarvam", "Bhashini", "ElevenLabs"], "Browser voice"),
     ("Messaging", ["Telegram Bot API"], "Simulated outbox"),
 ]
@@ -204,7 +204,7 @@ for i, (t, steps_, floor) in enumerate(ladders):
     box(x, 834, lw, 150, "box")
     text(x + 14, 858, t, "h")
     for j, s in enumerate(steps_):
-        if t == "Language model" and j >= 2:
+        if t == "Language model" and j >= 3:
             text(x + 14, 882 + j * 18, s, "s")
         else:
             text(x + 14, 880 + j * 17, f"{j+1}.  {s}", "t")
@@ -217,21 +217,21 @@ text(40, 1018, "DATA AND SCHEDULE", "sec")
 box(40, 1030, 1010, 126, "db")
 text(58, 1054, "Supabase Postgres (Tokyo) · TLS pooler · row-level security on", "h")
 text(58, 1074, "No .env? the same schema runs on SQLite in Docker", "s")
-tables = ["sessions", "turns", "people", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "case_file", "case_diary (new)", "session_links", "link_codes",
-          "photo_readings", "audio_cache", "leases", "usage_daily", "assist_requests"]
-tx, ty = 58, 1088
+tables = ["sessions", "turns", "people", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "case_file", "case_diary", "my_cases", "session_links", "link_codes",
+          "photo_readings", "audio_cache", "leases", "usage_daily", "assist_requests", "users (new)", "user_telegram (new)", "case_stories (new)", "lawyers (new)", "lawyer_clients (new)", "provider_switches (new)"]
+tx, ty = 58, 1084
 for t in tables:
-    w = int(len(t) * 6.6 + 18)
-    if tx + w > 1035:
-        tx, ty = 58, ty + 30
-    chip(tx, ty, t, "chipn" if "new" in t else "chip", w=w)
-    tx += w + 7
+    w = int(len(t) * 6.0 + 14)
+    if tx + w > 1040:
+        tx, ty = 58, ty + 24
+    chip(tx, ty, t, "chipn" if "new" in t else "chip", w=w, h=20)
+    tx += w + 6
 
 box(1070, 1030, 420, 126, "svc")
 text(1086, 1054, "Every minute: Supabase pg_cron", "h")
 text(1086, 1076, "→ POST /api/cron/tick (Bearer secret)", "t")
 text(1086, 1096, "→ send due messages (outbox)", "t")
-text(1086, 1116, "→ Case Watch (one worker, lease) → cleanup", "t")
+text(1086, 1116, "→ cleanup (Case Watch runs from its button)", "t")
 text(1086, 1138, "Vercel daily cron as a backup", "s")
 
 # return path: reminders back to people
