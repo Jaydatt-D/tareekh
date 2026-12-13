@@ -26,6 +26,7 @@ import { displayCnr } from "@/core/cnr/cnr";
 import { MORE } from "@/core/diary/words-more";
 import { isOutcome } from "@/core/diary/overlay";
 import { CASES_PAGE } from "@/core/i18n/case-page";
+import { LAWYER_WORDS } from "@/core/i18n/lawyer-words";
 import { relativeDay } from "@/core/speech/format";
 import { datePassed, forgetCase, keepCases, recentCases, type RecentCase } from "@/components/app/recent-cases";
 import { ACCOUNT_WORDS } from "@/core/i18n/account-words";
@@ -41,7 +42,15 @@ type Detail = {
   disposed?: { label?: string; nature?: string };
   waiting: number;
   update?: { lawyer: string; note: string; nextLabel?: string };
+  /** The newest lawyer update they accepted. */
+  accepted?: { on: string; note?: string; nextLabel?: string; stageName?: string };
 };
+/** An accepted update in a line: their lawyer's words, else the new date and stage. */
+function acceptedLine(a: NonNullable<Detail["accepted"]>, nextWord: string): string {
+  if (a.note) return `“${a.note}”`;
+  return [a.stageName, a.nextLabel && `${nextWord}: ${a.nextLabel}`].filter(Boolean).join(" · ");
+}
+
 type Row = RecentCase & { kept?: "paper" | "said"; opens?: boolean; detail?: Detail };
 type ServerCase = { cnr: string; title: string; court?: string; nextDate?: string; source: "court" | "paper" | "said"; lookedUpAt: string; opens?: boolean; detail?: Detail };
 
@@ -137,6 +146,10 @@ export function MyCases() {
   const hearingsSoFar = active.reduce((n, c) => n + (c.detail?.hearings ?? 0), 0);
   const waiting = (list ?? []).reduce((n, c) => n + (c.detail?.waiting ?? 0), 0);
   const update = (list ?? []).find((c) => c.detail?.update);
+  // Nothing waiting: the update they accepted last, marked as added.
+  const accepted = update
+    ? undefined
+    : (list ?? []).filter((c) => c.detail?.accepted).sort((a, b) => b.detail!.accepted!.on.localeCompare(a.detail!.accepted!.on))[0];
   const fmtShort = (iso: string) => new Intl.DateTimeFormat(bcp47, { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(`${iso}T00:00:00+05:30`));
 
   const remove = async (c: Row) => {
@@ -285,6 +298,12 @@ export function MyCases() {
                         )}
                       </p>
                     )}
+                    {c.detail?.accepted && (c.detail.accepted.note || c.detail.accepted.nextLabel || c.detail.accepted.stageName) && (
+                      <p className="mt-2 flex items-start gap-1.5 text-[0.8125rem] text-forest">
+                        <BriefcaseBusiness className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                        <span className="line-clamp-2">{acceptedLine(c.detail.accepted, l.nextDate)}</span>
+                      </p>
+                    )}
                     <div className="mt-auto flex items-center justify-between gap-3 border-t border-rule pt-3.5 [margin-top:max(1rem,auto)]">
                       <span className="flex min-w-0 items-center gap-2 text-[0.95rem] font-medium text-ink">
                         {c.detail?.disposed ? (
@@ -335,6 +354,19 @@ export function MyCases() {
               today={today}
               bcp47={bcp47}
             />
+            {/* Nothing waiting: the last update they accepted, now on their case. */}
+            {accepted?.detail?.accepted && (
+              <section className="enter rounded-2xl border bg-sheet p-5" aria-labelledby="lawyer-accepted">
+                <h2 id="lawyer-accepted" className="label flex items-center gap-1.5 text-forest">
+                  <BriefcaseBusiness className="size-3.5" aria-hidden /> {LAWYER_WORDS[lang].added}
+                </h2>
+                <p className="mt-3 truncate text-sm text-ink2">{accepted.title}</p>
+                <p className="display mt-2 text-[1.25rem] leading-snug text-ink">{acceptedLine(accepted.detail.accepted, l.nextDate)}</p>
+                <Button asChild variant="outline" className="mt-4 h-10 rounded-full px-4">
+                  <Link href={`/case/${accepted.cnr}?lang=${lang}&tab=lawyer`}>{cw.seeIt}</Link>
+                </Button>
+              </section>
+            )}
             {/* The newest update a lawyer sent, waiting for the person's yes. */}
             {update?.detail?.update && (
               <section className="enter rounded-2xl border bg-sheet p-5" aria-labelledby="lawyer-update">
