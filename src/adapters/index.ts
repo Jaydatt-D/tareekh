@@ -56,7 +56,6 @@ registerProvider({ id: "firecrawl", label: "eCourts via Firecrawl (CNR)", capabi
 registerProvider({ id: "cache", label: "Last saved copy (SQLite)", capability: "courts", keys: [], free: true, configured: () => true });
 registerProvider({ id: "sample", label: "Sample cases (fictional)", capability: "courts", keys: [], free: true, configured: () => true });
 
-registerProvider({ id: "twilio-whatsapp", label: "Twilio WhatsApp", capability: "messaging", keys: ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_WHATSAPP_FROM"], configured: () => twilioReady() && Boolean(config.twilio.whatsappFrom), docs: "https://www.twilio.com/docs/whatsapp" });
 registerProvider({ id: "twilio-voice", label: "Twilio voice calls", capability: "messaging", keys: ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_VOICE_FROM"], configured: () => twilioReady() && Boolean(config.twilio.voiceFrom), docs: "https://www.twilio.com/docs/voice" });
 registerProvider({ id: "telegram", label: "Telegram bot", capability: "messaging", keys: ["TELEGRAM_BOT_TOKEN"], free: true, configured: () => Boolean(config.telegram.botToken), docs: "https://core.telegram.org/bots/api" });
 registerProvider({ id: "outbox", label: "Outbox (simulated delivery)", capability: "messaging", keys: [], free: true, configured: () => true });
@@ -70,7 +69,7 @@ export const LADDER_ORDER = {
   },
   llm: ["cloudflare", ...HOSTED_LLMS.map((h) => h.provider.id), "anthropic", "meaning", "rules"],
   courts: ["ecourtsindia", "ecourts-http", "firecrawl", "cache", "sample"],
-  // Reminders go on Telegram; WhatsApp and calls (Twilio) are not offered.
+  // Reminders go on Telegram; calls (Twilio) are not offered. WhatsApp is gone.
   messaging: ["telegram", "outbox"],
 };
 
@@ -338,8 +337,9 @@ export const courtData = {
 // Messaging
 
 export const messaging = {
+  /** WhatsApp is no longer used: nothing is ever sent there (Telegram only). */
   whatsappConfigured(): boolean {
-    return twilioReady() && Boolean(config.twilio.whatsappFrom);
+    return false;
   },
   voiceConfigured(): boolean {
     return twilioReady() && Boolean(config.twilio.voiceFrom);

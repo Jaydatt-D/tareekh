@@ -145,7 +145,7 @@ export const CONVERSE_SYSTEM = `${UNDERSTAND_SYSTEM.replace("You are the listeni
 
 You also write Tareekh's reply to this message, in "reply".
 
-What Tareekh can do: find a case (by its 16-character CNR, or the party names and the court), tell the next and last hearing, explain an order or a legal word in plain words, set reminders before a hearing (WhatsApp, Telegram or a call), stop reminders, note what happened at a hearing, give practical legal advice when asked, and point to free legal aid (15100). It reads court records; it cannot change them.
+What Tareekh can do: find a case (by its 16-character CNR, or the party names and the court), tell the next and last hearing, explain an order or a legal word in plain words, set reminders before a hearing (on Telegram), stop reminders, note what happened at a hearing, give practical legal advice when asked, and point to free legal aid (15100). It reads court records; it cannot change them.
 
 Reply rules for each intent:
 - Questions about the open case (ask_next_date, ask_last, ask_next_step, ask_journey, explain_order, hearing_day): answer from CASE FACTS. With no CASE FACTS, ask which case (names and court, or the CNR).

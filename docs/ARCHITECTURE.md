@@ -1,7 +1,7 @@
 # Tareekh — Architecture
 
 > **Tareekh (तारीख़)**: your court case, explained in your own language.
-> A voice-first case companion for Indian litigants, on the web, on WhatsApp and on any basic phone.
+> A voice-first case companion for Indian litigants, on the web, on Telegram and on any basic phone.
 
 This document is the source of truth for how Tareekh is built and why. Section 9 records the review pass and the refinements it produced.
 
@@ -13,12 +13,12 @@ This document is the source of truth for how Tareekh is built and why. Section 9
 
 | # | Requirement | Channel |
 |---|---|---|
-| F1 | A litigant describes their case by **voice** in their own language (Hindi, Hinglish, Bhojpuri-flavoured Hindi, Marathi, Bengali, Tamil, English; other Indian languages through the LLM) | Web, WhatsApp, phone |
+| F1 | A litigant describes their case by **voice** in their own language (Hindi, Hinglish, Bhojpuri-flavoured Hindi, Marathi, Bengali, Tamil, English; other Indian languages through the LLM) | Web, Telegram, phone |
 | F2 | Tareekh **finds the case** from whatever the person can give: a spoken CNR, a photo of a court paper, or party names and a court | All |
 | F3 | Tareekh **reads back** what it understood and waits for a "yes" before answering (never answers about the wrong case) | All |
 | F4 | Tareekh **explains** the case aloud in plain words: next date, what happened last time, what happens next, where the case is in its journey | All |
 | F5 | Follow-up questions work by voice: "agli tareekh kab hai?", "iska matlab kya hai?", "pichhli baar kya hua?" | All |
-| F6 | **Reminders** 2 days before every hearing (WhatsApp voice note or phone call) and **updates** when the case changes | WhatsApp, phone |
+| F6 | **Reminders** 2 days before every hearing (on Telegram, as a message or voice note) and **updates** when the case changes | Telegram |
 | F7 | Advice questions are **never answered**; the person is routed to free legal aid (NALSA 15100, DLSA, Tele-Law) | All |
 | F8 | An **operator console** for the team and legal-aid volunteers: cases, reminders, conversations, assist queue, system health, logs | Web |
 | F9 | Works with **zero API keys** (hackathon rule): main screen, full voice flow on sample data, "key not set" states | All |
@@ -40,7 +40,7 @@ This document is the source of truth for how Tareekh is built and why. Section 9
 
 - Hackathon timeline (prototype by 30 Nov), team of 3, judged by starting our Docker image without keys.
 - eCourts has no open API; party-name search is CAPTCHA-protected. CNR lookups only, through a partner adapter.
-- Target users often have low literacy, basic Android phones, patchy data, and use WhatsApp voice notes daily.
+- Target users often have low literacy, basic Android phones, patchy data, and use voice notes daily.
 
 ---
 
@@ -69,7 +69,7 @@ The diagram above is the current system ([PNG](img/architecture.png); regenerate
 
 ```
                  ┌──────────────────────────── Channels ─────────────────────────────┐
-                 │  Web app (PWA, mic + camera)   WhatsApp (voice notes)   Phone (IVR)│
+                 │  Web app (PWA, mic + camera)   Telegram (voice notes)   Phone (IVR)│
                  └───────────────┬───────────────────────┬──────────────────┬────────┘
                                  │ HTTPS /api/v1/turn     │ Twilio webhook   │ Twilio webhook
                  ┌───────────────▼────────────────────────▼──────────────────▼────────┐
@@ -92,7 +92,7 @@ The diagram above is the current system ([PNG](img/architecture.png); regenerate
                               └──┬──────────┬──────────┬──────────────┬──────────┬────┘
                                  │          │          │              │          │
                      Wispr Flow  │ ElevenLabs│ Anthropic│  eCourts HTTP │  Twilio  │
-                     ElevenLabs  │ Sarvam    │ (Claude) │  Firecrawl    │ WhatsApp │
+                     ElevenLabs  │ Sarvam    │ (Claude) │  Firecrawl    │ Telegram │
                      Sarvam      │ browser   │ rules    │  cache        │ Voice    │
                      browser     │           │ floor    │  sample floor │ outbox   │
                                                                           floor
@@ -107,7 +107,7 @@ The diagram above is the current system ([PNG](img/architecture.png); regenerate
 
 ```
 Person speaks: "Mera Patna civil court mein zameen ka case hai, umm, Ram Prasad versus Shyam Lal"
- 1. Channel adapter     web: browser STT text or recorded audio · WhatsApp: voice note URL · phone: recording
+ 1. Channel adapter     web: browser STT text or recorded audio · Telegram: voice note file · phone: recording
  2. STT (ladder)        Wispr Flow → ElevenLabs Scribe → Sarvam → (web) browser transcript
  3. Understand          rules (CNR, yes/no, digits, advice, follow-ups) ∥ Claude structured output
                         → merged Intent + Slots{cnr, petitioner, respondent, court, district} with confidence
@@ -136,7 +136,7 @@ src/
 │   ├── (litigant)/              /, /cases, /case/[cnr], /help, /how-it-works
 │   ├── console/                 operator console: overview, cases, outbox, assist, conversations, system
 │   └── api/v1/…                 turn, greet, status, cases, subscribe, outbox, watch, assist, console/*
-│       api/twilio/…             WhatsApp + voice webhooks
+│       api/twilio/…             voice webhooks (phone line)
 ├── core/                        PURE domain logic. No I/O, no env. 100% unit-testable.
 │   ├── domain/                  types: CaseRecord, Hearing, Party, Stage, Lang, Intent, Turn…
 │   ├── lexicon/                 stages, aliases, plain explanations (5 languages), journeys
@@ -228,7 +228,7 @@ Phone numbers are stored only where needed for delivery (`subscriptions.contact`
 | Explanation | Off by default; when on, Gemma 4 → Claude, guarded | Language templates |
 | Notice photo | Gemma 4 on Cloudflare Workers AI, read twice → Claude | Ask for spoken CNR |
 | Case data | eCourts partner HTTP → Firecrawl (eCourts CNR) | Saved copy in the database → sample dataset |
-| Messaging | Telegram Bot API; Twilio WhatsApp / Voice | Outbox marks "simulated", visible in console |
+| Messaging | Telegram Bot API | Outbox marks "simulated", visible in console |
 
 Each adapter reports `configured` (key present) and `healthy` (circuit breaker: opens after 3 consecutive failures, retries after 60 s). `/api/v1/status` and the console's System page show the live ladder. Every turn records which provider served each step.
 
@@ -253,7 +253,7 @@ States: `idle → confirm → answered`, plus `choose`, `await_cnr_rest`, `await
 | POST | `/api/telegram` | Telegram update (secret-token header) | replies through the Bot API |
 | POST | `/api/cron/tick` | `Authorization: Bearer CRON_SECRET` | sends due messages, runs Case Watch |
 | GET | `/api/audio/[id]` | | cached TTS audio |
-| POST | `/api/twilio/whatsapp`, `/api/twilio/voice`, `/api/twilio/voice/reply` | Twilio form posts (signature-checked) | TwiML |
+| POST | `/api/twilio/voice`, `/api/twilio/voice/reply` | Twilio form posts (signature-checked) | TwiML |
 | GET | `/api/v1/console/*` | overview, cases, outbox, turns, assist, logs | console data (password-protected when `CONSOLE_PASSWORD` is set) |
 | POST | `/api/v1/console/outbox/[id]/send`, `/watch/run`, `/assist/[id]/resolve` | | console actions |
 
@@ -334,7 +334,7 @@ The first draft was reviewed against the hackathon rules, the 2.5-day timeline, 
 
 | Finding | Risk | Refinement |
 |---|---|---|
-| Scope is large for the deadline | Half-built features look worse than fewer finished ones | Priority tiers: **P0** web voice flow, resolver, grounded answer, journey, console (overview, cases, outbox, system), Docker, docs. **P1** Twilio WhatsApp/voice, Sarvam, Firecrawl adapters (code complete, run when keys exist). **P2** assist queue resolution, family subscriptions |
+| Scope is large for the deadline | Half-built features look worse than fewer finished ones | Priority tiers: **P0** web voice flow, resolver, grounded answer, journey, console (overview, cases, outbox, system), Docker, docs. **P1** Twilio voice, Sarvam, Firecrawl adapters (code complete, run when keys exist). **P2** assist queue resolution, family subscriptions |
 | Judges may have no mic or use Firefox/Safari (no Web Speech) | Main flow looks broken | Sample "try saying" chips and a small "type instead" toggle; capability check before showing the mic |
 | Browser Hindi voice missing on some machines | Silent reply | Text is always shown large; a "voice not available" hint; server TTS when keys exist |
 | `node:sqlite` prints an experimental warning | Noisy logs | `NODE_NO_WARNINGS=1` in Docker; warning filtered in dev |

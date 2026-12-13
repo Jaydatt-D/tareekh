@@ -125,7 +125,7 @@ async function main() {
       ["firecrawl", "live eCourts lookups"],
       ["telegram", "the Telegram bot"],
       ["elevenlabs", "backup voice"],
-      ["twilio", "WhatsApp and calls"],
+      ["twilio", "Phone calls"],
     ] as const) {
       if (name in k) mark(k[name] ? true : name === "sarvam" || name === "cloudflare" || name === "telegram" ? false : "warn", `${name} key set`, why);
     }

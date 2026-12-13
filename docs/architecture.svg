@@ -50,15 +50,15 @@
 <text x="426" y="185" class="t" text-anchor="start" >Linked to the web by a one-time code</text>
 <text x="426" y="202" class="t" text-anchor="start" >One case file across both</text>
 <rect x="780" y="124" width="340" height="92" rx="12" class="chan"/>
-<text x="796" y="148" class="h" text-anchor="start" >WhatsApp</text>
-<text x="796" y="168" class="t" text-anchor="start" >Voice notes via Twilio</text>
-<text x="796" y="185" class="t" text-anchor="start" >Reminders as voice notes</text>
-<text x="796" y="202" class="t" text-anchor="start" >Number = the person&#x27;s contact</text>
+<text x="796" y="148" class="h" text-anchor="start" >Operator console</text>
+<text x="796" y="168" class="t" text-anchor="start" >Conversations, outbox, help queue</text>
+<text x="796" y="185" class="t" text-anchor="start" >Case Watch on a button</text>
+<text x="796" y="202" class="t" text-anchor="start" >Provider ladders and fallbacks</text>
 <rect x="1150" y="124" width="340" height="92" rx="12" class="chan"/>
 <text x="1166" y="148" class="h" text-anchor="start" >Phone call (IVR)</text>
 <text x="1166" y="168" class="t" text-anchor="start" >Any basic phone, via Twilio Voice</text>
 <text x="1166" y="185" class="t" text-anchor="start" >Speak the case, hear the answer</text>
-<text x="1166" y="202" class="t" text-anchor="start" >Reminder calls</text>
+<text x="1166" y="202" class="t" text-anchor="start" >Reminders go on Telegram</text>
 <rect x="40" y="246" width="1450" height="54" rx="10" class="band"/>
 <text x="58" y="270" class="hw" text-anchor="start" >Next.js route handlers</text>
 <text x="58" y="289" class="tw" text-anchor="start" >request ids · rate limits · signed webhooks</text>
@@ -87,7 +87,7 @@
 <text x="40" y="336" class="sec" text-anchor="start" >ONE CONVERSATION TURN</text>
 <rect x="40" y="348" width="960" height="262" rx="12" class="box"/>
 <text x="58" y="374" class="h" text-anchor="start" >Turn service</text>
-<text x="160" y="374" class="s" text-anchor="start" >— the web, Telegram, WhatsApp and calls all call runTurn(); one turn per conversation at a time (lease)</text>
+<text x="160" y="374" class="s" text-anchor="start" >— the web, Telegram and calls all call runTurn(); one turn per conversation at a time (lease)</text>
 <rect x="58" y="392" width="122" height="112" rx="10" class="step"/>
 <circle cx="76" cy="410" r="10" fill="#0f5c63"/>
 <text x="76" y="414" class="n" text-anchor="middle" >1</text>
@@ -236,8 +236,7 @@
 <rect x="1212" y="834" width="278" height="150" rx="12" class="box"/>
 <text x="1226" y="858" class="h" text-anchor="start" >Messaging</text>
 <text x="1226" y="880" class="t" text-anchor="start" >1.  Telegram Bot API</text>
-<text x="1226" y="897" class="t" text-anchor="start" >2.  Twilio WhatsApp</text>
-<text x="1226" y="914" class="t" text-anchor="start" >3.  Twilio Voice</text>
+<text x="1226" y="897" class="t" text-anchor="start" >2.  Twilio Voice (phone line)</text>
 <rect x="1222" y="944" width="258" height="28" rx="8" class="floor"/>
 <text x="1234" y="963" class="ok" text-anchor="start" >floor:  Simulated outbox</text>
 <path d="M1395 786 L1395 832" class="ln" marker-end="url(#arr)"/>

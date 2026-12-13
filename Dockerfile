@@ -21,7 +21,7 @@ ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
     DATA_DIR=/app/data
-# ffmpeg converts WhatsApp voice notes and call recordings for speech-to-text.
+# ffmpeg converts Telegram voice notes and call recordings for speech-to-text.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
     && rm -rf /var/lib/apt/lists/*

@@ -101,7 +101,6 @@ export default async function ConsoleSystem() {
   const ffmpeg = hasFfmpeg();
   const watch = lastCaseWatch();
   const build = (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GIT_SHA ?? process.env.npm_package_version ?? "local").slice(0, 7);
-  const sandbox = (config.twilio.whatsappFrom ?? "").includes("14155238886");
   const set = KEYS.filter((k) => keys[k.key]).length;
   const recent = courtData.recent().slice(0, 8);
 
@@ -211,7 +210,6 @@ export default async function ConsoleSystem() {
           <ul className="-mx-5 divide-y divide-rule border-t border-rule">
             {KEYS.map((k) => {
               const on = keys[k.key];
-              const sb = on && sandbox && k.key === "twilioWhatsapp";
               return (
                 <li key={k.key} className="flex items-center gap-3 px-5 py-3">
                   <span className={cn("grid size-5 shrink-0 place-items-center rounded-[5px]", on ? "bg-forest text-on-forest" : "border border-rule text-ink2")} aria-hidden>
@@ -221,7 +219,7 @@ export default async function ConsoleSystem() {
                     <code className="block font-mono text-[0.8125rem] break-all text-ink">{k.env}</code>
                     <span className="block text-[0.8125rem] text-ink2">{k.what}</span>
                   </span>
-                  {sb ? <Tag tone="marigold">Sandbox</Tag> : on ? <Tag tone="soft">Set</Tag> : <Tag tone="outline">Key not set</Tag>}
+                  {on ? <Tag tone="soft">Set</Tag> : <Tag tone="outline">Key not set</Tag>}
                 </li>
               );
             })}

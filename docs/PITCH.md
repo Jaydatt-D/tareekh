@@ -21,7 +21,7 @@ The recorded video follows [DEMO-SCRIPT.md](DEMO-SCRIPT.md); this is for the liv
 | 0:35–1:10 | Tap the mic | Say: **"Mera Patna civil court mein zameen ka case hai, Ram Prasad versus Shyam Lal."** It reads back the case, and you say **"haan"**. Let the answer play: the next date, what happened last time, what comes next. |
 | 1:10–1:40 | Photo | "Most people only have a paper." Photograph the printed order. It reads it in your language: who pays whom, and what not to touch. "It reads every photo twice; if the two readings don't match, it asks for a clearer photo instead of guessing." |
 | 1:40–2:00 | Follow-up | Say **"mujhe kya karna chahiye?"** Practical advice for this stage, with 15100 to have a free lawyer check it. "Real advice, never a guess." |
-| 2:00–2:25 | Telegram on the phone | Send a voice note in Hindi to @tareekh_bot and show the answer and the reminder button. "No app to install: Telegram, WhatsApp, or a phone call." |
+| 2:00–2:25 | Telegram on the phone | Send a voice note in Hindi to @tareekh_bot and show the answer and the reminder button. "No app to install: Telegram or a phone call." |
 | 2:25–3:00 | Back to the audience | "Every fact comes from the court record. Every action is confirmed: a phone number is read back before we use it. On 240 real-format court orders, it made zero wrong statements. Ten languages, answers in about two seconds, running on free infrastructure. Tareekh: so no one loses their case because they couldn't read the date." |
 
 Only claim "zero wrong statements on 240 orders" once the accuracy work (PR #11) is live. Until then, the figure is 5 wrong on each set of 80.
@@ -46,7 +46,7 @@ Only claim "zero wrong statements on 240 orders" once the accuracy work (PR #11)
 
 **Who would pay for it, and how does it reach people?** Legal services authorities (NALSA, State LSAs and the 15100 helpline), court help desks, and NGOs that already help litigants, through a number they can hand out. No app download.
 
-**What's next?** Live eCourts for all districts, WhatsApp at scale, and testing with real litigants and legal-aid volunteers.
+**What's next?** Live eCourts for all districts, Telegram at scale, and testing with real litigants and legal-aid volunteers.
 
 **What if the internet or an API goes down?** Each service has a fallback, down to working with no keys at all. The app runs end to end from `docker compose up`.
 

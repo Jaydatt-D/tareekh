@@ -101,7 +101,7 @@ export function twilioCheck(): Promise<LiveCheck> {
     if (status !== 200) return httpError("Twilio", status, url);
     const d = body as { balance?: string; currency?: string };
     const balance = Number(d.balance ?? 0);
-    const lines = ["Pays for WhatsApp messages and phone calls"];
+    const lines = ["Pays for phone calls"];
     return { status: balance < 1 ? "low" : "ok", headline: `${balance.toFixed(2)} ${d.currency ?? ""} left`.trim(), lines, dashboardUrl: url };
   });
 }

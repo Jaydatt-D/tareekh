@@ -86,8 +86,8 @@ text(40, 112, "PEOPLE AND CHANNELS", "sec")
 chans = [
     ("Web app (PWA)", ["Mic, camera, typing, chips", "Home chat · My cases · Case page", "Journey · Timeline · Update my case"]),
     ("Telegram bot", ["Voice notes, photos, buttons", "Linked to the web by a one-time code", "One case file across both"]),
-    ("WhatsApp", ["Voice notes via Twilio", "Reminders as voice notes", "Number = the person's contact"]),
-    ("Phone call (IVR)", ["Any basic phone, via Twilio Voice", "Speak the case, hear the answer", "Reminder calls"]),
+    ("Operator console", ["Conversations, outbox, help queue", "Case Watch on a button", "Provider ladders and fallbacks"]),
+    ("Phone call (IVR)", ["Any basic phone, via Twilio Voice", "Speak the case, hear the answer", "Reminders go on Telegram"]),
 ]
 cx = [40, 410, 780, 1150]
 for (title, lines), x in zip(chans, cx):
@@ -112,7 +112,7 @@ for x in [210, 580, 950, 1320]:
 text(40, 336, "ONE CONVERSATION TURN", "sec")
 box(40, 348, 960, 262, "box")
 text(58, 374, "Turn service", "h")
-text(160, 374, "— the web, Telegram, WhatsApp and calls all call runTurn(); one turn per conversation at a time (lease)", "s")
+text(160, 374, "— the web, Telegram and calls all call runTurn(); one turn per conversation at a time (lease)", "s")
 steps = [
     ("1", "Words in", ["Speech-to-text", "ladder, or the", "photo reader"]),
     ("2", "Understand", ["Rules first (CNR,", "yes/no, advice) ∥", "Gemma 4; merged"]),
@@ -196,7 +196,7 @@ ladders = [
     ("Language model", ["Gemma 4, Cloudflare Workers AI", "Claude (Anthropic)", "reads photos, understands words;", "never writes a date or name"], "Rules + templates"),
     ("Court data", ["eCourts API", "Firecrawl", "Saved copy (Postgres)"], "Sample cases"),
     ("Text-to-speech", ["Audio cache", "Sarvam", "Bhashini", "ElevenLabs"], "Browser voice"),
-    ("Messaging", ["Telegram Bot API", "Twilio WhatsApp", "Twilio Voice"], "Simulated outbox"),
+    ("Messaging", ["Telegram Bot API", "Twilio Voice (phone line)"], "Simulated outbox"),
 ]
 lw = 278
 for i, (t, steps_, floor) in enumerate(ladders):
