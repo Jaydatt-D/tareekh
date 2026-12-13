@@ -59,14 +59,15 @@ describe("whose words", () => {
   });
 });
 
-describe("rules first, the model only for what they don't know", () => {
+describe("the model reads every message; only exact input skips it", () => {
   it("decides by the rules' match", async () => {
     const { rulesMatched } = await import("@/services/turn-service");
     const { understandByRules } = await import("@/core/nlu/rules");
-    const session = { stage: "idle", lang: "en", turnCount: 2 } as never;
-    const known = (t: string) => rulesMatched(understandByRules(t, "idle", "en"), t, session);
-    for (const t of ["reminder band karo", "what is bail?", "hello", "thank you"]) expect(known(t), t).toBe(true);
-    for (const t of ["who is the prime minister", "ab ye reminder wagairah nahi chahiye mujhe", "what does affidavit mean"]) expect(known(t), t).toBe(false);
+    const idle = { stage: "idle", lang: "en", turnCount: 2 } as never;
+    const known = (t: string, session = idle, stage: "idle" | "confirm" = "idle") => rulesMatched(understandByRules(t, stage, "en"), t, session);
+    for (const t of ["DLHC010012342024"]) expect(known(t), t).toBe(true);
+    expect(known("yes", { stage: "confirm", lang: "en", turnCount: 2, pendingCnr: "DLHC010012342024" } as never, "confirm")).toBe(true);
+    for (const t of ["reminder band karo", "what is bail?", "hello", "thank you", "I need a lawyer", "who is the prime minister", "ab ye reminder wagairah nahi chahiye mujhe", "what does affidavit mean"]) expect(known(t), t).toBe(false);
   });
 
   it("a keyword inside their own question is not the plain ask: the model answers it", async () => {
@@ -75,6 +76,7 @@ describe("rules first, the model only for what they don't know", () => {
     const session = { stage: "idle", lang: "en", turnCount: 2 } as never;
     const known = (t: string) => rulesMatched(understandByRules(t, "idle", "en"), t, session);
     for (const t of ["I meant the extra evidence in my next hearing.", "Can I present the witnesses in the next hearing?", "Can I bring my own witnesses?", "what if I miss the next hearing?", "kya main agli tareekh pe gawah la sakta hoon"]) expect(known(t), t).toBe(false);
-    for (const t of ["When is my next hearing?", "when is the next hearing", "next date?", "agli tareekh kab hai", "what happened last time", "when will my next hearing be"]) expect(known(t), t).toBe(true);
+    // Plain asks too: the model reads them first (the rules answer when it is down).
+    for (const t of ["When is my next hearing?", "when is the next hearing", "next date?", "agli tareekh kab hai", "what happened last time", "when will my next hearing be"]) expect(known(t), t).toBe(false);
   });
 });

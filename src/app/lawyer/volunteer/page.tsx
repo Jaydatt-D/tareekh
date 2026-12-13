@@ -154,8 +154,8 @@ export default async function LawyerVolunteer({ searchParams }: { searchParams: 
                     </p>
                     {a.status === "open" && (
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4">
-                        <p className="text-[0.8125rem] text-ink2">The person&apos;s name and number stay hidden until you take the case.</p>
-                        <QueueActions id={a.id} mine={mine} taken={Boolean(a.claimedBy)} />
+                        {!mine && <p className="text-[0.8125rem] text-ink2">How to reach the person shows once you take the case.</p>}
+                        <QueueActions id={a.id} mine={mine} taken={Boolean(a.claimedBy)} reach={mine && a.contact ? (a.contact.startsWith("tg:") ? { telegram: true } : { phone: a.contact }) : undefined} />
                       </div>
                     )}
                   </li>

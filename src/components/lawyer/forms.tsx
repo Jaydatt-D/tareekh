@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { JudgeLogins } from "@/components/app/judge-logins";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 function useCall() {
@@ -107,7 +108,7 @@ export function LawyerAuthPage({ stats, children }: { stats?: { clients: number;
   );
 }
 
-export function LawyerLogin() {
+export function LawyerLogin({ demo }: { demo?: { enrolment: string; password: string } }) {
   const router = useRouter();
   const [enrolment, setEnrolment] = useState("");
   const [password, setPassword] = useState("");
@@ -134,6 +135,18 @@ export function LawyerLogin() {
         {busy ? "Signing in…" : "Sign in"}
       </button>
       {error && <AuthError id="login-error">{error}</AuthError>}
+      {demo && (
+        <JudgeLogins
+          rows={[
+            { label: "Enrolment number", value: demo.enrolment },
+            { label: "Password", value: demo.password },
+          ]}
+          onFill={() => {
+            setEnrolment(demo.enrolment);
+            setPassword(demo.password);
+          }}
+        />
+      )}
       <div className="mt-5 flex flex-col items-start gap-2.5">
         <a href="/lawyer-join" className="inline-flex items-center gap-1.5 text-[0.875rem] font-medium text-forest hover:underline">
           First time? Set your password with a code <ArrowRight className="size-3.5" aria-hidden />
@@ -530,9 +543,10 @@ export function MessageForm({ clients, linkId, today, nextDate, lang: linkLang, 
   );
 }
 
-export function QueueActions({ id, mine, taken }: { id: number; mine: boolean; taken: boolean }) {
+export function QueueActions({ id, mine, taken, reach }: { id: number; mine: boolean; taken: boolean; reach?: { phone?: string; telegram?: boolean } }) {
   const { busy, call } = useCall();
   const [cnr, setCnr] = useState("");
+  const [note, setNote] = useState("");
   if (taken && !mine) return null;
   const small = "press inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[0.8125rem] font-semibold disabled:opacity-60";
   if (!mine)
@@ -555,6 +569,32 @@ export function QueueActions({ id, mine, taken }: { id: number; mine: boolean; t
       </div>
     );
   return (
+    <div className="flex w-full flex-col gap-3">
+      {reach?.phone && (
+        <p className="text-[0.875rem] text-ink">
+          Call them on{" "}
+          <a href={`tel:${reach.phone}`} className="tnum font-semibold text-forest underline underline-offset-2">
+            {reach.phone}
+          </a>
+        </p>
+      )}
+      {reach?.telegram && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (note.trim() && (await call(`/api/v1/lawyer/queue/${id}`, { action: "message", text: note.trim() }, "Sent to their Telegram"))) setNote("");
+          }}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <label htmlFor={`msg-${id}`} className="sr-only">
+            Message to their Telegram
+          </label>
+          <input id={`msg-${id}`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="They asked on Telegram: write to them" className="h-8 min-w-0 flex-1 rounded-lg border border-rule bg-paper px-2.5 text-[0.8125rem] outline-none focus:border-forest focus:ring-2 focus:ring-forest/20" />
+          <button type="submit" disabled={busy || !note.trim()} className={cn(small, "border border-forest text-forest hover:bg-forest-soft")}>
+            Send
+          </button>
+        </form>
+      )}
     <div className="flex flex-wrap items-center gap-2">
       <label htmlFor={`cnr-${id}`} className="sr-only">
         CNR you found
@@ -566,6 +606,7 @@ export function QueueActions({ id, mine, taken }: { id: number; mine: boolean; t
       <button type="button" disabled={busy} onClick={() => call(`/api/v1/lawyer/queue/${id}`, { action: "release" }, "Given back to the queue")} className={cn(small, "border border-rule text-ink hover:bg-ledger")}>
         Give back
       </button>
+    </div>
     </div>
   );
 }

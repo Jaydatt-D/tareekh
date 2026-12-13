@@ -67,7 +67,35 @@ export type Msg = {
   focus?: boolean;
   /** When it was said (the person's own words), for the "You said · 10:42" line. */
   at?: string;
+  /** A photo they sent: shown as the picture itself, not as words. */
+  image?: string;
 };
+
+/** The answer, then the rest: the first sentence is the point of the reply. */
+export function leadAndRest(text: string): { lead: string; rest: string } {
+  const m = /^(.+?[.?!।॥])(\s+)(\S[\s\S]*)$/u.exec(text.trim());
+  // A short first bit ("Done.") is not the point on its own: keep the reply whole.
+  return m && m[1].length >= 25 ? { lead: m[1], rest: m[3] } : { lead: text.trim(), rest: "" };
+}
+
+/** Dates, numbers to call, CNRs: what to take away, in bold. */
+const KEY = /(\b(?:[0-3]?\d)\s+[\p{L}\p{M}]+\.?(?:,?\s+\d{4})?|\b\d{4,}\b|\b[A-Z]{4}\d{12}\b)/gu;
+export function Highlight({ text }: { text: string }) {
+  const parts = text.split(KEY);
+  return (
+    <>
+      {parts.map((p, i) =>
+        i % 2 === 1 ? (
+          <strong key={i} className="font-semibold text-ink">
+            {p}
+          </strong>
+        ) : (
+          p
+        ),
+      )}
+    </>
+  );
+}
 
 /** Things under a reply come in one after another, 40ms apart. */
 const stagger = (i: number) => ({ transitionDelay: `${i * 40}ms` });
@@ -106,6 +134,19 @@ export function Message({
   if (msg.who === "you") {
     // A recording shows three dots until its words come back.
     const pending = msg.text === "…";
+    if (msg.image)
+      return (
+        <figure lang={msg.lang} className="enter ml-auto w-fit max-w-[min(85%,22rem)]">
+          <a href={msg.image} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-2xl rounded-br-md border border-rule bg-ledger focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none">
+            {/* A local photo (blob URL): next/image can't optimise it. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={msg.image} alt={msg.text} className="block max-h-[26rem] w-auto max-w-full object-contain" />
+          </a>
+          <figcaption className="label tnum mt-1.5 text-right text-ink2" suppressHydrationWarning>
+            {[ui(msg.lang).youSaid, msg.at && timeOf(msg.at, msg.lang)].filter(Boolean).join(" · ")}
+          </figcaption>
+        </figure>
+      );
     return (
       <p
         lang={msg.lang}
@@ -159,8 +200,13 @@ export function Message({
               msg.error && "text-verm",
             )}
           >
-            {msg.text}
+            {isLatest && !msg.error ? leadAndRest(msg.text).lead : <Highlight text={msg.text} />}
           </p>
+          {isLatest && !msg.error && leadAndRest(msg.text).rest && (
+            <p className="mt-3 max-w-[60ch] text-[1.0625rem] leading-relaxed text-ink/85 [overflow-wrap:anywhere]">
+              <Highlight text={leadAndRest(msg.text).rest} />
+            </p>
+          )}
           {msg.error?.requestId && <p className="tnum mt-1.5 text-xs text-muted-foreground">Ref {msg.error.requestId.slice(0, 8)}</p>}
           {/* The general-advice note: under the reply, small, as a footnote. */}
           {t?.footnote && (

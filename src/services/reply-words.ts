@@ -17,7 +17,7 @@ import type { Remembered } from "@/core/dialogue/memory";
  * the app asks ("send this to a volunteer?") or a set answer (a meaning, a
  * rule, the hearing-day list) is never swapped for the model's own reply.
  */
-export const NEW_FACT_KINDS: TurnKind[] = ["confirm", "choose", "answer", "not_found", "partial_cnr", "reminder_set", "reminders_stopped", "confirm_stop", "confirm_phone", "ask_phone", "assist_queued", "case_saved", "diary_confirm", "diary_saved", "no_case", "assist_offer", "meaning", "rule", "follow_up", "hearing_day", "ask_language", "fact", "keep_offer", "find_case_help"];
+export const NEW_FACT_KINDS: TurnKind[] = ["confirm", "choose", "answer", "not_found", "partial_cnr", "reminder_set", "reminders_stopped", "confirm_stop", "confirm_phone", "ask_phone", "assist_queued", "case_saved", "diary_confirm", "diary_saved", "no_case", "assist_offer", "meaning", "rule", "follow_up", "hearing_day", "ask_language", "fact", "keep_offer", "find_case_help", "lawyer_offer", "lawyer_phone", "lawyer_queued"];
 
 /**
  * Replies built from the case record. Their facts may come only from the
@@ -41,7 +41,7 @@ const NEVER_REWORDED: TurnKind[] = ["order_explained"];
 /** Model time allowed per turn, and the least worth starting call 2 with. */
 const TURN_BUDGET_MS = 8_000;
 const MIN_FOR_SPEAK_MS = 1_500;
-const LONGEST = 450;
+const LONGEST = 320;
 
 export type WordsContext = {
   lang: Lang;
@@ -59,7 +59,7 @@ export type WordsContext = {
 
 export type Words = { text: string; by: "model" | "template"; guardReasons?: string[] };
 
-/** At most 450 characters, cut after the last full sentence that fits. */
+/** At most 320 characters, cut after the last full sentence that fits. */
 export function capWords(text: string): string {
   const t = text.trim();
   if (t.length <= LONGEST) return t;

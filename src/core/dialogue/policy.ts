@@ -45,6 +45,9 @@ export type Decision =
   | { do: "subscribe"; cnr: string; phone: string; family?: boolean; confirmed?: boolean }
   | { do: "assist_offer" }
   | { do: "assist_create" }
+  /** A volunteer lawyer for them: queued now, or once a number to call is known. */
+  | { do: "lawyer_queue"; phone?: string }
+  | { do: "lawyer_bad_phone" }
   | { do: "repeat" }
   | { do: "history" }
   | { do: "no_case_yet" }
@@ -178,6 +181,18 @@ export function decide(session: Session, u: Understanding, text: string): Decisi
     if (u.intent === "update_case") return { do: "diary_draft", cnr: session.lastCnr };
   }
 
+  // "Shall I ask a volunteer lawyer to contact you?"
+  if (stage === "lawyer_offer") {
+    if (u.intent === "yes") return { do: "lawyer_queue" };
+    if (u.intent === "no") return { do: "say_no" };
+  }
+  // "Which number can the lawyer call?"
+  if (stage === "lawyer_phone") {
+    if (u.slots.phone) return { do: "lawyer_queue", phone: u.slots.phone };
+    if (u.intent === "no") return { do: "say_no" };
+    if (u.intent === "phone_number" || /\d{4}/.test(text)) return { do: "lawyer_bad_phone" };
+  }
+
   if (stage === "assist_offer") {
     if (u.intent === "yes") return { do: "assist_create" };
     if (u.intent === "no") return { do: "say_no" };
@@ -301,6 +316,9 @@ export function answersStage(stage: Session["stage"], d: Decision): boolean {
       return d.do === "stop_reminders" || d.do === "stop_kept";
     case "assist_offer":
       return d.do === "assist_create" || d.do === "say_no";
+    case "lawyer_offer":
+    case "lawyer_phone":
+      return d.do === "lawyer_queue" || d.do === "lawyer_bad_phone" || d.do === "say_no";
     case "diary_offer":
       return d.do === "diary_save" || d.do === "diary_dropped" || d.do === "diary_draft";
     case "diary_ask":

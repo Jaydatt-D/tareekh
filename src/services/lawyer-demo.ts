@@ -9,7 +9,9 @@ import crypto from "node:crypto";
 import type { CaseRecord, Lang, StageCode } from "@/core/domain/types";
 import { addDays, todayIst } from "@/core/speech/format";
 import { sampleCases } from "@/adapters/courts/sample-data";
+import { config } from "@/platform/config";
 import { store } from "@/platform/db";
+import { checkPassword, hashPassword } from "@/services/lawyer-service";
 import { assist } from "@/platform/repositories/assist";
 import { caseDiary } from "@/platform/repositories/case-diary";
 import { caseFile } from "@/platform/repositories/case-file";
@@ -66,7 +68,28 @@ function lastHeld(record: CaseRecord, today: string) {
 }
 
 /** Lays down the starting data once. Returns the lawyer's id. */
+/** The demo lawyer's sign-in for judges, when the sign-in page may show it. */
+export function demoLawyerLogin(): { enrolment: string; password: string } | undefined {
+  const password = config.demoLawyerPassword;
+  return config.showJudgeLogins && password ? { enrolment: DEMO_LAWYER.enrolment, password } : undefined;
+}
+
+/** DEMO_LAWYER_PASSWORD, when set, is the demo lawyer's password. */
+async function setDemoPassword(): Promise<void> {
+  const password = config.demoLawyerPassword;
+  if (!password) return;
+  const db = await store();
+  const r = await db.get<{ password_hash: string | null }>("SELECT password_hash FROM lawyers WHERE enrolment = ?", DEMO_LAWYER.enrolment);
+  if (r && !checkPassword(password, r.password_hash)) await db.run("UPDATE lawyers SET password_hash = ? WHERE enrolment = ?", hashPassword(password), DEMO_LAWYER.enrolment);
+}
+
 export async function ensureLawyerDemo(now: Date = new Date()): Promise<string> {
+  const id = await seedLawyerDemo(now);
+  await setDemoPassword();
+  return id;
+}
+
+async function seedLawyerDemo(now: Date): Promise<string> {
   const db = await store();
   const existing = await db.get<{ id: string }>("SELECT id FROM lawyers WHERE enrolment = ?", DEMO_LAWYER.enrolment);
   if (existing) return existing.id;
