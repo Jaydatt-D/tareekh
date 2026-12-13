@@ -22,7 +22,10 @@ import { links } from "@/platform/repositories/links";
 import { sessionHash, turns, type TurnProviders, type TurnTimings } from "@/platform/repositories/turns";
 import { enforce, LIMITS } from "@/platform/rate-limit";
 import type { CaseRecord, Channel, Lang, Session, Understanding } from "@/core/domain/types";
-import { answersStage, decide, type Decision } from "@/core/dialogue/policy";
+import { answersStage, decide, paperFresh, type Decision } from "@/core/dialogue/policy";
+import { PHOTO_WORDS } from "@/core/i18n/photo-words";
+import { WHY_WORDS } from "@/core/i18n/why-words";
+import { aboutCase, actsLine } from "@/core/grounding/case-about";
 import { draftProblem, type DiaryDraft } from "@/core/diary/overlay";
 import { asksSomething, datesIn, draftFromWords, resolveDate, soundsLikeUpdate, wantsToUpdate } from "@/core/diary/parse";
 import { ADD_WORDS } from "@/core/i18n/add-words";
@@ -56,7 +59,7 @@ import { phrases } from "@/core/i18n/phrases";
 import { CNR_WORDS } from "@/core/i18n/cnr-words";
 import { partiesAgree } from "@/core/resolve/parties-agree";
 import { ui } from "@/core/i18n/ui";
-import { isNo, mergeModelFirst, understandByRules } from "@/core/nlu/rules";
+import { asksWhy, isNo, mergeModelFirst, understandByRules } from "@/core/nlu/rules";
 import { recent, remember } from "@/core/dialogue/memory";
 import { wordsFor } from "@/services/reply-words";
 import { buildLedger } from "@/core/grounding/ledger";
@@ -120,6 +123,9 @@ export type TurnInput = {
 };
 
 export type TurnKind =
+  | "case_about"
+  | "photo_other"
+  | "paper_answer"
   | "greet"
   | "help"
   | "confirm"
@@ -409,6 +415,32 @@ function keepReadBack(k: Keep, lang: Lang): string {
 /** A date read off a photo is used only when both reads saw it, and it is still ahead. */
 function paperDate(paper: NoticeReading | null): string | undefined {
   return paper?.nextDate && /^\d{4}-\d{2}-\d{2}$/.test(paper.nextDate) && paper.check !== "single" && paper.check !== "disagreed" && paper.nextDate > todayIst() ? paper.nextDate : undefined;
+}
+
+/** Readable, with nothing of a court paper on it: no case number, no parties, no order, no court. */
+function notCourtPaper(r: NoticeReading): boolean {
+  return r.kind === "other" && !r.cnr?.trim() && !r.petitioner?.trim() && !r.respondent?.trim() && !r.orderText?.trim() && !r.court?.trim();
+}
+
+/**
+ * A paper for the case they have open (the same CNR, or no CNR and the same
+ * names) that gives a later date than the one known: the update is read back
+ * and they are asked, as when they say "update my case". Nothing is saved
+ * on a guess. The text to say, or null.
+ */
+async function paperUpdatesOpenCase(session: Session, r: NoticeReading): Promise<string | null> {
+  const nextDate = paperDate(r);
+  if (!session.lastCnr || !nextDate) return null;
+  const onPaper = normalizeCnr(r.cnr ?? "");
+  if (isValidCnr(onPaper) && onPaper !== session.lastCnr) return null;
+  const open = await myCase(session.id, session.lastCnr, { peek: true }).catch(() => null);
+  if (!open) return null;
+  if (onPaper !== session.lastCnr && partiesAgree(r, open.record) !== true) return null;
+  if (open.record.nextHearing?.date === nextDate) return null;
+  const d = { happenedOn: todayIst(), nextDate };
+  session.pendingDiary = d;
+  session.stage = "diary_offer";
+  return `${PHOTO_WORDS[session.lang].newDateOnPaper} ${DIARY[session.lang].confirm(diaryReadBack(d, session.lang))}`;
 }
 
 async function keepUnmatched(session: Session, channel: Channel, paper: NoticeReading | null, u: Understanding | null, said: string, told?: Keep): Promise<{ text: string; reminder?: Draft["reminder"]; card?: CaseCard } | null> {
@@ -853,6 +885,24 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
       });
     }
 
+    case "case_about": {
+      // What the case is, from the record (as the case page says it); why,
+      // in their own words when they wrote them, else where the reason is written.
+      const res = await lookup(decision.cnr);
+      if (!res) return say("no_case", p.noCaseYet, true);
+      const story = await caseStories.get(session.id, decision.cnr).catch(() => undefined);
+      const w = WHY_WORDS[session.lang];
+      const lines = aboutCase(res.record, session.lang, { own: Boolean(res.own) });
+      if (story?.trim()) lines.push(w.yourWords(story.trim().slice(0, 600)));
+      else if (decision.why) lines.push(w.notInRecord);
+      providers.compose = "templates";
+      return say("case_about", lines.join(" "), false, {
+        card: await cardFor(res),
+        followUps: followUps(session.lang),
+        groundedBy: "template",
+      });
+    }
+
     case "hearing_day": {
       const res = await lookup(decision.cnr);
       if (!res) return say("no_case", p.noCaseYet, true);
@@ -1022,6 +1072,28 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
     case "no_case_yet":
       return say("no_case", TALK[session.lang].noCase, true, { followUps: startChips(session.lang) });
 
+    case "explain_paper": {
+      const paper = paperFresh(session);
+      if (!paper?.orderText) return say("no_case", TALK[session.lang].noCase, true, { followUps: startChips(session.lang) });
+      return { ...(await explainPhotographedOrder(paper.orderText, session.lang, timings, providers)), orderText: paper.orderText };
+    }
+
+    case "paper_answer": {
+      // A question about the paper they sent, with no case open: the model
+      // answers from the paper (its facts are in the ledger it is given, and
+      // the Fact Guard checks the words); without it, the paper read back.
+      const paper = paperFresh(session);
+      // The case printed on it is one the court records know: what it is about, from the record.
+      const printed = paper?.cnr && isValidCnr(normalizeCnr(paper.cnr)) ? await caseService.peek(normalizeCnr(paper.cnr)).catch(() => null) : null;
+      if (printed && partiesAgree(paper!, printed) !== false && u.intent === "case_about") {
+        const lines = aboutCase(printed, session.lang);
+        if (asksWhy(text)) lines.push(WHY_WORDS[session.lang].notInRecord);
+        return say("case_about", lines.join(" "), session.stage === "confirm", { groundedBy: "template" });
+      }
+      const told = paper ? keepReadBack({ cnr: paper.cnr, petitioner: paper.petitioner, respondent: paper.respondent, court: paper.court, district: paper.district }, session.lang) : "";
+      return say("paper_answer", PHOTO_WORDS[session.lang].paperSays(told), true, { followUps: startChips(session.lang) });
+    }
+
     case "ask_language":
       // "Bhasha badal do" without saying which: ask. A bare "Tamil" next switches.
       session.stage = "idle";
@@ -1118,13 +1190,70 @@ async function execute(decision: Decision, session: Session, u: Understanding, t
   }
 }
 
-/** The open case's facts as spoken, for the model: the only case facts it may use. */
+/**
+ * What the model is given about their case when it answers a message the
+ * rules didn't know: the open case's record (as the ledger says it), what it
+ * is about and the law it is under, every hearing and order on record (the
+ * court's, and the updates they or their lawyer added), their own account of
+ * it, and the paper they just photographed. No case open: the cases they
+ * have looked up, so "my case" can be matched. These are the only case facts
+ * it may use, and the Fact Guard checks its words against them.
+ */
 async function openCaseFacts(session: Session): Promise<{ key: string; spoken: string }[] | undefined> {
-  if (!session.lastCnr) return undefined;
+  const paper = paperFacts(session);
+  if (!session.lastCnr) {
+    const saved = await caseFile.list(session.id, 5).catch(() => []);
+    const pl = phraseLang(session.lang);
+    const theirs = saved.length
+      ? [{ key: "their_saved_cases (none open now)", spoken: saved.map((c) => [c.title, c.court, c.nextDate ? `next date ${shortDate(c.nextDate, pl)}` : undefined].filter(Boolean).join(", ")).join("; ") }]
+      : [];
+    const all = [...theirs, ...paper];
+    return all.length ? all : undefined;
+  }
   // The saved copy: this runs twice a turn, and the reply itself already
   // looked the case up (and saved it) when it needed a fresh copy.
   const found = await myCase(session.id, session.lastCnr, { peek: true }).catch(() => null);
-  return found ? buildLedger(found.record, session.lang).facts.map((f) => ({ key: f.key, spoken: f.spoken })) : undefined;
+  const facts: { key: string; spoken: string }[] = found ? buildLedger(found.record, session.lang).facts.map((f) => ({ key: f.key, spoken: f.spoken })) : [];
+  if (found) {
+    const r = found.record;
+    const pl = phraseLang(session.lang);
+    facts.push({ key: "about", spoken: aboutCase(r, session.lang, { own: Boolean(found.own) }).join(" ") });
+    const acts = actsLine(r);
+    if (acts) facts.push({ key: "acts", spoken: acts });
+    if (r.status.disposed && r.status.nature) facts.push({ key: "decision", spoken: r.status.nature });
+    // Every hearing, newest first (the last 12): "what happened in October?"
+    const hearings = r.hearings.slice(-12).reverse().map((h) => {
+      const who = h.fromLawyer ? " (from their lawyer)" : h.by === "you" ? " (told by them)" : "";
+      return `${shortDate(h.date, pl)}: ${stageText(h.stage, pl).last}${h.business ? ` (${h.business.slice(0, 120)})` : ""}${h.note ? `; note: ${h.note.slice(0, 160)}` : ""}${who}`;
+    });
+    if (hearings.length) facts.push({ key: "hearing_history", spoken: hearings.join(" | ") });
+    // Earlier orders (the latest is in the ledger), newest first.
+    const orders = r.orders.slice(0, -1).slice(-6).reverse().map((o) => `${shortDate(o.date, pl)}${o.kind === "final" ? " (final)" : ""}${o.text ? `: ${o.text.slice(0, 300)}` : ""}`);
+    if (orders.length) facts.push({ key: "earlier_orders", spoken: orders.join(" | ") });
+    const story = await caseStories.get(session.id, session.lastCnr).catch(() => undefined);
+    if (story?.trim()) facts.push({ key: "their_own_words", spoken: story.trim().slice(0, 600) });
+  }
+  const all = [...facts, ...paper];
+  return all.length ? all : undefined;
+}
+
+/**
+ * The paper they photographed in the last few hours, as facts the model may
+ * use (and the Fact Guard allows): what it is, the names, court, CNR, the
+ * date on it, and an order's words.
+ */
+function paperFacts(session: Session): { key: string; spoken: string }[] {
+  const p = paperFresh(session);
+  if (!p) return [];
+  const pl = phraseLang(session.lang);
+  const out: { key: string; spoken: string }[] = [];
+  if (p.kind) out.push({ key: "paper_kind", spoken: `the photographed paper is a ${p.kind}` });
+  if (p.petitioner || p.respondent) out.push({ key: "paper_parties", spoken: [p.petitioner, p.respondent].filter(Boolean).join(" vs ") });
+  if (p.court || p.district) out.push({ key: "paper_court", spoken: [p.court, p.district].filter(Boolean).join(", ") });
+  if (p.cnr) out.push({ key: "paper_cnr", spoken: spokenCnr(normalizeCnr(p.cnr)) });
+  if (p.nextDate) out.push({ key: "paper_next_date", spoken: shortDate(p.nextDate, pl) });
+  if (p.orderText) out.push({ key: "paper_order_text", spoken: p.orderText.slice(0, 900) });
+  return out;
 }
 
 /**
@@ -1143,6 +1272,8 @@ export function rulesMatched(rules: Understanding, text: string, session: Sessio
   // Recognised, but the app has no answer of its own ("affidavit ka matlab"
   // with no meaning written for it): the model answers.
   const d = decide(structuredClone(session), rules, text).do;
+  // Asked with no case open, right after a photo: the paper may answer it, and the model reads the paper.
+  if (d === "no_case_yet" && paperFresh(session)) return false;
   return d !== "meaning_unknown" && !(d === "anything_else" && rules.intent !== "other");
 }
 const NEGATED = /\b(nahi|nahin|nahii|mat|don'?t|do not|not|never|no longer|na)\b|नहीं|नही|मत|না|இல்லை|வேண்டாம்|नको|వద్దు|ਨਹੀਂ|નથી|ಬೇಡ|വേണ്ട/i;
@@ -1238,6 +1369,7 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
     session.pendingCnr = undefined;
     session.candidates = undefined;
     session.history = [];
+    session.paper = undefined;
   };
   if (input.fresh) {
     forget();
@@ -1283,11 +1415,28 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
     const reading = got && "reading" in got ? got.reading : null;
     paperReading = reading;
     timings.understand = Date.now() - t0;
+    // Remembered for questions about it later, in chat or voice ("what should I do?").
+    if (reading?.legible && reading.check !== "disagreed") {
+      const keepText = (v?: string) => (v?.trim() ? v.trim() : undefined);
+      session.paper = {
+        at: new Date().toISOString(),
+        kind: reading.kind,
+        orderText: keepText(reading.orderText)?.slice(0, 4000),
+        cnr: keepText(reading.cnr),
+        petitioner: keepText(reading.petitioner),
+        respondent: keepText(reading.respondent),
+        court: keepText(reading.court),
+        district: keepText(reading.district),
+        nextDate: paperDate(reading),
+      };
+    }
     if (got && "limited" in got) draft = say("photo_unavailable", phrases(session.lang).photoLimit, true);
     else if (!reading) draft = say("photo_unavailable", llm.available("photo") ? phrases(session.lang).photoFailed : phrases(session.lang).photoKeyNotSet, true);
     else if (!reading.legible) draft = say("blurry", phrases(session.lang).blurry, true);
     // Two reads of the photo differ on a number or on what the order says: don't guess.
     else if (reading.check === "disagreed") draft = say("blurry", phrases(session.lang).photoUnsure, true);
+    // Readable, but nothing of a court paper on it (a selfie, a receipt): say so, don't search.
+    else if (notCourtPaper(reading)) draft = say("photo_other", PHOTO_WORDS[session.lang].notCourt, true, { followUps: startChips(session.lang) });
     else if (reading.kind === "order" && reading.orderText) {
       // A photographed order: explain it in the person's language. The paper's
       // language (often English) does not change the conversation language.
@@ -1295,8 +1444,12 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
       draft = { ...(await explainPhotographedOrder(reading.orderText, session.lang, timings, providers)), orderText: reading.orderText };
       // Read only once (the second read was late): ask them to check the numbers.
       if (reading.check === "single") draft = { ...draft, text: `${draft.text} ${phrases(session.lang).photoCheckNumbers}` };
-      const record = await caseOnPaper(reading);
-      if (record) {
+      // An order in the case they have open, with a new date: offer to note it, as "update my case" does.
+      const update = await paperUpdatesOpenCase(session, reading);
+      const record = update ? null : await caseOnPaper(reading);
+      if (update) {
+        draft = { ...draft, text: `${draft.text} ${update}`, expectsReply: true, followUps: yesNoChips(session.lang) };
+      } else if (record) {
         // One photo leads to the whole case: "yes" gives the next date.
         const c = confirmDraft(session, record).confirm!;
         session.confirmFromPhoto = true;
@@ -1317,7 +1470,10 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
         if (keep) {
           session.pendingKeep = { ...keep, nextDate: paperDate(paper), paper: true };
           session.stage = "keep_offer";
-          draft = { ...draft, text: `${draft.text} ${TALK[session.lang].keepOffer(keepReadBack(keep, session.lang))}`, expectsReply: true, followUps: yesNoChips(session.lang) };
+          draft = { ...draft, text: `${draft.text} ${PHOTO_WORDS[session.lang].keepOffer(keepReadBack(keep, session.lang))}`, expectsReply: true, followUps: yesNoChips(session.lang) };
+        } else {
+          // Explained, but nothing to find or keep the case by: say how to follow it.
+          draft = { ...draft, text: `${draft.text} ${PHOTO_WORDS[session.lang].orderNoCase}`, followUps: startChips(session.lang) };
         }
       }
     } else {
@@ -1326,11 +1482,14 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
       // the one already spoken (an English summons for a Hindi speaker).
       if (reading.lang && reading.lang !== "en" && !session.langPinned && session.turnCount <= 1) session.lang = reading.lang;
       text = [reading.petitioner, reading.respondent, reading.court, reading.district].filter(Boolean).join(" ");
+      // A notice for the case they have open, with a new date: offer to note it.
+      const update = await paperUpdatesOpenCase(session, reading);
+      if (update) draft = say("diary_confirm", update, true, { followUps: yesNoChips(session.lang) });
       // The CNR on the paper is used only if its court record has the paper's
       // names: one misread digit is someone else's real case.
       let cnrRead = reading.cnr ?? undefined;
       const onPaper = normalizeCnr(cnrRead ?? "");
-      if (isValidCnr(onPaper) && (reading.petitioner || reading.respondent)) {
+      if (!draft && isValidCnr(onPaper) && (reading.petitioner || reading.respondent)) {
         const record = (await caseService.get(onPaper).catch(() => null))?.record;
         if (record && partiesAgree(reading, record) === false) {
           const pl = phraseLang(session.lang);
@@ -1344,7 +1503,7 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
             session.pendingCnr = undefined;
             session.pendingKeep = { ...keep, nextDate: paperDate(paperReading), paper: true };
             session.stage = "keep_offer";
-            draft = say("keep_offer", TALK[session.lang].keepOffer(keepReadBack(keep, session.lang)), true, { followUps: yesNoChips(session.lang) });
+            draft = say("keep_offer", PHOTO_WORDS[session.lang].keepOffer(keepReadBack(keep, session.lang)), true, { followUps: yesNoChips(session.lang) });
           }
         }
       }
@@ -1474,22 +1633,22 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
     if (session.stage === "confirm" && session.pendingCnr && understanding.intent === "no") {
       session.rejected = [...(session.rejected ?? []).filter((c) => c !== session.pendingCnr), session.pendingCnr].slice(-10);
     }
-    const decision = decide(session, understanding, text);
+    let decision = decide(session, understanding, text);
+    // No case open, but they just sent a paper: answer from the paper.
+    // (Or a question the rules don't know, which the model answers from the paper.)
+    if (!photo && !session.lastCnr && paperFresh(session) && (decision.do === "no_case_yet" || (decision.do === "anything_else" && Boolean(drafted?.reply)))) decision = { do: "paper_answer" };
     if (decision.do !== "repeat" && !answersStage(session.stage, decision)) closeQuestion(session);
     draft = await execute(decision, session, understanding, text, timings, providers, input.channel);
-    // Not in the court records, but enough to know it again: keep it.
-    // The not-found flow goes on (a second miss still offers a volunteer).
-    if ((draft.kind === "not_found" || draft.kind === "assist_offer") && paperReading) {
-      const kept = await keepUnmatched(session, input.channel, paperReading, understanding, text);
-      if (kept) draft = { ...draft, text: draft.kind === "assist_offer" ? `${kept.text} ${phrases(session.lang).assistOffer}` : kept.text, reminder: kept.reminder, ...(kept.card ? { card: kept.card } : {}) };
-    } else if (draft.kind === "not_found" || draft.kind === "assist_offer") {
-      // Only said, never seen: read it back and ask before keeping it (a
-      // misheard name would be saved as their case).
-      const told = keepable(null, understanding, text);
+    // Not in the court records, but enough to know it again: read it back
+    // and ask before keeping it, whether it was said, typed or photographed
+    // (a misheard name or a misread letter would be saved as their case).
+    // A "no" goes on as the not-found flow (a second miss offers a volunteer).
+    if (draft.kind === "not_found" || draft.kind === "assist_offer") {
+      const told = paperReading ? keepable(paperReading, null, "") : keepable(null, understanding, text);
       if (told) {
-        session.pendingKeep = told;
+        session.pendingKeep = paperReading ? { ...told, nextDate: paperDate(paperReading), paper: true } : told;
         session.stage = "keep_offer";
-        draft = say("keep_offer", TALK[session.lang].keepOffer(keepReadBack(told, session.lang)), true, { followUps: yesNoChips(session.lang) });
+        draft = say("keep_offer", (paperReading ? PHOTO_WORDS : TALK)[session.lang].keepOffer(keepReadBack(told, session.lang)), true, { followUps: yesNoChips(session.lang) });
       }
     }
     // The reminder offer stands for one reply only: "yes" later means something else.

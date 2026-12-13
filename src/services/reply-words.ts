@@ -4,7 +4,7 @@
 // template is what is sent when the model is off, slow, or gets it wrong.
 
 import { llm } from "@/adapters";
-import { checkGeneral, checkReply } from "@/core/grounding/guard";
+import { checkGeneral, checkGeneralWithCase, checkPaper, checkReply } from "@/core/grounding/guard";
 import { guidanceIn } from "@/core/grounding/firewall";
 import { guidanceNote } from "@/core/i18n/guidance-note";
 import type { TurnKind, TurnResult } from "@/services/turn-service";
@@ -100,7 +100,16 @@ export async function wordsFor(draft: Pick<TurnResult, "kind" | "text">, ctx: Wo
   // Call 1's own words, when the app added nothing new.
   if (ctx.drafted?.reply && !NEW_FACT_KINDS.includes(draft.kind)) {
     const text = capWords(ctx.drafted.reply);
-    const check = GENERAL_KINDS.includes(draft.kind) ? checkGeneral(text, sources) : checkReply(text, sources);
+    // A case open (or a paper just read): a general answer may not bring numbers the case doesn't have.
+    const caseOpen = (ctx.facts ?? []).some((f) => f.key === "cnr" || f.key.startsWith("paper_"));
+    const check =
+      draft.kind === "paper_answer"
+        ? checkPaper(text, sources)
+        : GENERAL_KINDS.includes(draft.kind)
+          ? caseOpen
+            ? checkGeneralWithCase(text, [...sources, ctx.message])
+            : checkGeneral(text, sources)
+          : checkReply(text, sources);
     if (check.ok) return { text: withNote(text, ctx.drafted.guidance, ctx.lang), by: "model" };
     fix = check.reasons;
   }

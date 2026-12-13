@@ -188,6 +188,33 @@ export function checkReply(text: string, sources: string[]): GuardResult {
  * pass for a fact of their own case is not: a date or weekday, a long number
  * (a CNR, a phone number), a named judge or lawyer, a prediction.
  */
+/**
+ * A question about a photographed paper: as general (the law around it may
+ * be explained), but every number, however short (₹500, 30 days), must be on
+ * the paper or in the chat: an amount or a period is a fact of their paper.
+ */
+export function checkPaper(text: string, sources: string[]): GuardResult {
+  const general = checkGeneral(text, sources);
+  const allowed = new Set<string>(["15100", ...numbersIn(sources.join(" "))]);
+  const extra = numbersIn(text).filter((n) => !allowed.has(n)).map((n) => `number ${n} is not on the paper or in the chat`);
+  const reasons = [...new Set([...general.reasons, ...extra])];
+  return { ok: reasons.length === 0, reasons };
+}
+
+/**
+ * A general answer while a case is open: as general, but a number of two or
+ * more digits ("6 hearings", "₹2000", "30 days") must be in the case facts,
+ * the chat or their message, since it could pass for a fact of their case.
+ * One digit ("2 years") may still be general law.
+ */
+export function checkGeneralWithCase(text: string, sources: string[]): GuardResult {
+  const general = checkGeneral(text, sources);
+  const allowed = new Set<string>(["15100", ...numbersIn(sources.join(" "))]);
+  const extra = numbersIn(text).filter((n) => n.length >= 2 && !allowed.has(n)).map((n) => `number ${n} is not in the case record or the chat`);
+  const reasons = [...new Set([...general.reasons, ...extra])];
+  return { ok: reasons.length === 0, reasons };
+}
+
 export function checkGeneral(text: string, sources: string[]): GuardResult {
   const reasons: string[] = [];
   const said = sources.join(" ");

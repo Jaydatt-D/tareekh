@@ -15,7 +15,7 @@ import { turns } from "@/platform/repositories/turns";
 import { sessions } from "@/platform/repositories/sessions";
 import { phrases } from "@/core/i18n/phrases";
 import { POST as webhook } from "@/app/api/telegram/route";
-import { audioIdFor, speech } from "@/adapters";
+import { audioIdFor, llm, speech } from "@/adapters";
 import { audioStore } from "@/platform/repositories/audio";
 import { people } from "@/platform/repositories/people";
 import { outboxService } from "@/services/outbox-service";
@@ -502,3 +502,52 @@ describe("linking from the bot", () => {
   });
 });
 
+
+describe("Telegram photos", () => {
+  const ORDER = "Time allowed for W.S. subject to cost of Rs. 500/- to be paid to the plaintiff.";
+  const photoMsg = (caption?: string, chatId = 42) => ({
+    message: { message_id: 1, chat: { id: chatId, type: "private" }, from: { id: chatId, language_code: "en" }, photo: [{ file_id: "small", width: 90, height: 90 }, { file_id: "big", width: 1280, height: 960 }], ...(caption ? { caption } : {}) },
+  });
+  const reads = (paper: object) => {
+    vi.spyOn(llm, "available").mockReturnValue(true);
+    vi.spyOn(llm, "explain").mockResolvedValue(null);
+    vi.spyOn(llm, "speak").mockResolvedValue(null);
+    vi.spyOn(llm, "readNotice").mockResolvedValue({ legible: true, lang: "en", check: "agreed", ...paper } as never);
+  };
+
+  it("reads the largest size of the photo and explains the order", async () => {
+    reads({ kind: "order", orderText: ORDER });
+    await send(photoMsg());
+    expect(calls.find((c) => c.method === "getFile")?.body.file_id).toBe("big");
+    expect(sent()).toHaveLength(1);
+    expect((await turns.list({ limit: 1 }))[0]).toMatchObject({ replyKind: "order_explained" });
+  });
+
+  it("a question sent with the photo is answered after it, from the paper", async () => {
+    reads({ kind: "order", orderText: ORDER });
+    const converse = vi.spyOn(llm, "converse").mockResolvedValue({ intent: "other", slots: {}, lang: "en", confidence: 0.9, by: "llm", reply: "The order says Rs. 500 is to be paid to the plaintiff.", guidance: false } as never);
+    await send(photoMsg("how much do I have to pay?"));
+    expect(converse).toHaveBeenCalled();
+    expect(sent()).toHaveLength(2);
+    expect(String(sent()[1].body.text)).toContain("500");
+  });
+
+  it("'explain this' sent with an order is not answered twice", async () => {
+    reads({ kind: "order", orderText: ORDER });
+    await send(photoMsg("explain my order"));
+    expect(sent()).toHaveLength(1);
+  });
+
+  it("a caption with no question waits on the yes / no the photo asked", async () => {
+    reads({ kind: "notice", petitioner: "Zoya Fernandes", respondent: "Iqbal Qureshi", court: "Civil Court, Gaya", nextDate: new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10) });
+    await send(photoMsg("my notice"));
+    expect(sent()).toHaveLength(1);
+  });
+
+  it("a picture that isn't a court paper says so", async () => {
+    reads({ kind: "other" });
+    await send(photoMsg("what is this"));
+    expect(sent()).toHaveLength(1);
+    expect((await turns.list({ limit: 1 }))[0]).toMatchObject({ replyKind: "photo_other" });
+  });
+});
