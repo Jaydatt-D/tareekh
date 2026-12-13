@@ -46,18 +46,33 @@ test("a client chooses a lawyer, the lawyer sends an update, the client accepts 
   await expect(page.getByText("“Written statement filed today.”")).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Accept" }).click();
   // It stays on the lawyer tab as added, not gone.
-  await expect(page.getByText("Added to your case")).toBeVisible();
+  await expect(page.getByText("Added to your case").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Accept" })).toHaveCount(0);
   // On the case's main page, under Your lawyer.
   await page.getByRole("tab", { name: /case file/i }).click();
-  await expect(page.getByText("“Written statement filed today.”").first()).toBeVisible();
-  // In Hearings, marked as from the lawyer.
-  await page.getByRole("tab", { name: /hearings/i }).click();
-  await expect(page.getByText("From your lawyer").first()).toBeVisible();
+  await expect(page.getByText("“Written statement filed today.”").filter({ visible: true }).first()).toBeVisible();
+  // In the timeline, marked as from the lawyer.
+  await page.getByRole("tab", { name: /timeline/i }).click();
+  await expect(page.getByText("From your lawyer").filter({ visible: true }).first()).toBeVisible();
   await page.getByRole("tab", { name: /update my case/i }).click();
   await expect(page.getByText("“Written statement filed today.”")).toBeVisible();
 
   // The lawyer sees it accepted, without a reload.
   await expect(lawyer.getByText("Your update, accepted").first()).toBeVisible({ timeout: 15_000 });
+
+  // The lawyer sends a note, a reminder, and the same reminder again: each one reaches the client.
+  await page.getByRole("tab", { name: /your lawyer/i }).click();
+  await lawyer.getByRole("radio", { name: "note" }).click();
+  await lawyer.getByLabel("Message").fill("Bring your Aadhaar card.");
+  await lawyer.getByRole("button", { name: "Save note" }).click();
+  await expect(lawyer.getByText("Note saved").first()).toBeVisible();
+  await expect(page.getByText("Bring your Aadhaar card.").filter({ visible: true })).toHaveCount(1, { timeout: 15_000 });
+  await lawyer.getByRole("radio", { name: "reminder" }).click();
+  await lawyer.getByLabel("Message").fill("Hearing tomorrow at 10.");
+  await lawyer.getByRole("button", { name: "Save reminder" }).click();
+  await expect(page.getByText("Hearing tomorrow at 10.").filter({ visible: true })).toHaveCount(1, { timeout: 15_000 });
+  await expect(lawyer.getByRole("button", { name: "Save reminder" })).toBeEnabled({ timeout: 5_000 });
+  await lawyer.getByRole("button", { name: "Save reminder" }).click();
+  await expect(page.getByText("Hearing tomorrow at 10.").filter({ visible: true })).toHaveCount(2, { timeout: 15_000 });
   await lawyer.close();
 });

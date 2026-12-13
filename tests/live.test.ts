@@ -73,3 +73,34 @@ describe("an accepted update is visible", () => {
     expect(day.from).toBe("From your lawyer");
   });
 });
+
+describe("a case they added themselves (PAPER-…)", () => {
+  it("can have a lawyer: code, update, notes and reminders all reach it", async () => {
+    const { caseService } = await import("@/services/case-service");
+    const { myCases } = await import("@/platform/repositories/my-cases");
+    const { owner, cookie } = await signedIn("live-paper");
+    const base = (await caseService.get(CNR)).record;
+    const PAPER = "PAPER-ABCDEF0123";
+    await myCases.put(owner, { ...base, cnr: PAPER }, "paper");
+    const pctx = { params: Promise.resolve({ cnr: PAPER }) };
+    const call = (body?: object) =>
+      lawyerRoute[body ? "POST" : "GET"](
+        new Request(`http://localhost/api/v1/cases/${PAPER}/lawyer?lang=en`, body ? { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify(body) } : { headers: { cookie } }),
+        pctx,
+      );
+    expect((await call()).status).toBe(200);
+    const share = await call({ action: "share" });
+    expect(share.status).toBe(200);
+    const { code } = await share.json();
+
+    const l = await lawyerAccounts.create({ name: "Adv. Paper", enrolment: `P/${crypto.randomInt(1e6)}/2020` });
+    const link = await lawyerSide.addClient(l.id, code);
+    const seen = await lawyerSide.client(l.id, link.id);
+    expect(seen.link.title).toBe(`${base.petitioners[0].name} vs ${base.respondents[0].name}`);
+    await lawyerSide.message(l.id, link.id, { kind: "note", text: "Bring your Aadhaar card." });
+    await lawyerSide.message(l.id, link.id, { kind: "reminder", text: "Hearing tomorrow." });
+    await lawyerSide.message(l.id, link.id, { kind: "reminder", text: "Hearing tomorrow." });
+    const view = await (await call()).json();
+    expect(view.messages.map((m: { text: string }) => m.text).sort()).toEqual(["Bring your Aadhaar card.", "Hearing tomorrow.", "Hearing tomorrow."]);
+  });
+});
