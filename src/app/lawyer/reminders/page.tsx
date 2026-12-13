@@ -19,7 +19,6 @@ const shortTitle = (t: string) =>
     .split(/\s+vs?\.?\s+/i)
     .map((p) => p.trim().split(/\s+/).at(-1) ?? p)
     .join(" v. ");
-const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 export default async function LawyerReminders({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const lawyer = await currentLawyer();
@@ -32,10 +31,10 @@ export default async function LawyerReminders({ searchParams }: { searchParams: 
   const clients = cases
     .filter((c) => !c.disposed)
     .map((c) => ({ id: c.id, label: `${c.clientName} · ${shortTitle(c.title)}`, nextDate: c.nextDate, lang: c.lang }));
-  const upcoming = sent.filter((m) => m.sendOn >= today);
-  const past = sent.filter((m) => m.sendOn < today || (m.sendOn === today && m.seenAt));
+  // Pending: still to be shown, on a later day. Sent: on the client's page already (today or before).
+  const upcoming = sent.filter((m) => m.sendOn > today);
+  const past = sent.filter((m) => m.sendOn <= today);
   const rows = (show === "upcoming" ? upcoming : show === "sent" ? past : sent).slice().sort((a, b) => (show === "upcoming" ? a.sendOn.localeCompare(b.sendOn) : b.sendOn.localeCompare(a.sendOn)));
-  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   const seen = past.filter((m) => m.seenAt).length;
   // "Read my reminders", for the page mic: the next few coming up.
   const coming = upcoming.slice().sort((a, b) => a.sendOn.localeCompare(b.sendOn)).slice(0, 5);
@@ -57,40 +56,46 @@ export default async function LawyerReminders({ searchParams }: { searchParams: 
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
-          <section aria-labelledby="week-h" className="rounded-2xl border border-rule bg-sheet p-5">
-            <div className="mb-4 flex items-baseline justify-between gap-3">
-              <h2 id="week-h" className="text-[0.9375rem] font-semibold">
-                This week{" "}
-                <span className="tnum ml-1 font-mono text-[0.625rem] font-normal tracking-[0.05em] text-ink2 uppercase">
-                  {f(week[0]!, { day: "numeric" })} – {f(week[6]!, { day: "numeric", month: "short" })}
-                </span>
-              </h2>
-              <p className="font-mono text-[0.625rem] tracking-[0.05em] text-ink2 uppercase">
-                {upcoming.filter((m) => m.sendOn <= week[6]).length} to show · {seen} seen so far
-              </p>
-            </div>
-            <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-              {week.map((day, i) => {
-                const items = upcoming.filter((m) => m.sendOn === day);
-                return (
-                  <li key={day} className={cn("enter min-h-28 rounded-xl p-2.5", i === 0 ? "bg-ink text-paper" : items.length ? "border border-rule bg-paper" : "border border-dashed border-rule")} style={{ animationDelay: `${i * 40}ms` }}>
-                    <p className={cn("font-mono text-[0.625rem] tracking-[0.05em] uppercase", i === 0 ? "text-paper/70" : "text-ink2")}>{i === 0 ? "Today" : f(day, { weekday: "short" })}</p>
-                    <p className="display tnum text-[1.5rem] leading-tight">{f(day, { day: "numeric" })}</p>
-                    <ul className="stagger mt-1.5 space-y-1">
-                      {items.slice(0, 3).map((m) => (
-                        <li key={m.id} className="arrive">
-                          <Link href={`/lawyer/cases/${m.linkId}`} className={cn("block truncate rounded-md px-1.5 py-0.5 text-[0.6875rem] font-semibold", m.kind === "reminder" ? "bg-marigold text-on-marigold" : "bg-forest-soft text-forest")}>
-                            {m.clientName.split(" ")[0]}
+          <div className="grid gap-4 md:grid-cols-2">
+            {[
+              { id: "pending", title: "Pending", hint: "Shown on their page on a later day", items: upcoming.slice().sort((x, y) => x.sendOn.localeCompare(y.sendOn)), href: "/lawyer/reminders" },
+              { id: "sent", title: "Sent", hint: `${seen} of ${past.length} seen`, items: past.slice().sort((x, y) => y.sendOn.localeCompare(x.sendOn)), href: "/lawyer/reminders?show=sent" },
+            ].map((p) => (
+              <section key={p.id} aria-labelledby={`${p.id}-h`} className="enter rounded-2xl border border-rule bg-sheet p-5">
+                <div className="mb-3 flex items-baseline justify-between gap-3">
+                  <h2 id={`${p.id}-h`} className="text-[0.9375rem] font-semibold">
+                    {p.title} <span className="tnum ml-1 font-mono text-[0.75rem] font-normal text-ink2">{p.items.length}</span>
+                  </h2>
+                  <p className="font-mono text-[0.625rem] tracking-[0.05em] text-ink2 uppercase">{p.hint}</p>
+                </div>
+                {p.items.length === 0 ? (
+                  <p className="text-sm text-ink2">{p.id === "pending" ? "Nothing waiting to be shown." : "Nothing sent yet."}</p>
+                ) : (
+                  <ul className="divide-y divide-rule">
+                    {p.items.slice(0, 5).map((m) => (
+                      <li key={m.id} className="flex items-start justify-between gap-3 py-2.5">
+                        <div className="min-w-0">
+                          <Link href={`/lawyer/cases/${m.linkId}`} className="text-[0.875rem] font-semibold underline-offset-4 hover:underline">
+                            {m.clientName}
                           </Link>
-                        </li>
-                      ))}
-                      {items.length > 3 && <li className="px-1.5 text-[0.6875rem] text-ink2">+{items.length - 3} more</li>}
-                    </ul>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
+                          <p className="truncate text-[0.8125rem] text-ink2">{m.text}</p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="tnum font-mono text-[0.625rem] tracking-[0.05em] text-ink2 uppercase">{f(m.sendOn, { day: "numeric", month: "short" })}</p>
+                          {p.id === "sent" && (m.seenAt ? <Tag tone="soft"><Check className="size-3" aria-hidden /> Seen</Tag> : <Tag tone="marigold" dot>Not yet</Tag>)}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {p.items.length > 5 && (
+                  <Link href={p.href} className="mt-2 inline-block text-[0.8125rem] font-medium text-forest hover:underline">
+                    See all {p.items.length}
+                  </Link>
+                )}
+              </section>
+            ))}
+          </div>
 
           <section aria-labelledby="list-h">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -100,7 +105,7 @@ export default async function LawyerReminders({ searchParams }: { searchParams: 
               <Seg
                 label="Show"
                 items={[
-                  { href: "/lawyer/reminders", label: "Upcoming", active: show === "upcoming", count: upcoming.length },
+                  { href: "/lawyer/reminders", label: "Pending", active: show === "upcoming", count: upcoming.length },
                   { href: "/lawyer/reminders?show=sent", label: "Sent", active: show === "sent", count: past.length },
                   { href: "/lawyer/reminders?show=all", label: "All", active: show === "all", count: sent.length },
                 ]}

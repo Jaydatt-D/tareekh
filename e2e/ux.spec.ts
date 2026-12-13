@@ -200,6 +200,16 @@ test("a lawyer can send a reminder again the same day, as often as needed", asyn
     await box.getByRole("button", { name: /Save reminder|Saved/ }).click();
     expect((await sent).ok()).toBe(true);
   }
+  // Emptied: still pressable, and it says what is missing.
+  await box.locator("textarea").fill("");
+  await box.getByRole("button", { name: "Save reminder" }).click();
+  await expect(box.getByRole("alert")).toHaveText("Write the message first.");
+  // The reminders page: two lists, pending and sent.
+  await lawyer.goto("/lawyer/reminders");
+  await expect(lawyer.getByRole("heading", { name: /^Pending/ })).toBeVisible();
+  await expect(lawyer.getByRole("heading", { name: /^Sent/ })).toBeVisible();
+  await expect(lawyer.getByRole("region", { name: /^Sent/ })).toContainText("Bring your Aadhaar card.");
+  await lawyer.goBack();
   // An update waiting for the client: "Remind" pressed again straight away.
   const linkId = /\/lawyer\/cases\/(\d+)/.exec(lawyer.url())![1];
   const proposed = await lawyer.request.post(`/api/v1/lawyer/clients/${linkId}`, { data: { action: "propose", happenedOn: new Date().toISOString().slice(0, 10), stage: "arguments" } });

@@ -50,7 +50,7 @@ const INVITE_HOURS = 48;
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const SHARE_MINUTES = 30;
 /** Reminders and notes a lawyer may send in a day, across all clients. */
-export const MESSAGES_PER_DAY = 40;
+export const MESSAGES_PER_DAY = 200;
 /** A note or reminder to a client: long enough for a list of documents to bring. */
 export const MESSAGE_MAX = 1000;
 
