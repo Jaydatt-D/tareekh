@@ -159,10 +159,10 @@ export type Session = {
   /** A case the court records don't have, as the person described it, read back and waiting for a yes before it is kept. */
   /** nextDate: read off a photographed paper by both reads, still ahead. */
   /** paper: read off a photographed paper, not told. */
-  pendingKeep?: { cnr?: string; petitioner?: string; respondent?: string; court?: string; district?: string; nextDate?: string; paper?: boolean };
+  pendingKeep?: { cnr?: string; petitioner?: string; respondent?: string; court?: string; district?: string; nextDate?: string; paper?: boolean; story?: string };
   /** A case being added as told (no eCourts lookup): what is known, and what was asked last. */
-  adding?: { cnr?: string; petitioner?: string; respondent?: string; court?: string; nextDate?: string; skipped?: ("parties" | "court" | "date")[] };
-  addingAsk?: "parties" | "respondent" | "court" | "date";
+  adding?: { cnr?: string; petitioner?: string; respondent?: string; court?: string; nextDate?: string; story?: string; skipped?: ("parties" | "court" | "date" | "story")[] };
+  addingAsk?: "parties" | "respondent" | "court" | "date" | "story";
   /** They asked to look in eCourts ("check on eCourts"): the court record, not their own copy. */
   askedCourt?: boolean;
   /** The last few messages, for the model to follow the conversation (core/dialogue/memory.ts). */

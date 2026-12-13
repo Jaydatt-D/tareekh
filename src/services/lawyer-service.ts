@@ -299,6 +299,38 @@ export const clientSide = {
     return { ...req, status: accept ? "accepted" : "declined", decidedAt: now };
   },
 
+  /**
+   * "Has my lawyer sent anything?" across all their cases (the ones in their
+   * case file, and any they gave a lawyer a code for): whether any has a
+   * lawyer, updates waiting for a yes, and the last two weeks' reminders and
+   * notes. A lawyer follows the case, so this is by case. Only read: nothing
+   * is marked seen.
+   */
+  async news(ownerId: string): Promise<{ hasLawyer: boolean; pending: UpdateRequest[]; messages: LawyerMessage[] }> {
+    const db = await store();
+    const today = todayIst();
+    const since = new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10);
+    const theirs = "(c.owner_id = ? OR c.cnr IN (SELECT cnr FROM case_file WHERE owner_id = ?))";
+    const linked = await db.get<{ n: number | string }>(`SELECT COUNT(*) AS n FROM lawyer_clients c WHERE ${theirs} AND c.status = 'active'`, ownerId, ownerId);
+    const requests = await db.all<RequestRow>(
+      `SELECT r.*, l.name AS lawyer_name FROM case_update_requests r JOIN lawyers l ON l.id = r.lawyer_id
+       JOIN lawyer_clients c ON c.id = r.link_id AND c.status = 'active'
+       WHERE ${theirs} AND r.status = 'pending' ORDER BY r.id DESC LIMIT 10`,
+      ownerId,
+      ownerId,
+    );
+    const rows = await db.all<MessageRow>(
+      `SELECT m.*, l.name AS lawyer_name FROM lawyer_messages m JOIN lawyers l ON l.id = m.lawyer_id
+       JOIN lawyer_clients c ON c.id = m.link_id AND c.status = 'active'
+       WHERE ${theirs} AND m.send_on <= ? AND m.send_on >= ? ORDER BY m.send_on DESC, m.id DESC LIMIT 5`,
+      ownerId,
+      ownerId,
+      today,
+      since,
+    );
+    return { hasLawyer: num(linked?.n) > 0, pending: requests.map((r) => toRequest(r)).filter((r) => r.status === "pending"), messages: rows.map(toMessage) };
+  },
+
   /** Reminders and notes from the case's lawyers that are due, newest first; marks them seen. */
   async messages(cnr: string): Promise<LawyerMessage[]> {
     const db = await store();

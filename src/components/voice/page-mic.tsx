@@ -146,6 +146,14 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
       setPending(null);
       let text = reply.say;
       let url = reply.url;
+      // Handed to the chat: say what was found here first, then the chat takes the words.
+      if (reply.do?.id === "ask_chat" && reply.do.text) {
+        setPhase("idle");
+        await say(text, url);
+        setOpen(false);
+        router.push(`/?ask=${encodeURIComponent(reply.do.text)}&lang=${reply.lang}`);
+        return;
+      }
       if (reply.do) {
         const out = await run(reply.do, actions);
         if (out !== undefined) {
@@ -156,7 +164,7 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
       setPhase("idle");
       await say(text, url);
     },
-    [actionsNow, lang, path, pending, run, say, w.notUnderstood],
+    [actionsNow, lang, path, pending, router, run, say, w.notUnderstood],
   );
 
   const listen = useCallback(

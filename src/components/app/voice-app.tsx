@@ -110,6 +110,8 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
   const [listedFrom, setListedFrom] = useState("");
   // A case page's "new question": the case to open once the screen is ready.
   const [askCase, setAskCase] = useState<string | null>(null);
+  // ?ask= (the page mic handing over a request it can't do on its page): sent as if typed.
+  const [askText, setAskText] = useState<string | null>(null);
   const [askChat, setAskChat] = useState<string | null>(null);
   const langButtonWrap = useRef<HTMLSpanElement>(null);
   const closeLang = useCallback(() => {
@@ -225,6 +227,12 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
       url.searchParams.delete("case");
       window.history.replaceState(null, "", url.pathname + url.search + url.hash);
       if (isCourtCnr(caseParam)) setAskCase(caseParam);
+    }
+    const askParam = url.searchParams.get("ask");
+    if (askParam !== null) {
+      url.searchParams.delete("ask");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      if (askParam.trim()) setAskText(askParam.trim().slice(0, 300));
     }
     // ?chat= (the sidebar's list, from another page): that chat, reopened.
     const chatParam = url.searchParams.get("chat");
@@ -641,6 +649,15 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
     usedVoice.current = false;
     void send({ action: "open_case", cnr: askCase, source: "typed" }, title ?? askCase);
   }, [askCase, openChat, send]);
+
+  // A request handed over by the page mic: a new chat, and the words sent as said.
+  useEffect(() => {
+    if (!askText) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAskText(null);
+    usedVoice.current = true;
+    void send({ text: askText, source: "typed" }, askText);
+  }, [askText, send]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect

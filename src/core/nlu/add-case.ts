@@ -37,3 +37,32 @@ const CANCEL = /\b(cancel|stop|forget\s+it|leave\s+it|rehne\s+do|rahne\s+do|mat\
 export function saysCancel(text: string): boolean {
   return CANCEL.test(text);
 }
+
+const CASE_WORD = /\b(?:case|mukadma|mukadama|matter)\b|केस|मुक़?दमा/iu;
+
+/**
+ * Both sides named inside a request ("can you add a case of Murugan vs Selvi
+ * to my cases", "naya case jodo Murugan banam Selvi"): the words around the
+ * names taken off, so the names alone are read.
+ */
+export function namesInRequest(text: string, read: (s: string) => { petitioner: string; respondent: string; court?: string } | null): ReturnType<typeof read> {
+  // "banam", "viruddh" typed in Latin letters: versus.
+  text = text.replace(/\b(?:banam|banaam|viruddh|virudh)\b/giu, "vs");
+  const at = text.search(CASE_WORD);
+  const after = at >= 0 ? text.slice(at).replace(CASE_WORD, "") : text;
+  const core = (s: string) =>
+    s
+      .replace(/^\s*(?:of|for|named|called|between|ka|ki|ke|:|-)\s+/iu, "")
+      .replace(/^\s*(?:add|jodo|jod\s+do|jodiye|daalo|dalo|banao|add\s+karo|जोड़ो|जोड़\s+दो|डालो)\s+/iu, "")
+      .replace(/\s+(?:to|in|into|on)\s+(?:my\s+)?(?:cases|case\s+list|list)\b.*$/iu, "")
+      .replace(/\s+(?:as\s+(?:a\s+)?(?:new\s+)?case|please|pls|plz|for\s+me|jodo|jod\s+do|add\s+karo|daalo|जोड़ो|जोड़\s+दो)\b.*$/iu, "")
+      .replace(/[.?!।]+$/u, "")
+      .trim();
+  const before = at >= 0 ? text.slice(0, at).replace(/^.*?\b(?:add|jodo|register)\b\s*/iu, "").replace(/\s+(?:as\s+(?:a\s+)?(?:new\s+)?|ka\s+|ki\s+|का\s+|की\s+)?(?:a\s+)?(?:new\s+|naya\s+|नया\s+)?$/iu, "") : "";
+  // The names alone first; the whole sentence only when they can't be cut out.
+  for (const s of [core(after), core(before), text]) {
+    const hit = s ? read(s) : null;
+    if (hit) return hit;
+  }
+  return null;
+}

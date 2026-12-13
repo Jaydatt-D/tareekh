@@ -444,6 +444,20 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       CREATE INDEX IF NOT EXISTS user_telegram_chat ON user_telegram (chat_id);
     `,
   },
+  {
+    version: 15,
+    name: "what happened, in the person's own words",
+    // One note per person and case, shown on their case page. Additive only.
+    sql: `
+      CREATE TABLE IF NOT EXISTS case_stories (
+        owner_id TEXT NOT NULL,
+        cnr TEXT NOT NULL,
+        text TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (owner_id, cnr)
+      );
+    `,
+  },
 ];
 
 /** SQLite DDL → Postgres DDL. The rest of the schema is portable as written. */
@@ -745,7 +759,7 @@ export function store(): Promise<Store> {
   return g.__tareekhStore;
 }
 
-export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings", "people", "session_links", "link_codes", "case_file", "usage_daily", "case_diary", "my_cases", "lawyers", "lawyer_sessions", "lawyer_invites", "lawyer_share_codes", "lawyer_clients", "case_update_requests", "lawyer_messages", "provider_switches", "users", "user_sessions", "user_telegram"];
+export const TABLES = ["sessions", "cases", "case_snapshots", "case_events", "subscriptions", "outbox", "turns", "assist_requests", "audio_cache", "leases", "photo_readings", "people", "session_links", "link_codes", "case_file", "usage_daily", "case_diary", "my_cases", "lawyers", "lawyer_sessions", "lawyer_invites", "lawyer_share_codes", "lawyer_clients", "case_update_requests", "lawyer_messages", "provider_switches", "users", "user_sessions", "user_telegram", "case_stories"];
 const gt = globalThis as unknown as { __tareekhTestPg?: Promise<Store> };
 
 /**
