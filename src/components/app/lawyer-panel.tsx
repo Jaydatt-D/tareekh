@@ -153,7 +153,7 @@ export function LawyerPanel({ lang, view, post, onAccepted }: { lang: Lang; view
                 </span>
                 <button
                   type="button"
-                  onClick={() => void speak({ text: m.text, bcp47: LANGS[lang].bcp47 })}
+                  onClick={() => void speak({ text: m.text, bcp47: LANGS[lang].bcp47, lang })}
                   className="press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:bg-ink/5 hover:text-ink"
                 >
                   <Volume2 className="size-4" aria-hidden /> {ui(lang).listen}

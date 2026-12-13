@@ -374,7 +374,7 @@ export type ReminderClient = { id: number; label: string; nextDate?: string; lan
 /** Frame L05 "Preview the voice note": reads the message aloud the way their case page does, in their language. */
 function previewVoice(text: string, lang?: string) {
   const code = lang && isLang(lang) ? lang : "en";
-  void speak({ text, bcp47: LANGS[code].bcp47 });
+  void speak({ text, bcp47: LANGS[code].bcp47, lang: code });
 }
 
 /** A reminder or note for a client's case page (frames L03 and L05). */
