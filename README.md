@@ -54,10 +54,6 @@ Sign in first with any ID and your name (*ramesh.patna*, *Ramesh*); a new ID mak
 
 <img alt="The six layers of the codebase: screens, API routes, services, core logic, ports and adapters, and platform" src="docs/img/architecture/layers-light.png">
 
-**Resilience ladders: who answers when.** For each job the registry tries the first rung that has a key and is healthy, and moves right when a rung is missing, fails or is too slow. The dashed rung at the end always works, with no key.
-
-<img alt="Provider ladders for speech to text, voices, language models, court records and reminders, each ending in a free fallback" src="docs/img/architecture/ladders-light.png">
-
 **One conversation turn, step by step.** Rules come first: when they know what was meant, the app answers with no model at all. Only when they don't does a model read the message, and any wording a model writes is checked against the court record before anyone hears it.
 
 <img alt="One turn: check who, hold the conversation, hear, understand by rules, a model only when the rules don't know, decide, act, word the reply, then speak, save and send, with a free fallback beside each step" src="docs/img/architecture/turn-light.png">
