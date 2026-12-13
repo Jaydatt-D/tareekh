@@ -164,8 +164,9 @@ test("a photo sent in the chat shows as the picture itself", async ({ page }) =>
   const answered = page.waitForResponse((r) => r.url().endsWith("/api/v1/turn") && r.request().method() === "POST");
   await page.locator('input[type="file"][accept="image/*"]').first().setInputFiles({ name: "order.png", mimeType: "image/png", buffer: png });
   await answered;
-  const photo = page.getByRole("img", { name: ui("en").photo });
+  // The reply may come in another language (a photo says nothing about it): the picture is found by its source.
+  const photo = page.locator('figure img[src^="blob:"]');
   await expect(photo).toBeVisible();
-  expect(await photo.getAttribute("src")).toMatch(/^blob:/);
-  await expect(page.getByText(`📷 ${ui("en").photo}`)).toHaveCount(0);
+  expect((await photo.getAttribute("alt"))?.length).toBeGreaterThan(3);
+  await expect(page.getByText(/^📷/)).toHaveCount(0);
 });
