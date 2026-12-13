@@ -44,11 +44,37 @@ Sign in first with any ID and your name (*ramesh.patna*, *Ramesh*); a new ID mak
 11. **For lawyers.** **Lawyer sign in** (sidebar or menu) opens **/lawyer**: the week's hearings, clients added by a code from their case page, updates the client accepts, reminders and the volunteer queue. An operator adds a lawyer in **/console/lawyers** and gives them a one-time code to set a password at **/lawyer-join**.
 12. Open **/how-it-works** for the architecture and the live provider status, and **/console** for the operator view.
 
-## Architecture in one picture
+## Architecture
 
-![Tareekh system architecture](docs/architecture.svg)
+**Who uses Tareekh, and what it talks to.** People reach one server through four doors: the web app and the Telegram bot for litigants, a portal for lawyers and a console for the operator. Every outside service is optional: without keys the server falls back to free, built-in versions.
 
-The same as a [PNG](docs/img/architecture.png) and in the [architecture PDF](docs/Tareekh-Architecture.pdf). The original text sketch:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/architecture/context-dark.png">
+  <img alt="System context: the litigant, lawyer and operator; the web app, Telegram bot, lawyer portal and operator console; the Tareekh server; and the speech, language model, court record, Telegram, database and scheduler services it uses" src="docs/img/architecture/context-light.png">
+</picture>
+
+**Inside the server: six layers.** Screens and API routes are thin; services run each job; the core holds the domain logic with no network or database calls; every outside service sits behind a port.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/architecture/layers-dark.png">
+  <img alt="The six layers of the codebase: screens, API routes, services, core logic, ports and adapters, and platform" src="docs/img/architecture/layers-light.png">
+</picture>
+
+**Resilience ladders: who answers when.** For each job the registry tries the first rung that has a key and is healthy, and moves right when a rung is missing, fails or is too slow. The dashed rung at the end always works, with no key.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/architecture/ladders-dark.png">
+  <img alt="Provider ladders for speech to text, voices, language models, court records and reminders, each ending in a free fallback" src="docs/img/architecture/ladders-light.png">
+</picture>
+
+**One conversation turn, step by step.** Rules come first: when they know what was meant, the app answers with no model at all. Only when they don't does a model read the message, and any wording a model writes is checked against the court record before anyone hears it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/architecture/turn-dark.png">
+  <img alt="One turn: check who, hold the conversation, hear, understand by rules, a model only when the rules don't know, decide, act, word the reply, then speak, save and send, with a free fallback beside each step" src="docs/img/architecture/turn-light.png">
+</picture>
+
+More in the [architecture PDF](docs/Tareekh-Architecture.pdf). The original text sketch:
 
 ```
  Web app (mic, camera)      Telegram (voice notes, photos)
