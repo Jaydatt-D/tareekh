@@ -21,7 +21,7 @@ import { caseFile } from "@/platform/repositories/case-file";
 import { links } from "@/platform/repositories/links";
 import { sessionHash, turns, type TurnProviders, type TurnTimings } from "@/platform/repositories/turns";
 import { enforce, LIMITS } from "@/platform/rate-limit";
-import type { CaseRecord, Channel, Lang, Session, Understanding } from "@/core/domain/types";
+import type { CaseRecord, Channel, Intent, Lang, Session, Understanding } from "@/core/domain/types";
 import { answersStage, decide, paperFresh, type Decision } from "@/core/dialogue/policy";
 import { PHOTO_WORDS } from "@/core/i18n/photo-words";
 import { WHY_WORDS } from "@/core/i18n/why-words";
@@ -1289,6 +1289,11 @@ export function rulesMatched(rules: Understanding, text: string, session: Sessio
   // "ab ye reminder nahi chahiye": a keyword with a "not" around it may mean
   // the opposite; the model reads it.
   if (NEGATED.test(text) && !["no", "stop_reminders", "provide_cnr", "phone_number", "choose"].includes(rules.intent)) return false;
+  // "Can I present witnesses in the next hearing?": the rules spot "next
+  // hearing" anywhere in a sentence, but the question is the person's own,
+  // not "when is my next date". Only a plain, short ask counts as known;
+  // anything longer or asked about themselves goes to the model.
+  if (SPOTTED.includes(rules.intent) && (OWN_QUESTION.test(text) || wordCount(text) > 12)) return false;
   // Recognised, but the app has no answer of its own ("affidavit ka matlab"
   // with no meaning written for it): the model answers.
   const d = decide(structuredClone(session), rules, text).do;
@@ -1296,6 +1301,11 @@ export function rulesMatched(rules: Understanding, text: string, session: Sessio
   if (d === "no_case_yet" && paperFresh(session)) return false;
   return d !== "meaning_unknown" && !(d === "anything_else" && rules.intent !== "other");
 }
+/** Intents the rules find by a keyword anywhere in the message. */
+const SPOTTED: Intent[] = ["ask_next_date", "ask_last", "ask_next_step", "ask_journey", "hearing_day", "explain_order", "case_about", "ask_fact", "repeat"];
+/** The person asks about something of their own ("can I", "what if", "I meant"), not for a fact of the record. */
+const OWN_QUESTION = /\b(can|could|may|might|shall|should|must|will|would|do|did|am)\s+(i|we)\b|\b(can|could|may|should|will|would)\s+(the\s+)?(witness(es)?|lawyer|judge|police|other side)\b|\bwhat (if|about)\b|\bi meant\b|\bhow (can|do|should) (i|we)\b|\bkya (main|mai|mein|hum|mujhe|humein)\b|\b(sakt[aei]|sakoon|sakunga|sakungi)\b|क्या (मैं|मै|हम|मुझे)|सकत[ाीे]/i;
+const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 const NEGATED = /\b(nahi|nahin|nahii|mat|don'?t|do not|not|never|no longer|na)\b|नहीं|नही|मत|না|இல்லை|வேண்டாம்|नको|వద్దు|ਨਹੀਂ|નથી|ಬೇಡ|വേണ്ട/i;
 
 /** Fixed sentences the model may draw on for tone: never text to repeat. */
