@@ -8,6 +8,7 @@ import { SearchBox } from "@/components/console/filters";
 import { TopActions } from "@/components/console/topbar";
 import { daysBetween, fmtClock, istDay, td, th, fmtDayWith } from "@/components/console/ui";
 import { RemindButton, SendAgainButton } from "@/components/lawyer/forms";
+import { nudgedToday } from "@/services/lawyer-todo";
 import { currentLawyer } from "@/services/lawyer-auth";
 import { lawyerSide, REQUEST_DAYS, type UpdateRequest } from "@/services/lawyer-service";
 import { cn } from "@/lib/utils";
@@ -79,7 +80,7 @@ export default async function LawyerRequests({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const status = (["pending", "accepted", "declined", "expired"] as const).find((s) => s === sp.status);
   const q = (sp.q ?? "").trim().toLowerCase();
-  const [all, cases] = await Promise.all([lawyerSide.requests(lawyer.id), lawyerSide.cases(lawyer.id)]);
+  const [all, cases, sentMessages] = await Promise.all([lawyerSide.requests(lawyer.id), lawyerSide.cases(lawyer.id), lawyerSide.messages(lawyer.id)]);
   const titles = new Map(cases.map((c) => [c.id, shortTitle(c.title)]));
   const today = todayIst();
   const now = clock();
@@ -226,7 +227,16 @@ export default async function LawyerRequests({ searchParams }: { searchParams: P
                       </div>
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <span className="font-mono text-[0.5625rem] tracking-[0.05em] text-ink2 uppercase">Sent {sentAt(r.createdAt, today)}</span>
-                        <RemindButton linkId={r.linkId} name={r.clientName} />
+                        {nudgedToday(r.linkId, r.createdAt, sentMessages, today) ? (
+                          <span className="flex items-center gap-2">
+                            <Tag tone="soft">
+                              <Check className="size-3" aria-hidden /> Reminded today
+                            </Tag>
+                            <RemindButton linkId={r.linkId} name={r.clientName} />
+                          </span>
+                        ) : (
+                          <RemindButton linkId={r.linkId} name={r.clientName} />
+                        )}
                       </div>
                     </li>
                   );
