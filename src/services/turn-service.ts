@@ -255,6 +255,20 @@ async function explain(record: CaseRecord, lang: Lang, question: "answer" | "ord
   return { text: template.text, by: "template" };
 }
 
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** Dates written as numbers on a paper ("28.01.2025", "14/10/24"), spelt out: "28 January 2025". */
+function datesOnPaper(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})\b/g)) {
+    const day = Number(m[1]);
+    const month = Number(m[2]);
+    if (day < 1 || day > 31 || month < 1 || month > 12) continue;
+    const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+    out.push(`${day} ${MONTH_NAMES[month - 1]} ${year}`);
+  }
+  return out;
+}
+
 /** Explain an order read off a photo: a language model (fact-guarded against the order text) or the Order Reader. */
 async function explainPhotographedOrder(orderText: string, lang: Lang, timings: TurnTimings, providers: TurnProviders): Promise<Draft> {
   const template = composeOrderText(orderText, lang);
@@ -263,8 +277,14 @@ async function explainPhotographedOrder(orderText: string, lang: Lang, timings: 
   // appear in the photo; it allows only the amounts and percentages the
   // deterministic Order Reader found in it. Anything else falls back to the
   // Order Reader's own sentences.
-  const allowed = readOrder(orderText)
-    .flatMap((pt) => [pt.amount, pt.percent])
+  // The dates printed on the order (its own date, "list on 28.01.2025") may be
+  // said: they are what the person most needs, and questions about the paper
+  // already allow every number on it (checkPaper). Written-out months are added
+  // so "28 January 2025" matches "28.01.2025". Other numbers still may not.
+  const allowed = [
+    ...readOrder(orderText).flatMap((pt) => [pt.amount, pt.percent]),
+    ...datesOnPaper(orderText),
+  ]
     .filter(Boolean)
     .join(" ");
   const ledger: Ledger = { cnr: "", lang, facts: [{ id: "f1", key: "latest_order", value: "photo", spoken: allowed, source: "photo" }], observedAt: new Date().toISOString(), sourceKind: "sample" };
