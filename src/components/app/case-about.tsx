@@ -1,0 +1,124 @@
+"use client";
+
+// The case page's "What this case is about" (from the record, with the
+// person's own words under it) and "What you can do now".
+
+import { useState } from "react";
+import Link from "next/link";
+import { Lightbulb, MessageCircle, NotebookPen } from "lucide-react";
+import type { Lang } from "@/core/domain/types";
+import { ABOUT_WORDS } from "@/core/i18n/about-words";
+
+export function CaseAbout({ lang, cnr, lines, story: initial, canWrite }: { lang: Lang; cnr: string; lines: string[]; story?: string; canWrite: boolean }) {
+  const w = ABOUT_WORDS[lang];
+  const [story, setStory] = useState(initial ?? "");
+  const [draft, setDraft] = useState<string | null>(null);
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+
+  const save = async () => {
+    if (draft === null) return;
+    setState("saving");
+    const res = await fetch(`/api/v1/cases/${encodeURIComponent(cnr)}/story`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: draft }),
+    }).catch(() => null);
+    if (!res?.ok) return setState("failed");
+    const out = (await res.json()) as { text: string };
+    setStory(out.text);
+    setDraft(null);
+    setState("saved");
+    setTimeout(() => setState((s) => (s === "saved" ? "idle" : s)), 2500);
+  };
+
+  return (
+    <section className="enter overflow-hidden rounded-2xl border bg-sheet" aria-labelledby="about-title">
+      <div className="flex min-h-12 items-center border-b border-rule px-5 sm:px-7">
+        <h3 id="about-title" className="label">
+          {w.title}
+        </h3>
+      </div>
+      <div className="space-y-4 px-5 py-5 sm:px-7">
+        {lines.length > 0 && (
+          <div className="space-y-2 text-[1rem] leading-relaxed text-ink">
+            {lines.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+        )}
+        {canWrite && (
+          <div className="rounded-xl border border-rule px-4 py-3.5">
+            <div className="flex items-center justify-between gap-3">
+              <h4 className="label flex items-center gap-1.5">
+                <NotebookPen className="size-4" aria-hidden /> {w.storyTitle}
+              </h4>
+              {draft === null && story && (
+                <button type="button" onClick={() => setDraft(story)} className="press rounded-md px-2 py-1 text-sm font-medium text-forest hover:bg-forest-soft">
+                  {w.edit}
+                </button>
+              )}
+            </div>
+            {draft === null ? (
+              story ? (
+                <p className="mt-2 text-[1rem] leading-relaxed whitespace-pre-line text-ink [overflow-wrap:anywhere]">{story}</p>
+              ) : (
+                <div className="mt-2">
+                  <p className="text-sm text-muted-foreground">{w.storyEmpty}</p>
+                  <button type="button" onClick={() => setDraft("")} className="press mt-2 h-10 rounded-lg border px-3 text-sm font-medium text-forest hover:bg-forest-soft">
+                    {w.write}
+                  </button>
+                </div>
+              )
+            ) : (
+              <div className="mt-2">
+                <p className="text-sm text-ink2">{w.storyHint}</p>
+                <label htmlFor="story-text" className="sr-only">
+                  {w.storyTitle}
+                </label>
+                <textarea
+                  id="story-text"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  maxLength={2000}
+                  rows={5}
+                  placeholder={w.storyPlaceholder}
+                  className="mt-2 w-full rounded-lg border bg-paper px-3 py-2 text-[1rem] leading-relaxed text-ink focus-visible:ring-2 focus-visible:ring-forest focus-visible:outline-none"
+                />
+                <div className="mt-2 flex gap-2">
+                  <button type="button" onClick={() => void save()} disabled={state === "saving"} className="press h-10 rounded-lg bg-ink px-4 text-sm font-semibold text-paper hover:bg-ink/90 disabled:opacity-60">
+                    {w.save}
+                  </button>
+                  <button type="button" onClick={() => setDraft(null)} className="press h-10 rounded-lg px-3 text-sm font-medium text-ink2 hover:bg-ink/5">
+                    {w.cancel}
+                  </button>
+                </div>
+              </div>
+            )}
+            <p role="status" className="mt-1 text-sm text-forest">
+              {state === "saved" ? w.saved : state === "failed" ? w.failed : ""}
+            </p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function CaseAdvice({ lang, cnr, text }: { lang: Lang; cnr: string; text: string }) {
+  const w = ABOUT_WORDS[lang];
+  return (
+    <section className="enter overflow-hidden rounded-2xl border bg-sheet" aria-labelledby="advice-title">
+      <div className="flex min-h-12 items-center border-b border-rule px-5 sm:px-7">
+        <h3 id="advice-title" className="label flex items-center gap-1.5">
+          <Lightbulb className="size-4 text-forest" aria-hidden /> {w.adviceTitle}
+        </h3>
+      </div>
+      <div className="px-5 py-5 sm:px-7">
+        <p className="text-[1rem] leading-relaxed text-ink">{text}</p>
+        <Link href={`/?case=${cnr}&lang=${lang}`} className="press mt-4 inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium text-forest hover:bg-forest-soft">
+          <MessageCircle className="size-4" aria-hidden /> {w.askMore}
+        </Link>
+      </div>
+    </section>
+  );
+}

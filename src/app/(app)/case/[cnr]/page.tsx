@@ -20,6 +20,11 @@ import { CaseTopActions } from "@/components/app/case-top-actions";
 import { CASE_PAGE } from "@/core/i18n/case-page";
 import { COMMAND_WORDS } from "@/core/voice-commands/words";
 import { CaseVoiceActions } from "@/components/voice/app-actions";
+import { CaseAbout, CaseAdvice } from "@/components/app/case-about";
+import { aboutCase } from "@/core/grounding/case-about";
+import { composeAdvice } from "@/core/grounding/templates";
+import { ADVICE } from "@/core/i18n/advice-words";
+import { caseStories } from "@/platform/repositories/case-stories";
 
 // A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
 export const maxDuration = 60;
@@ -47,6 +52,12 @@ export default async function CasePage({ params, searchParams }: Props) {
   if (!res) notFound();
   const card = await caseCard(res.base, lang, { outdated: res.outdated, diary: res.entries });
   const summary = summaryFor(res, lang);
+  // What the case is about (the record, then their own words) and what they can do now.
+  const owner = user ? ownerOfUser(user) : undefined;
+  const story = owner ? await caseStories.get(owner, cnr).catch(() => undefined) : undefined;
+  const aboutLines = aboutCase(res.record, lang, { own: Boolean(res.own), stage: false });
+  const lead = ADVICE[lang]?.lead ?? "";
+  const advice = composeAdvice(res.record, lang).replace(lead, "").trim();
   // Only a clip already stored (free). A new one is made when Listen is tapped.
   const audio = await speech.cached(summary, lang).catch(() => null);
   const l = ui(lang);
@@ -113,6 +124,8 @@ export default async function CasePage({ params, searchParams }: Props) {
           summary={summary}
           listen={<ListenButton text={summary} lang={lang} audioUrl={audio?.url} cnr={cnr} />}
           readOnly={staff}
+          about={<CaseAbout lang={lang} cnr={cnr} lines={aboutLines} story={story} canWrite={!staff} />}
+          advice={staff ? undefined : <CaseAdvice lang={lang} cnr={cnr} text={advice} />}
           remind={
             staff ? null : <section id="remind" className="scroll-mt-6 space-y-4 rounded-2xl border bg-sheet p-5" aria-labelledby="remind-title">
               <h2 id="remind-title" className="label flex items-center gap-2">

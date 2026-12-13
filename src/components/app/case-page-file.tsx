@@ -37,6 +37,8 @@ export function CaseFileTab({
   lawyers,
   onSetStage,
   onTab,
+  about,
+  advice,
 }: {
   card: CaseCard;
   lang: Lang;
@@ -48,6 +50,9 @@ export function CaseFileTab({
   lawyers: LawyerView["lawyers"] | undefined;
   onSetStage?: (stage: string) => void;
   onTab: (t: FileTabTarget) => void;
+  /** What this case is about (and their own words), and what they can do now. */
+  about?: React.ReactNode;
+  advice?: React.ReactNode;
 }) {
   const l = ui(lang);
   const c = CASE_PAGE[lang];
@@ -97,6 +102,8 @@ export function CaseFileTab({
           </div>
         </section>
 
+        {about}
+
         {/* What this means: the step, in plain words, and the questions people ask about it. */}
         {current && (
           <Panel title={c.whatMeans}>
@@ -131,6 +138,8 @@ export function CaseFileTab({
             )}
           </Panel>
         )}
+
+        {advice}
 
         {/* The story so far: the newest hearings, the whole list one tab away. */}
         {card.timeline.length > 0 && (
