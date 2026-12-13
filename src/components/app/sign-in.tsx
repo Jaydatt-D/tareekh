@@ -11,6 +11,7 @@ import { LANGS } from "@/core/i18n/languages";
 import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { BrandMark } from "@/components/app/brand";
+import { forgetKeptPages } from "@/components/app/me";
 
 type State = { kind: "idle" | "busy" | "ask_create" } | { kind: "error"; message: string };
 
@@ -40,7 +41,8 @@ export function SignIn({ lang: given }: { lang?: Lang }) {
     }).catch(() => null);
     if (!res) return setState({ kind: "error", message: ui(lang).offline });
     if (res.ok) {
-      // A full load: nothing of whoever used this screen before stays in memory.
+      // A full load: nothing of whoever used this screen before stays in memory, or kept for offline.
+      await forgetKeptPages();
       window.location.assign(window.location.href);
       return;
     }

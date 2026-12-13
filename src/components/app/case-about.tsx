@@ -5,9 +5,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Lightbulb, MessageCircle, NotebookPen } from "lucide-react";
+import { Bell, CalendarDays, Lightbulb, MapPin, MessageCircle, NotebookPen } from "lucide-react";
 import type { Lang } from "@/core/domain/types";
 import { ABOUT_WORDS } from "@/core/i18n/about-words";
+import { OPEN_FILE_EVENT } from "@/components/app/case-top-actions";
 
 export function CaseAbout({ lang, cnr, lines, story: initial, canWrite }: { lang: Lang; cnr: string; lines: string[]; story?: string; canWrite: boolean }) {
   const w = ABOUT_WORDS[lang];
@@ -116,20 +117,71 @@ export function CaseAbout({ lang, cnr, lines, story: initial, canWrite }: { lang
   );
 }
 
-export function CaseAdvice({ lang, cnr, text }: { lang: Lang; cnr: string; text: string }) {
+/**
+ * The top of the case page: the next date, where, what happens, and what to
+ * do about it, with one button to be reminded. A first-time visitor needs
+ * nothing below it; the tabs hold the rest.
+ */
+export function CaseAdvice({
+  lang,
+  cnr,
+  text,
+  next,
+  court,
+  canRemind,
+  labels,
+}: {
+  lang: Lang;
+  cnr: string;
+  text: string;
+  next?: { label: string; weekday: string; relative: string; what: string };
+  court?: string;
+  canRemind?: boolean;
+  labels: { nextDate: string; remind: string };
+}) {
   const w = ABOUT_WORDS[lang];
   return (
     <section className="enter overflow-hidden rounded-2xl border bg-sheet" aria-labelledby="advice-title">
       <div className="flex min-h-12 items-center border-b border-rule px-5 sm:px-7">
-        <h3 id="advice-title" className="label flex items-center gap-1.5">
+        <h2 id="advice-title" className="label flex items-center gap-1.5">
           <Lightbulb className="size-4 text-forest" aria-hidden /> {w.adviceTitle}
-        </h3>
+        </h2>
       </div>
-      <div className="px-5 py-5 sm:px-7">
-        <p className="text-[1rem] leading-relaxed text-ink">{text}</p>
-        <Link href={`/?case=${cnr}&lang=${lang}`} className="press mt-4 inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium text-forest hover:bg-forest-soft">
-          <MessageCircle className="size-4" aria-hidden /> {w.askMore}
-        </Link>
+      <div className="grid gap-5 px-5 py-5 sm:px-7 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-8">
+        {next && (
+          <div className="min-w-0">
+            <p className="label flex items-center gap-1.5 text-forest">
+              <CalendarDays className="size-3.5" aria-hidden /> {labels.nextDate}
+            </p>
+            <p className="display mt-1.5 text-[2rem] leading-none text-ink">{next.label}</p>
+            <p className="mt-1.5 text-sm text-ink2">
+              {next.weekday} · {next.relative}
+            </p>
+            {court && (
+              <p className="mt-2 flex items-start gap-1.5 text-sm text-ink2">
+                <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden /> <span className="min-w-0 [overflow-wrap:anywhere]">{court}</span>
+              </p>
+            )}
+          </div>
+        )}
+        <div className="min-w-0">
+          {next?.what && <p className="mb-2 font-semibold text-ink">{next.what}</p>}
+          <p className="text-[1rem] leading-relaxed text-ink">{text}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {canRemind && (
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent(OPEN_FILE_EVENT, { detail: "remind" }))}
+                className="press inline-flex h-10 items-center gap-1.5 rounded-lg bg-forest px-4 text-sm font-semibold text-on-forest hover:bg-forest/90"
+              >
+                <Bell className="size-4" aria-hidden /> {labels.remind}
+              </button>
+            )}
+            <Link href={`/?case=${cnr}&lang=${lang}`} className="press inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium text-forest hover:bg-forest-soft">
+              <MessageCircle className="size-4" aria-hidden /> {w.askMore}
+            </Link>
+          </div>
+        </div>
       </div>
     </section>
   );

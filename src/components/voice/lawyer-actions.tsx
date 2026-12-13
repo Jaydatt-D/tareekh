@@ -17,12 +17,29 @@ import { usePageActions, type RunnableAction } from "@/components/voice/page-act
 
 export type VoiceClient = { id: number; name: string; title: string; lang?: Lang; tags?: string[] };
 
-async function postJson(url: string, body: unknown): Promise<void> {
+type Sent = { request?: { id: number }; message?: { id: number } };
+
+export async function postJson(url: string, body: unknown): Promise<Sent> {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (!res.ok) {
     const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
     throw new Error(j?.error?.message ?? `That didn't go through (${res.status}). Please try again.`);
   }
+  return ((await res.json().catch(() => null)) as Sent | null) ?? {};
+}
+
+/** Takes back what was just sent to each client: an update still waiting, a note or reminder not yet seen. */
+export function undoSent(sent: { id: string; out: Sent }[]): (() => Promise<void>) | undefined {
+  const each = sent.filter((s) => s.out.request?.id || s.out.message?.id);
+  if (!each.length) return undefined;
+  return async () => {
+    const results = await Promise.allSettled(
+      each.map((s) =>
+        postJson(`/api/v1/lawyer/clients/${s.id}`, s.out.request?.id ? { action: "withdraw", requestId: s.out.request.id } : { action: "unsend", messageId: s.out.message!.id }),
+      ),
+    );
+    if (results.some((r) => r.status === "rejected")) throw new Error("not all undone");
+  };
 }
 
 /** "Ram, Meena and Sita", in the language spoken. */
@@ -52,10 +69,11 @@ export function LawyerVoiceActions({ clients, tomorrow }: { clients: VoiceClient
       const ids = c.targets?.length ? c.targets : c.target ? [c.target] : [];
       if (!ids.length) throw new Error(w.whichClient);
       const sent: string[] = [];
+      const done_: { id: string; out: Sent }[] = [];
       const failed: string[] = [];
       for (const id of ids) {
         try {
-          await postJson(`/api/v1/lawyer/clients/${id}`, body(id));
+          done_.push({ id, out: await postJson(`/api/v1/lawyer/clients/${id}`, body(id)) });
           sent.push(nameOf(id));
         } catch (err) {
           failed.push(`${nameOf(id)} (${err instanceof Error ? err.message : "didn't go through"})`);
@@ -63,7 +81,7 @@ export function LawyerVoiceActions({ clients, tomorrow }: { clients: VoiceClient
       }
       router.refresh();
       if (!sent.length) throw new Error(w.notSent(failed.join("; ")));
-      return [done(listOf(sent, lang)), failed.length ? w.notSent(failed.join("; ")) : ""].filter(Boolean).join(" ");
+      return { say: [done(listOf(sent, lang)), failed.length ? w.notSent(failed.join("; ")) : ""].filter(Boolean).join(" "), undo: undoSent(done_) };
     };
     // The reminder a client gets when nothing more was said: in the client's own language.
     const reminderFor = (id: string) => LAWYER_VOICE[clients.find((x) => String(x.id) === id)?.lang ?? "en"].reminderText;

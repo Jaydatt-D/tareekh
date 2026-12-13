@@ -17,6 +17,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { TOPBAR_ID, TOPCRUMB_ID } from "@/components/console/topbar";
 import { cn } from "@/lib/utils";
 import { PageMicSlot } from "@/components/voice/page-mic";
+import { VoiceLangPicker } from "@/components/voice/lawyer-mic";
 
 const NAV = [
   { href: "/lawyer", label: "Overview", icon: Gauge },
@@ -246,6 +247,9 @@ export function LawyerShell({ name, enrolment, waiting, clients, children }: { n
           <div className={FULL}>
             <UserCard name={name} enrolment={enrolment} />
           </div>
+          <div className={FULL}>
+            <VoiceLangPicker />
+          </div>
           <div className="flex items-center gap-2 group-data-[rail=true]/side:flex-col">
             <div className={cn("min-w-0 flex-1", FULL)}>
               <ThemeSegments labels={THEME_LABELS} withText />
@@ -295,6 +299,7 @@ export function LawyerShell({ name, enrolment, waiting, clients, children }: { n
           </div>
           <div className="mt-auto space-y-2 p-3">
             <UserCard name={name} enrolment={enrolment} />
+            <VoiceLangPicker />
             <ThemeSegments labels={THEME_LABELS} withText />
           </div>
         </SheetContent>

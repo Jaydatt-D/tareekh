@@ -8,7 +8,33 @@
 // newest reply keeps its buttons.
 
 import { useEffect, useRef } from "react";
-import { Bell, FileText, Phone, Volume2 } from "lucide-react";
+import { Bell, BookOpen, CalendarDays, Check, FileText, Gavel, HelpCircle, History, LifeBuoy, ListChecks, MessageCircle, Phone, Route, Search, UserRound, Volume2, X, type LucideIcon } from "lucide-react";
+
+/** A picture beside each suggested question, for people who read slowly. */
+const CHIP_ICON: Record<string, LucideIcon> = {
+  next: CalendarDays,
+  next_step: Route,
+  journey: Route,
+  last: History,
+  hearing_history: History,
+  latest_order: FileText,
+  earlier_orders: FileText,
+  paper_order_text: FileText,
+  decision: Gavel,
+  judge: Gavel,
+  lawyer: UserRound,
+  remind: Bell,
+  legal_help: LifeBuoy,
+  find_case: Search,
+  findCase: Search,
+  can_do: ListChecks,
+  canDo: ListChecks,
+  about: BookOpen,
+  acts: BookOpen,
+  yes: Check,
+  no: X,
+};
+const chipIcon = (key: string): LucideIcon => CHIP_ICON[key] ?? (key.startsWith("paper_") ? FileText : key.includes("help") ? HelpCircle : MessageCircle);
 import type { TurnResult } from "@/services/turn-service";
 import type { Lang } from "@/core/domain/types";
 import { displayCnr } from "@/core/cnr/cnr";
@@ -234,8 +260,12 @@ export function Message({
                 <button
                   type="button"
                   onClick={() => onSay(f.say, f.label)}
-                  className="press min-h-10 rounded-full border border-rule bg-transparent px-4 py-1.5 text-sm text-ink/90 hover:border-forest/45 hover:bg-sheet hover:text-ink"
+                  className="press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-rule bg-transparent px-4 py-1.5 text-sm text-ink/90 hover:border-forest/45 hover:bg-sheet hover:text-ink"
                 >
+                  {(() => {
+                    const Icon = chipIcon(f.key);
+                    return <Icon className="size-4 shrink-0 text-forest" aria-hidden />;
+                  })()}
                   {f.label}
                 </button>
               </span>

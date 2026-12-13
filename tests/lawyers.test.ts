@@ -140,6 +140,23 @@ describe("updates need the client's yes", () => {
     await expect(lawyerSide.withdraw(other.id, link.id, second.id)).rejects.toThrow();
   });
 
+  it("a lawyer can take back a note only before the client has seen it", async () => {
+    const l = await lawyerWithPassword();
+    const me = owner();
+    const { code } = await clientSide.shareCode(me, CNR, "hi");
+    const link = await lawyerSide.addClient(l.id, code);
+    const wrong = await lawyerSide.message(l.id, link.id, { kind: "note", text: "Meant for someone else." });
+    await lawyerSide.unsend(l.id, link.id, wrong.id);
+    expect(await lawyerSide.messages(l.id)).toHaveLength(0);
+    const note = await lawyerSide.message(l.id, link.id, { kind: "note", text: "Bring your Aadhaar." });
+    const other = await lawyerWithPassword();
+    await expect(lawyerSide.unsend(other.id, link.id, note.id)).rejects.toThrow();
+    // Opening the case page marks it seen: from then on it stays.
+    await clientSide.messages(CNR);
+    await expect(lawyerSide.unsend(l.id, link.id, note.id)).rejects.toThrow(/already seen/);
+    expect(await lawyerSide.messages(l.id)).toHaveLength(1);
+  });
+
   it("refuses an update that makes no sense", async () => {
     const l = await lawyerWithPassword();
     const { code } = await clientSide.shareCode(owner(), CNR, "hi");

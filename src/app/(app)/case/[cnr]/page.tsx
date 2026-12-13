@@ -17,6 +17,7 @@ import { ListenButton, RemindForm } from "@/components/app/case-actions";
 import { TelegramLink } from "@/components/app/telegram-link";
 import { DocLang } from "@/components/app/doc-lang";
 import { CaseTopActions } from "@/components/app/case-top-actions";
+import { SourceStamp } from "@/components/app/source-stamp";
 import { CASE_PAGE } from "@/core/i18n/case-page";
 import { COMMAND_WORDS } from "@/core/voice-commands/words";
 import { CaseVoiceActions } from "@/components/voice/app-actions";
@@ -106,7 +107,11 @@ export default async function CasePage({ params, searchParams }: Props) {
       {/* The case, as the diary's page heading: its number, its name, the three numbers that matter. */}
       <header className="page-rise mt-7 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
         <div className="min-w-0">
-          <p className="label tnum [overflow-wrap:anywhere]">{meta}</p>
+          <p className="label tnum flex flex-wrap items-center gap-x-3 gap-y-1.5 [overflow-wrap:anywhere]">
+            <span>{meta}</span>
+            {/* How fresh this is, where it's seen first, not only on the Sources tab. */}
+            <SourceStamp kind={card.source.kind} observedAt={card.source.observedAt} bcp47={bcp47} outdated={card.outdated} labels={l} />
+          </p>
           <div className="mt-2 flex items-center gap-3"><h1 className="min-w-0 display text-[2.6rem] leading-[1] text-ink [overflow-wrap:anywhere] sm:text-[4rem]">{card.title}</h1><PageMicSlot /></div>
           {parties && <p className="mt-3 text-[1rem] text-ink2 [overflow-wrap:anywhere]">{parties}</p>}
         </div>
@@ -117,6 +122,21 @@ export default async function CasePage({ params, searchParams }: Props) {
         </dl>
       </header>
 
+      {/* What to do next, before anything else: the date, where, and one button to be reminded. */}
+      {!staff && (
+        <div className="mt-7">
+          <CaseAdvice
+            lang={lang}
+            cnr={cnr}
+            text={advice}
+            next={card.next ? { label: card.next.label, weekday: card.next.weekday, relative: card.next.relative, what: card.next.what } : undefined}
+            court={card.next ? card.court : undefined}
+            canRemind={!res.own && Boolean(card.next)}
+            labels={{ nextDate: l.nextDate, remind: l.remind }}
+          />
+        </div>
+      )}
+
       <div className="mt-8">
         <CaseWorkspace
           initial={card}
@@ -126,7 +146,6 @@ export default async function CasePage({ params, searchParams }: Props) {
           listen={<ListenButton text={summary} lang={lang} audioUrl={audio?.url} cnr={cnr} />}
           readOnly={staff}
           about={<CaseAbout lang={lang} cnr={cnr} lines={aboutLines} story={story} canWrite={!staff} />}
-          advice={staff ? undefined : <CaseAdvice lang={lang} cnr={cnr} text={advice} />}
           remind={
             staff ? null : <section id="remind" className="scroll-mt-6 space-y-4 rounded-2xl border bg-sheet p-5" aria-labelledby="remind-title">
               <h2 id="remind-title" className="label flex items-center gap-2">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, ArrowRight, BellRing, CalendarDays, ChevronRight, Check, Clock, FolderOpen, HeartHandshake, KeyRound, Send, Users } from "lucide-react";
+import { ArrowUpRight, ArrowRight, BellRing, CalendarDays, ChevronRight, Check, Clock, EyeOff, FolderOpen, HeartHandshake, KeyRound, ListChecks, Send, Users, type LucideIcon } from "lucide-react";
 import { stageText } from "@/core/lexicon/stages";
 import type { StageCode } from "@/core/domain/types";
 import { todayIst } from "@/core/speech/format";
@@ -25,6 +25,45 @@ const shortTitle = (t: string) =>
     .join(" v. ");
 // The Docket's stage colours: early stages pale, the middle forest, judgment marigold.
 const STAGE_BAR: Partial<Record<string, string>> = { filing: "bg-forest/25", notice: "bg-forest/25", appearance: "bg-forest/25", judgment: "bg-marigold", orders: "bg-marigold" };
+
+/** A note or update older than this, still not opened or answered, is worth a nudge. */
+const NUDGE_DAYS = 2;
+
+type ToDo = { key: string; icon: LucideIcon; title: string; detail?: string; href: string; action: string; tone?: "verm" | "marigold" };
+
+/**
+ * What needs the lawyer today, each with the one thing to do about it:
+ * tomorrow's hearings, updates and notes their clients haven't answered or
+ * opened, and people waiting for a volunteer.
+ */
+function toDo({
+  today,
+  running,
+  requests,
+  messages,
+  queueOpen,
+}: {
+  today: string;
+  running: { id: number; clientName: string; title: string; court: string; nextDate?: string }[];
+  requests: { linkId: number; status: string; createdAt: string; clientName: string }[];
+  messages: { linkId: number; kind: string; sendOn: string; seenAt?: string; clientName: string }[];
+  queueOpen: number;
+}): ToDo[] {
+  const out: ToDo[] = [];
+  const day = (iso: string) => f(iso.slice(0, 10), { day: "numeric", month: "short" });
+  for (const c of running.filter((c) => c.nextDate && daysBetween(today, c.nextDate) === 1))
+    out.push({ key: `t${c.id}`, icon: CalendarDays, title: `${c.clientName}: hearing tomorrow`, detail: c.court || undefined, href: `/lawyer/cases/${c.id}#reminder`, action: "Send a reminder", tone: "marigold" });
+  const waiting = new Map<number, (typeof requests)[number]>();
+  for (const r of requests) if (r.status === "pending" && daysBetween(r.createdAt.slice(0, 10), today) >= NUDGE_DAYS && !waiting.has(r.linkId)) waiting.set(r.linkId, r);
+  for (const r of waiting.values())
+    out.push({ key: `r${r.linkId}`, icon: Clock, title: `${r.clientName} hasn't answered your update`, detail: `Sent ${day(r.createdAt)}`, href: "/lawyer/requests?status=pending", action: "Remind them", tone: "verm" });
+  const unseen = new Map<number, (typeof messages)[number]>();
+  for (const m of messages) if (!m.seenAt && m.sendOn <= today && daysBetween(m.sendOn, today) >= NUDGE_DAYS && !unseen.has(m.linkId)) unseen.set(m.linkId, m);
+  for (const m of unseen.values())
+    out.push({ key: `m${m.linkId}`, icon: EyeOff, title: `${m.clientName} hasn't opened your ${m.kind === "note" ? "note" : "reminder"}`, detail: `Sent ${day(m.sendOn)}`, href: `/lawyer/cases/${m.linkId}`, action: "Open", tone: "verm" });
+  if (queueOpen > 0) out.push({ key: "queue", icon: HeartHandshake, title: queueOpen === 1 ? "One person is waiting for a volunteer lawyer" : `${queueOpen} people are waiting for a volunteer lawyer`, href: "/lawyer/volunteer", action: "Open the queue" });
+  return out.slice(0, 8);
+}
 
 function greeting(now = new Date()) {
   const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(now));
@@ -53,6 +92,7 @@ export default async function LawyerHome() {
     { label: "Waiting", value: o.pending, cls: "stroke-marigold", dot: "bg-marigold" },
   ];
   const sendTo = soon[0] ?? running[0];
+  const todo = toDo({ today, running, requests, messages, queueOpen: o.queueOpen });
 
   return (
     <>
@@ -75,6 +115,38 @@ export default async function LawyerHome() {
           {weekCount ? `${word(weekCount)} hearing${weekCount === 1 ? "" : "s"} this week.` : "No hearings this week."}
         </p>
       </header>
+
+      <Card
+        id="todo"
+        className="mb-6"
+        title={
+          <>
+            <ListChecks className="size-4 text-ink2" aria-hidden /> To do
+          </>
+        }
+        aside={todo.length > 0 && <span className="label text-ink2">{todo.length === 1 ? "1 thing" : `${todo.length} things`}</span>}
+      >
+        {todo.length === 0 ? (
+          <p className="text-sm text-ink2">Nothing needs you right now.</p>
+        ) : (
+          <ul className="divide-y divide-rule">
+            {todo.map((t) => (
+              <li key={t.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+                <span className={cn("grid size-8 shrink-0 place-items-center rounded-full", t.tone === "verm" ? "bg-verm-soft text-verm" : t.tone === "marigold" ? "bg-marigold-soft text-ink" : "bg-forest-soft text-forest")} aria-hidden>
+                  <t.icon className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1 text-[0.9375rem]">
+                  <span className="font-semibold">{t.title}</span>
+                  {t.detail && <span className="block text-[0.8125rem] text-ink2">{t.detail}</span>}
+                </span>
+                <Link href={t.href} className={btn.outline}>
+                  {t.action}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       <Card
         title="Hearings in the next 7 days"

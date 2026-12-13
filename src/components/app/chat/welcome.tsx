@@ -5,11 +5,84 @@
 // who can't read it, and a few numbered things to try asking. Speaking, a photo
 // and typing all live in the input bar below (its mic introduces itself).
 
-import { ArrowRight, FileText, Volume2 } from "lucide-react";
+import { useSyncExternalStore } from "react";
+import { ArrowRight, Bell, CalendarDays, FileText, Mic, Volume2, X } from "lucide-react";
 import type { Lang } from "@/core/domain/types";
 import { LANGS } from "@/core/i18n/languages";
 import { ui } from "@/core/i18n/ui";
 import { ASK, partOfDay } from "@/core/i18n/ask-words";
+import { UX_WORDS } from "@/core/i18n/ux-words";
+
+const INTRO_DONE = "tareekh.intro.done";
+const introListeners = new Set<() => void>();
+function useIntroDone(): [boolean, () => void] {
+  const done = useSyncExternalStore(
+    (f) => {
+      introListeners.add(f);
+      return () => introListeners.delete(f);
+    },
+    () => {
+      try {
+        return localStorage.getItem(INTRO_DONE) === "1";
+      } catch {
+        return true;
+      }
+    },
+    // Not on the server: it appears after load, only for a first visit.
+    () => true,
+  );
+  const finish = () => {
+    try {
+      localStorage.setItem(INTRO_DONE, "1");
+    } catch {
+      // Private mode: shown again next time.
+    }
+    introListeners.forEach((f) => f());
+  };
+  return [done, finish];
+}
+
+const STEP_ICONS = [Mic, CalendarDays, Bell];
+
+/** The first visit only: what Tareekh does, in three steps, then never again. */
+function Intro({ lang }: { lang: Lang }) {
+  const [done, finish] = useIntroDone();
+  if (done) return null;
+  const w = UX_WORDS[lang].intro;
+  return (
+    <section aria-labelledby="intro-title" lang={lang} className="enter mb-8 rounded-2xl border bg-sheet p-5 sm:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <h2 id="intro-title" className="label text-forest">
+          {w.title}
+        </h2>
+        <button type="button" onClick={finish} aria-label={w.done} className="press -mt-1.5 -mr-1.5 grid size-9 place-items-center rounded-lg text-ink2 hover:bg-ink/5 hover:text-ink">
+          <X className="size-4" aria-hidden />
+        </button>
+      </div>
+      <ol className="mt-4 grid gap-4 sm:grid-cols-3">
+        {w.steps.map(([title, line], i) => {
+          const Icon = STEP_ICONS[i] ?? Mic;
+          return (
+            <li key={title} className="flex gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-forest-soft text-forest" aria-hidden>
+                <Icon className="size-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-semibold text-ink">
+                  <span className="tnum font-mono text-xs text-forest">{i + 1}.</span> {title}
+                </span>
+                <span className="mt-0.5 block text-[0.9375rem] leading-snug text-ink2">{line}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <button type="button" onClick={finish} className="press mt-5 inline-flex h-10 items-center rounded-lg bg-forest px-4 text-sm font-semibold text-on-forest hover:bg-forest/90">
+        {w.done}
+      </button>
+    </section>
+  );
+}
 
 export function Welcome({
   greeting,
@@ -36,6 +109,7 @@ export function Welcome({
   const today = new Intl.DateTimeFormat(LANGS[lang].bcp47, { weekday: "long", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(now);
   return (
     <div className="flex flex-col pt-[6vh] pb-6 sm:pt-[10vh]">
+      <Intro lang={lang} />
       <p className="label text-forest" suppressHydrationWarning>
         {today} · {a.greet[partOfDay(now)]}
       </p>

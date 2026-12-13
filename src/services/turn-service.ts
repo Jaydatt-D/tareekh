@@ -1723,9 +1723,11 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
     ...final,
     lang: session.lang,
     transcript: inputKind === "audio" || inputKind === "image" ? text || undefined : undefined,
+    // A photo's answer is read aloud on the web in the browser's own voice (free):
+    // whoever sends a photo of a paper may not read it well.
     speech: audio
       ? { engine: "server", url: audio.url, provider: audio.provider, ...(parts ? { restText: parts[1] } : {}) }
-      : quiet
+      : quiet && !(inputKind === "image" && input.channel === "web")
         ? { engine: "on_request" }
         : { engine: "browser" },
     meta: {

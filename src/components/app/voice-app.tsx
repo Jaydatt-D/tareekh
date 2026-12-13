@@ -51,6 +51,7 @@ import { ChatList } from "@/components/app/chat/chat-list";
 import { shrinkPhoto } from "@/components/app/shrink-photo";
 import { announceLink } from "@/components/app/session";
 import { cn } from "@/lib/utils";
+import { UX_WORDS } from "@/core/i18n/ux-words";
 
 /** Where the second part of each reply can be played from, once it is ready. */
 const restUrls = new WeakMap<object, Promise<string | null>>();
@@ -966,7 +967,9 @@ export function VoiceApp({ demo, capabilities }: { demo: { lang: Lang; text: str
             labels={l}
             focusKey={focusKey}
             switches={canListen !== "none" ? <MicModeSwitches mic={mic} lang={lang} showHeadset={canListen === "server"} className="flex-nowrap" /> : undefined}
-            intro={started ? undefined : mic.mode === "hold" ? { label: MIC_WORDS[lang].holdToTalk, short: MIC_WORDS[lang].holdToTalk } : { label: a.tapSpeak, short: l.tapToSpeak }}
+            // The chat's mic says what it is for (the page mic, in each page's heading, is for commands).
+            intro={started ? undefined : mic.mode === "hold" ? { label: `${UX_WORDS[lang].chatMic} · ${MIC_WORDS[lang].holdToTalk}`, short: MIC_WORDS[lang].holdToTalk } : { label: `${UX_WORDS[lang].chatMic} · ${l.tapToSpeak}`, short: l.tapToSpeak }}
+            micTitle={UX_WORDS[lang].chatMic}
           />
           <p className={cn("mt-2 text-center text-xs font-medium", shownPhase === "listening" ? "text-verm" : "text-ink2")} aria-live="polite">
             {shownPhase === "listening" ? (

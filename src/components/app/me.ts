@@ -26,9 +26,20 @@ export function personalKey(base: string): string {
   return who ? `${base}:${who.id}` : base;
 }
 
+/** Signing in or out: the case pages kept for offline (public/sw.js) belonged to whoever was here before. */
+export async function forgetKeptPages(): Promise<void> {
+  try {
+    navigator.serviceWorker?.controller?.postMessage("forget-pages");
+    if (typeof caches !== "undefined") await caches.delete("tareekh-pages-v1");
+  } catch {
+    // No service worker or no Cache API here: nothing was kept.
+  }
+}
+
 /** Sign out, and start this browser afresh. */
 export async function signOut(): Promise<void> {
   await fetch("/api/v1/account", { method: "DELETE" }).catch(() => undefined);
+  await forgetKeptPages();
   // A whole new page load, not a client navigation: every screen and every
   // cache in memory belonged to the person who just left.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination

@@ -12,6 +12,7 @@ import { stageText } from "@/core/lexicon/stages";
 import { AuthAside } from "@/components/app/auth-aside";
 import { speak } from "@/components/app/voice-io";
 import { LANGS, isLang } from "@/core/i18n/languages";
+import { NOTE_TEMPLATES, NOTE_TEXT } from "@/core/i18n/ux-words";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -465,6 +466,27 @@ export function MessageForm({ clients, linkId, today, nextDate, lang: linkLang, 
         <label htmlFor="text" className={lbl}>
           Message
         </label>
+        {/* Ready-made notes, in the client's own language: picked, then finished or edited. */}
+        <div className="mb-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="Start from a ready-made note">
+          {NOTE_TEMPLATES.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => {
+                setText(NOTE_TEXT[code && isLang(code) ? code : "en"][t.key]);
+                if (t.key !== "docs") setKind("note");
+                window.requestAnimationFrame(() => {
+                  const el = document.getElementById("text") as HTMLTextAreaElement | null;
+                  el?.focus();
+                  el?.setSelectionRange(el.value.length, el.value.length);
+                });
+              }}
+              className="press h-7 rounded-full border border-rule bg-paper px-2.5 text-[0.75rem] text-ink hover:border-forest/40"
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
         <textarea
           id="text"
           rows={3}
