@@ -16,6 +16,13 @@ import { fill, matchCommand, type Decision } from "@/core/voice-commands/match";
 import { replyFor } from "@/core/voice-commands/reply";
 import type { Chosen, CommandReply, PageAction } from "@/core/voice-commands/types";
 import { COMMAND_WORDS } from "@/core/voice-commands/words";
+import { asksLawyerNews, GLOBAL_WORDS, splitRequests } from "@/core/voice-commands/global-words";
+import { namesInRequest, wantsNewCase } from "@/core/nlu/add-case";
+import { partiesFrom } from "@/core/nlu/parties";
+import { cnrFromSpeech } from "@/core/cnr/cnr";
+import type { Lang } from "@/core/domain/types";
+import { ownerOfUser, userOf } from "@/services/accounts";
+import { lawyerNews } from "@/services/lawyer-news";
 import { AppError } from "@/platform/errors";
 import { route } from "@/platform/http";
 import { log } from "@/platform/logger";
@@ -89,33 +96,88 @@ export const POST = route("command", async (req) => {
 
   const replyLang = detectLang(heard, lang) ?? lang;
   const today = todayIst();
-  let decision: Decision = matchCommand({ text: heard, actions, pending, today });
-  let via: CommandReply["via"] = "rules";
+  const page = String(form.get("page") ?? "").slice(0, 80);
+  const owner = await userOf(req)
+    .then((u) => (u ? ownerOfUser(u) : null))
+    .catch(() => null);
 
-  if (decision.type === "none" && llm.available("understand")) {
-    const pick = await llm
-      .pickAction({ transcript: heard, lang: replyLang, today, actions: actions.map((a) => ({ id: a.id, label: a.label, needs: a.needs, targets: a.targets })) })
-      .catch((err) => {
-        log.warn("command: model pick failed", { err });
-        return null;
-      });
-    // Checked again here: only this page's actions and its own targets.
-    const action = pick?.action ? actions.find((a) => a.id === pick.action) : undefined;
-    if (action && pick) {
-      decision = fill(action, heard, today, {
-        target: pick.target && action.targets?.some((t) => t.id === pick.target) ? pick.target : undefined,
-        date: pick.date && ISO.test(pick.date) && pick.date >= today ? pick.date : undefined,
-        stage: pick.stage && (STAGE_CODES as readonly string[]).includes(pick.stage) ? (pick.stage as StageCode) : undefined,
-        text: pick.text?.trim() ? pick.text.trim().slice(0, 300) : undefined,
-      });
-      via = "model";
+  /** One request: this page's actions, else the model with them as its only choices. */
+  const pageReply = async (text: string): Promise<CommandReply> => {
+    let decision: Decision = matchCommand({ text, actions, pending, today });
+    let via: CommandReply["via"] = "rules";
+    if (decision.type === "none" && llm.available("understand")) {
+      const pick = await llm
+        .pickAction({ transcript: text, lang: replyLang, today, actions: actions.map((a) => ({ id: a.id, label: a.label, needs: a.needs, targets: a.targets })) })
+        .catch((err) => {
+          log.warn("command: model pick failed", { err });
+          return null;
+        });
+      // Checked again here: only this page's actions and its own targets.
+      const action = pick?.action ? actions.find((a) => a.id === pick.action) : undefined;
+      if (action && pick) {
+        decision = fill(action, text, today, {
+          target: pick.target && action.targets?.some((t) => t.id === pick.target) ? pick.target : undefined,
+          date: pick.date && ISO.test(pick.date) && pick.date >= today ? pick.date : undefined,
+          stage: pick.stage && (STAGE_CODES as readonly string[]).includes(pick.stage) ? (pick.stage as StageCode) : undefined,
+          text: pick.text?.trim() ? pick.text.trim().slice(0, 300) : undefined,
+        });
+        via = "model";
+      }
     }
-  }
+    return replyFor(decision, { heard: text, lang: replyLang, actions, via: decision.type === "none" ? "none" : via });
+  };
 
-  const reply = replyFor(decision, { heard, lang: replyLang, actions, via: decision.type === "none" ? "none" : via });
+  // The lawyer's and operator's pages keep to their own actions: the person's
+  // chat and the person's lawyer news are not theirs.
+  const personPage = !/^\/(?:lawyer|console)(?:\/|$)/.test(page);
+  // A yes or no for a waiting change is about that change only.
+  const parts = pending ? [heard] : splitRequests(heard);
+  const replies: CommandReply[] = [];
+  for (const part of parts) {
+    const global = pending || !personPage ? null : await globalReply(part, { lang: replyLang, owner, page });
+    const r = global ?? (await pageReply(part));
+    // Not something this page does, but a real request: the chat can take it.
+    const handOver = personPage && r.via === "none" && !pending && page !== "/" && part.split(/\s+/).length >= 3;
+    replies.push(handOver ? toChat(part, replyLang) : r);
+    if (r.confirm) break;
+  }
+  const reply = combine(heard, replyLang, replies);
   if (reply.say && speech.serverTtsAvailable()) {
     reply.url = (await speech.synthesize(reply.say, reply.lang).catch(() => null))?.url ?? null;
   }
-  log.info("command", { page: String(form.get("page") ?? "").slice(0, 80), via: reply.via, action: reply.do?.id, confirm: Boolean(reply.confirm) });
+  log.info("command", { page, via: reply.via, action: reply.do?.id, confirm: Boolean(reply.confirm), parts: parts.length });
   return Response.json(reply);
 });
+
+/** A request the chat does: said there, as if typed. */
+function toChat(text: string, lang: Lang): CommandReply {
+  return { heard: text, lang, say: GLOBAL_WORDS[lang].toChat, do: { id: "ask_chat", text: text.slice(0, 300) }, via: "rules" };
+}
+
+/** Requests that are not about one page: what their lawyer sent, a case to add with its names. */
+async function globalReply(text: string, ctx: { lang: Lang; owner: string | null; page: string }): Promise<CommandReply | null> {
+  const base = { heard: text, lang: ctx.lang, via: "rules" as const };
+  if (asksLawyerNews(text)) return { ...base, say: await lawyerNews(ctx.owner, ctx.lang) };
+  // "Add a case of Murugan vs Selvi": the chat adds it with the names (the
+  // Add case page would start empty). Without names, the page's own action.
+  if (wantsNewCase(text) && (namesInRequest(text, partiesFrom) || cnrFromSpeech(text).cnr) && ctx.page !== "/") return toChat(text, ctx.lang);
+  return null;
+}
+
+/** Several requests said at once: everything to say, and the one thing to do. */
+function combine(heard: string, lang: Lang, replies: CommandReply[]): CommandReply {
+  if (replies.length === 1) return { ...replies[0], heard };
+  const understood = replies.filter((r) => r.via !== "none");
+  const shown = understood.length ? understood : replies;
+  // A change waiting for a yes is the question now; else the chat, if one went there; else the first.
+  const waiting = shown.find((r) => r.confirm);
+  const chat = shown.find((r) => r.do?.id === "ask_chat");
+  const main = waiting ?? chat ?? shown.find((r) => r.do) ?? shown[0];
+  const say = shown
+    .filter((r) => r !== main || !r.do || r.do.id !== "ask_chat")
+    .map((r) => r.say)
+    .concat(main.do?.id === "ask_chat" ? [main.say] : [])
+    .filter(Boolean)
+    .join(" ");
+  return { ...main, heard, lang, say, via: shown.some((r) => r.via === "model") ? "model" : main.via, chips: main.chips };
+}

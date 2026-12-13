@@ -26,7 +26,9 @@ import { answersStage, decide, type Decision } from "@/core/dialogue/policy";
 import { draftProblem, type DiaryDraft } from "@/core/diary/overlay";
 import { asksSomething, datesIn, draftFromWords, resolveDate, soundsLikeUpdate, wantsToUpdate } from "@/core/diary/parse";
 import { ADD_WORDS } from "@/core/i18n/add-words";
-import { asksLookup, saysCancel, saysSkip, wantsNewCase } from "@/core/nlu/add-case";
+import { asksLawyerNews } from "@/core/voice-commands/global-words";
+import { lawyerNews } from "@/services/lawyer-news";
+import { asksLookup, namesInRequest, saysCancel, saysSkip, wantsNewCase } from "@/core/nlu/add-case";
 import { DIARY } from "@/core/diary/words";
 import { MORE } from "@/core/diary/words-more";
 import { splitNote } from "@/core/i18n/guidance-note";
@@ -482,7 +484,7 @@ function fillAdding(a: Adding, text: string, ask: Session["addingAsk"]): Adding 
   const cnr = cnrFromSpeech(text).cnr;
   if (cnr && isValidCnr(normalizeCnr(cnr))) out.cnr = normalizeCnr(cnr);
   const skip = saysSkip(text) || (ask !== undefined && ask !== "parties" && ask !== "respondent" && isNo(text) && text.trim().split(/\s+/).length <= 3);
-  const both = partiesFrom(text);
+  const both = namesInRequest(text, partiesFrom);
   if (both) {
     out.petitioner = both.petitioner;
     out.respondent = both.respondent;
@@ -1348,6 +1350,11 @@ async function runTurnNow(input: TurnInput): Promise<TurnResult> {
   // What speech-to-text heard the language as counts only once it is a person speaking.
   if (heardLang && !session.langPinned) session.lang = heardLang;
 
+  // "Has my lawyer sent anything?": answered from what their lawyers sent.
+  if (!draft && !understanding && text.trim() && session.stage !== "adding" && asksLawyerNews(text)) {
+    draft = say("follow_up", await lawyerNews(session.id, session.lang), false, { verbatim: true });
+    providers.understand = "rules";
+  }
   // Adding a case as told, before anything looks it up.
   if (!draft && !understanding && text.trim()) {
     const added = addingTurn(session, text);
