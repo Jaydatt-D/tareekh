@@ -24,13 +24,31 @@ import { cn } from "@/lib/utils";
 
 type Phase = "idle" | "listening" | "thinking" | "speaking";
 
+// The slots on screen, each added once React has hydrated it: the mic is
+// never put into a part of the page React has not taken over yet (that
+// would make React throw the server's page away and build it again).
+const slots = new Set<HTMLElement>();
+const slotListeners = new Set<() => void>();
+const slotsChanged = () => slotListeners.forEach((f) => f());
+
 /** Where the page mic sits on a page: beside its heading, or in its top bar. */
 export function PageMicSlot({ className }: { className?: string }) {
-  return <span data-page-mic-slot className={cn("inline-flex shrink-0", className)} />;
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    slots.add(el);
+    slotsChanged();
+    return () => {
+      slots.delete(el);
+      slotsChanged();
+    };
+  }, []);
+  return <span ref={ref} data-page-mic-slot className={cn("inline-flex shrink-0", className)} />;
 }
 
 /** The page's slot for the mic while it is on screen; null when there is none or it has scrolled away. */
-function usePageMicSlot(path: string): HTMLElement | null {
+function usePageMicSlot(): HTMLElement | null {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     let current: HTMLElement | null = null;
@@ -38,9 +56,10 @@ function usePageMicSlot(path: string): HTMLElement | null {
     let watch: IntersectionObserver | undefined;
     const pick = () => {
       // Phones and laptops may each have one (a top bar shown only on one): the visible one.
-      const found = [...document.querySelectorAll<HTMLElement>("[data-page-mic-slot]")].find((el) => el.getClientRects().length > 0) ?? null;
+      const found = [...slots].find((el) => el.isConnected && el.getClientRects().length > 0) ?? null;
       if (found !== current) {
         watch?.disconnect();
+        watch = undefined;
         current = found;
         inView = true;
         if (found) {
@@ -54,16 +73,15 @@ function usePageMicSlot(path: string): HTMLElement | null {
       setSlot(current && inView ? current : null);
     };
     const first = requestAnimationFrame(pick);
-    const changes = new MutationObserver(pick);
-    changes.observe(document.body, { childList: true, subtree: true });
+    slotListeners.add(pick);
     window.addEventListener("resize", pick);
     return () => {
       cancelAnimationFrame(first);
-      changes.disconnect();
+      slotListeners.delete(pick);
       watch?.disconnect();
       window.removeEventListener("resize", pick);
     };
-  }, [path]);
+  }, []);
   return slot;
 }
 
@@ -97,7 +115,7 @@ export function PageMic({ lang, hideOn = [] }: { lang: Lang; hideOn?: string[] }
   const actionsNow = usePageActionList();
   const w = COMMAND_WORDS[lang];
   const [open, setOpen] = useState(false);
-  const slot = usePageMicSlot(path);
+  const slot = usePageMicSlot();
   // The panel opens below the mic when it sits in the page's heading.
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
