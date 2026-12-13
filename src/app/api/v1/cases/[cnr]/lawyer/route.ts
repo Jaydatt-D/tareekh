@@ -34,11 +34,12 @@ async function who(req: Request, ctx: Ctx) {
 }
 
 async function view(cnr: string) {
-  const [lawyers, pending, messages] = await Promise.all([clientSide.lawyers(cnr), clientSide.pending(cnr), clientSide.messages(cnr)]);
+  const [lawyers, pending, messages, answered] = await Promise.all([clientSide.lawyers(cnr), clientSide.pending(cnr), clientSide.messages(cnr), clientSide.answered(cnr)]);
   return {
     lawyers: lawyers.map((l) => ({ id: l.id, name: l.lawyerName, enrolment: l.enrolment, since: l.createdAt })),
     pending: pending.map((r) => ({ id: r.id, lawyer: r.lawyerName, draft: r.draft, createdAt: r.createdAt })),
     messages: messages.map((m) => ({ id: m.id, lawyer: m.lawyerName, kind: m.kind, text: m.text, sendOn: m.sendOn })),
+    answered: answered.map((r) => ({ id: r.id, lawyer: r.lawyerName, draft: r.draft, accepted: r.status === "accepted", decidedAt: r.decidedAt })),
   };
 }
 

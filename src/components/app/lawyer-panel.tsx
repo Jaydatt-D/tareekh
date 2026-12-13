@@ -5,6 +5,7 @@
 // reminders, and remove them at any time. Nothing a lawyer sends reaches the
 // case until the person accepts it here.
 
+import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useState } from "react";
 import { Check, KeyRound, MessageSquareText, UserRound, Volume2, X } from "lucide-react";
 import type { Lang, StageCode } from "@/core/domain/types";
@@ -15,18 +16,24 @@ import { LAWYER_WORDS } from "@/core/i18n/lawyer-words";
 import { stageText } from "@/core/lexicon/stages";
 import { shortDate } from "@/core/speech/format";
 import { speak } from "@/components/app/voice-io";
+import { onLive } from "@/components/live-refresh";
 
 type Draft = { happenedOn: string; stage?: StageCode; nextDate?: string; nextStage?: StageCode; note?: string };
 export type LawyerView = {
   lawyers: { id: number; name: string; enrolment: string; since: string }[];
   pending: { id: number; lawyer?: string; draft: Draft; createdAt: string }[];
   messages: { id: number; lawyer?: string; kind: "reminder" | "note"; text: string; sendOn: string }[];
+  /** Updates answered in the last 30 days: what became of each. */
+  answered?: { id: number; lawyer?: string; draft: Draft; accepted: boolean; decidedAt?: string }[];
 };
 
 /** enabled: false for a read-only view (nobody's own case): nothing is asked for. */
 export function useLawyerView(cnr: string, lang: Lang, enabled = true) {
   const url = `/api/v1/cases/${cnr}/lawyer?lang=${lang}`;
   const [view, setView] = useState<LawyerView | null>(null);
+  // Loaded again when the lawyer sends something (see LiveRefresh).
+  const [tick, setTick] = useState(0);
+  useEffect(() => (enabled ? onLive(() => setTick((n) => n + 1)) : undefined), [enabled]);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
@@ -37,7 +44,7 @@ export function useLawyerView(cnr: string, lang: Lang, enabled = true) {
     return () => {
       alive = false;
     };
-  }, [url, enabled]);
+  }, [url, enabled, tick]);
   const post = useCallback(
     async (body: object) => {
       const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
@@ -98,6 +105,30 @@ export function LawyerPanel({ lang, view, post, onAccepted }: { lang: Lang; view
                   <X className="size-4" aria-hidden /> {w.decline}
                 </button>
               </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {view && (view.answered?.length ?? 0) > 0 && (
+        <ul className="space-y-2">
+          {view.answered!.map((r) => (
+            <li key={r.id} className={cn("rounded-xl border p-3.5", r.accepted ? "border-forest/40 bg-forest/5" : "opacity-75")}>
+              <p className="flex items-center gap-1.5 text-sm font-semibold">
+                {r.accepted ? <Check className="size-4 text-forest" aria-hidden /> : <X className="size-4" aria-hidden />}
+                {r.accepted ? w.added : w.declined}
+                <span className="font-normal text-muted-foreground">· {r.lawyer}</span>
+              </p>
+              <p className="tnum mt-1 text-[0.95rem]">
+                {shortDate(r.draft.happenedOn, lang)}
+                {r.draft.stage && <> · {stageText(r.draft.stage, pl).name}</>}
+                {r.draft.nextDate && (
+                  <>
+                    {" "}· {d.nextDate}: {shortDate(r.draft.nextDate, lang)}
+                  </>
+                )}
+              </p>
+              {r.draft.note && <p className="mt-0.5 text-sm text-muted-foreground">“{r.draft.note}”</p>}
             </li>
           ))}
         </ul>

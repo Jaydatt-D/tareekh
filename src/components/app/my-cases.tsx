@@ -7,6 +7,7 @@
 // and cases kept from a paper or a description (not checked with the court).
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { onLive } from "@/components/live-refresh";
 import Link from "next/link";
 import { BriefcaseBusiness, ChevronRight, FilePlus2, FolderOpen, LoaderCircle, LogOut, Mic, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -112,9 +113,12 @@ export function MyCases() {
         void load(next);
       }
     });
+    // Changed elsewhere (a lawyer's update, one accepted on another device): load again.
+    const stopLive = onLive(() => void load(localStorage.getItem("tareekh.lang") ?? recentCases()[0]?.lang ?? "hi"));
     return () => {
       live = false;
       stop();
+      stopLive();
     };
   }, []);
   // The chosen language; on Automatic, the language of the latest lookup.

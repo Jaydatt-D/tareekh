@@ -3,6 +3,7 @@
 // same ledger the spoken answer uses.
 
 import { MORE } from "@/core/diary/words-more";
+import { LAWYER_WORDS } from "@/core/i18n/lawyer-words";
 import { cases } from "@/platform/repositories/cases";
 import type { CaseRecord, Lang, StageCode } from "@/core/domain/types";
 import { buildLedger, courtName, partyName } from "@/core/grounding/ledger";
@@ -60,7 +61,7 @@ export type CaseCard = {
   /** Hearing-day help: courtroom, rough time, what to bring. */
   hearingDay?: { title: string; lines: string[]; ask: string };
   /** Newest first. by: "you" for days only the person's diary has; gapDays: days since the date before. */
-  timeline: { date: string; label: string; purposeRaw: string; stage: StageCode; stageName: string; means: string; business?: string; future?: boolean; by?: "you"; note?: string; entryId?: number; gapDays?: number; moved?: boolean }[];
+  timeline: { date: string; label: string; purposeRaw: string; stage: StageCode; stageName: string; means: string; business?: string; future?: boolean; by?: "you"; note?: string; entryId?: number; gapDays?: number; moved?: boolean; from?: string }[];
   /** What a person can say happened at a hearing: this case's route, and an adjournment. */
   updateStages: { stage: StageCode; name: string; also?: StageCode[] }[];
   /** The person's diary for this case, newest first. */
@@ -193,6 +194,7 @@ function timeline(record: CaseRecord, pl: Lang, movedFrom?: string): CaseCard["t
       ...(h.by ? { by: h.by } : {}),
       ...(h.note ? { note: h.note } : {}),
       ...(h.entryId ? { entryId: h.entryId } : {}),
+      ...(h.fromLawyer ? { from: LAWYER_WORDS[pl].messages } : {}),
     })),
     ...(record.nextHearing && !record.status.disposed
       ? [{

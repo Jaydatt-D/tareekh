@@ -12,6 +12,7 @@ import { lastUsageWarnings } from "@/services/usage-service";
 import { ConsoleShell, type ConsoleStatus } from "@/components/console/console-nav";
 import { ConsoleLogin } from "@/components/console/console-login";
 import { Toaster } from "@/components/ui/sonner";
+import { LiveRefresh } from "@/components/live-refresh";
 
 export const metadata: Metadata = { title: { default: "Console", template: "%s · Tareekh console" } };
 export const dynamic = "force-dynamic";
@@ -55,6 +56,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
     <ConsoleShell status={await consoleStatus()}>
       {children}
       <Toaster position="bottom-right" />
+      <LiveRefresh scope="console" />
     </ConsoleShell>
   );
 }

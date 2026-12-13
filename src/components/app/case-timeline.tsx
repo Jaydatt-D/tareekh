@@ -53,6 +53,7 @@ export function CaseTimeline({
                 <span className={cn("tnum text-sm font-semibold", h.moved ? "text-ink2 line-through decoration-ink2/50" : h.future ? "text-stamp" : "text-ink")}>{h.label}</span>
                 <span className="min-w-0 [overflow-wrap:anywhere]">
                   <span className="font-medium">{h.stageName}</span>
+                  {h.from && <span className="ml-2 rounded-full bg-forest/10 px-2 py-0.5 text-xs font-medium text-forest">{h.from}</span>}
                   {h.gapDays !== undefined && h.gapDays > 0 && <span className="tnum block text-xs text-muted-foreground">{words.later(h.gapDays)}</span>}
                 </span>
                 <ChevronDown className={cn("mt-1 size-4 text-muted-foreground transition-transform duration-220", isOpen && "rotate-180")} aria-hidden />

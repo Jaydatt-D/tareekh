@@ -278,6 +278,18 @@ export const clientSide = {
     return rows.map((r) => toRequest(r)).filter((r) => r.status === "pending");
   },
 
+  /** The updates answered in the last 30 days, newest first: what happened to each. */
+  async answered(cnr: string): Promise<UpdateRequest[]> {
+    const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const rows = await (await store()).all<RequestRow>(
+      `SELECT r.*, l.name AS lawyer_name FROM case_update_requests r JOIN lawyers l ON l.id = r.lawyer_id
+       WHERE r.cnr = ? AND r.status IN ('accepted', 'declined') AND r.decided_at >= ? ORDER BY r.decided_at DESC, r.id DESC LIMIT 5`,
+      cnr,
+      since,
+    );
+    return rows.map((r) => toRequest(r));
+  },
+
   /**
    * Anyone with the case can answer. Accepting writes the update to the case
    * diary (marked "from your lawyer"), which everyone with the case sees.

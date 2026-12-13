@@ -24,6 +24,7 @@ import { CaseTimeline } from "@/components/app/case-timeline";
 import { GeneralRules } from "@/components/app/general-rules";
 import { UpdateCase } from "@/components/app/update-case";
 import { LawyerPanel, useLawyerView } from "@/components/app/lawyer-panel";
+import { onLive } from "@/components/live-refresh";
 import { LAWYER_WORDS } from "@/core/i18n/lawyer-words";
 import { OPEN_FILE_EVENT } from "@/components/app/case-top-actions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -85,6 +86,8 @@ export function CaseWorkspace({
       alive = false;
     };
   }, [url, reload, readOnly]);
+  // Something changed elsewhere (their lawyer sent or they accepted an update): load again.
+  useEffect(() => (readOnly ? undefined : onLive(() => setReload((n) => n + 1))), [readOnly]);
   const lawyer = useLawyerView(initial.cnr, lang, !readOnly);
   const waiting = lawyer.view?.pending.length ?? 0;
 

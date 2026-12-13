@@ -9,6 +9,7 @@ import { addDays, todayIst } from "@/core/speech/format";
 import { LawyerVoiceActions } from "@/components/voice/lawyer-actions";
 import { PageActionsProvider } from "@/components/voice/page-actions";
 import { PageMic } from "@/components/voice/page-mic";
+import { LiveRefresh } from "@/components/live-refresh";
 
 // A live court lookup can take a while (eCourts via Firecrawl waits up to 25 s).
 export const maxDuration = 60;
@@ -36,6 +37,7 @@ export default async function LawyerLayout({ children }: { children: React.React
   const tomorrowSaid = due.length ? `${due.length === 1 ? "One hearing" : `${due.length} hearings`} tomorrow: ${due.map((c) => `${c.clientName}, ${c.court}`).join("; ")}.` : "No hearings tomorrow.";
   return (
     <PageActionsProvider>
+      <LiveRefresh scope="lawyer" />
       <LawyerShell name={lawyer.name} enrolment={lawyer.enrolment} waiting={waiting} clients={cases.map((c) => ({ id: c.id, name: c.clientName, title: c.title, cnr: c.cnr }))}>
         {children}
         <Toaster position="bottom-right" />
