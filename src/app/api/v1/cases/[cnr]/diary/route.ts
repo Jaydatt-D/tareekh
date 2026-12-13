@@ -116,13 +116,13 @@ export const PATCH = route<Ctx>("case-diary", async (req, ctx) => {
   const id = updateId(body);
   const draft = checked(body);
   if (draft instanceof Response) return draft;
-  if ((await changeUpdate(owner, id, draft)) === undefined) throw new AppError("NOT_FOUND", "That update was not found.");
+  if ((await changeUpdate(owner, id, draft, cnr)) === undefined) throw new AppError("NOT_FOUND", "That update was not found.");
   return Response.json({ card: (await card(owner, cnr, lang)).card });
 });
 
 export const DELETE = route<Ctx>("case-diary", async (req, ctx) => {
   const { owner, cnr, lang } = await who(req, ctx);
   const body = (await req.json().catch(() => null)) as { id?: unknown } | null;
-  await removeUpdate(owner, updateId(body));
+  await removeUpdate(owner, updateId(body), cnr);
   return Response.json({ card: (await card(owner, cnr, lang)).card });
 });

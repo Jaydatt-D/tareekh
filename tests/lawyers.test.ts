@@ -74,7 +74,7 @@ describe("clients by consent", () => {
     await expect(lawyerSide.addClient(l.id, code)).rejects.toThrow(/wrong or has expired/);
     const cases = await lawyerSide.cases(l.id);
     expect(cases[0]).toMatchObject({ cnr: CNR, title: "Ram Prasad vs Shyam Lal" });
-    expect((await clientSide.lawyers(me, CNR))[0].lawyerName).toBe("Adv. Test");
+    expect((await clientSide.lawyers(CNR))[0].lawyerName).toBe("Adv. Test");
   });
 
   it("a client who shares from their account is shown by the account's name", async () => {
@@ -105,22 +105,22 @@ describe("updates need the client's yes", () => {
     const link = await lawyerSide.addClient(l.id, code);
     const req = await lawyerSide.propose(l.id, link.id, { happenedOn: addDays(today(), -1), stage: "evidence", nextDate: addDays(today(), 20), note: "Witness examined." });
     expect(await caseDiary.list(me, CNR)).toHaveLength(0);
-    expect((await clientSide.pending(me, CNR)).map((r) => r.id)).toEqual([req.id]);
-    await clientSide.decide(me, req.id, true);
+    expect((await clientSide.pending(CNR)).map((r) => r.id)).toEqual([req.id]);
+    await clientSide.decide(me, CNR, req.id, true);
     const diary = await caseDiary.list(me, CNR);
     expect(diary).toHaveLength(1);
     expect(diary[0]).toMatchObject({ by: "lawyer", note: "Witness examined.", nextDate: addDays(today(), 20) });
-    await expect(clientSide.decide(me, req.id, true)).rejects.toThrow(/already answered/);
+    await expect(clientSide.decide(me, CNR, req.id, true)).rejects.toThrow(/already answered/);
   });
 
-  it("a declined update changes nothing, and only the client can answer", async () => {
+  it("a declined update changes nothing, and is answered only on its own case", async () => {
     const l = await lawyerWithPassword();
     const me = owner();
     const { code } = await clientSide.shareCode(me, CNR, "hi");
     const link = await lawyerSide.addClient(l.id, code);
     const req = await lawyerSide.propose(l.id, link.id, { happenedOn: today(), note: "Settlement talks." });
-    await expect(clientSide.decide(owner(), req.id, true)).rejects.toThrow();
-    await clientSide.decide(me, req.id, false);
+    await expect(clientSide.decide(me, "DLND010009872019", req.id, true)).rejects.toThrow();
+    await clientSide.decide(me, CNR, req.id, false);
     expect(await caseDiary.list(me, CNR)).toHaveLength(0);
     expect((await lawyerSide.requests(l.id))[0].status).toBe("declined");
   });
@@ -134,7 +134,7 @@ describe("updates need the client's yes", () => {
     await lawyerSide.withdraw(l.id, link.id, first.id);
     expect(await lawyerSide.requests(l.id)).toHaveLength(0);
     const second = await lawyerSide.propose(l.id, link.id, { happenedOn: today(), note: "Settlement talks." });
-    await clientSide.decide(me, second.id, false);
+    await clientSide.decide(me, CNR, second.id, false);
     await expect(lawyerSide.withdraw(l.id, link.id, second.id)).rejects.toThrow(/already answered/);
     const other = await lawyerWithPassword();
     await expect(lawyerSide.withdraw(other.id, link.id, second.id)).rejects.toThrow();
@@ -154,10 +154,57 @@ describe("updates need the client's yes", () => {
     const { code } = await clientSide.shareCode(me, CNR, "hi");
     const link = await lawyerSide.addClient(l.id, code);
     await lawyerSide.propose(l.id, link.id, { happenedOn: today(), note: "x" });
-    expect(await clientSide.remove(me, link.id)).toBe(true);
-    expect(await clientSide.pending(me, CNR)).toHaveLength(0);
+    expect(await clientSide.remove(CNR, link.id)).toBe(true);
+    expect(await clientSide.pending(CNR)).toHaveLength(0);
     expect(await lawyerSide.cases(l.id)).toHaveLength(0);
     await expect(lawyerSide.propose(l.id, link.id, { happenedOn: today(), note: "y" })).rejects.toThrow(/not linked/);
+  });
+});
+
+describe("a lawyer follows the case, not the person", () => {
+  it("anyone who opens the case sees its lawyer, updates and reminders", async () => {
+    const l = await lawyerWithPassword();
+    const sharer = owner();
+    const { code } = await clientSide.shareCode(sharer, CNR, "hi");
+    const link = await lawyerSide.addClient(l.id, code);
+    const accepted = await lawyerSide.propose(l.id, link.id, { happenedOn: addDays(today(), -1), stage: "evidence", nextDate: addDays(today(), 20), note: "Witness examined." });
+    await clientSide.decide(sharer, CNR, accepted.id, true);
+    const waiting = await lawyerSide.propose(l.id, link.id, { happenedOn: today(), note: "Certified copy applied for." });
+    await lawyerSide.message(l.id, link.id, { kind: "reminder", text: "Bring your Aadhaar." });
+
+    const other = owner();
+    expect((await clientSide.lawyers(CNR)).map((x) => x.lawyerName)).toEqual(["Adv. Test"]);
+    expect((await clientSide.pending(CNR)).map((r) => r.id)).toEqual([waiting.id]);
+    expect((await clientSide.messages(CNR)).map((m) => m.text)).toEqual(["Bring your Aadhaar."]);
+    const diary = await caseDiary.list(other, CNR);
+    expect(diary).toHaveLength(1);
+    expect(diary[0]).toMatchObject({ by: "lawyer", note: "Witness examined." });
+    // Their own notes stay their own.
+    await caseDiary.add(sharer, CNR, { happenedOn: today(), note: "My own note." }, "typed");
+    expect((await caseDiary.list(other, CNR)).map((e) => e.note)).toEqual(["Witness examined."]);
+
+    // They can answer the update and remove the lawyer's entry, on this case only.
+    await clientSide.decide(other, CNR, waiting.id, false);
+    expect(await caseDiary.remove(other, diary[0].id)).toBe(false);
+    expect(await caseDiary.remove(other, diary[0].id, "DLND010009872019")).toBe(false);
+    expect(await caseDiary.remove(other, diary[0].id, CNR)).toBe(true);
+  });
+
+  it("a second code for the same case does not link the lawyer twice", async () => {
+    const l = await lawyerWithPassword();
+    const first = await lawyerSide.addClient(l.id, (await clientSide.shareCode(owner(), CNR, "hi")).code);
+    const again = await lawyerSide.addClient(l.id, (await clientSide.shareCode(owner(), CNR, "hi")).code);
+    expect(again.id).toBe(first.id);
+    expect(await clientSide.lawyers(CNR)).toHaveLength(1);
+  });
+
+  it("the starting data's cases show their lawyer to whoever opens them", async () => {
+    const id = await ensureLawyerDemo();
+    const cnrs = (await lawyerSide.cases(id)).map((c) => c.cnr);
+    for (const cnr of cnrs) expect((await clientSide.lawyers(cnr)).map((x) => x.lawyerName)).toContain(DEMO_LAWYER.name);
+    const someone = owner();
+    const diaries = await Promise.all(cnrs.map((cnr) => caseDiary.list(someone, cnr)));
+    expect(diaries.some((d) => d.some((e) => e.by === "lawyer"))).toBe(true);
   });
 });
 
@@ -169,7 +216,7 @@ describe("reminders and the queue", () => {
     const link = await lawyerSide.addClient(l.id, code);
     await lawyerSide.message(l.id, link.id, { kind: "reminder", text: "Bring your Aadhaar." });
     await lawyerSide.message(l.id, link.id, { kind: "reminder", text: "Later one.", sendOn: addDays(today(), 3) });
-    const shown = await clientSide.messages(me, CNR);
+    const shown = await clientSide.messages(CNR);
     expect(shown.map((m) => m.text)).toEqual(["Bring your Aadhaar."]);
     expect((await lawyerSide.messages(l.id)).find((m) => m.text === "Bring your Aadhaar.")?.seenAt).toBeTruthy();
   });
