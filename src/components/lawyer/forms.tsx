@@ -3,7 +3,7 @@
 // The lawyer console's forms and buttons: each calls the lawyer API and
 // refreshes the page.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, BellRing, Copy, HeartHandshake, IdCard, KeyRound, Check, Link2, Loader2, LockKeyhole, LogOut, Plus, Send, TriangleAlert, Users, Volume2 } from "lucide-react";
 import { toast } from "sonner";
@@ -383,6 +383,7 @@ export function MessageForm({ clients, linkId, today, nextDate, lang: linkLang, 
   const [kind, setKind] = useState<"reminder" | "note">("reminder");
   const [text, setText] = useState("");
   const [sendOn, setSendOn] = useState(today);
+  const [saved, setSaved] = useState(false);
   const chosen = clients?.find((c) => c.id === to);
   const next = nextDate ?? chosen?.nextDate;
   const code = linkLang ?? chosen?.lang;
@@ -395,8 +396,17 @@ export function MessageForm({ clients, linkId, today, nextDate, lang: linkLang, 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!to) return;
-    if (await call(`/api/v1/lawyer/clients/${to}`, { action: "message", kind, text, sendOn }, kind === "reminder" ? "Reminder scheduled" : "Note saved")) setText("");
+    if (await call(`/api/v1/lawyer/clients/${to}`, { action: "message", kind, text, sendOn }, kind === "reminder" ? "Reminder scheduled" : "Note saved")) {
+      // A reminder's words stay, so the same one can go again (another day, another time).
+      if (kind === "note") setText("");
+      setSaved(true);
+    }
   };
+  useEffect(() => {
+    if (!saved) return;
+    const t = window.setTimeout(() => setSaved(false), 2500);
+    return () => window.clearTimeout(t);
+  }, [saved]);
   return (
     <form onSubmit={submit} className="space-y-4">
       <div role="radiogroup" aria-label="Type" className="inline-flex gap-0.5 rounded-lg bg-ledger p-0.5">
@@ -479,7 +489,7 @@ export function MessageForm({ clients, linkId, today, nextDate, lang: linkLang, 
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" disabled={busy || !to || !text.trim()} className="press inline-flex h-10 items-center gap-2 rounded-lg bg-forest px-4 text-[0.875rem] font-semibold text-on-forest hover:bg-forest/90 disabled:opacity-60">
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
-          {kind === "reminder" ? (sendOn > today ? "Schedule" : "Save reminder") : "Save note"}
+          {saved ? "Saved" : kind === "reminder" ? (sendOn > today ? "Schedule" : "Save reminder") : "Save note"}
         </button>
         {onCancelHref && (
           <a href={onCancelHref} className="press inline-flex h-10 items-center rounded-lg border border-rule px-4 text-[0.875rem] font-semibold text-ink hover:bg-ledger/60">
@@ -757,6 +767,12 @@ export function InviteButton({ id, name }: { id: string; name?: string }) {
 export function RemindButton({ linkId, name }: { linkId: number; name: string }) {
   const { busy, call } = useCall();
   const [done, setDone] = useState(false);
+  // "Reminded" for a moment, then "Remind" again: a lawyer may remind once more later.
+  useEffect(() => {
+    if (!done) return;
+    const t = window.setTimeout(() => setDone(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [done]);
   return (
     <button
       type="button"
