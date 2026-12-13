@@ -79,7 +79,7 @@ describe("a case they added themselves (PAPER-…)", () => {
     const { caseService } = await import("@/services/case-service");
     const { myCases } = await import("@/platform/repositories/my-cases");
     const { owner, cookie } = await signedIn("live-paper");
-    const base = (await caseService.get(CNR)).record;
+    const base = (await caseService.get(CNR))!.record;
     const PAPER = "PAPER-ABCDEF0123";
     await myCases.put(owner, { ...base, cnr: PAPER }, "paper");
     const pctx = { params: Promise.resolve({ cnr: PAPER }) };
