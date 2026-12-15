@@ -2,7 +2,7 @@
 
 Source of truth for the phased rebuild. Each loop iteration reads this file, continues from the first unchecked item, and appends to the log at the bottom.
 
-Architecture: see `docs/ARCHITECTURE.md`. Hackathon rules: public repo, `docker compose up` → app on :3000 with **no keys and no .env**, `.env.example`, ≥300 lines own code; demo video ≤3 min; pitch deck PDF (problem/solution, users, dependencies + what if they get costly/stop, launch plan); live link optional. Deadline 30 Nov 2026, 11:59 pm.
+Architecture: see `docs/ARCHITECTURE.md`. Project rules: public repo, `docker compose up` → app on :3000 with **no keys and no .env**, `.env.example`, ≥300 lines own code; demo video ≤3 min; pitch deck PDF (problem/solution, users, dependencies + what if they get costly/stop, launch plan); live link optional.
 
 ## Phases
 
@@ -65,7 +65,7 @@ Architecture: see `docs/ARCHITECTURE.md`. Hackathon rules: public repo, `docker 
 - 2026-11-28: Phases 4–5 done, 6–7 mostly. API v1 (turn, greet, status, cases, subscribe, health, audio, console/*, twilio/*), instrumentation-node boot (db + outbox + Case Watch loops). UI redesigned (frontend-design): Anek multi-script type, court-paper palette (paper/ink/stamp blue/tareekh red/docket khaki/seal green), calendar-leaf date hero, journey stepper, docket strip for court words, provenance stamp; pages: /, /case/[cnr] (with "Why Tareekh says this" fact table), /cases, /help, /how-it-works (live ladder), /console (overview, cases, outbox, conversations, assist, system+logs), error/not-found. README + .env.example rewritten. docs/architecture.svg + docs/Tareekh-Architecture.pdf (from docs/pdf/architecture.html via headless Chrome). Docker build in progress. Remaining: verify Docker run with no .env, pitch deck PDF, Playwright mobile QA, polish.
 - 2026-11-28: Docker image built (node 24, ffmpeg, HEALTHCHECK) and run with NO .env on :3100 — health/home/console/how-it-works/case pages 200, full Hindi/English conversation works, JSON logs. Pitch deck PDF (docs/Tareekh-Pitch-Deck.pdf, 8 slides: problem, solution, moat, users, dependencies + if costly/stops, launch plan, what works). Mobile QA: fixed header overflow, grid overflow, inline case file on phones, scrolling language chips. 33 tests pass, typecheck clean.
   NEXT (iteration 2): code review pass on services/turn-service + adapters; API route tests (turn route validation + error envelope); WhatsApp webhook simulated test (TWILIO_VALIDATE_SIGNATURE=false); keyboard/focus/a11y check; README screenshots in docs/img; final Docker rebuild; summary for the user (push needs `gh auth login`).
-- Security review fix: console write actions require CONSOLE_PASSWORD once Twilio delivery is configured (read-only demo mode stays open for judges).
+- Security review fix: console write actions require CONSOLE_PASSWORD once Twilio delivery is configured (read-only demo mode stays open for visitors).
 - 2026-11-28 (iteration 2): tests/api.test.ts added (turn validation + error envelope + request id, status hides keys, case 404 envelope, WhatsApp webhook signature rejection + simulated turn). 40/40 tests pass. Docker image rebuilt; all pages 200 with no .env. All phases complete.
   Left for the team: push to GitHub (`gh auth login`), add real keys to .env to try live services, record the demo video, optionally deploy for a live link.
 - 2026-11-28 (iteration 3): hands-free mic re-opens after read-back questions too (yes/no by voice), taps supersede an open mic; README screenshots (docs/img); docs/DEMO-SCRIPT.md for the 3-minute video.

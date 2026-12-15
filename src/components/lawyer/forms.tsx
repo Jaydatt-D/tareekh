@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { JudgeLogins } from "@/components/app/judge-logins";
+import { DemoLogins } from "@/components/app/demo-logins";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 function useCall() {
@@ -136,7 +136,7 @@ export function LawyerLogin({ demo }: { demo?: { enrolment: string; password: st
       </button>
       {error && <AuthError id="login-error">{error}</AuthError>}
       {demo && (
-        <JudgeLogins
+        <DemoLogins
           rows={[
             { label: "Enrolment number", value: demo.enrolment },
             { label: "Password", value: demo.password },

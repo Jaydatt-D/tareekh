@@ -68,10 +68,10 @@ function lastHeld(record: CaseRecord, today: string) {
 }
 
 /** Lays down the starting data once. Returns the lawyer's id. */
-/** The demo lawyer's sign-in for judges, when the sign-in page may show it. */
+/** The demo lawyer's sign-in, when the sign-in page may show it. */
 export function demoLawyerLogin(): { enrolment: string; password: string } | undefined {
   const password = config.demoLawyerPassword;
-  return config.showJudgeLogins && password ? { enrolment: DEMO_LAWYER.enrolment, password } : undefined;
+  return config.showDemoLogins && password ? { enrolment: DEMO_LAWYER.enrolment, password } : undefined;
 }
 
 /** DEMO_LAWYER_PASSWORD, when set, is the demo lawyer's password. */

@@ -4,8 +4,6 @@
 
 Tareekh is a voice-first companion for Indian litigants. A farmer or daily-wage worker *says* their case in any of ten languages (Hindi and Hinglish, English, Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Punjabi), or sends a photo of a court notice or order. Tareekh finds the case, reads it back for a "yes", then answers aloud: the next hearing date, what the last order means in plain words, what happens next, where the case is on its journey and how long that step usually takes. It reminds them (and, if they want, a son or daughter) two days before every hearing and on the morning of it, with the courtroom and what to bring; tells them when the date changes; and sends anyone who asks for advice to free legal aid.
 
-Built for **India Runs on Voice** (Scaler × Wispr Flow), Civic services track.
-
 **Live:** [tareekh-eight.vercel.app](https://tareekh-eight.vercel.app) · **Pitch deck:** [docs/Tareekh-Pitch-Deck.pdf](docs/Tareekh-Pitch-Deck.pdf) · **Architecture:** [docs/Tareekh-Architecture.pdf](docs/Tareekh-Architecture.pdf) · **Demo script:** [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md)
 
 ```bash
@@ -175,7 +173,7 @@ Vercel's free plan runs its own cron once a day, so the minute-by-minute tick co
 1. Set `CRON_SECRET` (any long random string) in Vercel and in `.env`, and deploy.
 2. Once, from a computer with `DATABASE_URL` in `.env`: `npm run supabase:cron -- --url https://your-site`. It stores the address and the secret in Supabase Vault and schedules `tareekh-tick` every minute. `-- --status` shows it, `-- --remove` stops it.
 3. Check the deployed site: `npm run smoke:live -- https://your-site`. It sends three messages to the bot as your own chat (`SMOKE_TELEGRAM_CHAT_ID`), waits for the answers, and runs the tick.
-4. Before a demo: `npm run demo:check` (add `-- --photo order.jpg` to read a real photo). It checks the site, database, keys, Telegram webhook, tick and the free model's daily allowance, then warms the site up. See [docs/PITCH.md](docs/PITCH.md).
+4. Before a demo: `npm run demo:check` (add `-- --photo order.jpg` to read a real photo). It checks the site, database, keys, Telegram webhook, tick and the free model's daily allowance, then warms the site up. See [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md).
 
 Cleanup: one-off leftovers go after `CLEANUP_AFTER_MINUTES` (15), and conversations after `CONVERSATION_KEEP_HOURS` (24) of silence. Saved cases, links and reminders stay. Database changes apply themselves on start.
 

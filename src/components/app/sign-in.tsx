@@ -12,7 +12,7 @@ import { phrases } from "@/core/i18n/phrases";
 import { ui } from "@/core/i18n/ui";
 import { BrandMark } from "@/components/app/brand";
 import { forgetKeptPages } from "@/components/app/me";
-import { JudgeLogins } from "@/components/app/judge-logins";
+import { DemoLogins } from "@/components/app/demo-logins";
 
 type State = { kind: "idle" | "busy" | "ask_create" } | { kind: "error"; message: string };
 
@@ -151,7 +151,7 @@ export function SignIn({ lang: given, demo }: { lang?: Lang; demo?: { id: string
           )}
         </form>
         {demo && (
-          <JudgeLogins
+          <DemoLogins
             rows={[
               { label: w.idLabel, value: demo.id },
               { label: w.nameLabel, value: demo.name },

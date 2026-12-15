@@ -1,6 +1,6 @@
 # Telegram + web app as one Tareekh: design
 
-Status: for approval · 10 Dec 2026 · finale demo 13 Dec 2026
+Status: for approval · 10 Dec 2026
 
 ## Why
 
@@ -319,7 +319,7 @@ today.
 
 ## Delivery order
 
-All goals ship for the 13 Dec finale *(user's choice)*. They're built in this
+All goals ship together by 13 Dec *(user's choice)*. They're built in this
 order, so that what is essential is live first:
 1. Background jobs, cleanup settings, the voice rules and the live voice-note
    test (G1–G4, G9 partly).

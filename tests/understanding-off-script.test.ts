@@ -1,4 +1,4 @@
-// Round 1 understanding fixes: the sentences from the readiness plan's live
+// Off-script understanding fixes: the sentences from the readiness plan's live
 // reliability table, in the ten languages, with no model keys.
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -23,7 +23,7 @@ import { CASE_FACTS } from "@/core/domain/types";
 
 const ALL: Lang[] = [...LANG_CODES];
 let n = 0;
-const sid = () => `r1-${Date.now()}-${n++}`;
+const sid = () => `offscript-${Date.now()}-${n++}`;
 const OPEN = "BRPT010012342023";
 
 async function withCase(lang: Lang = "hi"): Promise<string> {

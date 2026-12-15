@@ -1,5 +1,5 @@
-// A person's account for judges to try the app with, shown on the sign-in
-// screen while SHOW_JUDGE_LOGINS=1: an ID and a name (accounts have no
+// A demo person's account for anyone to try the app with, shown on the sign-in
+// screen while SHOW_DEMO_LOGINS=1: an ID and a name (accounts have no
 // password), with a few cases already in its case file.
 
 import { sampleCases } from "@/adapters/courts/sample-data";
@@ -13,7 +13,7 @@ const CASES = ["BRPT010012342023", "BRPU020045672022", "UPLK020034562023"];
 
 /** The demo person's sign-in, when the sign-in screen may show it (and the account is ready). */
 export async function demoPersonLogin(): Promise<{ id: string; name: string } | undefined> {
-  if (!config.showJudgeLogins) return undefined;
+  if (!config.showDemoLogins) return undefined;
   await ensureDemoPerson().catch(() => undefined);
   return { ...DEMO_PERSON };
 }

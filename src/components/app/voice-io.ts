@@ -194,7 +194,7 @@ export async function recordUtterance(opts: RecordOptions = {}): Promise<ListenH
       const n = neural as typeof neural;
       n?.destroy();
       const judge = n ? "silero" : "loudness";
-      // Which detector judged the last turn: for anyone checking the mic on the day (and the browser tests).
+      // Which detector judged the last turn: for anyone checking the mic before a demo (and the browser tests).
       document.documentElement.dataset.listenJudge = judge;
       // A turn the neural judge listened to counts only if it heard a person; else loudness.
       const heard = n ? n.heard : loud.heard;

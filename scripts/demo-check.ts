@@ -1,15 +1,15 @@
-// Before going on stage: is everything up, and is it warm?
+// Before a live demo: is everything up, and is it warm?
 //
 //   npm run demo:check                         (the site in PUBLIC_BASE_URL)
 //   npm run demo:check -- https://your-site    (another address)
 //   npm run demo:check -- --photo order.jpg    (also read a real photo: ~20 free Neurons)
-//   npm run demo:check -- http://localhost:3000 --round1
-//                                              (the off-script sentences mentors try; local only)
+//   npm run demo:check -- http://localhost:3000 --off-script
+//                                              (the off-script sentences people try; local only)
 //
 // Reads .env.local. Checks the site and its database, which services have
 // keys, the Telegram webhook, the every-minute tick, and the free model's
 // daily allowance; then warms the site up (greetings, one sample-case
-// question) so the first thing the judges see is not a cold start.
+// question) so the first thing a visitor sees is not a cold start.
 // One line per check, ✓ or ✗; secrets are never printed. Exit code 1 on any ✗.
 //
 // It adds a few turns to the database under a "demo-check-" session; they are
@@ -21,7 +21,7 @@ import fs from "node:fs";
 const args = process.argv.slice(2);
 const photoAt = args.indexOf("--photo");
 const photo = photoAt >= 0 ? args[photoAt + 1] : undefined;
-const round1 = args.includes("--round1");
+const offScript = args.includes("--off-script");
 const site = (args.find((a, i) => /^https?:\/\//.test(a) && (photoAt < 0 || i !== photoAt + 1)) ?? process.env.PUBLIC_BASE_URL ?? "").replace(/\/+$/, "");
 const env = process.env;
 
@@ -72,11 +72,11 @@ async function turn(fields: Record<string, string>, image?: { data: Buffer; type
 type Reply = Awaited<ReturnType<typeof turn>>;
 
 /**
- * The off-script sentences from the round 1 audit, each with what must NOT
+ * The off-script sentences from the live audit, each with what must NOT
  * happen (the faults found) or what should. Run against a local server: they
  * add turns to its database.
  */
-const ROUND1: { say: string; before?: string[]; lang?: string; want: (r: Reply) => boolean; why: string }[] = [
+const OFF_SCRIPT: { say: string; before?: string[]; lang?: string; want: (r: Reply) => boolean; why: string }[] = [
   { say: "Pune district court, Anil Kulkarni versus Vijay Deshmukh", lang: "en", want: (r) => r.kind !== "confirm", why: "never reads back a different case on the district alone" },
   { before: ["BRPT010012342023"], say: "nahi, Ramesh Patel versus Mahesh Shah", lang: "hi", want: (r) => !/\bnahi\s+ramesh/i.test(r.text), why: "a leading \"nahi\" is not part of a name" },
   { say: "hello", lang: "en", want: (r) => r.kind === "greet", why: "a greeting is greeted" },
@@ -186,14 +186,14 @@ async function main() {
   const order = await timed(() => turn({ sessionId: `${session}-o`, action: "sample_order", lang: "hi" }));
   mark(order.value?.kind === "order_explained", "the sample order is explained", order.error ?? `${order.value?.kind}, ${s(order.ms)}`);
 
-  // 7. Optional: the round 1 sentences (local only: they add turns).
-  if (round1) {
+  // 7. Optional: the off-script sentences (local only: they add turns).
+  if (offScript) {
     const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
-    if (!local) mark("warn", "round 1 sentences", "local only: run against http://localhost:3000");
+    if (!local) mark("warn", "off-script sentences", "local only: run against http://localhost:3000");
     else {
-      console.log("\nRound 1 sentences");
-      for (const [i, c] of ROUND1.entries()) {
-        const sid = `demo-check-r1-${Date.now()}-${i}`;
+      console.log("\nOff-script sentences");
+      for (const [i, c] of OFF_SCRIPT.entries()) {
+        const sid = `demo-check-offscript-${Date.now()}-${i}`;
         const r = await timed(async () => {
           for (const b of c.before ?? []) await turn({ sessionId: sid, text: b, lang: c.lang ?? "hi", source: "typed" });
           return turn({ sessionId: sid, text: c.say, lang: c.lang ?? "hi", source: "typed" });

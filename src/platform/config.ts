@@ -55,8 +55,8 @@ const Schema = z.object({
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).optional().default("info"),
   LOG_FORMAT: z.enum(["json", "pretty"]).optional(),
   CONSOLE_PASSWORD: optional,
-  /** "1": the sign-in pages show the console and demo-lawyer passwords, for judges to try. */
-  SHOW_JUDGE_LOGINS: optional,
+  /** "1": the sign-in pages show the console and demo-lawyer passwords, for anyone to try. */
+  SHOW_DEMO_LOGINS: optional,
   /** The demo lawyer's password (Adv. Meera Iyer), set on that account when given. */
   DEMO_LAWYER_PASSWORD: optional,
 
@@ -262,9 +262,9 @@ export const config = {
     const p = load().DEMO_LAWYER_PASSWORD;
     return p && p.length >= 10 ? p : undefined;
   },
-  /** Shown on the sign-in pages, for judges, only while SHOW_JUDGE_LOGINS=1. */
-  get showJudgeLogins() {
-    return load().SHOW_JUDGE_LOGINS === "1";
+  /** Shown on the sign-in pages, for anyone trying the app, only while SHOW_DEMO_LOGINS=1. */
+  get showDemoLogins() {
+    return load().SHOW_DEMO_LOGINS === "1";
   },
   wispr: {
     get apiKey() {

@@ -1,4 +1,4 @@
-// The sign-in pages show the demo logins to judges only while SHOW_JUDGE_LOGINS=1,
+// The sign-in pages show the demo logins only while SHOW_DEMO_LOGINS=1,
 // and DEMO_LAWYER_PASSWORD becomes the demo lawyer's password.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -8,25 +8,25 @@ import { DEMO_LAWYER, demoLawyerLogin, ensureLawyerDemo } from "@/services/lawye
 import { lawyerAccounts } from "@/services/lawyer-service";
 import { accounts } from "@/services/accounts";
 import { caseFile } from "@/platform/repositories/case-file";
-import { DEMO_PERSON, demoPersonLogin } from "@/services/judge-demo";
+import { DEMO_PERSON, demoPersonLogin } from "@/services/person-demo";
 
-const PW = "judges-try-this-1";
+const PW = "demo-try-this-1";
 
 beforeEach(async () => {
   await useMemoryDbForTests();
 });
 afterEach(() => {
-  delete process.env.SHOW_JUDGE_LOGINS;
+  delete process.env.SHOW_DEMO_LOGINS;
   delete process.env.DEMO_LAWYER_PASSWORD;
   reloadConfig();
 });
 
-describe("logins for judges", () => {
+describe("demo logins", () => {
   it("are hidden unless switched on", () => {
     process.env.DEMO_LAWYER_PASSWORD = PW;
     reloadConfig();
     expect(demoLawyerLogin()).toBeUndefined();
-    process.env.SHOW_JUDGE_LOGINS = "1";
+    process.env.SHOW_DEMO_LOGINS = "1";
     reloadConfig();
     expect(demoLawyerLogin()).toEqual({ enrolment: DEMO_LAWYER.enrolment, password: PW });
   });
@@ -43,7 +43,7 @@ describe("logins for judges", () => {
   it("a demo person: shown only when switched on, signs in with the ID and name, and has cases", async () => {
     expect(await demoPersonLogin()).toBeUndefined();
     expect(await accounts.get(DEMO_PERSON.id)).toBeUndefined();
-    process.env.SHOW_JUDGE_LOGINS = "1";
+    process.env.SHOW_DEMO_LOGINS = "1";
     reloadConfig();
     expect(await demoPersonLogin()).toEqual(DEMO_PERSON);
     const r = await accounts.signIn(DEMO_PERSON.id, DEMO_PERSON.name);

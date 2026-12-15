@@ -39,7 +39,7 @@ with something that feels pre-recorded.
 | | How | Trade-off |
 |---|---|---|
 | **A. Decide, act, then speak (chosen)** | One model call reads the message with recent chat and the open case's facts, returns what to do plus a reply. The server does the action (look up a case, set a reminder). When the action brings new facts (a case was found), a second short call writes the reply from them. | 1 call for most messages, 2 when a case is looked up. Actions stay exact and testable. Reuses today's case lookup, reminders, Telegram buttons and the Fact Guard. |
-| B. Tool-calling agent | The model calls tools in a loop (find_case, set_reminder, …) until it answers. | Most flexible, but more calls (slower, more of the free allowance), depends on how well a free model calls tools, and harder to guarantee "ask before acting". Too risky two days before the finale. |
+| B. Tool-calling agent | The model calls tools in a loop (find_case, set_reminder, …) until it answers. | Most flexible, but more calls (slower, more of the free allowance), depends on how well a free model calls tools, and harder to guarantee "ask before acting". Too risky two days before a live demo. |
 | C. Paraphrase the templates | Keep rules as the brain, ask the model to reword each fixed reply. | Cheapest, but the brain stays keyword-based, so the "won the case" kind of mistake stays. Rejected. |
 
 ## Design (approach A)
@@ -162,7 +162,7 @@ cleared once the confirmation is answered.
 
 Update the pitch, demo script, accuracy report, footer line ("does not give
 legal advice" → "explains your case; general guidance only") and help page;
-tell Param before the finale.
+tell Param.
 
 ## Measured with the real key (11 Dec)
 

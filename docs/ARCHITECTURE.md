@@ -21,7 +21,7 @@ This document is the source of truth for how Tareekh is built and why. Section 9
 | F6 | **Reminders** 2 days before every hearing (on Telegram, as a message or voice note) and **updates** when the case changes | Telegram |
 | F7 | Advice questions are **never answered**; the person is routed to free legal aid (NALSA 15100, DLSA, Tele-Law) | All |
 | F8 | An **operator console** for the team and legal-aid volunteers: cases, reminders, conversations, assist queue, system health, logs | Web |
-| F9 | Works with **zero API keys** (hackathon rule): main screen, full voice flow on sample data, "key not set" states | All |
+| F9 | Works with **zero API keys**: main screen, full voice flow on sample data, "key not set" states | All |
 
 ### 1.2 Non-functional
 
@@ -38,7 +38,7 @@ This document is the source of truth for how Tareekh is built and why. Section 9
 
 ### 1.3 Constraints
 
-- Hackathon timeline (prototype by 30 Nov), team of 3, judged by starting our Docker image without keys.
+- Small team of 3; anyone must be able to start the Docker image without keys and use it.
 - eCourts has no open API; party-name search is CAPTCHA-protected. CNR lookups only, through a partner adapter.
 - Target users often have low literacy, basic Android phones, patchy data, and use voice notes daily.
 
@@ -320,7 +320,7 @@ If a provider gets costly: switch the model through `ANTHROPIC_MODEL`, route TTS
 
 | Decision | Chosen | Alternative | Why |
 |---|---|---|---|
-| Deployable | One Next.js process | Web + worker + queue | One-command Docker for judges; loops guarded; worker split is a known step later |
+| Deployable | One Next.js process | Web + worker + queue | One-command Docker for anyone trying it; loops guarded; worker split is a known step later |
 | Store | node:sqlite (built in) | Postgres, JSON file | Zero native deps, real SQL + migrations; repositories make Postgres a swap |
 | NLU | Rules first, LLM second | LLM only | Deterministic, free, offline; LLM handles the long tail |
 | Explanation | Templates + guarded LLM | LLM only | A wrong hearing date costs a person a day's wages; templates guarantee the facts |
@@ -331,12 +331,12 @@ If a provider gets costly: switch the model through `ANTHROPIC_MODEL`, route TTS
 
 ## 9. Review pass and refinements
 
-The first draft was reviewed against the hackathon rules, the 2.5-day timeline, and the people who will use it.
+The first draft was reviewed against the project's rules, a short first build, and the people who will use it.
 
 | Finding | Risk | Refinement |
 |---|---|---|
-| Scope is large for the deadline | Half-built features look worse than fewer finished ones | Priority tiers: **P0** web voice flow, resolver, grounded answer, journey, console (overview, cases, outbox, system), Docker, docs. **P1** Sarvam, Firecrawl adapters (code complete, run when keys exist). **P2** assist queue resolution, family subscriptions |
-| Judges may have no mic or use Firefox/Safari (no Web Speech) | Main flow looks broken | Sample "try saying" chips and a small "type instead" toggle; capability check before showing the mic |
+| Scope is large for a first build | Half-built features look worse than fewer finished ones | Priority tiers: **P0** web voice flow, resolver, grounded answer, journey, console (overview, cases, outbox, system), Docker, docs. **P1** Sarvam, Firecrawl adapters (code complete, run when keys exist). **P2** assist queue resolution, family subscriptions |
+| Visitors may have no mic or use Firefox/Safari (no Web Speech) | Main flow looks broken | Sample "try saying" chips and a small "type instead" toggle; capability check before showing the mic |
 | Browser Hindi voice missing on some machines | Silent reply | Text is always shown large; a "voice not available" hint; server TTS when keys exist |
 | `node:sqlite` prints an experimental warning | Noisy logs | `NODE_NO_WARNINGS=1` in Docker; warning filtered in dev |
 | LLM could still paraphrase a date in words ("next Monday") | Fact Guard misses it | The LLM receives only spoken-form dates from the ledger and is told to copy them; relative words are checked against the ledger's relative form |

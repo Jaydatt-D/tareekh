@@ -12,7 +12,7 @@ import { myCase, summaryFor } from "@/services/my-case";
 import { ownerOfUser } from "@/services/accounts";
 import { pageUser } from "@/components/app/require-account";
 import { SignIn } from "@/components/app/sign-in";
-import { demoPersonLogin } from "@/services/judge-demo";
+import { demoPersonLogin } from "@/services/person-demo";
 import { CaseWorkspace } from "@/components/app/case-workspace";
 import { ListenButton, RemindForm } from "@/components/app/case-actions";
 import { TelegramLink } from "@/components/app/telegram-link";
