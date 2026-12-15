@@ -5,7 +5,7 @@
 // Several keys per service (GROQ_API_KEY_2 … _20): a refused key (401, 402,
 // 403, 429) is benched and the same request goes straight to the next key
 // (key-ring.ts). A busy or used-up service fails over to the next rung in the
-// provider ladder (adapters/index.ts), so a mentor never drops to the rules
+// provider ladder (adapters/index.ts), so a visitor never drops to the rules
 // floor just because one free allowance ran out.
 
 import { config } from "@/platform/config";

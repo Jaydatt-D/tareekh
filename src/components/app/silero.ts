@@ -61,7 +61,7 @@ export function loadSilero(): Promise<VadGlobal | null> {
 /**
  * Get the detector ready before the first tap: its scripts, and the model and
  * runtime files a turn fetches when it starts. Runs when the page is idle, so
- * a mentor's first turn in a loud hall is judged by the model, not loudness.
+ * a visitor's first turn in a noisy room is judged by the model, not loudness.
  */
 let warmed = false;
 export function warmSilero(): void {

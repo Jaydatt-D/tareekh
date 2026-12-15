@@ -3,7 +3,7 @@
 ## Why
 The team wants to see the app's data (conversations, tracked cases,
 reminders) in the Supabase dashboard, and to keep it somewhere other than one
-laptop's `data/tareekh.db`. The finale demo is on 13 Dec 2026, so the change
+laptop's `data/tareekh.db`. A live demo is on 13 Dec 2026, so the change
 has to be low-risk.
 
 ## Goals
@@ -34,7 +34,7 @@ has to be low-risk.
    settings, a security step and a one-off copy.
 2. Rewrite the repositories on supabase-js (the PostgREST web API). Rejected:
    it rewrites all 8 repositories, loses transactions and
-   `FOR UPDATE SKIP LOCKED`, and is a large change 3 days before the finale.
+   `FOR UPDATE SKIP LOCKED`, and is a large change 3 days before a live demo.
 3. Keep SQLite and sync it to Supabase periodically. Rejected: two sources of
    truth, and the dashboard would always be behind.
 

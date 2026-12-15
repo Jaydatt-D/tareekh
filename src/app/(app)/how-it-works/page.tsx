@@ -181,7 +181,7 @@ export default function HowItWorks() {
               <h2 id="hood" className="display mt-3 text-[2.25rem] leading-tight text-ink sm:text-[2.75rem]">
                 Seven parts, one tap each.
               </h2>
-              <p className="mt-2 text-sm text-ink2">For judges, partners and the curious.</p>
+              <p className="mt-2 text-sm text-ink2">For partners, lawyers and the curious.</p>
             </div>
             <Accordion type="single" collapsible className="border-t border-rule">
               {UNDER_THE_HOOD.map((m, i) => (

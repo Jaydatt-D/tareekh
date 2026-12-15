@@ -50,7 +50,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
         .catch(() => undefined),
       assist.openCount().catch(() => undefined),
     ]);
-    return <ConsoleLogin today={today} waiting={waiting} judgePassword={config.showJudgeLogins ? config.consolePassword : undefined} />;
+    return <ConsoleLogin today={today} waiting={waiting} demoPassword={config.showDemoLogins ? config.consolePassword : undefined} />;
   }
   return (
     <ConsoleShell status={await consoleStatus()}>

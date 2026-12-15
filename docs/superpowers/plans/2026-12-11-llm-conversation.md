@@ -181,4 +181,4 @@
 
 ### Task 9 (after the user tries it): words around the product
 
-- Footer and help page "does not give legal advice" → "explains your case; general guidance only" in 10 languages (`ui.ts`, `ui-more.ts` key `disclaimer`); `docs/PITCH.md:23`, `docs/DEMO-SCRIPT.md:11` demo beat → "kya main case jeet jaunga?" gets general guidance and the note; `docs/ACCURACY.md` Set 2 re-measured with `eval:chat`. Separate commit; tell Param.
+- Footer and help page "does not give legal advice" → "explains your case; general guidance only" in 10 languages (`ui.ts`, `ui-more.ts` key `disclaimer`); `docs/DEMO-SCRIPT.md:11` demo beat → "kya main case jeet jaunga?" gets general guidance and the note; `docs/ACCURACY.md` Set 2 re-measured with `eval:chat`. Separate commit; tell Param.

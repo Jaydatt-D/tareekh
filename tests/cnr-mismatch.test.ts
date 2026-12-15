@@ -68,7 +68,7 @@ describe("do the names agree", () => {
 
   it("one shared common name is not the same case: each side must agree", () => {
     const as = (petitioner: string, respondent: string) => ({ petitioners: [{ name: petitioner }], respondents: [{ name: respondent }] }) as never;
-    // The finale's demo order: its CNR is a real case of other people, who share only "Kumar".
+    // The sample demo order: its CNR is a real case of other people, who share only "Kumar".
     expect(partiesAgree({ petitioner: "Ramesh Kumar Sharma", respondent: "Vijay Singh Verma" }, as("Idfc First Bank Ltd", "Gaurav Kumar"))).toBe(false);
     expect(partiesAgree({ petitioner: "Ram Prashad", respondent: "Shyam Lal and others" }, as("Ram Prasad", "Shyam Lal"))).toBe(true);
   });

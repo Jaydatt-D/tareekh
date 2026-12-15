@@ -177,9 +177,10 @@ describe("when the model answers, it has the whole case", () => {
     await open("ctx-3");
     vi.spyOn(llm, "available").mockReturnValue(true);
     vi.spyOn(llm, "speak").mockResolvedValue(null as never);
-    said("Your case has had 17 hearings so far, so it should end soon.");
+    // Over 31, so it is never the day of a sample hearing date (those move with today).
+    said("Your case has had 40 hearings so far, so it should end soon.");
     const r = await typed("ctx-3", "tell me something nice about my matter please");
-    expect(r.text).not.toContain("17");
+    expect(r.text).not.toContain("40");
   });
 
   it("the guard: two-digit numbers need the record; one digit may be general law", () => {

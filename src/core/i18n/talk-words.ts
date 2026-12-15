@@ -5,7 +5,7 @@
 // practical advice for a few common situations when no case is open.
 //
 // Chip `say` texts are understood by the rules in the same language (tested
-// in tests/understanding-round1.test.ts): tapping a chip asks that question.
+// in tests/understanding-off-script.test.ts): tapping a chip asks that question.
 
 import type { Lang } from "@/core/domain/types";
 

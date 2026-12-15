@@ -1,4 +1,4 @@
-// Warm the site before judging: GET the pages and APIs a mentor will open, so
+// Warm the site before a demo: GET the pages and APIs a visitor will open, so
 // none of them is a cold start. GET only, nothing is submitted; the greetings'
 // voice clips are made once and kept.
 //
@@ -6,7 +6,7 @@
 //   npm run demo:warm -- https://your-site     (another address)
 //   npm run demo:warm -- https://your-site --rounds 3
 //
-// Run it 10 minutes before judging, and again if the site sat idle for long.
+// Run it 10 minutes before a demo, and again if the site sat idle for long.
 // Not /lawyer: opening it the first time lays down the lawyer's cases.
 
 const args = process.argv.slice(2);

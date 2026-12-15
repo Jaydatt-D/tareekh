@@ -1,6 +1,6 @@
 # Demo video script (3 minutes)
 
-Record in Chrome at 1366×768, sound on. Use Wispr Flow on screen for 5 seconds in the intro to show "built by voice". Speak the user's lines; Tareekh's lines are spoken by the app.
+Record in Chrome at 1366×768, sound on. Speak the user's lines; Tareekh's lines are spoken by the app.
 
 | Time | On screen | Say / do |
 |---|---|---|
@@ -15,11 +15,11 @@ Record in Chrome at 1366×768, sound on. Use Wispr Flow on screen for 5 seconds 
 
 Tip: if the room is noisy, tap the sample sentences instead of speaking; the flow is identical.
 
-## Demo day (round 1, 13 Dec)
+## Before a live demo
 
-Mentors use it themselves, off script, in a noisy hall. The aim: nothing is cold, nothing waits on one service, and the fallbacks can be shown on purpose.
+Visitors use it themselves, off script, often in a noisy room. The aim: nothing is cold, nothing waits on one service, and the fallbacks can be shown on purpose.
 
-**Keys to add in Vercel (production) before judging.** Each is free; each takes several keys (`_2` … `_20`), tried one after another.
+**Keys to add in Vercel (production) before a demo.** Each is free; each takes several keys (`_2` … `_20`), tried one after another.
 
 | Variable | What it adds | Where to get it |
 |---|---|---|
@@ -30,19 +30,19 @@ Mentors use it themselves, off script, in a noisy hall. The aim: nothing is cold
 
 After adding keys, redeploy (`vercel deploy --prod`) and open the console's System page: each new rung should say Standby or Serving, not "Key not set".
 
-**Region: stays in Tokyo (hnd1).** The database is Supabase in Tokyo (ap-northeast-1). Moving the app to Mumbai would put a Mumbai–Tokyo round trip (about 120 ms) on every database query, several per turn, which is slower than the one Bengaluru–Tokyo hop we have now. Move both together after the event, not one.
+**Region: stays in Tokyo (hnd1).** The database is Supabase in Tokyo (ap-northeast-1). Moving the app to Mumbai would put a Mumbai–Tokyo round trip (about 120 ms) on every database query, several per turn, which is slower than the one Bengaluru–Tokyo hop we have now. Move both together, not one.
 
-**The morning of judging**
+**The morning of a demo**
 
 1. `npm run demo:check -- https://tareekh-eight.vercel.app`: every line ✓ (keys, database, Telegram, tick, free model allowance).
-2. Locally, `npm run demo:check -- http://localhost:3000 --round1`: the off-script sentences from the audit (wrong-case match, "hello", "what can you do", judge and lawyer questions, no CNR, eviction). Fix or avoid any ✗.
+2. Locally, `npm run demo:check -- http://localhost:3000 --off-script`: the off-script sentences from the audit (wrong-case match, "hello", "what can you do", judge and lawyer questions, no CNR, eviction). Fix or avoid any ✗.
 3. 10 minutes before the slot: `npm run demo:warm -- https://tareekh-eight.vercel.app`. Run it again if the site sat idle for 15 minutes.
-4. Print `docs/img/tareekh-qr.png` (or show it on a second screen): it opens the site on a mentor's phone.
+4. Print `docs/img/tareekh-qr.png` (or show it on a second screen): it opens the site on a visitor's phone.
 
-**In the hall**
+**In the room**
 
 - Use a headset with a mic, and hold-to-talk. Hands-free only in a quiet corner.
-- Keep a phone hotspot ready. The venue Wi-Fi is the most likely thing to fail.
+- Keep a phone hotspot ready. Shared Wi-Fi is the most likely thing to fail.
 - Keep the backup video on the laptop (not on the live site).
 
 **Showing a fallback on purpose (build depth)**
@@ -51,9 +51,9 @@ After adding keys, redeploy (`vercel deploy --prod`) and open the console's Syst
 2. Ask anything loose ("mera zameen ka case hai Patna mein"). The answer still comes, and a small line under it says "Answered by a backup: Groq".
 3. Switch it back on. The live ladder on the same page shows which rung served.
 
-## Live court data on judging day
+## Live court data for a demo
 
-Three real public cases from different states, for a live lookup in front of mentors (from ecourtsindia.com's public case pages; not yet looked up from the app, to save credits):
+Three real public cases from different states, for a live lookup in front of visitors (from ecourtsindia.com's public case pages; not yet looked up from the app, to save credits):
 
 | CNR | Court | State |
 |---|---|---|
@@ -61,7 +61,7 @@ Three real public cases from different states, for a live lookup in front of men
 | `TSKA000000032014` | Karimnagar (original suit) | Telangana |
 | `UPHR010001062022` | Hardoi (civil appeal) | Uttar Pradesh |
 
-The morning of judging (each check uses one paid lookup):
+The morning of a demo (each check uses one paid lookup):
 
 1. Open `/console/system`. Under **Configuration**, `ECOURTSINDIA_API_KEY` or `FIRECRAWL_API_KEY` must say **Set** (production had neither on 12 Dec).
 2. In **Live court check**, look up each CNR above. It should say **Answered by ecourtsindia** (or **firecrawl**), with the time taken and the hearings and orders found. Drop any CNR that comes back "not found".

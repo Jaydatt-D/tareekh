@@ -23,7 +23,7 @@ export default defineConfig({
     port,
     reuseExistingServer: false,
     timeout: 120_000,
-    // A throwaway database, and no keys: exactly what a judge's laptop has.
+    // A throwaway database, and no keys: exactly what a fresh laptop has.
     // DATABASE_URL is blanked so the tests use their own SQLite in data-e2e,
     // never the Supabase project that .env points at.
     // CONSOLE_PASSWORD too: a local .env may set one, and the console test

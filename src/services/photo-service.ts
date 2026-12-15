@@ -16,7 +16,7 @@ const logger = log.child("photo");
 export type Reading = NoticeReading & { provider?: string };
 export type PhotoResult = { reading: Reading } | { limited: true } | null;
 
-/** The order printed in the finale kit, as read off a photo of it. */
+/** The sample court order used in demos, as read off a photo of it. */
 export const SAMPLE_ORDER: NoticeReading = {
   legible: true,
   kind: "order",
